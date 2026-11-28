@@ -6,6 +6,7 @@ const COVERS = {
   'tambola-night': ['tambola', '04'],
   'word-rush': ['word', '05'],
   'carrom-club': ['carrom', '03'],
+  autowala: ['autowala', '06'], // 1672x941 painting: an auto splashing past Charminar at dusk (the title is baked into its left third)
 };
 
 /** `{ src, number }` of a game's painted cover (720x480 or 2:1), or null. */
@@ -20,6 +21,9 @@ export function publisherArt(game) {
  */
 const BACKDROPS = {
   'hyderabad-tycoon': { src: '/art/cinematic/hero.webp', pos: '86% 40%', phonePos: '64% 30%' },
+  // the same painting with its baked-in title painted out of the sky (the page puts its own title there). The auto and Charminar are on the
+  // right two thirds; on a phone the crop is narrow, so keep the auto in view
+  autowala: { src: '/art/cinematic/autowala-hero.webp', pos: '72% 50%', phonePos: '78% 50%' },
 };
 const DETAIL_BACKDROPS = {
   'hyderabad-tycoon': { src: '/art/cinematic/nawabi-setup.webp', pos: '30% 40%', phonePos: '32% 30%', flip: true },

@@ -33,7 +33,7 @@ export default {
     { icon: 'gamepad', title: 'Make it yours', text: 'Mama’s Garage: paint, plates, horns, lights, mud-flaps, rear-window lettering and performance parts.' },
   ],
   gallery: [
-    { kind: 'cover', caption: 'Cover art: an auto on a dusk street' },
+    { kind: 'cover', caption: 'Cover art: an auto splashing past Charminar at dusk' },
     { kind: 'scene', focus: 'right', caption: 'The auto, close up' },
     { kind: 'board', caption: 'The Autowala icon' },
   ],
