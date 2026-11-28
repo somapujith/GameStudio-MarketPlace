@@ -18,3 +18,6 @@ client_secret*.json
 
 # Reference screenshots dropped into the project folder (never commit)
 WhatsApp Image*
+
+# Local credential downloads (OAuth client secrets etc.): kept in .secrets/, never committed
+.secrets/

@@ -2,7 +2,7 @@
 
 This is the authoritative description of the game as it is built. The game keeps its id `hyderabad-tycoon` and its
 display name **Nawabi Raj** (renamed from "Hyderabad Tycoon", later "Kingpin"; ids, routes and storage keys are unchanged), and since 2026-11-15 it plays the **Hyderabad Hustle** ruleset (design source:
-`Hyderabad_Hustle_Game_Concept.md`, build contract: `docs/HUSTLE_PLAN.md` section 3). It is the contract between the
+`docs/concepts/Hyderabad_Hustle_Game_Concept.md`, build contract: `docs/HUSTLE_PLAN.md` section 3). It is the contract between the
 rules engine (`shared/engine.js` + `shared/{board,cards,events,modes,pieces,dice,bots}.js`), the room server
 (`worker/GameRoom.js`, `worker/games/hyderabad-tycoon.js`, `worker/validate.js`, `worker/settings.js`,
 `worker/mask.js`) and the client (`src/lib/session/*`, `src/components/game/*`, `src/components/online/*`).
@@ -954,7 +954,7 @@ stay exactly the same. Everything below lives in `shared/maps.js` (the registry 
 | Map id | Name | What it is |
 |---|---|---|
 | `hyderabad` (default) | Charminar Chaos (was "Hyderabad Hustle") | The board as it always was: Sultan Bazaar to Financial District, Nawabi Luck and City Drama, Chai Adda. Generated from `board.js`, `cards.js` and `events.js`, so the default behaviour is unchanged. |
-| `andhra` | Andhra Aatalu (ఆంధ్ర ఆటలు) | Built from `Andhra_Empire_Game_Concept.md`: the 24 destinations of the concept in its 8 collections, Mana Adrushtam and Oori Kaburlu decks, Andhra city events, the concept's palette. |
+| `andhra` | Andhra Aatalu (ఆంధ్ర ఆటలు) | Built from `docs/concepts/Andhra_Empire_Game_Concept.md`: the 24 destinations of the concept in its 8 collections, Mana Adrushtam and Oori Kaburlu decks, Andhra city events, the concept's palette. |
 
 ### 15.1 What never changes between maps
 

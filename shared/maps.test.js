@@ -156,7 +156,7 @@ describe('both maps are the same board', () => {
 });
 
 describe('the Andhra Aatalu map', () => {
-  // The concept's collections table (Andhra_Empire_Game_Concept.md section 3), on the group slots in ascending price order.
+  // The concept's collections table (docs/concepts/Andhra_Empire_Game_Concept.md section 3), on the group slots in ascending price order.
   const TABLE = {
     bazaar: ['Towns & Markets', ['Chirala', 'Ongole', 'Nellore']],
     oldcity: ['Andhra Crafts', ['Kondapalli', 'Machilipatnam', 'Mangalagiri']],

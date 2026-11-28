@@ -1,4 +1,4 @@
-// The Hyderabad Hustle board: 36 tiles on a 10x10 ring (docs/HUSTLE_PLAN.md 3.1, design: Hyderabad_Hustle_Game_Concept.md).
+// The Hyderabad Hustle board: 36 tiles on a 10x10 ring (docs/HUSTLE_PLAN.md 3.1, design: docs/concepts/Hyderabad_Hustle_Game_Concept.md).
 // START is the bottom-LEFT corner and play runs CLOCKWISE: up the left column to Traffic Jam (top-left), right along
 // the top row to Chai Adda (top-right), down the right column to Municipal Charges (bottom-right), then left along the
 // bottom row back to START. The cheapest districts come right after START, the New City sits just before it.

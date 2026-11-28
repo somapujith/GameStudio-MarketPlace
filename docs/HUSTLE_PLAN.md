@@ -1,6 +1,6 @@
 # Hyderabad Hustle rules + GameHub UI overhaul — build contract
 
-Source of the rules: `Hyderabad_Hustle_Game_Concept.md` (repo root). Product decisions (owner, 2026-11-15):
+Source of the rules: `docs/concepts/Hyderabad_Hustle_Game_Concept.md`. Product decisions (owner, 2026-11-15):
 the live game keeps its id `hyderabad-tycoon` and name **Hyderabad Tycoon** (since renamed **Kingpin**; the Hyderabad map is now **Charminar Chaos**), but its rules are **replaced** by the Hustle ruleset below;
 online only (no pass-and-play); **one die** (a six rolls again, as today); everything else uses the concept doc's recommended defaults.
 Snatch, Shield, Traps and the Get-Out-of-Jail card are **removed**. The hub/UI/animation plan runs in parallel.

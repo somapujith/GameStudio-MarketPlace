@@ -62,9 +62,28 @@ Old links to the retired bots / open tables / story / campaign screens (`/play`,
   * **City events**: every fifth round a random event (monsoon, IPL night, metro strike, tax holiday, Bonalu gift) changes rents, taxes or cash for that round.
   * **Traps**: each player secretly places one trap before rolling; the first other player to land on it goes straight to jail.
 
-* **Two maps, one board.** The host picks the map in the lobby: **Charminar Chaos** (the Hyderabad map, the default) or **Andhra Aatalu** (ఆంధ్ర ఆటలు), a skin built from `Andhra_Empire_Game_Concept.md`: same 36 tiles, prices and rules, other names, collections, card decks (Mana Adrushtam, Oori Kaburlu) and city events. See `docs/GAME_RULES.md` section 15; `node scripts/simulate.js --map andhra` plays bots on it.
+* **Two maps, one board.** The host picks the map in the lobby: **Charminar Chaos** (the Hyderabad map, the default) or **Andhra Aatalu** (ఆంధ్ర ఆటలు), a skin built from `docs/concepts/Andhra_Empire_Game_Concept.md`: same 36 tiles, prices and rules, other names, collections, card decks (Mana Adrushtam, Oori Kaburlu) and city events. See `docs/GAME_RULES.md` section 15; `node scripts/simulate.js --map andhra` plays bots on it.
 
 The complete rules, state machine and wire protocol are in [`docs/GAME_RULES.md`](docs/GAME_RULES.md).
+
+## Repository layout
+
+The root holds only what a tool expects to find there; everything else lives in a folder. Keep it that way: a new doc goes in `docs/`, source art and reference images in `assets-source/`, scratch output in the ignored `output/`.
+
+```
+index.html  vite.config.js  package.json  package-lock.json     the Vite app (entry, build, dependencies)
+wrangler.toml  vercel.json  docker-compose.yml                  Cloudflare Worker + Durable Objects, Vercel headers, local staging database
+.dev.vars  .dev.vars.staging.example  .secrets/                 local secrets (git-ignored; never commit) and a template
+src/        React app: pages/, components/, games/<id>/ (one folder per game), platform/ (shared game + gfx engine), lib/, styles/
+shared/     pure JS game rules, shared by the browser and the Worker (board, cards, dice, Tiffin Centre engine)
+worker/     Cloudflare Worker (Hono API, GameRoom / UserHub Durable Objects), games/<id>.js server adapters, routes/
+db/         schema.sql (applied by scripts/migrate.js)
+scripts/    migrate.js, simulate.js, gen-voicelines.mjs, perf/ (real-GPU benchmarks), tiffin-voices/
+public/     static files served as they are (icons, manifest, service worker, audio, art)
+assets-source/   source material that is not shipped: brand/ (logo, mascot), reference/ (concept art, screenshots), voice/
+docs/       documentation; docs/concepts/ holds the original game concept and board specs; docs/perf/ the performance work
+.github/    workflows (Deploy on push to main, Migrate)
+```
 
 ## Documentation map
 
@@ -77,7 +96,7 @@ The complete rules, state machine and wire protocol are in [`docs/GAME_RULES.md`
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Deploy modes (single Worker, or SPA on Vercel + Worker), build-time variables, headers, troubleshooting |
 | [`docs/STOREFRONT_REDESIGN.md`](docs/STOREFRONT_REDESIGN.md) | Brief and design direction of the storefront redesign |
 | [`docs/CONTRACT.md`](docs/CONTRACT.md) | Historical build contract of the original app (engine, backend, DB); outdated where it mentions bots, voices, two dice or the 28-tile board |
-| [`hyderabad-monopoly.md`](hyderabad-monopoly.md) | Board spec: tiles, prices, rents |
+| [`docs/concepts/hyderabad-monopoly.md`](docs/concepts/hyderabad-monopoly.md) | Board spec: tiles, prices, rents |
 
 ## Requirements
 

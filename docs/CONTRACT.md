@@ -1,7 +1,7 @@
 # Nawabi Raj — build contract
 
 A Hyderabad-themed Monopoly-style business game (display name Nawabi Raj; the game id stays `hyderabad-tycoon`; maps Charminar Chaos and Andhra Aatalu). Mobile-first, desktop-friendly.
-Reference screenshot: `photo_2026-10-16_15-04-12.jpg` in the repo root (read it with your image reader).
+Reference screenshot: `assets-source/reference/board-reference-photo-2026-10-16.jpg` (read it with your image reader).
 Stack: React 19 + Vite 8 (plain JS/JSX, **no TypeScript**), Cloudflare Worker (Hono) + Durable Objects, Neon Postgres, Google login.
 
 > **Status: historical build contract of the original single-game app.** It is kept for the original engine API, the backend and the database sections. It is **not** the description of the current game: the rules, state machine, wire protocol,
@@ -34,7 +34,7 @@ Stack: React 19 + Vite 8 (plain JS/JSX, **no TypeScript**), Cloudflare Worker (H
 | **backend** | `wrangler.toml`, `worker/**`, `db/**`, `scripts/migrate.js`, `README.md`, `.github/**`, `public/_headers` |
 | **online** | `src/lib/api.js`, `src/lib/auth.jsx`, `src/lib/socket.js`, `src/lib/session/useOnlineGame.js`, `src/components/online/**`, `src/pages/{Login,Friends,Lobby,JoinRoom,OnlineGame}.jsx`, `src/styles/online.css` |
 
-## 2. Board **[corrected]** (`shared/board.js` is the source of truth; spec in `hyderabad-monopoly.md`)
+## 2. Board **[corrected]** (`shared/board.js` is the source of truth; spec in `docs/concepts/hyderabad-monopoly.md`)
 40 tiles on an 11x11 ring, laid out like classic Monopoly. START (tile 0, Rajiv Gandhi Airport) is the bottom-left corner and play runs **clockwise**: up the left column to the Jail corner (10, top-left),
 right along the top row to the Irani Chai & Biryani Break corner (20, top-right), down the right column to the Go-to-Jail corner (30, bottom-right), then left along the bottom row back to START. The cheapest plots come right after START.
 Exports: `BOARD_SIZE=40`, `GRID=11`, `START_TILE=0`, `JAIL_TILE=10`, `PARKING_TILE=20`, `GO_TO_JAIL_TILE=30`, `MAX_LEVEL=5`, `HOTEL_LEVEL`, `LEVEL_NAMES`, `TRANSPORT_RENT`, `UTILITY_MULT`, `SELL_RATIO`, `START_CASH`, `PASS_START`, `BAIL_FINE`, `TOKEN_CAP`, `LAPS_PER_TOKEN`, `TRAPS_EACH`,

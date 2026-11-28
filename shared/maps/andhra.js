@@ -1,4 +1,4 @@
-// The "Andhra Aatalu" map skin (design: Andhra_Empire_Game_Concept.md). Pure data, NO imports: shared/cards.js reads the
+// The "Andhra Aatalu" map skin (design: docs/concepts/Andhra_Empire_Game_Concept.md). Pure data, NO imports: shared/cards.js reads the
 // card list from here (so `cardById` finds Andhra cards) and shared/maps.js wraps it into MAPS.andhra.
 //
 // It is a SKIN on the unchanged Hustle board. Same 36 tiles, same ids, same per-slot price ladder, same rent / upgrade

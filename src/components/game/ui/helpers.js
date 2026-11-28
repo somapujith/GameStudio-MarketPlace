@@ -159,7 +159,7 @@ export function inkOn(hex) {
   return lum > 0.62 ? '#1b1d33' : '#ffffff';
 }
 
-// Collection identities (Hyderabad_Hustle_Game_Concept.md section 3) + the plan's level names / themes, used when
+// Collection identities (docs/concepts/Hyderabad_Hustle_Game_Concept.md section 3) + the plan's level names / themes, used when
 // the engine does not carry them yet.
 const COLLECTION_INFO = {
   bazaar: { identity: 'Affordable first investments: quick buys and early rent.', theme: 'bazaar', levelNames: ['Stall', 'Shop', 'Trading Hub'] },
