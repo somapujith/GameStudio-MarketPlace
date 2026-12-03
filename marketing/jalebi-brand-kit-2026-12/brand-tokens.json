@@ -1,0 +1,34 @@
+{
+  "brand": "Jalebi Games",
+  "tagline": "Gully made. Game ready.",
+  "campaign": "Hyderabad. Now playing.",
+  "colors": {
+    "ink": "#0b0908",
+    "cream": "#f7f1e6",
+    "jalebi": "#ff6900",
+    "forest": "#163d2d",
+    "pistachio": "#c1d49a",
+    "muted": "#786e60"
+  },
+  "fonts": {
+    "display": "Bricolage Grotesque",
+    "body": "Plus Jakarta Sans"
+  },
+  "sizes": {
+    "feed": [
+      1080,
+      1350
+    ],
+    "story": [
+      1080,
+      1920
+    ],
+    "square": [
+      1080,
+      1080
+    ]
+  },
+  "safeMargin": 64,
+  "storySafeTop": 146,
+  "storySafeBottom": 150
+}

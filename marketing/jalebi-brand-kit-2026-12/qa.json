@@ -1,0 +1,77 @@
+[
+  {
+    "file": "templates\\feed\\01-hyderabad-now-playing.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\feed\\02-scene-apna-hai.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\feed\\03-nawabi-raj.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\feed\\04-autowala.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\feed\\05-tiffin-centre.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\feed\\06-bring-your-people.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\story\\01-hyderabad-now-playing.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\story\\02-scene-apna-hai.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\story\\03-nawabi-raj.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\story\\04-autowala.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\story\\05-tiffin-centre.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\story\\06-bring-your-people.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\square\\01-hyderabad-now-playing.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\square\\02-scene-apna-hai.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\square\\03-nawabi-raj.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\square\\04-autowala.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\square\\05-tiffin-centre.svg",
+    "outOfBounds": []
+  },
+  {
+    "file": "templates\\square\\06-bring-your-people.svg",
+    "outOfBounds": []
+  },
+  {
+    "editor": "passed: editing, reset, story resize and real PNG download"
+  }
+]

@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Jalebi Games — Brand System / December 2026</title>
+  <style>
+    @font-face{font-family:Bricolage;src:url('assets/display.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
+    @font-face{font-family:Jakarta;src:url('assets/body.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
+    :root{--ink:#0b0908;--cream:#f7f1e6;--orange:#ff6900;--forest:#163d2d;--pistachio:#c1d49a;--muted:#786e60;--rule:rgba(11,9,8,.22)}
+    *{box-sizing:border-box}
+    html{background:#d8d2c8;scroll-behavior:smooth}
+    body{margin:0;color:var(--ink);font-family:Jakarta,Arial,sans-serif;font-size:14px;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    h1,h2,h3,p,figure,blockquote{margin:0}
+    h1,h2,h3,.display{font-family:Bricolage,Arial,sans-serif;font-weight:750;line-height:.98;letter-spacing:-.045em}
+    h2{font-size:70px} h3{font-size:26px;line-height:1.06}
+    p+p{margin-top:12px}
+    a{color:inherit;text-underline-offset:3px}
+    .page{position:relative;width:1120px;height:790px;margin:28px auto;background:var(--cream);overflow:hidden;break-after:page;page-break-after:always;isolation:isolate}
+    .page:last-child{break-after:auto;page-break-after:auto}
+    .dark{background:var(--ink);color:var(--cream);--rule:rgba(247,241,230,.25)}
+    .page-header,.page-footer{position:absolute;left:56px;right:56px;display:flex;align-items:center;justify-content:space-between;z-index:4}
+    .page-header{top:29px;height:28px;border-bottom:1px solid var(--rule);padding-bottom:13px;font-size:10px;font-weight:650;letter-spacing:.11em;text-transform:uppercase}
+    .page-footer{bottom:26px;height:24px;border-top:1px solid var(--rule);padding-top:12px;font-size:10px;letter-spacing:.04em}
+    .page-footer span:last-child{font-variant-numeric:tabular-nums}
+    .content{position:absolute;inset:91px 56px 77px}
+    .eyebrow{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:750;line-height:1.4}
+    .chip{display:inline-block;background:var(--orange);color:var(--ink);padding:5px 9px;font-size:10px;font-weight:800;letter-spacing:.055em;text-transform:uppercase;line-height:1.25}
+    .intro{max-width:640px;font-size:15px;line-height:1.6;margin-top:18px}
+    .small{font-size:11px;line-height:1.6}.muted{color:var(--muted)}.dark .muted{color:#c4b9a8}
+    .rule{border-top:1px solid var(--rule)}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+    .note{border-left:3px solid var(--orange);padding-left:13px;font-size:11px;line-height:1.65}
+    .section-title{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;gap:20px}
+    .section-title h2{max-width:810px;font-size:64px}
+    .section-title .chip{margin-top:7px;white-space:nowrap}
+    .navigation{position:fixed;right:14px;bottom:12px;z-index:20;display:flex;gap:14px;background:var(--ink);color:var(--cream);padding:8px 12px;border:1px solid #786e60;border-radius:3px;font-size:10px}
+    .navigation button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+    .navigation a:focus-visible,.navigation button:focus-visible{outline:2px solid var(--orange);outline-offset:4px}
+    /* 01 — full-height illustration, fixed at 55% of the page. */
+    .cover-art{position:absolute;right:0;top:0;width:55%;height:100%;object-fit:cover;object-position:55% center;z-index:-1}
+    .cover .page-header{right:56px;border:0}
+    .cover .edition{background:var(--cream);padding:5px 8px;color:var(--ink)}
+    .cover .page-footer{border:0}
+    .cover .page-footer span:last-child{background:var(--cream);padding:4px 8px}
+    .cover-copy{position:absolute;left:56px;top:123px;width:455px}
+    .cover-lockup{display:flex;align-items:center;gap:12px;margin-bottom:43px}
+    .cover-lockup img{width:66px;height:49px;object-fit:contain}
+    .cover-lockup span{font-family:Bricolage,Arial,sans-serif;font-size:27px;font-weight:750;letter-spacing:-1px}
+    .cover h1{font-size:94px;line-height:.94;letter-spacing:-.065em;margin-top:24px}
+    .cover h1 span{display:block}.cover h1 .orange{color:var(--orange)}
+    .cover-description{max-width:350px;margin-top:25px;font-size:15px;line-height:1.65}
+    .cover-signature{margin-top:35px;font-family:Bricolage,Arial,sans-serif;font-size:25px;letter-spacing:-.035em;font-weight:700}
+    .art-label{position:absolute;right:56px;bottom:81px;background:var(--cream);padding:6px 9px;font-size:9px;letter-spacing:.055em;text-transform:uppercase}
+    /* 02 — strategy as a clear premise, followed by proof. */
+    .strategy-heading{display:grid;grid-template-columns:1.35fr 1fr;gap:46px;align-items:end;margin-bottom:26px}
+    .strategy-heading h2{font-size:68px}.strategy-heading p{font-size:14px;line-height:1.65;padding-bottom:3px}
+    .principles{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;border-top:1px solid var(--rule);padding-top:18px;margin-bottom:25px}
+    .principles h3{font-size:24px;margin:8px 0 9px}.principles p{font-size:12px;line-height:1.65}
+    .mechanics{width:100%;border-collapse:collapse;font-size:12px;line-height:1.55}
+    .mechanics th{text-align:left;font-size:9px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:#c4b9a8;padding:0 16px 10px 0}
+    .mechanics td{border-top:1px solid var(--rule);padding:12px 20px 12px 0;vertical-align:top}
+    .mechanics td:first-child{font-weight:750;width:178px}.mechanics td:nth-child(2){width:355px}
+    .strategy-foot{margin-top:14px;font-size:10px;color:#c4b9a8}
+    /* 03 — keep the asset intact and build the name as live text. */
+    .logo-stage{display:grid;grid-template-columns:1.55fr 1fr;gap:28px;margin-top:26px}
+    .logo-field{height:258px;background:#eee6d7;position:relative;display:flex;align-items:center;justify-content:center}
+    .clear-boundary{border:1px dashed var(--muted);padding:38px;position:relative}
+    .clear-boundary:before{content:'x';position:absolute;top:5px;left:8px;font-size:11px;color:var(--muted)}
+    .lockup{display:flex;align-items:center;gap:22px}
+    .lockup img{width:123px;height:auto;display:block}
+    .lockup-wordmark{font-size:45px;line-height:.88;font-family:Bricolage,Arial,sans-serif;font-weight:800;letter-spacing:-.05em}
+    .lockup-wordmark span{display:block}
+    .logo-aside{background:var(--forest);color:var(--cream);padding:24px;display:flex;flex-direction:column;justify-content:space-between}
+    .logo-aside img{width:104px;height:76px;object-fit:contain}.logo-aside p{font-size:12px;line-height:1.6;max-width:290px}
+    .logo-rules{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:26px}
+    .logo-rules article{border-top:1px solid var(--rule);padding-top:14px}.logo-rules h3{font-size:23px;margin-bottom:9px}.logo-rules p{font-size:12px;line-height:1.65}
+    /* 04 — roles are more useful than equal-weight colour dots. */
+    .swatches{display:grid;grid-template-columns:1.5fr 1.5fr 1.2fr 1fr 1fr 1fr;gap:10px;margin-top:27px}
+    .swatch-color{height:171px;padding:14px;display:flex;align-items:flex-end;font-family:Bricolage,Arial,sans-serif;font-size:35px;font-weight:700;letter-spacing:-.06em;border:1px solid rgba(247,241,230,.15)}
+    .swatches h3{font-family:Jakarta,Arial,sans-serif;font-size:12px;letter-spacing:0;margin:13px 0 4px}.swatches p{font-size:10px;line-height:1.55;max-width:150px}.hex{display:block;opacity:.8;font-size:11px;margin-bottom:7px;font-variant-numeric:tabular-nums}
+    .pairings{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:25px}.pairing{padding:16px 18px;font-size:12px}.pairing strong{display:block;font-family:Bricolage,Arial,sans-serif;font-size:23px;letter-spacing:-.03em;margin-bottom:4px}
+    /* 05 — specimens are shown at their specified sizes. */
+    .type-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:44px;margin-top:0}.type-grid h3{font-size:25px;margin:8px 0 13px}
+    .type-sample{padding:13px 0;border-top:1px solid var(--rule)}.type-sample .spec{display:block;font-size:9px;letter-spacing:.04em;color:var(--muted);margin-top:7px}
+    .voice-box{background:var(--forest);color:var(--cream);padding:23px;margin-top:20px}.voice-box h3{font-size:29px;margin:10px 0 13px}.voice-box p{font-size:12px;line-height:1.65}.voice-box .note{margin-top:17px;font-size:11px}
+    .type-body{font-size:16px;line-height:1.6}.type-caption{font-size:11px;line-height:1.6}
+    /* 06 — an illustrated world and a route with a purpose. */
+    .art-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:34px;margin-top:0}.art-main{width:100%;height:267px;object-fit:cover;object-position:center 65%;display:block}.art-mini-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:13px}.art-mini-row img{display:block;width:100%;height:105px;object-fit:cover}.art-mini-row figcaption{font-size:9px;margin-top:7px;color:#c4b9a8}
+    .art-grid .small{color:#d8cebf}.art-grid h3{margin:13px 0 10px;font-size:28px}.route{width:100%;height:107px;margin:14px 0 3px;display:block;overflow:visible}.route text{font-family:Jakarta,Arial,sans-serif;font-size:11px;fill:var(--cream)}
+    .art-boundary{border-top:1px solid var(--rule);padding-top:12px;margin-top:14px}.art-boundary p{font-size:11px;line-height:1.55;margin-top:8px}
+    /* 07 — all six portraits remain fully visible, at 150px high. */
+    .poster-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:22px;margin-top:25px}
+    .poster-grid figure{min-width:0}.poster-grid img{display:block;height:150px;width:120px;object-fit:contain;object-position:left top;background:#eee6d7}.poster-grid figcaption{font-size:10px;line-height:1.4;margin-top:10px;font-weight:700}.poster-grid figcaption span{display:block;font-weight:400;color:var(--muted);font-size:9px;margin-top:3px}
+    .template-bottom{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;border-top:1px solid var(--rule);padding-top:22px;margin-top:26px}.template-bottom h3{font-size:25px;margin-bottom:15px}
+    .format-diagrams{display:flex;align-items:flex-end;gap:23px}.format{font-size:9px;line-height:1.55}.format-box{width:81px;height:101px;border:1px solid var(--muted);position:relative;background:#eee6d7;margin-bottom:8px}.format-box:before{content:'';position:absolute;inset:6px;border:1px dashed var(--forest)}.format-box.story{width:73px;height:130px}.format-box.story:before{inset:10px 4px}.format-box.square{height:81px}.format strong{display:block;font-size:10px}
+    .template-copy p{font-size:11px;line-height:1.65}.template-copy .note{margin-top:14px;font-size:10px}
+    /* 08 — publication checks and a relative two-week programme. */
+    .publish-grid{display:grid;grid-template-columns:.95fr 1.05fr;gap:40px;margin-top:23px}.workflow{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:13px 0 20px}.workflow strong{display:block;font-size:11px;margin-bottom:6px}.workflow p{font-size:10px;line-height:1.6}.workflow .step{display:block;font-family:Bricolage,Arial,sans-serif;font-size:26px;color:var(--orange);margin-bottom:8px}
+    .caption{background:#1c1915;padding:19px 22px;margin-top:13px;font-size:11px;line-height:1.7}.caption p+p{margin-top:10px}.caption .tags{color:var(--pistachio);font-size:10px}
+    .rollout{width:100%;border-collapse:collapse;font-size:10px;line-height:1.4;margin-top:12px}.rollout td{border-top:1px solid var(--rule);padding:7px 0;vertical-align:top}.rollout td:first-child{width:38px;color:var(--orange);font-weight:750;font-variant-numeric:tabular-nums}.rollout td:nth-child(2){font-weight:650;width:180px;padding-right:14px}.rollout td:last-child{color:#c4b9a8}.publish-note{font-size:10px;color:#c4b9a8;line-height:1.65;margin-top:16px}
+    @page{size:1120px 790px;margin:0}
+    @media print{html,body{margin:0;padding:0;background:var(--cream);width:1120px}.page{margin:0;box-shadow:none}.navigation{display:none!important}a{text-decoration:none}}
+  </style>
+</head>
+<body>
+  <nav class="navigation" aria-label="Guide tools"><a href="studio.html">Open studio ↗</a><button type="button" onclick="window.print()">Print guide</button></nav>
+  <main>
+    <section class="page cover" aria-labelledby="page-1-title">
+      <img class="cover-art" src="assets/hyderabad-key-art.webp" alt="Campaign illustration of Hyderabad: Charminar, an auto and a tiffin counter meet a miniature district board along an orange jalebi route.">
+      <header class="page-header"><span>Jalebi Games / Brand System</span><span class="edition">December 2026 · Edition 01</span></header>
+      <div class="cover-copy">
+        <div class="cover-lockup"><img src="assets/jalebi-logo.svg" alt="Jalebi orange mascot"><span>Jalebi Games</span></div>
+        <span class="chip">A familiar scene. A fresh way to play.</span>
+        <h1 id="page-1-title"><span>Hyderabad.</span><span>Now</span><span class="orange">playing.</span></h1>
+        <p class="cover-description">Local stories become playable decisions.<br>A brand system for the streets, the shift<br>and the people you bring along.</p>
+        <p class="cover-signature">Gully made. Game ready.</p>
+      </div>
+      <span class="art-label">Campaign illustration / Not gameplay</span>
+      <footer class="page-footer"><span>Identity, voice &amp; campaign applications</span><span>01 / 08</span></footer>
+    </section>
+
+    <section class="page dark" aria-labelledby="page-2-title">
+      <header class="page-header"><span>Jalebi Games / Brand System</span><span>01 — The idea</span></header>
+      <div class="content">
+        <div class="strategy-heading"><div><span class="chip">Our point of view</span><h2 id="page-2-title" style="margin-top:16px">The city is<br>a set of moves.</h2></div><p>Jalebi Games makes Hyderabad-inspired games where familiar streets, work and social moments become decisions you can play. Recognition is the invitation. A clear mechanic makes it welcoming.</p></div>
+        <div class="principles">
+          <article><span class="eyebrow">01 / Representation</span><h3>Everyday life, centre stage.</h3><p>Show workers, players, rivals and collaborators with agency. Let people do something meaningful inside a familiar scene.</p></article>
+          <article><span class="eyebrow">02 / Familiarity</span><h3>A way into the rules.</h3><p>A street, a fare or a busy counter makes the premise tangible. Explain the action so a newcomer can join the story too.</p></article>
+          <article><span class="eyebrow">03 / Local creativity</span><h3>Detail that changes play.</h3><p>Places and routines should shape timing, tactics and choices. Give each local detail a job beyond decoration.</p></article>
+        </div>
+        <table class="mechanics"><thead><tr><th>Game</th><th>The familiar scene → the action</th><th>Keep the promise precise</th></tr></thead><tbody>
+          <tr><td>Nawabi Raj</td><td>Districts → buy, collect rent and watch for a rival’s Snatch.</td><td>2–6 players. Charminar Chaos is Hyderabad; Andhra Aatalu is Andhra.</td></tr>
+          <tr><td>Autowala</td><td>Passenger fares → choose routes, navigate traffic and customise at Mama’s Garage.</td><td>Describe the driver’s shift. Keep it out of multiplayer and co-op promises.</td></tr>
+          <tr><td>Tiffin Centre</td><td>Orders → cook, serve and collect in real time from a first-person counter.</td><td>Solo tutorial before co-op. Subtitled customer lines; speech depends on the device.</td></tr>
+        </tbody></table>
+        <p class="strategy-foot">Editorial premises, not measured audience findings. No single game or voice represents every Hyderabad experience.</p>
+      </div>
+      <footer class="page-footer"><span>Brand promise / A familiar scene. A fresh way to play.</span><span>02 / 08</span></footer>
+    </section>
+
+    <section class="page" aria-labelledby="page-3-title">
+      <header class="page-header"><span>Jalebi Games / Brand System</span><span>02 — Identity</span></header>
+      <div class="content">
+        <div class="section-title"><h2 id="page-3-title">A face you know.</h2><span class="chip">Preserve the original mark</span></div>
+        <p class="intro">The orange jalebi mascot stays intact. Pair it with a simple, live-text Jalebi Games lockup in Bricolage. The campaign extends the identity.</p>
+        <div class="logo-stage">
+          <div class="logo-field"><div class="clear-boundary"><div class="lockup"><img src="assets/jalebi-logo.svg" alt="Original orange jalebi mascot"><div class="lockup-wordmark">Jalebi<span>Games</span></div></div></div></div>
+          <aside class="logo-aside"><img src="assets/jalebi-logo.svg" alt="Original mascot on forest green"><div><span class="eyebrow">Mark + name + signature</span><p style="margin-top:9px">Use the mark and full name for a first introduction. Place “Gully made. Game ready.” separately, with room to breathe.</p></div></aside>
+        </div>
+        <div class="logo-rules">
+          <article><h3>Give it space.</h3><p>Let <strong>x = ¼ of the mascot’s visible width.</strong> Keep at least x clear around the entire lockup, away from copy, trim and busy artwork.</p></article>
+          <article><h3>Keep it readable.</h3><p>Recommended digital minimum: <strong>48px mascot width</strong> or <strong>180px full lockup width</strong>. At final display size, check the eyes and the complete name.</p></article>
+          <article><h3>Keep it itself.</h3><p>Scale proportionally. No stretching, rotation, recolouring, added effects or redrawn expressions. Use a quiet cream, ink or forest field.</p></article>
+        </div>
+      </div>
+      <footer class="page-footer"><span>Lockup construction / Original SVG + real text</span><span>03 / 08</span></footer>
+    </section>
+
+    <section class="page dark" aria-labelledby="page-4-title">
+      <header class="page-header"><span>Jalebi Games / Brand System</span><span>03 — Colour</span></header>
+      <div class="content">
+        <div class="section-title"><h2 id="page-4-title">Warmth. With contrast.</h2><span class="chip">Six colours / Clear roles</span></div>
+        <p class="intro">Cream is the paper. Ink gives it structure. Orange carries the mascot and the spark; green grounds the world. Let the artwork bring the detail.</p>
+        <div class="swatches">
+          <article><div class="swatch-color" style="background:#0b0908;color:#f7f1e6">Aa</div><h3>Ink</h3><span class="hex">#0b0908</span><p>Reading text, outlines and confident dark pages.</p></article>
+          <article><div class="swatch-color" style="background:#f7f1e6;color:#0b0908">Aa</div><h3>Cream</h3><span class="hex">#f7f1e6</span><p>Default canvas and primary text on dark fields.</p></article>
+          <article><div class="swatch-color" style="background:#ff6900;color:#0b0908">↗</div><h3>Jalebi orange</h3><span class="hex">#ff6900</span><p>Mascot, large emphasis and annotation chips.</p></article>
+          <article><div class="swatch-color" style="background:#163d2d;color:#f7f1e6">Aa</div><h3>Forest</h3><span class="hex">#163d2d</span><p>Secondary fields, frames and calm contrast.</p></article>
+          <article><div class="swatch-color" style="background:#c1d49a;color:#0b0908">↗</div><h3>Pistachio</h3><span class="hex">#c1d49a</span><p>Supporting panels and quiet highlights.</p></article>
+          <article><div class="swatch-color" style="background:#786e60;color:#f7f1e6">—</div><h3>Muted</h3><span class="hex">#786e60</span><p>Secondary labels and rules on cream.</p></article>
+        </div>
+        <div class="pairings">
+          <div class="pairing" style="background:var(--cream);color:var(--ink)"><strong>Ink on cream.</strong>Default for longer reading.</div>
+          <div class="pairing" style="background:var(--forest);color:var(--cream)"><strong>Cream on forest.</strong>A grounded supporting field.</div>
+          <div class="pairing" style="background:var(--orange);color:var(--ink)"><strong>Ink on orange.</strong>Short, legible annotations.</div>
+        </div>
+        <p class="note" style="margin-top:20px">Use cream on ink for dark pages. Avoid small orange text on cream or cream text on orange. Check final exported contrast and phone-size legibility; colour alone must not carry a key instruction.</p>
+      </div>
+      <footer class="page-footer"><span>Colour follows hierarchy / Never make every element shout</span><span>04 / 08</span></footer>
+    </section>
+
+    <section class="page" aria-labelledby="page-5-title">
+      <header class="page-header"><span>Jalebi Games / Brand System</span><span>04 — Type &amp; voice</span></header>
+      <div class="content">
+        <div class="section-title"><h2 id="page-5-title">Big character. Clear words.</h2><span class="chip">Local fonts / Local flavour</span></div>
+        <div class="type-grid">
+          <div><span class="eyebrow">Display / Bricolage Grotesque</span><h3>Personality in the headline.</h3>
+            <div class="type-sample"><p class="display" style="font-size:72px;line-height:.98">Your next<br>move.</p><span class="spec">Display · 72px / 71px · 750 · tracking −0.045em</span></div>
+            <div class="type-sample"><p class="display" style="font-size:48px;line-height:1">Buy the district.</p><span class="spec">Headline · 48px / 48px · 750</span></div>
+            <div class="type-sample"><p class="display" style="font-size:28px;line-height:1.1">Watch the Snatch.</p><span class="spec">Subhead · 28px / 31px · 750</span></div>
+            <p class="small muted" style="margin-top:12px">Guide scale shown at actual CSS size. Cover display: 94px. Recompose larger poster type for its format; preserve hierarchy.</p>
+          </div>
+          <div><span class="eyebrow">Reading / Plus Jakarta Sans</span><h3>Clarity in the explanation.</h3>
+            <div class="type-sample"><p class="type-body">Buy districts, collect rent and watch rivals Snatch your purchase.</p><span class="spec">Body · 16px / 26px · 400</span></div>
+            <div class="type-sample"><p class="type-caption">Nawabi Raj · 2–6 players · Hyderabad and Andhra maps</p><span class="spec">Caption · 11px / 18px · 400–700</span></div>
+            <div class="voice-box"><span class="chip">Warm / Witty / Direct</span><h3>Scene apna hai.</h3><p>A district becomes a decision. A fare becomes a route. A tiffin order becomes a race against the clock.</p><p class="note">Lead with clear English and a concrete action. Use at most one Dakhni-led line per creative. Avoid invented accents; new regional-language copy needs fluent local review.</p></div>
+            <p class="small muted" style="margin-top:12px">Keep humour in the move or the rush. Respect people, work and neighbourhoods. Use the supplied English campaign copy.</p>
+          </div>
+        </div>
+      </div>
+      <footer class="page-footer"><span>Two typefaces / One warm, understandable voice</span><span>05 / 08</span></footer>
+    </section>
+
+    <section class="page dark" aria-labelledby="page-6-title">
+      <header class="page-header"><span>Jalebi Games / Brand System</span><span>05 — Art direction</span></header>
+      <div class="content">
+        <div class="section-title"><h2 id="page-6-title">Make the scene do something.</h2></div>
+        <div class="art-grid">
+          <div><figure><img class="art-main" src="assets/hyderabad-key-art.webp" alt="Illustrated Hyderabad diorama combining district tiles, an auto and a tiffin counter."><figcaption class="small muted" style="margin-top:9px">Campaign illustration / Hyderabad ensemble</figcaption></figure>
+            <div class="art-mini-row"><figure><img src="assets/heritage-cityscape.webp" alt="Heritage cityscape artwork used as a setting reference."><figcaption>Setting reference / Heritage cityscape</figcaption></figure><figure><img src="assets/autowala-hero.webp" alt="Autowala supplied hero artwork used as a game-specific visual reference."><figcaption>Supplied game artwork / Autowala</figcaption></figure></div>
+          </div>
+          <div><span class="chip">The city becomes the mechanic</span><h3>From recognition<br>to a decision.</h3><p class="small">Build around an action: a contested district, a passenger pickup, a dosa ready to flip. Use lived detail, layered illustration and one strong focal point. Landmarks establish place; decisions carry the story.</p>
+            <svg class="route" viewBox="0 0 460 107" role="img" aria-label="Route motif connecting place, choice and play"><path d="M20 34H145Q170 34 170 58T195 82H306Q330 82 330 58T355 34H440" fill="none" stroke="#ff6900" stroke-width="4" stroke-linecap="round"/><g fill="#0b0908" stroke="#ff6900" stroke-width="3"><circle cx="20" cy="34" r="7"/><circle cx="230" cy="82" r="7"/><circle cx="440" cy="34" r="7"/></g><text x="10" y="14">PLACE</text><text x="201" y="59">CHOICE</text><text x="414" y="14">PLAY</text></svg>
+            <p class="small">Use a thin orange route with rounded turns and a few stop nodes to connect ideas. Keep it outside reading areas. It is a graphic motif, not a navigable game map.</p>
+            <div class="art-boundary"><span class="eyebrow">Label what the viewer is seeing</span><p><strong>Campaign illustration:</strong> for staged or imagined scenes, including the city ensemble above.</p><p><strong>Gameplay screenshot:</strong> only for a genuine capture from the named game. Verify its state and crop; retain enough interface to understand the action.</p><p>Do not turn supplied hero artwork into “gameplay” by adding the label. Keep Autowala separate from group-play scenes.</p></div>
+          </div>
+        </div>
+      </div>
+      <footer class="page-footer"><span>Art direction / Familiar places, purposeful details</span><span>06 / 08</span></footer>
+    </section>
+
+    <section class="page" aria-labelledby="page-7-title">
+      <header class="page-header"><span>Jalebi Games / Brand System</span><span>06 — Campaign templates</span></header>
+      <div class="content">
+        <div class="section-title"><h2 id="page-7-title">One family. Six scenes.</h2><span class="chip">Recompose for the format</span></div>
+        <p class="intro">Identity → headline → illustration → explanation → website → signature. Give each poster a distinct composition, with one clear story and one website CTA.</p>
+        <div class="poster-grid">
+          <figure><img src="assets/guide-01-hyderabad-now-playing.jpg" width="120" height="150" alt="Brand launch poster thumbnail: Hyderabad. Now playing."><figcaption>01 / Brand launch<span>Hyderabad. Now playing.</span></figcaption></figure>
+          <figure><img src="assets/guide-02-scene-apna-hai.jpg" width="120" height="150" alt="Culture manifesto poster thumbnail: Scene apna hai."><figcaption>02 / Culture manifesto<span>Scene apna hai.</span></figcaption></figure>
+          <figure><img src="assets/guide-03-nawabi-raj.jpg" width="120" height="150" alt="Nawabi Raj poster thumbnail: Buy the district. Watch the Snatch."><figcaption>03 / Nawabi Raj<span>Districts &amp; rivalry</span></figcaption></figure>
+          <figure><img src="assets/guide-04-autowala.jpg" width="120" height="150" alt="Autowala poster thumbnail: Your auto. Your city. Your shift."><figcaption>04 / Autowala<span>Fares &amp; the next route</span></figcaption></figure>
+          <figure><img src="assets/guide-05-tiffin-centre.jpg" width="120" height="150" alt="Tiffin Centre poster thumbnail: Dosa on. Chai next."><figcaption>05 / Tiffin Centre<span>First-person counter rush</span></figcaption></figure>
+          <figure><img src="assets/guide-06-bring-your-people.jpg" width="120" height="150" alt="Friends poster thumbnail: Kaiku watch? Khelo."><figcaption>06 / Bring your people<span>Rivalry &amp; teamwork</span></figcaption></figure>
+        </div>
+        <div class="template-bottom">
+          <div><h3>A frame for each destination.</h3><div class="format-diagrams"><div class="format"><div class="format-box"></div><strong>Feed / 4:5</strong>1080 × 1350<br>64px all sides</div><div class="format"><div class="format-box story"></div><strong>Story / 9:16</strong>1080 × 1920<br>64px left &amp; right</div><div class="format"><div class="format-box square"></div><strong>Square / 1:1</strong>1080 × 1080<br>64px all sides</div></div></div>
+          <div class="template-copy"><h3>Room for the interface.</h3><p>Story guides: keep essential content <strong>146px from the top</strong> and <strong>150px from the bottom</strong>. All values refer to source pixels. Dashed frames illustrate the recommended content areas.</p><p style="margin-top:10px">Keep game names legible. Retain the 15–25-word body where it fits; shorten optional support before reducing the whole composition. Captions carry the extra explanation.</p><p class="note">These are recommended UI guides, not a universal guarantee. Check the destination’s current overlays, crop preview and final phone-size export before publishing.</p></div>
+        </div>
+      </div>
+      <footer class="page-footer"><span>Portrait exports shown uncropped / 1080 × 1350 source</span><span>07 / 08</span></footer>
+    </section>
+
+    <section class="page dark" aria-labelledby="page-8-title">
+      <header class="page-header"><span>Jalebi Games / Brand System</span><span>07 — Publishing</span></header>
+      <div class="content">
+        <div class="section-title"><h2 id="page-8-title">Put the story into motion.</h2><span class="chip">A relative two-week plan</span></div>
+        <div class="publish-grid">
+          <div><span class="eyebrow">A simple publishing workflow</span><div class="workflow"><div><span class="step">01</span><strong>Choose &amp; adapt.</strong><p>Match the poster to its caption in campaign-copy.md. Recompose in the studio for each format.</p></div><div><span class="step">02</span><strong>Check &amp; export.</strong><p>Verify features, names, contrast, crop and artwork labels. Match alt text to the final visual.</p></div><div><span class="step">03</span><strong>Publish &amp; learn.</strong><p>Confirm availability separately. Review questions and responses; improve unclear explanations.</p></div></div>
+            <span class="eyebrow">Example caption / Brand launch</span>
+            <blockquote class="caption"><p>The district you want to buy. The auto you want to drive. The dosa you need to flip before it burns.</p><p>Meet Nawabi Raj, Autowala and Tiffin Centre from Jalebi Games. Hyderabad. Now playing.</p><p>Gully made. Game ready.</p><p>Explore at www.jalebi.games</p><p class="tags">#JalebiGames #HyderabadNowPlaying #Hyderabad</p></blockquote>
+            <p class="publish-note">“Now playing” is a campaign invitation. Add no store badges, download promises, release dates or public-availability claims without separate confirmation.</p>
+          </div>
+          <div><span class="eyebrow">Day / Publication / Editorial purpose</span><table class="rollout" aria-label="Relative fourteen-day campaign rollout"><tbody>
+            <tr><td>01</td><td>Brand launch poster</td><td>Introduce all three premises.</td></tr>
+            <tr><td>02</td><td>Launch story</td><td>District, auto or counter?</td></tr>
+            <tr><td>03</td><td>Culture manifesto</td><td>Explain the city-as-game idea.</td></tr>
+            <tr><td>04</td><td>Local detail story</td><td>Connect a verified detail to an action.</td></tr>
+            <tr><td>05</td><td>Nawabi Raj poster</td><td>Districts, Snatch and two maps.</td></tr>
+            <tr><td>06</td><td>Nawabi Raj detail</td><td>Explain a purchase and Snatch.</td></tr>
+            <tr><td>07</td><td>Reply &amp; review</td><td>Find what needs a clearer explanation.</td></tr>
+            <tr><td>08</td><td>Autowala poster</td><td>Fares, traffic and customisation.</td></tr>
+            <tr><td>09</td><td>Garage detail story</td><td>Ask about verified customisations.</td></tr>
+            <tr><td>10</td><td>Tiffin Centre poster</td><td>First-person cooking and co-op.</td></tr>
+            <tr><td>11</td><td>Counter detail story</td><td>Order–cook–serve–collect; tutorial first.</td></tr>
+            <tr><td>12</td><td>Friends / social poster</td><td>Nawabi Raj rivalry; Tiffin teamwork.</td></tr>
+            <tr><td>13</td><td>Community question</td><td>Invite ideas; promise no development.</td></tr>
+            <tr><td>14</td><td>Three-game recap</td><td>Reuse clear work; point to the website.</td></tr>
+          </tbody></table><p class="publish-note">Plan only; no posts are scheduled by this guide. Review questions, saves, shares, meaningful comments and website visits where tracking exists. Compare the work with itself; invent no benchmarks.</p></div>
+        </div>
+      </div>
+      <footer class="page-footer"><span>Jalebi Games / Gully made. Game ready.</span><span>08 / 08</span></footer>
+    </section>
+  </main>
+</body>
+</html>
