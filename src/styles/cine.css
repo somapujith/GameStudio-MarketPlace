@@ -83,6 +83,11 @@ body:has(.hub-app) {
   outline: 2px solid rgba(255, 255, 255, 0.85);
   outline-offset: 3px;
 }
+/* <main> takes focus after a route change for keyboard and screen-reader users; it is not a control, so no ring
+   (the ring showed as a white line above the footer) */
+.hub-app .hub-main:focus-visible {
+  outline: none;
+}
 
 /* ---------- ambient backdrop (blurred colour field behind page titles, like "My Lists") ---------- */
 .cj-ambient {
