@@ -25,8 +25,8 @@
     "lo": 2500
    },
    "bytes": {
-    "hi": 472852,
-    "lo": 169220
+    "hi": 447288,
+    "lo": 160492
    },
    "alpha": {
     "hi": false,
@@ -55,8 +55,8 @@
     "lo": 2500
    },
    "bytes": {
-    "hi": 375168,
-    "lo": 149080
+    "hi": 360816,
+    "lo": 147452
    },
    "alpha": {
     "hi": true,
@@ -85,8 +85,516 @@
     "lo": 2500
    },
    "bytes": {
-    "hi": 497992,
-    "lo": 169876
+    "hi": 469712,
+    "lo": 160868
+   },
+   "alpha": {
+    "hi": false,
+    "lo": false
+   }
+  },
+  {
+   "id": "aunty-dupatta",
+   "src": "Female_Adult_06",
+   "sex": "f",
+   "age": "adult",
+   "height": 1.736,
+   "hip": 0.923,
+   "roles": [
+    "family",
+    "uncle",
+    "pedestrian"
+   ],
+   "looks": "olive kurta, white dupatta over the head",
+   "skin": "original",
+   "files": {
+    "hi": "people/aunty-dupatta.glb",
+    "lo": "people/aunty-dupatta.lo.glb"
+   },
+   "tris": {
+    "hi": 6992,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 420408,
+    "lo": 145872
+   },
+   "alpha": {
+    "hi": true,
+    "lo": false
+   }
+  },
+  {
+   "id": "techie-jacket",
+   "src": "Male_Adult_04",
+   "sex": "m",
+   "age": "adult",
+   "height": 1.869,
+   "hip": 0.895,
+   "roles": [
+    "techie",
+    "student",
+    "pedestrian"
+   ],
+   "looks": "black jacket over a cyan tee, curly hair, stubble",
+   "skin": "original",
+   "files": {
+    "hi": "people/techie-jacket.glb",
+    "lo": "people/techie-jacket.lo.glb"
+   },
+   "tris": {
+    "hi": 8684,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 642764,
+    "lo": 158432
+   },
+   "alpha": {
+    "hi": true,
+    "lo": false
+   }
+  },
+  {
+   "id": "office-suit-f",
+   "src": "Business_Female_01",
+   "sex": "f",
+   "age": "adult",
+   "height": 1.74,
+   "hip": 0.923,
+   "roles": [
+    "office",
+    "techie"
+   ],
+   "looks": "black trouser suit, white shirt",
+   "skin": "original",
+   "files": {
+    "hi": "people/office-suit-f.glb",
+    "lo": "people/office-suit-f.lo.glb"
+   },
+   "tris": {
+    "hi": 8966,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 601484,
+    "lo": 156872
+   },
+   "alpha": {
+    "hi": true,
+    "lo": false
+   }
+  },
+  {
+   "id": "office-suit-m",
+   "src": "Business_Male_02",
+   "sex": "m",
+   "age": "adult",
+   "height": 1.823,
+   "hip": 0.895,
+   "roles": [
+    "office"
+   ],
+   "looks": "navy suit, white shirt, tie",
+   "skin": "recoloured",
+   "files": {
+    "hi": "people/office-suit-m.glb",
+    "lo": "people/office-suit-m.lo.glb"
+   },
+   "tris": {
+    "hi": 7448,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 466724,
+    "lo": 148808
+   },
+   "alpha": {
+    "hi": true,
+    "lo": false
+   }
+  },
+  {
+   "id": "rider",
+   "src": "Delivery_Male_01",
+   "sex": "m",
+   "age": "adult",
+   "height": 1.816,
+   "hip": 0.895,
+   "roles": [
+    "rider",
+    "pedestrian"
+   ],
+   "looks": "red check shirt, beanie, full beard",
+   "skin": "recoloured",
+   "files": {
+    "hi": "people/rider.glb",
+    "lo": "people/rider.lo.glb"
+   },
+   "tris": {
+    "hi": 6800,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 538316,
+    "lo": 177784
+   },
+   "alpha": {
+    "hi": false,
+    "lo": false
+   }
+  },
+  {
+   "id": "woman-dress",
+   "src": "Female_Adult_11",
+   "sex": "f",
+   "age": "adult",
+   "height": 1.736,
+   "hip": 0.923,
+   "roles": [
+    "family",
+    "pedestrian"
+   ],
+   "looks": "brown dress with a belt, hair tied back",
+   "skin": "recoloured",
+   "files": {
+    "hi": "people/woman-dress.glb",
+    "lo": "people/woman-dress.lo.glb"
+   },
+   "tris": {
+    "hi": 8896,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 621516,
+    "lo": 160316
+   },
+   "alpha": {
+    "hi": true,
+    "lo": false
+   }
+  },
+  {
+   "id": "inspector",
+   "src": "Business_Male_06",
+   "sex": "m",
+   "age": "adult",
+   "height": 1.81,
+   "hip": 0.895,
+   "roles": [
+    "inspector",
+    "office"
+   ],
+   "looks": "pressed white formal shirt, dark trousers",
+   "skin": "recoloured",
+   "files": {
+    "hi": "people/inspector.glb",
+    "lo": "people/inspector.lo.glb"
+   },
+   "tris": {
+    "hi": 6950,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 372784,
+    "lo": 143632
+   },
+   "alpha": {
+    "hi": false,
+    "lo": false
+   }
+  },
+  {
+   "id": "autowala-elder",
+   "src": "Male_Adult_14",
+   "sex": "m",
+   "age": "elder",
+   "height": 1.796,
+   "hip": 0.895,
+   "roles": [
+    "autowala"
+   ],
+   "looks": "khaki uniform shirt, balding, older",
+   "skin": "recoloured",
+   "files": {
+    "hi": "people/autowala-elder.glb",
+    "lo": "people/autowala-elder.lo.glb"
+   },
+   "tris": {
+    "hi": 6842,
+    "lo": 2499
+   },
+   "bytes": {
+    "hi": 407108,
+    "lo": 150936
+   },
+   "alpha": {
+    "hi": false,
+    "lo": false
+   }
+  },
+  {
+   "id": "autowala-young",
+   "src": "Male_Adult_08",
+   "sex": "m",
+   "age": "adult",
+   "height": 1.826,
+   "hip": 0.895,
+   "roles": [
+    "autowala",
+    "pedestrian"
+   ],
+   "looks": "khaki uniform shirt, jeans, short hair",
+   "skin": "recoloured",
+   "files": {
+    "hi": "people/autowala-young.glb",
+    "lo": "people/autowala-young.lo.glb"
+   },
+   "tris": {
+    "hi": 7364,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 485876,
+    "lo": 145740
+   },
+   "alpha": {
+    "hi": true,
+    "lo": false
+   }
+  },
+  {
+   "id": "cook-tee",
+   "src": "Male_Adult_16",
+   "sex": "m",
+   "age": "adult",
+   "height": 1.809,
+   "hip": 0.895,
+   "roles": [
+    "cook",
+    "pedestrian"
+   ],
+   "looks": "short-sleeved blue print tee, jeans",
+   "skin": "recoloured",
+   "files": {
+    "hi": "people/cook-tee.glb",
+    "lo": "people/cook-tee.lo.glb"
+   },
+   "tris": {
+    "hi": 7064,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 421804,
+    "lo": 153716
+   },
+   "alpha": {
+    "hi": false,
+    "lo": false
+   }
+  },
+  {
+   "id": "dad-henley",
+   "src": "Male_Adult_06",
+   "sex": "m",
+   "age": "adult",
+   "height": 1.831,
+   "hip": 0.895,
+   "roles": [
+    "family",
+    "pedestrian"
+   ],
+   "looks": "red henley, dark jeans",
+   "skin": "recoloured",
+   "files": {
+    "hi": "people/dad-henley.glb",
+    "lo": "people/dad-henley.lo.glb"
+   },
+   "tris": {
+    "hi": 7456,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 551360,
+    "lo": 149056
+   },
+   "alpha": {
+    "hi": true,
+    "lo": false
+   }
+  },
+  {
+   "id": "elder-vest",
+   "src": "Male_Adult_05",
+   "sex": "m",
+   "age": "elder",
+   "height": 1.812,
+   "hip": 0.895,
+   "roles": [
+    "uncle",
+    "pedestrian"
+   ],
+   "looks": "khaki vest over a green shirt, grey beard",
+   "skin": "recoloured",
+   "files": {
+    "hi": "people/elder-vest.glb",
+    "lo": "people/elder-vest.lo.glb"
+   },
+   "tris": {
+    "hi": 7836,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 594824,
+    "lo": 161860
+   },
+   "alpha": {
+    "hi": true,
+    "lo": false
+   }
+  },
+  {
+   "id": "student-tee-f",
+   "src": "Female_Adult_17",
+   "sex": "f",
+   "age": "adult",
+   "height": 1.751,
+   "hip": 0.923,
+   "roles": [
+    "student",
+    "techie"
+   ],
+   "looks": "green tee, light jeans, hair tied back",
+   "skin": "recoloured",
+   "files": {
+    "hi": "people/student-tee-f.glb",
+    "lo": "people/student-tee-f.lo.glb"
+   },
+   "tris": {
+    "hi": 8516,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 557512,
+    "lo": 155176
+   },
+   "alpha": {
+    "hi": true,
+    "lo": false
+   }
+  },
+  {
+   "id": "cook-tee-f",
+   "src": "Female_Adult_08",
+   "sex": "f",
+   "age": "adult",
+   "height": 1.735,
+   "hip": 0.923,
+   "roles": [
+    "cook",
+    "student",
+    "pedestrian"
+   ],
+   "looks": "short-sleeved grey print tee, jeans",
+   "skin": "recoloured",
+   "files": {
+    "hi": "people/cook-tee-f.glb",
+    "lo": "people/cook-tee-f.lo.glb"
+   },
+   "tris": {
+    "hi": 8276,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 555928,
+    "lo": 153676
+   },
+   "alpha": {
+    "hi": true,
+    "lo": false
+   }
+  },
+  {
+   "id": "kid-boy",
+   "src": "Male_Child_02",
+   "sex": "m",
+   "age": "child",
+   "height": 1.426,
+   "hip": 0.707,
+   "roles": [
+    "family-kid"
+   ],
+   "looks": "orange number tee, shorts",
+   "skin": "original",
+   "files": {
+    "hi": "people/kid-boy.glb",
+    "lo": "people/kid-boy.lo.glb"
+   },
+   "tris": {
+    "hi": 7310,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 424960,
+    "lo": 150728
+   },
+   "alpha": {
+    "hi": false,
+    "lo": false
+   }
+  },
+  {
+   "id": "kid-girl",
+   "src": "Female_Child_02",
+   "sex": "f",
+   "age": "child",
+   "height": 1.438,
+   "hip": 0.757,
+   "roles": [
+    "family-kid"
+   ],
+   "looks": "green salwar kameez, maroon dupatta",
+   "skin": "original",
+   "files": {
+    "hi": "people/kid-girl.glb",
+    "lo": "people/kid-girl.lo.glb"
+   },
+   "tris": {
+    "hi": 6870,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 389916,
+    "lo": 153064
+   },
+   "alpha": {
+    "hi": false,
+    "lo": false
+   }
+  },
+  {
+   "id": "kid-boy-tee",
+   "src": "Male_Child_01",
+   "sex": "m",
+   "age": "child",
+   "height": 1.433,
+   "hip": 0.707,
+   "roles": [
+    "family-kid"
+   ],
+   "looks": "blue print tee, jeans",
+   "skin": "recoloured",
+   "files": {
+    "hi": "people/kid-boy-tee.glb",
+    "lo": "people/kid-boy-tee.lo.glb"
+   },
+   "tris": {
+    "hi": 6660,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 389076,
+    "lo": 147368
    },
    "alpha": {
     "hi": false,
@@ -122,6 +630,34 @@
     }
    },
    "dur": 5.0667
+  },
+  "idle2": {
+   "lib": "core",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_idle_neutral_02",
+    "f": "f_idle_neutral_02"
+   },
+   "bySex": {
+    "m": {
+     "dur": 9.7,
+     "window": [
+      1.0,
+      10.7
+     ],
+     "srcDur": 15.5
+    },
+    "f": {
+     "dur": 8.3,
+     "window": [
+      2.467,
+      10.767
+     ],
+     "srcDur": 11.233
+    }
+   },
+   "dur": 9.7
   },
   "wait": {
    "lib": "core",
@@ -179,6 +715,62 @@
    },
    "dur": 4.6333
   },
+  "impatient": {
+   "lib": "core",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_idle_nervous_01",
+    "f": "f_idle_nervous_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 8.5333,
+     "window": [
+      19.467,
+      28.0
+     ],
+     "srcDur": 30.9
+    },
+    "f": {
+     "dur": 4.0,
+     "window": [
+      12.6,
+      16.6
+     ],
+     "srcDur": 46.167
+    }
+   },
+   "dur": 8.5333
+  },
+  "angry_idle": {
+   "lib": "core",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_idle_angry_01",
+    "f": "f_idle_angry_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 4.3333,
+     "window": [
+      21.467,
+      25.8
+     ],
+     "srcDur": 28.333
+    },
+    "f": {
+     "dur": 4.1,
+     "window": [
+      9.2,
+      13.3
+     ],
+     "srcDur": 23.833
+    }
+   },
+   "dur": 4.3333
+  },
   "walk": {
    "lib": "core",
    "loop": true,
@@ -209,6 +801,68 @@
    },
    "dur": 1.2,
    "speed": 1.0117
+  },
+  "walk_slow": {
+   "lib": "core",
+   "loop": true,
+   "fps": 30,
+   "src": {
+    "m": "m_walk_slow_01",
+    "f": "f_walk_slow_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 1.4667,
+     "window": [
+      0.0,
+      1.467
+     ],
+     "srcDur": 1.467,
+     "speed": 0.821
+    },
+    "f": {
+     "dur": 1.5,
+     "window": [
+      0.0,
+      1.5
+     ],
+     "srcDur": 1.5,
+     "speed": 0.8873
+    }
+   },
+   "dur": 1.4667,
+   "speed": 0.821
+  },
+  "walk_fast": {
+   "lib": "core",
+   "loop": true,
+   "fps": 30,
+   "src": {
+    "m": "m_walk_fast_01",
+    "f": "f_walk_fast_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 1.0667,
+     "window": [
+      0.0,
+      1.067
+     ],
+     "srcDur": 1.067,
+     "speed": 1.4954
+    },
+    "f": {
+     "dur": 1.0333,
+     "window": [
+      0.0,
+      1.033
+     ],
+     "srcDur": 1.033,
+     "speed": 1.5305
+    }
+   },
+   "dur": 1.0667,
+   "speed": 1.4954
   },
   "turn_l90": {
    "lib": "core",
@@ -272,6 +926,37 @@
    "dur": 2.1667,
    "turn": -90.0
   },
+  "turn_180": {
+   "lib": "core",
+   "loop": false,
+   "fps": 30,
+   "src": {
+    "m": "m_turn_left_180",
+    "f": "f_turn_left_180"
+   },
+   "bySex": {
+    "m": {
+     "dur": 2.4333,
+     "window": [
+      0.0,
+      2.433
+     ],
+     "srcDur": 2.433,
+     "turn": 180.0
+    },
+    "f": {
+     "dur": 1.8667,
+     "window": [
+      0.0,
+      1.867
+     ],
+     "srcDur": 1.867,
+     "turn": 180.6
+    }
+   },
+   "dur": 2.4333,
+   "turn": 180.0
+  },
   "talk": {
    "lib": "core",
    "loop": true,
@@ -299,6 +984,34 @@
     }
    },
    "dur": 7.4333
+  },
+  "listen": {
+   "lib": "core",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_gestic_listen_neutral_01",
+    "f": "f_gestic_listen_neutral_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 7.6,
+     "window": [
+      12.0,
+      19.6
+     ],
+     "srcDur": 32.533
+    },
+    "f": {
+     "dur": 5.5,
+     "window": [
+      4.133,
+      9.633
+     ],
+     "srcDur": 21.433
+    }
+   },
+   "dur": 7.6
   },
   "nod": {
    "lib": "core",
@@ -328,6 +1041,34 @@
    },
    "dur": 3.7
   },
+  "headshake": {
+   "lib": "core",
+   "loop": false,
+   "fps": 30,
+   "src": {
+    "m": "m_gestic_listen_deny_01",
+    "f": "f_gestic_listen_deny_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 3.0,
+     "window": [
+      0.0,
+      3.0
+     ],
+     "srcDur": 3.0
+    },
+    "f": {
+     "dur": 3.1667,
+     "window": [
+      0.0,
+      3.167
+     ],
+     "srcDur": 3.167
+    }
+   },
+   "dur": 3.0
+  },
   "wave": {
    "lib": "core",
    "loop": false,
@@ -355,6 +1096,90 @@
     }
    },
    "dur": 2.8333
+  },
+  "cheer": {
+   "lib": "core",
+   "loop": false,
+   "fps": 30,
+   "src": {
+    "m": "m_cheer_01",
+    "f": "f_cheer_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 6.6,
+     "window": [
+      1.2,
+      7.8
+     ],
+     "srcDur": 24.633
+    },
+    "f": {
+     "dur": 9.3333,
+     "window": [
+      2.067,
+      11.4
+     ],
+     "srcDur": 15.3
+    }
+   },
+   "dur": 6.6
+  },
+  "clap": {
+   "lib": "core",
+   "loop": false,
+   "fps": 30,
+   "src": {
+    "m": "m_claphands_01",
+    "f": "f_claphands_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 7.0,
+     "window": [
+      0.0,
+      7.0
+     ],
+     "srcDur": 7.0
+    },
+    "f": {
+     "dur": 3.2667,
+     "window": [
+      6.4,
+      9.667
+     ],
+     "srcDur": 15.933
+    }
+   },
+   "dur": 7.0
+  },
+  "laugh": {
+   "lib": "core",
+   "loop": false,
+   "fps": 30,
+   "src": {
+    "m": "m_gestic_laugh_low",
+    "f": "f_gestic_laugh_low"
+   },
+   "bySex": {
+    "m": {
+     "dur": 10.0,
+     "window": [
+      0.467,
+      10.467
+     ],
+     "srcDur": 11.233
+    },
+    "f": {
+     "dur": 5.1333,
+     "window": [
+      2.2,
+      7.333
+     ],
+     "srcDur": 12.0
+    }
+   },
+   "dur": 10.0
   },
   "drink": {
    "lib": "core",
@@ -384,6 +1209,34 @@
    },
    "dur": 3.2
   },
+  "phone_text": {
+   "lib": "core",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_cell_phone_textmessage",
+    "f": "f_cell_phone_textmessage"
+   },
+   "bySex": {
+    "m": {
+     "dur": 7.1667,
+     "window": [
+      6.0,
+      13.167
+     ],
+     "srcDur": 34.467
+    },
+    "f": {
+     "dur": 9.5667,
+     "window": [
+      4.133,
+      13.7
+     ],
+     "srcDur": 20.533
+    }
+   },
+   "dur": 7.1667
+  },
   "work_table": {
    "lib": "core",
    "loop": true,
@@ -411,14 +1264,666 @@
     }
    },
    "dur": 6.6333
+  },
+  "work_mid": {
+   "lib": "core",
+   "loop": true,
+   "fps": 30,
+   "src": {
+    "m": "m_work_mid",
+    "f": "f_work_mid"
+   },
+   "bySex": {
+    "m": {
+     "dur": 4.0,
+     "window": [
+      6.667,
+      10.667
+     ],
+     "srcDur": 11.633
+    },
+    "f": {
+     "dur": 4.7,
+     "window": [
+      11.8,
+      16.5
+     ],
+     "srcDur": 22.533
+    }
+   },
+   "dur": 4.0
+  },
+  "point": {
+   "lib": "core",
+   "loop": false,
+   "fps": 30,
+   "src": {
+    "m": "m_gestic_presentation_right_01",
+    "f": "f_gestic_presentation_right_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 3.1,
+     "window": [
+      19.9,
+      23.0
+     ],
+     "srcDur": 25.1
+    },
+    "f": {
+     "dur": 8.2,
+     "window": [
+      0.667,
+      8.867
+     ],
+     "srcDur": 14.167
+    }
+   },
+   "dur": 3.1
+  },
+  "run": {
+   "lib": "extra",
+   "loop": true,
+   "fps": 30,
+   "src": {
+    "m": "m_run_neutral_01",
+    "f": "f_run_neutral_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 0.7333,
+     "window": [
+      0.0,
+      0.733
+     ],
+     "srcDur": 0.733,
+     "speed": 2.8797
+    },
+    "f": {
+     "dur": 0.7667,
+     "window": [
+      0.0,
+      0.767
+     ],
+     "srcDur": 0.767,
+     "speed": 2.7653
+    }
+   },
+   "dur": 0.7333,
+   "speed": 2.8797
+  },
+  "shake_leg": {
+   "lib": "extra",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_idle_shake_leg_01",
+    "f": "f_idle_shake_leg_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 4.4667,
+     "window": [
+      0.0,
+      4.467
+     ],
+     "srcDur": 4.467
+    },
+    "f": {
+     "dur": 6.6667,
+     "window": [
+      0.0,
+      6.667
+     ],
+     "srcDur": 6.667
+    }
+   },
+   "dur": 4.4667
+  },
+  "scratch_head": {
+   "lib": "extra",
+   "loop": false,
+   "fps": 24,
+   "src": {
+    "m": "m_idle_scratch_head_01",
+    "f": "f_idle_scratch_head_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 4.9667,
+     "window": [
+      0.0,
+      4.967
+     ],
+     "srcDur": 4.967
+    },
+    "f": {
+     "dur": 4.0,
+     "window": [
+      0.0,
+      4.0
+     ],
+     "srcDur": 4.0
+    }
+   },
+   "dur": 4.9667
+  },
+  "touch_face": {
+   "lib": "extra",
+   "loop": false,
+   "fps": 24,
+   "src": {
+    "m": "m_idle_touch_face_01",
+    "f": "f_idle_touch_face_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 5.9667,
+     "window": [
+      0.0,
+      5.967
+     ],
+     "srcDur": 5.967
+    },
+    "f": {
+     "dur": 5.5667,
+     "window": [
+      0.0,
+      5.567
+     ],
+     "srcDur": 5.567
+    }
+   },
+   "dur": 5.9667
+  },
+  "yawn": {
+   "lib": "extra",
+   "loop": false,
+   "fps": 24,
+   "src": {
+    "m": "m_idle_yawn_01",
+    "f": "f_idle_yawn_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 9.2333,
+     "window": [
+      0.0,
+      9.233
+     ],
+     "srcDur": 9.233
+    },
+    "f": {
+     "dur": 6.4667,
+     "window": [
+      0.0,
+      6.467
+     ],
+     "srcDur": 6.467
+    }
+   },
+   "dur": 9.2333
+  },
+  "stretch": {
+   "lib": "extra",
+   "loop": false,
+   "fps": 24,
+   "src": {
+    "m": "m_idle_stretch_arms_01",
+    "f": "f_idle_stretch_arms_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 6.6333,
+     "window": [
+      0.0,
+      6.633
+     ],
+     "srcDur": 6.633
+    },
+    "f": {
+     "dur": 7.3,
+     "window": [
+      0.0,
+      7.3
+     ],
+     "srcDur": 7.3
+    }
+   },
+   "dur": 6.6333
+  },
+  "cough": {
+   "lib": "extra",
+   "loop": false,
+   "fps": 30,
+   "src": {
+    "m": "m_idle_cough_01",
+    "f": "f_idle_cough_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 3.6667,
+     "window": [
+      0.0,
+      3.667
+     ],
+     "srcDur": 3.667
+    },
+    "f": {
+     "dur": 3.6667,
+     "window": [
+      0.0,
+      3.667
+     ],
+     "srcDur": 3.667
+    }
+   },
+   "dur": 3.6667
+  },
+  "dust": {
+   "lib": "extra",
+   "loop": false,
+   "fps": 24,
+   "src": {
+    "m": "m_idle_dust_01",
+    "f": "f_idle_dust_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 5.5,
+     "window": [
+      0.0,
+      5.5
+     ],
+     "srcDur": 5.5
+    },
+    "f": {
+     "dur": 4.8,
+     "window": [
+      0.0,
+      4.8
+     ],
+     "srcDur": 4.8
+    }
+   },
+   "dur": 5.5
+  },
+  "phone_talk": {
+   "lib": "extra",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_cell_phone_talk_01",
+    "f": "f_cell_phone_talk_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 9.9,
+     "window": [
+      19.133,
+      29.033
+     ],
+     "srcDur": 31.9
+    },
+    "f": {
+     "dur": 7.1333,
+     "window": [
+      29.8,
+      36.933
+     ],
+     "srcDur": 41.167
+    }
+   },
+   "dur": 9.9
+  },
+  "drink_idle": {
+   "lib": "extra",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_drink_idle",
+    "f": "f_drink_idle"
+   },
+   "bySex": {
+    "m": {
+     "dur": 6.1,
+     "window": [
+      2.0,
+      8.1
+     ],
+     "srcDur": 31.4
+    },
+    "f": {
+     "dur": 5.5,
+     "window": [
+      21.467,
+      26.967
+     ],
+     "srcDur": 29.733
+    }
+   },
+   "dur": 6.1
+  },
+  "newspaper": {
+   "lib": "extra",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_newspaper_hand_idle",
+    "f": "f_newspaper_hand_idle"
+   },
+   "bySex": {
+    "m": {
+     "dur": 7.9,
+     "window": [
+      2.533,
+      10.433
+     ],
+     "srcDur": 31.4
+    },
+    "f": {
+     "dur": 8.7,
+     "window": [
+      21.067,
+      29.767
+     ],
+     "srcDur": 34.567
+    }
+   },
+   "dur": 7.9
+  },
+  "umbrella": {
+   "lib": "extra",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_umbrella_idle_01",
+    "f": "f_umbrella_idle_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 5.0333,
+     "window": [
+      30.467,
+      35.5
+     ],
+     "srcDur": 42.133
+    },
+    "f": {
+     "dur": 6.9,
+     "window": [
+      6.867,
+      13.767
+     ],
+     "srcDur": 32.733
+    }
+   },
+   "dur": 5.0333
+  },
+  "bag": {
+   "lib": "extra",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_hold_bag_idle",
+    "f": "f_hold_bag_idle_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 5.1667,
+     "window": [
+      19.933,
+      25.1
+     ],
+     "srcDur": 35.433
+    },
+    "f": {
+     "dur": 4.9667,
+     "window": [
+      8.867,
+      13.833
+     ],
+     "srcDur": 25.467
+    }
+   },
+   "dur": 5.1667
+  },
+  "documents_check": {
+   "lib": "extra",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_documents_check",
+    "f": "f_documents_check"
+   },
+   "bySex": {
+    "m": {
+     "dur": 4.0,
+     "window": [
+      1.733,
+      5.733
+     ],
+     "srcDur": 16.1
+    },
+    "f": {
+     "dur": 10.0,
+     "window": [
+      1.667,
+      11.667
+     ],
+     "srcDur": 12.133
+    }
+   },
+   "dur": 4.0
+  },
+  "documents_note": {
+   "lib": "extra",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_documents_note",
+    "f": "f_documents_note"
+   },
+   "bySex": {
+    "m": {
+     "dur": 8.9333,
+     "window": [
+      1.0,
+      9.933
+     ],
+     "srcDur": 10.067
+    },
+    "f": {
+     "dur": 8.6667,
+     "window": [
+      0.0,
+      8.667
+     ],
+     "srcDur": 8.667
+    }
+   },
+   "dur": 8.9333
+  },
+  "talk_excited": {
+   "lib": "extra",
+   "loop": true,
+   "fps": 30,
+   "src": {
+    "m": "m_gestic_talk_excited_01",
+    "f": "f_gestic_talk_excited_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 6.2,
+     "window": [
+      8.0,
+      14.2
+     ],
+     "srcDur": 26.533
+    },
+    "f": {
+     "dur": 7.2667,
+     "window": [
+      5.467,
+      12.733
+     ],
+     "srcDur": 29.033
+    }
+   },
+   "dur": 6.2
+  },
+  "talk_angry": {
+   "lib": "extra",
+   "loop": true,
+   "fps": 30,
+   "src": {
+    "m": "m_gestic_talk_angry_01",
+    "f": "f_gestic_talk_angry_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 8.1,
+     "window": [
+      30.267,
+      38.367
+     ],
+     "srcDur": 39.267
+    },
+    "f": {
+     "dur": 9.8667,
+     "window": [
+      18.733,
+      28.6
+     ],
+     "srcDur": 32.767
+    }
+   },
+   "dur": 8.1
+  },
+  "shrug": {
+   "lib": "extra",
+   "loop": false,
+   "fps": 30,
+   "src": {
+    "m": "m_gestic_shrug_01",
+    "f": "f_gestic_shrug_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 1.8333,
+     "window": [
+      0.0,
+      1.833
+     ],
+     "srcDur": 1.833
+    },
+    "f": {
+     "dur": 1.8333,
+     "window": [
+      0.0,
+      1.833
+     ],
+     "srcDur": 1.833
+    }
+   },
+   "dur": 1.8333
+  },
+  "thoughtful": {
+   "lib": "extra",
+   "loop": false,
+   "fps": 24,
+   "src": {
+    "m": "m_gestic_thoughtful_01",
+    "f": "f_gestic_thoughtful_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 3.0,
+     "window": [
+      3.533,
+      6.533
+     ],
+     "srcDur": 13.5
+    },
+    "f": {
+     "dur": 9.4333,
+     "window": [
+      0.0,
+      9.433
+     ],
+     "srcDur": 9.433
+    }
+   },
+   "dur": 3.0
+  },
+  "dance": {
+   "lib": "extra",
+   "loop": true,
+   "fps": 30,
+   "src": {
+    "m": "m_dancing_neutral",
+    "f": "f_dancing_neutral"
+   },
+   "bySex": {
+    "m": {
+     "dur": 8.9667,
+     "window": [
+      2.8,
+      11.767
+     ],
+     "srcDur": 21.5
+    },
+    "f": {
+     "dur": 6.4667,
+     "window": [
+      7.2,
+      13.667
+     ],
+     "srcDur": 24.967
+    }
+   },
+   "dur": 8.9667
+  },
+  "crouch": {
+   "lib": "extra",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_crouch_idle",
+    "f": "f_crouch_idle"
+   },
+   "bySex": {
+    "m": {
+     "dur": 6.8667,
+     "window": [
+      0.0,
+      6.867
+     ],
+     "srcDur": 6.867
+    },
+    "f": {
+     "dur": 9.9333,
+     "window": [
+      0.0,
+      9.933
+     ],
+     "srcDur": 9.933
+    }
+   },
+   "dur": 6.8667
   }
  },
  "libs": {
   "core": {
    "m": "anims/m-core.glb",
    "f": "anims/f-core.glb"
+  },
+  "extra": {
+   "m": "anims/m-extra.glb",
+   "f": "anims/f-extra.glb"
   }
  },
+ "hands": "hands.glb",
  "rig": {
   "root": "Bip01",
   "pelvis": "Bip01 Pelvis",

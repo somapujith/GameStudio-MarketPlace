@@ -3,61 +3,1680 @@
   "rocketbox": {
     "repo": "microsoft/Microsoft-Rocketbox",
     "raw": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/",
-    "animFolders": ["all_animations_max_motextr_static", "all_animations_max_motextr_xy", "all_animations_max_motextr_xyz"]
+    "animFolders": [
+      "all_animations_max_motextr_static",
+      "all_animations_max_motextr_xy",
+      "all_animations_max_motextr_xyz"
+    ]
   },
   "avatars": [
-    { "id": "uncle-kurta", "src": "Male_Adult_15", "group": "Adults", "sex": "m", "age": "adult", "roles": ["uncle", "pedestrian"], "looks": "white kurta, skullcap, beard", "m1": true },
-    { "id": "abaya-hijab", "src": "Female_Adult_10", "group": "Adults", "sex": "f", "age": "adult", "roles": ["family", "pedestrian"], "looks": "black abaya and hijab", "m1": true },
-    { "id": "student-cap", "src": "Male_Adult_17", "group": "Adults", "sex": "m", "age": "adult", "roles": ["student", "pedestrian"], "looks": "blue and white track jacket, cap, short beard", "m1": true }
+    {
+      "id": "uncle-kurta",
+      "src": "Male_Adult_15",
+      "group": "Adults",
+      "sex": "m",
+      "age": "adult",
+      "roles": [
+        "uncle",
+        "pedestrian"
+      ],
+      "looks": "white kurta, skullcap, beard",
+      "m1": true
+    },
+    {
+      "id": "abaya-hijab",
+      "src": "Female_Adult_10",
+      "group": "Adults",
+      "sex": "f",
+      "age": "adult",
+      "roles": [
+        "family",
+        "pedestrian"
+      ],
+      "looks": "black abaya and hijab",
+      "m1": true
+    },
+    {
+      "id": "student-cap",
+      "src": "Male_Adult_17",
+      "group": "Adults",
+      "sex": "m",
+      "age": "adult",
+      "roles": [
+        "student",
+        "pedestrian"
+      ],
+      "looks": "blue and white track jacket, cap, short beard",
+      "m1": true
+    },
+    {
+      "id": "aunty-dupatta",
+      "src": "Female_Adult_06",
+      "group": "Adults",
+      "sex": "f",
+      "age": "adult",
+      "roles": [
+        "family",
+        "uncle",
+        "pedestrian"
+      ],
+      "looks": "olive kurta, white dupatta over the head"
+    },
+    {
+      "id": "techie-jacket",
+      "src": "Male_Adult_04",
+      "group": "Adults",
+      "sex": "m",
+      "age": "adult",
+      "roles": [
+        "techie",
+        "student",
+        "pedestrian"
+      ],
+      "looks": "black jacket over a cyan tee, curly hair, stubble"
+    },
+    {
+      "id": "office-suit-f",
+      "src": "Business_Female_01",
+      "group": "Professions",
+      "sex": "f",
+      "age": "adult",
+      "roles": [
+        "office",
+        "techie"
+      ],
+      "looks": "black trouser suit, white shirt"
+    },
+    {
+      "id": "office-suit-m",
+      "src": "Business_Male_02",
+      "group": "Professions",
+      "sex": "m",
+      "age": "adult",
+      "roles": [
+        "office"
+      ],
+      "looks": "navy suit, white shirt, tie",
+      "recolour": {
+        "skin": {
+          "tone": "light-brown",
+          "head": [
+            [
+              0.4,
+              0.33
+            ],
+            [
+              0.6,
+              0.33
+            ],
+            [
+              0.5,
+              0.55
+            ]
+          ],
+          "rect": [
+            [
+              0,
+              0.1,
+              1,
+              0.72
+            ]
+          ],
+          "body": [
+            [
+              0.1,
+              0.92
+            ],
+            [
+              0.9,
+              0.92
+            ]
+          ],
+          "bodyRect": [
+            [
+              0,
+              0.82,
+              0.27,
+              1
+            ],
+            [
+              0.73,
+              0.82,
+              1,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "rider",
+      "src": "Delivery_Male_01",
+      "group": "Professions",
+      "sex": "m",
+      "age": "adult",
+      "roles": [
+        "rider",
+        "pedestrian"
+      ],
+      "looks": "red check shirt, beanie, full beard",
+      "recolour": {
+        "skin": {
+          "tone": "brown",
+          "head": [
+            [
+              0.42,
+              0.31
+            ],
+            [
+              0.58,
+              0.31
+            ],
+            [
+              0.5,
+              0.62
+            ]
+          ],
+          "rect": [
+            [
+              0,
+              0.2,
+              1,
+              0.75
+            ]
+          ],
+          "body": [
+            [
+              0.1,
+              0.93
+            ],
+            [
+              0.9,
+              0.93
+            ]
+          ],
+          "bodyRect": [
+            [
+              0,
+              0.87,
+              0.27,
+              1
+            ],
+            [
+              0.73,
+              0.87,
+              1,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "woman-dress",
+      "src": "Female_Adult_11",
+      "group": "Adults",
+      "sex": "f",
+      "age": "adult",
+      "roles": [
+        "family",
+        "pedestrian"
+      ],
+      "looks": "brown dress with a belt, hair tied back",
+      "recolour": {
+        "skin": {
+          "tone": "wheat",
+          "head": [
+            [
+              0.4,
+              0.3
+            ],
+            [
+              0.6,
+              0.3
+            ],
+            [
+              0.5,
+              0.55
+            ]
+          ],
+          "rect": [
+            [
+              0,
+              0.05,
+              1,
+              0.7
+            ]
+          ],
+          "body": [
+            [
+              0.1,
+              0.1
+            ],
+            [
+              0.15,
+              0.72
+            ],
+            [
+              0.85,
+              0.72
+            ]
+          ],
+          "bodyRect": [
+            [
+              0,
+              0,
+              0.22,
+              0.27
+            ],
+            [
+              0.78,
+              0,
+              1,
+              0.27
+            ],
+            [
+              0,
+              0.58,
+              0.34,
+              0.87
+            ],
+            [
+              0.66,
+              0.58,
+              1,
+              0.87
+            ],
+            [
+              0.44,
+              0.48,
+              0.56,
+              0.58
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "inspector",
+      "src": "Business_Male_06",
+      "group": "Professions",
+      "sex": "m",
+      "age": "adult",
+      "roles": [
+        "inspector",
+        "office"
+      ],
+      "looks": "pressed white formal shirt, dark trousers",
+      "recolour": {
+        "skin": {
+          "tone": "light-brown",
+          "head": [
+            [
+              0.4,
+              0.33
+            ],
+            [
+              0.6,
+              0.33
+            ],
+            [
+              0.5,
+              0.55
+            ]
+          ],
+          "rect": [
+            [
+              0,
+              0.1,
+              1,
+              0.75
+            ]
+          ],
+          "body": [
+            [
+              0.1,
+              0.92
+            ],
+            [
+              0.9,
+              0.92
+            ]
+          ],
+          "bodyRect": [
+            [
+              0,
+              0.84,
+              0.27,
+              1
+            ],
+            [
+              0.73,
+              0.84,
+              1,
+              1
+            ]
+          ]
+        },
+        "hair": {
+          "tone": "black",
+          "head": [
+            [
+              0.12,
+              0.15
+            ],
+            [
+              0.88,
+              0.15
+            ]
+          ],
+          "tol": 10,
+          "rect": [
+            [
+              0,
+              0,
+              1,
+              0.55
+            ]
+          ],
+          "alpha": true
+        }
+      }
+    },
+    {
+      "id": "autowala-elder",
+      "src": "Male_Adult_14",
+      "group": "Adults",
+      "sex": "m",
+      "age": "elder",
+      "roles": [
+        "autowala"
+      ],
+      "looks": "khaki uniform shirt, balding, older",
+      "recolour": {
+        "skin": {
+          "tone": "dark-brown",
+          "head": [
+            [
+              0.4,
+              0.33
+            ],
+            [
+              0.6,
+              0.33
+            ],
+            [
+              0.5,
+              0.2
+            ]
+          ],
+          "rect": [
+            [
+              0,
+              0,
+              1,
+              0.85
+            ]
+          ],
+          "body": [
+            [
+              0.1,
+              0.9
+            ],
+            [
+              0.9,
+              0.9
+            ]
+          ],
+          "bodyRect": [
+            [
+              0,
+              0.83,
+              0.27,
+              1
+            ],
+            [
+              0.73,
+              0.83,
+              1,
+              1
+            ]
+          ]
+        },
+        "hair": {
+          "tone": "grey-black",
+          "head": [
+            [
+              0.07,
+              0.25
+            ],
+            [
+              0.93,
+              0.25
+            ]
+          ],
+          "tol": 12,
+          "rect": [
+            [
+              0,
+              0,
+              1,
+              0.55
+            ]
+          ],
+          "alpha": true
+        },
+        "cloth": [
+          {
+            "part": "body",
+            "at": [
+              [
+                0.5,
+                0.3
+              ],
+              [
+                0.12,
+                0.6
+              ],
+              [
+                0.88,
+                0.6
+              ]
+            ],
+            "to": "khaki",
+            "tol": 10,
+            "rect": [
+              [
+                0.27,
+                0.1,
+                0.73,
+                0.92
+              ],
+              [
+                0,
+                0.43,
+                0.27,
+                0.83
+              ],
+              [
+                0.73,
+                0.43,
+                1,
+                0.83
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "autowala-young",
+      "src": "Male_Adult_08",
+      "group": "Adults",
+      "sex": "m",
+      "age": "adult",
+      "roles": [
+        "autowala",
+        "pedestrian"
+      ],
+      "looks": "khaki uniform shirt, jeans, short hair",
+      "recolour": {
+        "skin": {
+          "tone": "brown",
+          "head": [
+            [
+              0.4,
+              0.35
+            ],
+            [
+              0.6,
+              0.35
+            ],
+            [
+              0.5,
+              0.62
+            ]
+          ],
+          "rect": [
+            [
+              0,
+              0.1,
+              1,
+              0.8
+            ]
+          ],
+          "body": [
+            [
+              0.12,
+              0.78
+            ],
+            [
+              0.88,
+              0.78
+            ],
+            [
+              0.12,
+              0.93
+            ]
+          ],
+          "bodyRect": [
+            [
+              0,
+              0.72,
+              0.3,
+              1
+            ],
+            [
+              0.7,
+              0.72,
+              1,
+              1
+            ]
+          ]
+        },
+        "hair": {
+          "tone": "black",
+          "head": [
+            [
+              0.15,
+              0.1
+            ],
+            [
+              0.85,
+              0.1
+            ],
+            [
+              0.5,
+              0.02
+            ]
+          ],
+          "tol": 12,
+          "rect": [
+            [
+              0,
+              0,
+              1,
+              0.55
+            ]
+          ],
+          "alpha": true
+        },
+        "cloth": [
+          {
+            "part": "body",
+            "at": [
+              [
+                0.5,
+                0.3
+              ],
+              [
+                0.12,
+                0.55
+              ],
+              [
+                0.88,
+                0.55
+              ]
+            ],
+            "to": "khaki",
+            "tol": 12,
+            "rect": [
+              [
+                0.28,
+                0,
+                0.72,
+                0.95
+              ],
+              [
+                0,
+                0.42,
+                0.3,
+                0.75
+              ],
+              [
+                0.7,
+                0.42,
+                1,
+                0.75
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "cook-tee",
+      "src": "Male_Adult_16",
+      "group": "Adults",
+      "sex": "m",
+      "age": "adult",
+      "roles": [
+        "cook",
+        "pedestrian"
+      ],
+      "looks": "short-sleeved blue print tee, jeans",
+      "recolour": {
+        "skin": {
+          "tone": "brown",
+          "head": [
+            [
+              0.4,
+              0.36
+            ],
+            [
+              0.6,
+              0.36
+            ],
+            [
+              0.5,
+              0.2
+            ],
+            [
+              0.5,
+              0.62
+            ],
+            [
+              0.3,
+              0.55
+            ],
+            [
+              0.7,
+              0.55
+            ]
+          ],
+          "rect": [
+            [
+              0,
+              0.1,
+              1,
+              0.78
+            ]
+          ],
+          "body": [
+            [
+              0.12,
+              0.7
+            ],
+            [
+              0.88,
+              0.7
+            ],
+            [
+              0.12,
+              0.93
+            ]
+          ],
+          "bodyRect": [
+            [
+              0,
+              0.57,
+              0.3,
+              1
+            ],
+            [
+              0.7,
+              0.57,
+              1,
+              1
+            ]
+          ]
+        },
+        "hair": {
+          "tone": "black",
+          "head": [
+            [
+              0.15,
+              0.08
+            ],
+            [
+              0.85,
+              0.08
+            ],
+            [
+              0.5,
+              0.03
+            ]
+          ],
+          "tol": 12,
+          "rect": [
+            [
+              0,
+              0,
+              1,
+              0.6
+            ]
+          ],
+          "alpha": true
+        }
+      }
+    },
+    {
+      "id": "dad-henley",
+      "src": "Male_Adult_06",
+      "group": "Adults",
+      "sex": "m",
+      "age": "adult",
+      "roles": [
+        "family",
+        "pedestrian"
+      ],
+      "looks": "red henley, dark jeans",
+      "recolour": {
+        "skin": {
+          "tone": "wheat",
+          "head": [
+            [
+              0.4,
+              0.35
+            ],
+            [
+              0.6,
+              0.35
+            ],
+            [
+              0.5,
+              0.6
+            ]
+          ],
+          "rect": [
+            [
+              0,
+              0.1,
+              1,
+              0.72
+            ]
+          ],
+          "body": [
+            [
+              0.12,
+              0.92
+            ],
+            [
+              0.88,
+              0.92
+            ],
+            [
+              0.12,
+              0.74
+            ]
+          ],
+          "bodyRect": [
+            [
+              0,
+              0.68,
+              0.27,
+              1
+            ],
+            [
+              0.73,
+              0.68,
+              1,
+              1
+            ]
+          ]
+        },
+        "hair": {
+          "tone": "black",
+          "head": [
+            [
+              0.1,
+              0.1
+            ],
+            [
+              0.9,
+              0.1
+            ],
+            [
+              0.5,
+              0.02
+            ],
+            [
+              0.12,
+              0.35
+            ]
+          ],
+          "tol": 12,
+          "rect": [
+            [
+              0,
+              0,
+              1,
+              0.55
+            ]
+          ],
+          "alpha": true
+        }
+      }
+    },
+    {
+      "id": "elder-vest",
+      "src": "Male_Adult_05",
+      "group": "Adults",
+      "sex": "m",
+      "age": "elder",
+      "roles": [
+        "uncle",
+        "pedestrian"
+      ],
+      "looks": "khaki vest over a green shirt, grey beard",
+      "recolour": {
+        "skin": {
+          "tone": "brown",
+          "head": [
+            [
+              0.4,
+              0.25
+            ],
+            [
+              0.6,
+              0.25
+            ],
+            [
+              0.5,
+              0.62
+            ]
+          ],
+          "rect": [
+            [
+              0,
+              0.08,
+              1,
+              0.75
+            ]
+          ],
+          "body": [
+            [
+              0.1,
+              0.9
+            ],
+            [
+              0.9,
+              0.9
+            ]
+          ],
+          "bodyRect": [
+            [
+              0,
+              0.82,
+              0.27,
+              1
+            ],
+            [
+              0.73,
+              0.82,
+              1,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "student-tee-f",
+      "src": "Female_Adult_17",
+      "group": "Adults",
+      "sex": "f",
+      "age": "adult",
+      "roles": [
+        "student",
+        "techie"
+      ],
+      "looks": "green tee, light jeans, hair tied back",
+      "recolour": {
+        "skin": {
+          "tone": "light-brown",
+          "head": [
+            [
+              0.4,
+              0.35
+            ],
+            [
+              0.6,
+              0.35
+            ],
+            [
+              0.5,
+              0.6
+            ],
+            [
+              0.5,
+              0.72
+            ],
+            [
+              0.3,
+              0.6
+            ],
+            [
+              0.7,
+              0.6
+            ]
+          ],
+          "rect": [
+            [
+              0,
+              0.15,
+              1,
+              0.85
+            ]
+          ],
+          "body": [
+            [
+              0.1,
+              0.4
+            ],
+            [
+              0.9,
+              0.4
+            ],
+            [
+              0.1,
+              0.1
+            ]
+          ],
+          "bodyRect": [
+            [
+              0,
+              0,
+              0.2,
+              0.3
+            ],
+            [
+              0.8,
+              0,
+              1,
+              0.3
+            ],
+            [
+              0,
+              0.3,
+              0.3,
+              0.5
+            ],
+            [
+              0.7,
+              0.3,
+              1,
+              0.5
+            ],
+            [
+              0.4,
+              0.4,
+              0.6,
+              0.55
+            ]
+          ]
+        },
+        "hair": {
+          "tone": "black",
+          "head": [
+            [
+              0.15,
+              0.1
+            ],
+            [
+              0.85,
+              0.1
+            ],
+            [
+              0.6,
+              0.85
+            ]
+          ],
+          "tol": 12,
+          "alpha": true,
+          "rect": [
+            [
+              0,
+              0,
+              1,
+              0.55
+            ],
+            [
+              0.45,
+              0.6,
+              1,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "cook-tee-f",
+      "src": "Female_Adult_08",
+      "group": "Adults",
+      "sex": "f",
+      "age": "adult",
+      "roles": [
+        "cook",
+        "student",
+        "pedestrian"
+      ],
+      "looks": "short-sleeved grey print tee, jeans",
+      "recolour": {
+        "skin": {
+          "tone": "wheat",
+          "head": [
+            [
+              0.4,
+              0.3
+            ],
+            [
+              0.6,
+              0.3
+            ],
+            [
+              0.5,
+              0.6
+            ]
+          ],
+          "rect": [
+            [
+              0.2,
+              0.1,
+              0.8,
+              0.8
+            ],
+            [
+              0,
+              0.45,
+              1,
+              0.8
+            ]
+          ],
+          "body": [
+            [
+              0.1,
+              0.08
+            ],
+            [
+              0.15,
+              0.38
+            ],
+            [
+              0.85,
+              0.38
+            ]
+          ],
+          "bodyRect": [
+            [
+              0,
+              0,
+              0.25,
+              0.22
+            ],
+            [
+              0.75,
+              0,
+              1,
+              0.22
+            ],
+            [
+              0,
+              0.25,
+              0.34,
+              0.52
+            ],
+            [
+              0.66,
+              0.25,
+              1,
+              0.52
+            ]
+          ]
+        },
+        "hair": {
+          "tone": "black",
+          "head": [
+            [
+              0.1,
+              0.2
+            ],
+            [
+              0.9,
+              0.2
+            ],
+            [
+              0.5,
+              0.03
+            ]
+          ],
+          "tol": 12,
+          "alpha": true,
+          "rect": [
+            [
+              0,
+              0,
+              1,
+              0.55
+            ],
+            [
+              0.15,
+              0.78,
+              1,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "kid-boy",
+      "src": "Male_Child_02",
+      "group": "Children",
+      "sex": "m",
+      "age": "child",
+      "roles": [
+        "family-kid"
+      ],
+      "looks": "orange number tee, shorts"
+    },
+    {
+      "id": "kid-girl",
+      "src": "Female_Child_02",
+      "group": "Children",
+      "sex": "f",
+      "age": "child",
+      "roles": [
+        "family-kid"
+      ],
+      "looks": "green salwar kameez, maroon dupatta"
+    },
+    {
+      "id": "kid-boy-tee",
+      "src": "Male_Child_01",
+      "group": "Children",
+      "sex": "m",
+      "age": "child",
+      "roles": [
+        "family-kid"
+      ],
+      "looks": "blue print tee, jeans",
+      "recolour": {
+        "skin": {
+          "tone": "brown",
+          "head": [
+            [
+              0.4,
+              0.33
+            ],
+            [
+              0.6,
+              0.33
+            ],
+            [
+              0.5,
+              0.6
+            ]
+          ],
+          "rect": [
+            [
+              0,
+              0.1,
+              1,
+              0.72
+            ]
+          ],
+          "body": [
+            [
+              0.1,
+              0.93
+            ],
+            [
+              0.9,
+              0.93
+            ]
+          ],
+          "bodyRect": [
+            [
+              0,
+              0.8,
+              0.27,
+              1
+            ],
+            [
+              0.73,
+              0.8,
+              1,
+              1
+            ]
+          ]
+        },
+        "hair": {
+          "tone": "black",
+          "head": [
+            [
+              0.15,
+              0.1
+            ],
+            [
+              0.85,
+              0.1
+            ],
+            [
+              0.5,
+              0.03
+            ]
+          ],
+          "tol": 12,
+          "rect": [
+            [
+              0,
+              0,
+              1,
+              0.55
+            ]
+          ],
+          "alpha": true
+        }
+      }
+    }
   ],
   "clips": {
-    "idle":        { "lib": "core", "loop": true,  "fps": 24, "m": "m_idle_neutral_01", "f": "f_idle_neutral_01" },
-    "idle2":       { "lib": "core", "loop": true,  "fps": 24, "m": "m_idle_neutral_02", "f": "f_idle_neutral_02" },
-    "wait":        { "lib": "core", "loop": true,  "fps": 24, "m": "m_idle_waiting_01", "f": "f_idle_waiting_01" },
-    "look_around": { "lib": "core", "loop": false, "fps": 24, "m": "m_idle_look_around_01", "f": "f_idle_look_around_01" },
-    "impatient":   { "lib": "core", "loop": true,  "fps": 24, "m": "m_idle_nervous_01", "f": "f_idle_nervous_01" },
-    "angry_idle":  { "lib": "core", "loop": true,  "fps": 24, "m": "m_idle_angry_01", "f": "f_idle_angry_01" },
-    "walk":        { "lib": "core", "loop": true,  "fps": 30, "m": "m_walk_neutral_01", "f": "f_walk_neutral_01", "locomotion": true },
-    "walk_slow":   { "lib": "core", "loop": true,  "fps": 30, "m": "m_walk_slow_01", "f": "f_walk_slow_01", "locomotion": true },
-    "walk_fast":   { "lib": "core", "loop": true,  "fps": 30, "m": "m_walk_fast_01", "f": "f_walk_fast_01", "locomotion": true },
-    "turn_l90":    { "lib": "core", "loop": false, "fps": 30, "m": "m_turn_left_90", "f": "f_turn_left_90", "turn": true },
-    "turn_r90":    { "lib": "core", "loop": false, "fps": 30, "m": "m_turn_right_90", "f": "f_turn_right_90", "turn": true },
-    "turn_180":    { "lib": "core", "loop": false, "fps": 30, "m": "m_turn_left_180", "f": "f_turn_left_180", "turn": true },
-    "talk":        { "lib": "core", "loop": true,  "fps": 30, "m": "m_gestic_talk_neutral_01", "f": "f_gestic_talk_neutral_01" },
-    "listen":      { "lib": "core", "loop": true,  "fps": 24, "m": "m_gestic_listen_neutral_01", "f": "f_gestic_listen_neutral_01" },
-    "nod":         { "lib": "core", "loop": false, "fps": 30, "m": "m_gestic_listen_accept_01", "f": "f_gestic_listen_accept_01" },
-    "headshake":   { "lib": "core", "loop": false, "fps": 30, "m": "m_gestic_listen_deny_01", "f": "f_gestic_listen_deny_01" },
-    "wave":        { "lib": "core", "loop": false, "fps": 30, "m": "m_wave_01", "f": "f_wave_01" },
-    "cheer":       { "lib": "core", "loop": false, "fps": 30, "m": "m_cheer_01", "f": "f_cheer_01" },
-    "clap":        { "lib": "core", "loop": false, "fps": 30, "m": "m_claphands_01", "f": "f_claphands_01" },
-    "laugh":       { "lib": "core", "loop": false, "fps": 30, "m": "m_gestic_laugh_low", "f": "f_gestic_laugh_low" },
-    "drink":       { "lib": "core", "loop": false, "fps": 30, "m": "m_drink_drinking", "f": "f_drink_drinking" },
-    "phone_text":  { "lib": "core", "loop": true,  "fps": 24, "m": "m_cell_phone_textmessage", "f": "f_cell_phone_textmessage" },
-    "work_table":  { "lib": "core", "loop": true,  "fps": 30, "m": "m_work_table", "f": "f_work_table" },
-    "work_mid":    { "lib": "core", "loop": true,  "fps": 30, "m": "m_work_mid", "f": "f_work_mid" },
-    "point":       { "lib": "core", "loop": false, "fps": 30, "m": "m_gestic_presentation_right_01", "f": "f_gestic_presentation_right_01" },
-
-    "run":             { "lib": "extra", "loop": true,  "fps": 30, "m": "m_run_neutral_01", "f": "f_run_neutral_01", "locomotion": true },
-    "shake_leg":       { "lib": "extra", "loop": true,  "fps": 24, "m": "m_idle_shake_leg_01", "f": "f_idle_shake_leg_01" },
-    "scratch_head":    { "lib": "extra", "loop": false, "fps": 24, "m": "m_idle_scratch_head_01", "f": "f_idle_scratch_head_01" },
-    "touch_face":      { "lib": "extra", "loop": false, "fps": 24, "m": "m_idle_touch_face_01", "f": "f_idle_touch_face_01" },
-    "yawn":            { "lib": "extra", "loop": false, "fps": 24, "m": "m_idle_yawn_01", "f": "f_idle_yawn_01" },
-    "stretch":         { "lib": "extra", "loop": false, "fps": 24, "m": "m_idle_stretch_arms_01", "f": "f_idle_stretch_arms_01" },
-    "cough":           { "lib": "extra", "loop": false, "fps": 30, "m": "m_idle_cough_01", "f": "f_idle_cough_01" },
-    "dust":            { "lib": "extra", "loop": false, "fps": 24, "m": "m_idle_dust_01", "f": "f_idle_dust_01" },
-    "phone_talk":      { "lib": "extra", "loop": true,  "fps": 24, "m": "m_cell_phone_talk_01", "f": "f_cell_phone_talk_01" },
-    "drink_idle":      { "lib": "extra", "loop": true,  "fps": 24, "m": "m_drink_idle", "f": "f_drink_idle" },
-    "newspaper":       { "lib": "extra", "loop": true,  "fps": 24, "m": "m_newspaper_hand_idle", "f": "f_newspaper_hand_idle" },
-    "umbrella":        { "lib": "extra", "loop": true,  "fps": 24, "m": "m_umbrella_idle_01", "f": "f_umbrella_idle_01" },
-    "bag":             { "lib": "extra", "loop": true,  "fps": 24, "m": "m_hold_bag_idle", "f": "f_hold_bag_idle_01" },
-    "documents_check": { "lib": "extra", "loop": true,  "fps": 24, "m": "m_documents_check", "f": "f_documents_check" },
-    "documents_note":  { "lib": "extra", "loop": true,  "fps": 24, "m": "m_documents_note", "f": "f_documents_note" },
-    "talk_excited":    { "lib": "extra", "loop": true,  "fps": 30, "m": "m_gestic_talk_excited_01", "f": "f_gestic_talk_excited_01" },
-    "talk_angry":      { "lib": "extra", "loop": true,  "fps": 30, "m": "m_gestic_talk_angry_01", "f": "f_gestic_talk_angry_01" },
-    "shrug":           { "lib": "extra", "loop": false, "fps": 30, "m": "m_gestic_shrug_01", "f": "f_gestic_shrug_01" },
-    "thoughtful":      { "lib": "extra", "loop": false, "fps": 24, "m": "m_gestic_thoughtful_01", "f": "f_gestic_thoughtful_01" },
-    "dance":           { "lib": "extra", "loop": true,  "fps": 30, "m": "m_dancing_neutral", "f": "f_dancing_neutral" },
-    "crouch":          { "lib": "extra", "loop": true,  "fps": 24, "m": "m_crouch_idle", "f": "f_crouch_idle" }
+    "idle": {
+      "lib": "core",
+      "loop": true,
+      "fps": 24,
+      "m": "m_idle_neutral_01",
+      "f": "f_idle_neutral_01"
+    },
+    "idle2": {
+      "lib": "core",
+      "loop": true,
+      "fps": 24,
+      "m": "m_idle_neutral_02",
+      "f": "f_idle_neutral_02"
+    },
+    "wait": {
+      "lib": "core",
+      "loop": true,
+      "fps": 24,
+      "m": "m_idle_waiting_01",
+      "f": "f_idle_waiting_01"
+    },
+    "look_around": {
+      "lib": "core",
+      "loop": false,
+      "fps": 24,
+      "m": "m_idle_look_around_01",
+      "f": "f_idle_look_around_01"
+    },
+    "impatient": {
+      "lib": "core",
+      "loop": true,
+      "fps": 24,
+      "m": "m_idle_nervous_01",
+      "f": "f_idle_nervous_01"
+    },
+    "angry_idle": {
+      "lib": "core",
+      "loop": true,
+      "fps": 24,
+      "m": "m_idle_angry_01",
+      "f": "f_idle_angry_01"
+    },
+    "walk": {
+      "lib": "core",
+      "loop": true,
+      "fps": 30,
+      "m": "m_walk_neutral_01",
+      "f": "f_walk_neutral_01",
+      "locomotion": true
+    },
+    "walk_slow": {
+      "lib": "core",
+      "loop": true,
+      "fps": 30,
+      "m": "m_walk_slow_01",
+      "f": "f_walk_slow_01",
+      "locomotion": true
+    },
+    "walk_fast": {
+      "lib": "core",
+      "loop": true,
+      "fps": 30,
+      "m": "m_walk_fast_01",
+      "f": "f_walk_fast_01",
+      "locomotion": true
+    },
+    "turn_l90": {
+      "lib": "core",
+      "loop": false,
+      "fps": 30,
+      "m": "m_turn_left_90",
+      "f": "f_turn_left_90",
+      "turn": true
+    },
+    "turn_r90": {
+      "lib": "core",
+      "loop": false,
+      "fps": 30,
+      "m": "m_turn_right_90",
+      "f": "f_turn_right_90",
+      "turn": true
+    },
+    "turn_180": {
+      "lib": "core",
+      "loop": false,
+      "fps": 30,
+      "m": "m_turn_left_180",
+      "f": "f_turn_left_180",
+      "turn": true
+    },
+    "talk": {
+      "lib": "core",
+      "loop": true,
+      "fps": 30,
+      "m": "m_gestic_talk_neutral_01",
+      "f": "f_gestic_talk_neutral_01"
+    },
+    "listen": {
+      "lib": "core",
+      "loop": true,
+      "fps": 24,
+      "m": "m_gestic_listen_neutral_01",
+      "f": "f_gestic_listen_neutral_01"
+    },
+    "nod": {
+      "lib": "core",
+      "loop": false,
+      "fps": 30,
+      "m": "m_gestic_listen_accept_01",
+      "f": "f_gestic_listen_accept_01"
+    },
+    "headshake": {
+      "lib": "core",
+      "loop": false,
+      "fps": 30,
+      "m": "m_gestic_listen_deny_01",
+      "f": "f_gestic_listen_deny_01"
+    },
+    "wave": {
+      "lib": "core",
+      "loop": false,
+      "fps": 30,
+      "m": "m_wave_01",
+      "f": "f_wave_01"
+    },
+    "cheer": {
+      "lib": "core",
+      "loop": false,
+      "fps": 30,
+      "m": "m_cheer_01",
+      "f": "f_cheer_01"
+    },
+    "clap": {
+      "lib": "core",
+      "loop": false,
+      "fps": 30,
+      "m": "m_claphands_01",
+      "f": "f_claphands_01"
+    },
+    "laugh": {
+      "lib": "core",
+      "loop": false,
+      "fps": 30,
+      "m": "m_gestic_laugh_low",
+      "f": "f_gestic_laugh_low"
+    },
+    "drink": {
+      "lib": "core",
+      "loop": false,
+      "fps": 30,
+      "m": "m_drink_drinking",
+      "f": "f_drink_drinking"
+    },
+    "phone_text": {
+      "lib": "core",
+      "loop": true,
+      "fps": 24,
+      "m": "m_cell_phone_textmessage",
+      "f": "f_cell_phone_textmessage"
+    },
+    "work_table": {
+      "lib": "core",
+      "loop": true,
+      "fps": 30,
+      "m": "m_work_table",
+      "f": "f_work_table"
+    },
+    "work_mid": {
+      "lib": "core",
+      "loop": true,
+      "fps": 30,
+      "m": "m_work_mid",
+      "f": "f_work_mid"
+    },
+    "point": {
+      "lib": "core",
+      "loop": false,
+      "fps": 30,
+      "m": "m_gestic_presentation_right_01",
+      "f": "f_gestic_presentation_right_01"
+    },
+    "run": {
+      "lib": "extra",
+      "loop": true,
+      "fps": 30,
+      "m": "m_run_neutral_01",
+      "f": "f_run_neutral_01",
+      "locomotion": true
+    },
+    "shake_leg": {
+      "lib": "extra",
+      "loop": true,
+      "fps": 24,
+      "m": "m_idle_shake_leg_01",
+      "f": "f_idle_shake_leg_01"
+    },
+    "scratch_head": {
+      "lib": "extra",
+      "loop": false,
+      "fps": 24,
+      "m": "m_idle_scratch_head_01",
+      "f": "f_idle_scratch_head_01"
+    },
+    "touch_face": {
+      "lib": "extra",
+      "loop": false,
+      "fps": 24,
+      "m": "m_idle_touch_face_01",
+      "f": "f_idle_touch_face_01"
+    },
+    "yawn": {
+      "lib": "extra",
+      "loop": false,
+      "fps": 24,
+      "m": "m_idle_yawn_01",
+      "f": "f_idle_yawn_01"
+    },
+    "stretch": {
+      "lib": "extra",
+      "loop": false,
+      "fps": 24,
+      "m": "m_idle_stretch_arms_01",
+      "f": "f_idle_stretch_arms_01"
+    },
+    "cough": {
+      "lib": "extra",
+      "loop": false,
+      "fps": 30,
+      "m": "m_idle_cough_01",
+      "f": "f_idle_cough_01"
+    },
+    "dust": {
+      "lib": "extra",
+      "loop": false,
+      "fps": 24,
+      "m": "m_idle_dust_01",
+      "f": "f_idle_dust_01"
+    },
+    "phone_talk": {
+      "lib": "extra",
+      "loop": true,
+      "fps": 24,
+      "m": "m_cell_phone_talk_01",
+      "f": "f_cell_phone_talk_01"
+    },
+    "drink_idle": {
+      "lib": "extra",
+      "loop": true,
+      "fps": 24,
+      "m": "m_drink_idle",
+      "f": "f_drink_idle"
+    },
+    "newspaper": {
+      "lib": "extra",
+      "loop": true,
+      "fps": 24,
+      "m": "m_newspaper_hand_idle",
+      "f": "f_newspaper_hand_idle"
+    },
+    "umbrella": {
+      "lib": "extra",
+      "loop": true,
+      "fps": 24,
+      "m": "m_umbrella_idle_01",
+      "f": "f_umbrella_idle_01"
+    },
+    "bag": {
+      "lib": "extra",
+      "loop": true,
+      "fps": 24,
+      "m": "m_hold_bag_idle",
+      "f": "f_hold_bag_idle_01"
+    },
+    "documents_check": {
+      "lib": "extra",
+      "loop": true,
+      "fps": 24,
+      "m": "m_documents_check",
+      "f": "f_documents_check"
+    },
+    "documents_note": {
+      "lib": "extra",
+      "loop": true,
+      "fps": 24,
+      "m": "m_documents_note",
+      "f": "f_documents_note"
+    },
+    "talk_excited": {
+      "lib": "extra",
+      "loop": true,
+      "fps": 30,
+      "m": "m_gestic_talk_excited_01",
+      "f": "f_gestic_talk_excited_01"
+    },
+    "talk_angry": {
+      "lib": "extra",
+      "loop": true,
+      "fps": 30,
+      "m": "m_gestic_talk_angry_01",
+      "f": "f_gestic_talk_angry_01"
+    },
+    "shrug": {
+      "lib": "extra",
+      "loop": false,
+      "fps": 30,
+      "m": "m_gestic_shrug_01",
+      "f": "f_gestic_shrug_01"
+    },
+    "thoughtful": {
+      "lib": "extra",
+      "loop": false,
+      "fps": 24,
+      "m": "m_gestic_thoughtful_01",
+      "f": "f_gestic_thoughtful_01"
+    },
+    "dance": {
+      "lib": "extra",
+      "loop": true,
+      "fps": 30,
+      "m": "m_dancing_neutral",
+      "f": "f_dancing_neutral"
+    },
+    "crouch": {
+      "lib": "extra",
+      "loop": true,
+      "fps": 24,
+      "m": "m_crouch_idle",
+      "f": "f_crouch_idle"
+    }
   },
-  "m1clips": ["idle", "wait", "look_around", "walk", "talk", "nod", "wave", "drink", "work_table", "turn_l90", "turn_r90"]
+  "m1clips": [
+    "idle",
+    "wait",
+    "look_around",
+    "walk",
+    "talk",
+    "nod",
+    "wave",
+    "drink",
+    "work_table",
+    "turn_l90",
+    "turn_r90"
+  ],
+  "hands": {
+    "src": "Male_Adult_16",
+    "group": "Adults",
+    "recolour": {
+      "skin": {
+        "tone": "brown",
+        "head": [
+          [
+            0.4,
+            0.36
+          ],
+          [
+            0.6,
+            0.36
+          ],
+          [
+            0.5,
+            0.2
+          ],
+          [
+            0.5,
+            0.62
+          ]
+        ],
+        "rect": [
+          [
+            0,
+            0.1,
+            1,
+            0.78
+          ]
+        ],
+        "body": [
+          [
+            0.12,
+            0.7
+          ],
+          [
+            0.88,
+            0.7
+          ],
+          [
+            0.12,
+            0.93
+          ]
+        ],
+        "bodyRect": [
+          [
+            0,
+            0.57,
+            0.3,
+            1
+          ],
+          [
+            0.7,
+            0.57,
+            1,
+            1
+          ]
+        ]
+      }
+    }
+  }
 }

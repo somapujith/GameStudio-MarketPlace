@@ -1,0 +1,232 @@
+{
+ "tier": "hi",
+ "mode": "lineup",
+ "poses": [],
+ "errors": [],
+ "qa": {
+  "ready": true,
+  "unbound": [],
+  "tex": [
+   {
+    "id": "uncle-kurta",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "abaya-hijab",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "student-cap",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "aunty-dupatta",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "techie-jacket",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "office-suit-f",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "office-suit-m",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "rider",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "woman-dress",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "inspector",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "autowala-elder",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "autowala-young",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "cook-tee",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "dad-henley",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "elder-vest",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "student-tee-f",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "cook-tee-f",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "kid-boy",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "kid-girl",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "kid-boy-tee",
+    "maps": [
+     true
+    ]
+   }
+  ],
+  "clips": {
+   "m": [
+    "idle",
+    "idle2",
+    "wait",
+    "look_around",
+    "impatient",
+    "angry_idle",
+    "walk",
+    "walk_slow",
+    "walk_fast",
+    "turn_l90",
+    "turn_r90",
+    "turn_180",
+    "talk",
+    "listen",
+    "nod",
+    "headshake",
+    "wave",
+    "cheer",
+    "clap",
+    "laugh",
+    "drink",
+    "phone_text",
+    "work_table",
+    "work_mid",
+    "point",
+    "run",
+    "shake_leg",
+    "scratch_head",
+    "touch_face",
+    "yawn",
+    "stretch",
+    "cough",
+    "dust",
+    "phone_talk",
+    "drink_idle",
+    "newspaper",
+    "umbrella",
+    "bag",
+    "documents_check",
+    "documents_note",
+    "talk_excited",
+    "talk_angry",
+    "shrug",
+    "thoughtful",
+    "dance",
+    "crouch"
+   ],
+   "f": [
+    "idle",
+    "idle2",
+    "wait",
+    "look_around",
+    "impatient",
+    "angry_idle",
+    "walk",
+    "walk_slow",
+    "walk_fast",
+    "turn_l90",
+    "turn_r90",
+    "turn_180",
+    "talk",
+    "listen",
+    "nod",
+    "headshake",
+    "wave",
+    "cheer",
+    "clap",
+    "laugh",
+    "drink",
+    "phone_text",
+    "work_table",
+    "work_mid",
+    "point",
+    "run",
+    "shake_leg",
+    "scratch_head",
+    "touch_face",
+    "yawn",
+    "stretch",
+    "cough",
+    "dust",
+    "phone_talk",
+    "drink_idle",
+    "newspaper",
+    "umbrella",
+    "bag",
+    "documents_check",
+    "documents_note",
+    "talk_excited",
+    "talk_angry",
+    "shrug",
+    "thoughtful",
+    "dance",
+    "crouch"
+   ]
+  }
+ },
+ "file": "docs/people/assets/avatars-hi-heads-lineup.jpg",
+ "logs": []
+}

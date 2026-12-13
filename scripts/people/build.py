@@ -21,6 +21,7 @@ sys.path.insert(0, HERE)
 import fetch  # noqa: E402
 
 BLENDER = r'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+LO_ARGS = ''   # extra blender_avatar.py flags for every lo (e.g. "--lo-seam-keep 0.6"); catalog avatars[].loArgs overrides
 LIB_RIG = {'m': 'Male_Adult_15', 'f': 'Female_Adult_10'}   # reference rigs of the libraries (any avatar of the sex works)
 
 
@@ -54,6 +55,7 @@ def build_avatar(av, a):
             '--out-lo', os.path.join(st, 'lo.raw.glb'), '--info', os.path.join(st, 'info.json'), '--lo-tris', str(av.get('loTris', 2500))]
     if av.get('loDropAlpha', True):
         args.append('--lo-drop-alpha')
+    args += (av.get('loArgs') or LO_ARGS).split()
     blender('blender_avatar.py', args, os.path.join(st, 'blender.log'))
     rec = json.dumps(av['recolour']) if av.get('recolour') else ''
     for tier, raw, out in (('hi', 'hi.raw.glb', f'{av["id"]}.glb'), ('lo', 'lo.raw.glb', f'{av["id"]}.lo.glb')):
@@ -63,6 +65,21 @@ def build_avatar(av, a):
             args += ['--recolour', rec]
         py('avatar_post.py', args, os.path.join(st, f'post-{tier}.log'))
     return av['id']
+
+
+def build_hands(a):
+    h = CAT['hands']
+    src = os.path.join(a.cache, 'avatars', h['src'])
+    st = os.path.join(a.stage, 'hands')
+    os.makedirs(st, exist_ok=True)
+    blender('blender_avatar.py', ['--fbx', os.path.join(src, h['src'] + '.fbx'), '--out-hi', os.path.join(st, 'raw.glb'),
+                                  '--info', os.path.join(st, 'info.json'), '--hands'], os.path.join(st, 'blender.log'))
+    args = ['--raw', os.path.join(st, 'raw.glb'), '--info', os.path.join(st, 'info.json'), '--src', src, '--tier', 'hands',
+            '--out', os.path.join(OUT, 'hands.glb'), '--texdir', os.path.join(st, 'tex')]
+    if h.get('recolour'):
+        args += ['--recolour', json.dumps(h['recolour'])]
+    py('avatar_post.py', args, os.path.join(st, 'post.log'))
+    return 'hands'
 
 
 def build_lib(sex, lib, names, a):
@@ -98,17 +115,26 @@ def licence(a):
     open(dst, 'w', encoding='utf-8', newline='\n').write(head + body + '\n')
 
 
+def glb_height(path):
+    from glb import GLB
+    j = GLB.load(path).json
+    lo = min(j['accessors'][p['attributes']['POSITION']]['min'][1] for m in j['meshes'] for p in m['primitives'])
+    hi = max(j['accessors'][p['attributes']['POSITION']]['max'][1] for m in j['meshes'] for p in m['primitives'])
+    return round(hi - lo, 3)
+
+
 def manifest(a, avatars, libs):
     mpath = os.path.join(OUT, 'people', 'manifest.json')
     old = json.load(open(mpath, encoding='utf-8')) if os.path.exists(mpath) else {}
     out = {'version': 1, 'source': 'Microsoft Rocketbox (MIT)', 'licence': 'LICENSE-rocketbox.txt'}
-    av_out = {x['id']: x for x in old.get('avatars', [])}
+    ids = {x['id'] for x in CAT['avatars']}
+    av_out = {x['id']: x for x in old.get('avatars', []) if x['id'] in ids}
     for av in avatars:
         st = os.path.join(a.stage, 'avatars', av['id'])
         info = json.load(open(os.path.join(st, 'info.json')))
         files = {'hi': f'people/{av["id"]}.glb', 'lo': f'people/{av["id"]}.lo.glb'}
         av_out[av['id']] = {
-            'id': av['id'], 'src': av['src'], 'sex': av['sex'], 'age': av['age'], 'height': round(info['height'], 3),
+            'id': av['id'], 'src': av['src'], 'sex': av['sex'], 'age': av['age'], 'height': glb_height(os.path.join(OUT, files['hi'])),
             'hip': round(info['hip'], 3), 'roles': av['roles'], 'looks': av['looks'],
             'skin': 'recoloured' if av.get('recolour') else 'original', 'files': files,
             'tris': {'hi': info['tris']['hi'], 'lo': info['tris']['lo']},
@@ -173,26 +199,34 @@ def main():
     ap.add_argument('--skip-fetch', action='store_true')
     ap.add_argument('--no-avatars', action='store_true')
     ap.add_argument('--no-anims', action='store_true')
+    ap.add_argument('--hands', action='store_true', help='build hands.glb (also implied by --avatars all)')
     ap.add_argument('--blender', default=BLENDER)
     ap.add_argument('--jobs', type=int, default=4)
+    ap.add_argument('--lo-args', default='', help='extra blender_avatar.py flags for the lo meshes')
     a = ap.parse_args()
+    global LO_ARGS
     BLENDER = a.blender
+    LO_ARGS = a.lo_args
     a.cache, a.stage = os.path.abspath(a.cache), os.path.abspath(a.stage)
     os.makedirs(a.stage, exist_ok=True)
     avs = [x for x in CAT['avatars'] if (a.avatars == 'all' or (a.avatars == 'm1' and x.get('m1')) or x['id'] in a.avatars.split(','))]
     clip_names = fetch.select(a.clips, CAT['clips'].keys(), CAT['m1clips'])
+    if a.avatars == 'all' and not a.no_avatars:
+        a.hands = True
     if a.no_avatars:
         avs = []
     if a.no_anims:
         clip_names = []
     if not a.skip_fetch:
-        need = sorted({x['src'] for x in avs} | set(LIB_RIG.values()))
+        need = sorted({x['src'] for x in avs} | set(LIB_RIG.values()) | ({CAT['hands']['src']} if a.hands else set()))
         run([sys.executable, '-I', os.path.join(HERE, 'fetch.py'), '--cache', a.cache, '--avatars', ','.join(need) if need else 'none',
              '--clips', ','.join(clip_names) if clip_names else 'none'])
     licence(a)
     jobs = []
     libs_wanted = [l for l in a.libs.split(',') if l]
     with cf.ThreadPoolExecutor(a.jobs) as ex:
+        if a.hands:
+            jobs.append(ex.submit(build_hands, a))
         for av in avs:
             jobs.append(ex.submit(build_avatar, av, a))
         for lib in libs_wanted:

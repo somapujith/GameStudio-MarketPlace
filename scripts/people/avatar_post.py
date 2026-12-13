@@ -17,7 +17,74 @@ from glb import GLB, repack  # noqa: E402
 import recolour as rc  # noqa: E402
 
 TIERS = {'hi': {'color': 1024, 'normal': 512, 'alpha_div': 1, 'q': 82, 'qn': 80},
-         'lo': {'color': 512, 'normal': 0, 'alpha_div': 2, 'q': 80, 'qn': 0}}
+         'lo': {'color': 512, 'normal': 0, 'alpha_div': 2, 'q': 80, 'qn': 0},
+         # first-person forearms + hands: textures cropped to the kept UV islands (info.uvCrop), long side 1024 / 512
+         'hands': {'color': 1024, 'normal': 512, 'alpha_div': 1, 'q': 85, 'qn': 85, 'crop': True}}
+
+
+def fit(size, long):
+    w, h = size
+    k = long / max(w, h)
+    return max(4, int(round(w * k / 4)) * 4), max(4, int(round(h * k / 4)) * 4)
+
+
+def crop(im, box):
+    W, H = im.size
+    return im.crop((int(box[0] * W), int(box[1] * H), int(np.ceil(box[2] * W)), int(np.ceil(box[3] * H))))
+
+
+def uv_coverage(g, mat_index, size):
+    """pixels of a (w, h) texture covered by the UV triangles of the primitives using material mat_index (+ 2 px margin)."""
+    from PIL import ImageDraw, ImageFilter
+    W, H = size
+    img = Image.new('L', (W, H), 0)
+    d = ImageDraw.Draw(img)
+    for m in g.json['meshes']:
+        for p in m['primitives']:
+            if p.get('material') != mat_index:
+                continue
+            uv = g.accessor(p['attributes']['TEXCOORD_0']) % 1.0001
+            idx = g.accessor(p['indices']).reshape(-1, 3)
+            for t in idx:
+                d.polygon([(float(uv[i, 0] * W), float(uv[i, 1] * H)) for i in t], fill=255)
+    return np.asarray(img.filter(ImageFilter.MaxFilter(5))) > 0
+
+
+def bleed(im, mask):
+    """push-pull fill of the texture gutter (pixels no UV triangle covers) with the colours of the nearest islands, so mip
+    levels and the downscale never blend the black gutter into hems, sleeves and seams."""
+    a = np.asarray(im.convert('RGB'), dtype=np.float32)
+    m = mask.astype(np.float32)
+    levels = [(a * m[..., None], m)]
+    while min(levels[-1][1].shape) > 1:
+        sa, sm = levels[-1]
+        h, w = sm.shape
+        if h % 2 or w % 2:
+            sa = np.pad(sa, ((0, h % 2), (0, w % 2), (0, 0)))
+            sm = np.pad(sm, ((0, h % 2), (0, w % 2)))
+        h2, w2 = sm.shape[0] // 2, sm.shape[1] // 2
+        levels.append((sa.reshape(h2, 2, w2, 2, 3).sum((1, 3)), sm.reshape(h2, 2, w2, 2).sum((1, 3))))
+    sa, sm = levels[-1]
+    col = sa / np.maximum(sm, 1e-6)[..., None]
+    for sa, sm in reversed(levels[:-1]):
+        up = np.repeat(np.repeat(col, 2, 0), 2, 1)[:sm.shape[0], :sm.shape[1]]
+        col = np.where((sm > 0)[..., None], sa / np.maximum(sm, 1e-6)[..., None], up)
+    out = np.where(mask[..., None], a, col)
+    return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8))
+
+
+def recoloured(src, im, spec, part, cache_dir):
+    """full-resolution recolour, cached per (texture, spec) so the hi and lo passes do the work once."""
+    import hashlib
+    key = hashlib.sha1((os.path.basename(src) + rc.spec_key(spec)).encode()).hexdigest()[:12]
+    fn = os.path.join(cache_dir, f'recol-{os.path.splitext(os.path.basename(src))[0]}-{key}.png') if cache_dir else None
+    if fn and os.path.exists(fn):
+        return Image.open(fn).convert('RGB')
+    out = rc.apply_full(src, im, spec, part)
+    if fn:
+        os.makedirs(cache_dir, exist_ok=True)
+        out.save(fn)
+    return out
 
 
 def webp(img, q, alpha=False):
@@ -66,7 +133,7 @@ def main():
     # glTF material order == Blender slot order (one primitive per material); match by name
     by_name = {m['name']: m['tex'] for m in info['materials']}
     tex_ids = {}
-    for mat in j['materials']:
+    for mi, mat in enumerate(j['materials']):
         tex = by_name.get(mat['name'])
         if tex is None:
             raise SystemExit(f'no texture info for material {mat["name"]}')
@@ -76,14 +143,18 @@ def main():
             src = os.path.join(a.src, tex['color'])
             if is_alpha:
                 im = load(src, 'RGBA')
-                w, h = im.size
-                im = im.resize((max(1, w // T['alpha_div']), max(1, h // T['alpha_div'])), Image.LANCZOS)
+                # hair cards / lashes / fringe: long side <= half the colour size (512 hi, 256 lo)
+                im = im.resize(fit(im.size, min(max(im.size), T['color'] // 2)), Image.LANCZOS)
                 if recol: im = rc.apply(im, recol, part='alpha')
                 tex_ids[key] = add_image(webp(im, T['q'], alpha=True), os.path.splitext(tex['color'])[0])
             else:
                 im = load(src, 'RGB')
-                if recol: im = rc.apply_full(src, im, recol, part=('head' if '_head_' in tex['color'] else 'body'))
-                im = im.resize((T['color'], T['color']), Image.LANCZOS)
+                if recol: im = recoloured(src, im, recol, 'head' if '_head_' in tex['color'] else 'body', a.texdir)
+                box = info.get('uvCrop', {}).get(mat['name']) if T.get('crop') else None
+                if box:
+                    im = crop(im, box)
+                im = bleed(im, uv_coverage(g, mi, im.size))
+                im = im.resize(fit(im.size, T['color']) if box else (T['color'], T['color']), Image.LANCZOS)
                 tex_ids[key] = add_image(webp(im, T['q']), os.path.splitext(tex['color'])[0])
             if a.texdir:
                 os.makedirs(a.texdir, exist_ok=True)
@@ -95,7 +166,12 @@ def main():
         if T['normal'] and 'normal' in tex:
             nk = tex['normal']
             if nk not in tex_ids:
-                im = load(os.path.join(a.src, nk), 'RGB').resize((T['normal'], T['normal']), Image.LANCZOS)
+                im = load(os.path.join(a.src, nk), 'RGB')
+                box = info.get('uvCrop', {}).get(mat['name']) if T.get('crop') else None
+                if box:
+                    im = crop(im, box)
+                im = bleed(im, uv_coverage(g, mi, im.size))
+                im = im.resize(fit(im.size, T['normal']) if box else (T['normal'], T['normal']), Image.LANCZOS)
                 tex_ids[nk] = add_image(webp(im, T['qn']), os.path.splitext(nk)[0])
             newmat['normalTexture'] = {'index': tex_ids[nk]}
         mat.clear(); mat.update(newmat)

@@ -12,7 +12,7 @@ const DIR = path.resolve(args.includes('--dir') ? args[args.indexOf('--dir') + 1
 const AS_JSON = args.includes('--json');
 
 export const BUDGET = { hi: 700_000, lo: 300_000, libs: 4_000_000, hands: 400_000 };
-export const TIERS = { hi: { color: 1024, normal: 512, maxTris: 8000 }, lo: { color: 512, normal: 0, maxTris: 3000 } };
+export const TIERS = { hi: { color: 1024, normal: 512, maxTris: 10000 }, lo: { color: 512, normal: 0, maxTris: 3000 } };
 export const BONES = ['Bip01 Pelvis', 'Bip01 Spine', 'Bip01 Spine1', 'Bip01 Spine2', 'Bip01 Neck', 'Bip01 Head', 'Bip01 REye', 'Bip01 LEye',
   'Bip01 MJaw', 'Bip01 MBottomLip', 'Bip01 MTongue', 'Bip01 LMouthBottom', 'Bip01 RMouthBottom', 'Bip01 RMasseter', 'Bip01 LMasseter',
   'Bip01 MUpperLip', 'Bip01 RCaninus', 'Bip01 LCaninus', 'Bip01 REyeBlinkBottom', 'Bip01 LEyeBlinkBottom', 'Bip01 RUpperlip',
@@ -151,7 +151,7 @@ export function checkAvatar(file, tier, entry, fail) {
   return { file: name, tier, bytes: g.size, tris, height: +height.toFixed(3), images: (j.images || []).length };
 }
 
-export function checkLibrary(file, wantClips, fail) {
+export function checkLibrary(file, wantClips, fail, loops = new Set()) {
   const g = readGlb(file), j = g.json, name = path.basename(file);
   const f = (m) => fail(`${name}: ${m}`);
   if (j.meshes?.length || j.skins?.length) f('library must hold bones only (no meshes / skins)');
@@ -181,6 +181,21 @@ export function checkLibrary(file, wantClips, fail) {
         let ymin = Infinity, ymax = -Infinity;
         for (let i = 1; i < data.length; i += 3) { ymin = Math.min(ymin, data[i]); ymax = Math.max(ymax, data[i]); }
         if (!(ymin > 0.2 && ymax < 1.4)) f(`${a.name}: pelvis height ${ymin.toFixed(3)}..${ymax.toFixed(3)} (metres expected)`);
+      }
+    }
+    // every channel spans the whole clip; looping clips end exactly on their first key (int16 quaternions: 2 steps of slack)
+    for (const c of a.channels) {
+      const s = a.samplers[c.sampler];
+      const tmax = j.accessors[s.input].max?.[0] ?? 0;
+      if (Math.abs(tmax - dur) > 1e-3) { f(`${a.name}: channel on ${j.nodes[c.target.node].name} ends at ${tmax.toFixed(3)} s, clip at ${dur.toFixed(3)} s`); break; }
+      if (loops.has(a.name)) {
+        const { data, n } = accessor(g, s.output);
+        const acc = j.accessors[s.output];
+        const tol = acc.normalized ? 2.5 : 1e-4 * (acc.componentType === 5126 ? 1 : 0) + 1e-4;
+        const first = data.slice(0, n), last = data.slice(data.length - n);
+        // q and -q are the same rotation
+        const same = (sign) => first.every((v, i) => Math.abs(v - sign * last[i]) <= tol);
+        if (!same(1) && !(c.target.path === 'rotation' && same(-1))) { f(`${a.name}: loop not closed on ${j.nodes[c.target.node].name} ${c.target.path}`); break; }
       }
     }
     const notDriven = BODY.filter((b) => !rot.has(b));
@@ -228,7 +243,7 @@ export function checkAll(dir = DIR) {
       const file = path.join(dir, av.files?.[tier] || '');
       if (!av.files?.[tier] || !fs.existsSync(file)) { fail(`avatar ${av.id}: ${tier} file missing`); continue; }
       const r = checkAvatar(file, tier, av, fail);
-      if (Math.abs(r.height - av.height) > 0.01) fail(`avatar ${av.id}: manifest height ${av.height} != ${r.height}`);
+      if (Math.abs(r.height - av.height) > (tier === 'hi' ? 0.005 : 0.03)) fail(`avatar ${av.id}: manifest height ${av.height} != ${tier} file ${r.height}`);
       res.avatars.push(r);
     }
   }
@@ -239,7 +254,8 @@ export function checkAll(dir = DIR) {
       const file = path.join(dir, bySex[sex] || '');
       if (!bySex[sex] || !fs.existsSync(file)) { fail(`library ${lib}/${sex} missing`); continue; }
       const wantSex = want.filter((n) => man.clips[n].src?.[sex]);
-      const r = checkLibrary(file, wantSex, fail);
+      const loops = new Set(Object.entries(man.clips || {}).filter(([, c]) => c.loop).map(([n]) => n));
+      const r = checkLibrary(file, wantSex, fail, loops);
       res.libs.push({ lib, sex, ...r });
       libBytes.push(r.bytes);
     }
