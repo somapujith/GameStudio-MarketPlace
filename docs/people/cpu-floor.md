@@ -72,6 +72,17 @@ would step the fog and sky in a rain fade), `highlight.js` (0.005 ms), `picking.
 `tracker.js`, `ops-view.js` (pure, per state change), the rain drips and the sporadic ambience one-shots (random pitch per drop: a pre-render would change the
 sound), the stars / gas / stock bar width transitions (they run only for 0.4 s after a change).
 
+## Cost knobs for the quality table (for perf-floor's `scene/quality.js`)
+
+This stream's per-frame costs are now small enough that they need no tier knob of their own; the existing ones that touch its files:
+
+* `particles` (fx.js pool sizes): already per tier. Idle pools cost nothing now, so the knob only matters while something steams or sparks.
+* `envInterval` / `envSize` (sky.js, the sky's image-based light): three r187's PMREM renders at least 256 px whatever `envSize` asks (`MIN_SIZE = 256` in
+  `PMREMGenerator`), so `lite`'s `envSize: 32` and `low`'s 64 change nothing. The refresh's cost is in the results below (`--probe
+  cpu-floor-env.probe.js`); on a `min` tier, `envInterval: 24` (one environment for the whole shift: the hour's light still changes through the sun, the
+  hemisphere, the fog and the sky colours) removes it.
+* No knob is needed for the HUD (its frame-bus work is a fixed handful of style writes) or the audio (the scheduled loops are pre-rendered).
+
 ## Proof that nothing changed for the player
 
 * **HUD**: `docs/people/cpu-floor/hud-before.jpg` and `hud-after.jpg` are the same saved busy state (level 12, tick 35, four waiting customers, rain and the
