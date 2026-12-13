@@ -81,7 +81,12 @@ This stream's per-frame costs are now small enough that they need no tier knob o
   `PMREMGenerator`), so `lite`'s `envSize: 32` and `low`'s 64 change nothing. The refresh's cost is in the results below (`--probe
   cpu-floor-env.probe.js`); on a `min` tier, `envInterval: 24` (one environment for the whole shift: the hour's light still changes through the sun, the
   hemisphere, the fog and the sky colours) removes it.
-* No knob is needed for the HUD (its frame-bus work is a fixed handful of style writes) or the audio (the scheduled loops are pre-rendered).
+* `hudHz` (perf-floor's table, on its branch): **consumed** now. The HUD's frame bus runs at most `hudHz` times a second (`ui/hud/hudRate.js` reads
+  `QUALITY[scene.getQuality()].hudHz`, every frame, so a tier change applies at once; absent or 0 = every frame, which is what this branch does until the
+  merge). Note for the values: below the game's frame rate the head bubbles and edge arrows move in steps while the head turns (a 15 Hz bus trails the 3D
+  heads by up to 67 ms). After the fixes here the whole bus is a few ms per frame at 4x (results below), so 30 on `lite` / `low` and 15 only on `min`
+  keeps most of the gain without the stepping.
+* No knob is needed for the audio (the scheduled loops are pre-rendered).
 
 ## Proof that nothing changed for the player
 
