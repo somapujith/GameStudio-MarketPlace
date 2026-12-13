@@ -507,8 +507,7 @@ export function buildViewmodel(opts = {}) {
   if (realAsset) {
     try {
       real = createRealHands(realAsset, { scale: K });
-      real.setVisible(false);
-      rig.add(real.root);
+      real.setVisible(true); // attached to the rig only while it shows (a detached skeleton costs no matrix updates)
     } catch (err) {
       console.warn('[tiffin] real hands unusable, the procedural ones stay', err);
       real = null;
@@ -518,7 +517,8 @@ export function buildViewmodel(opts = {}) {
     const want = !!on && !!real;
     if (want === realOn) return realOn;
     realOn = want;
-    real?.setVisible(want);
+    if (want) rig.add(real.root);
+    else real?.root.removeFromParent();
     for (let i = 0; i < 2; i++) {
       const A = arms[i];
       A.hand.mesh.visible = !want;
