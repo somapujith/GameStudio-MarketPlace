@@ -98,7 +98,25 @@ The crowd needs one question answered, and gives one answer back:
   yet: the walkers only cross in gaps).
 
 
-__PROOF__
+## Proof (files in `docs/people/crowd/`)
+
+| file | what it shows |
+|---|---|
+| `before-{day9,day13,dusk19_5,rain13}.jpg` / `after-...jpg` | `tf-qa.mjs`, medium, the tutorial's camera, HUD hidden, scale 1, same hours (the people and the traffic move by themselves, so who is where differs) |
+| `planted-feet-strip.jpg` | a walker (student-cap) on the near footpath, the crowd stepped by exactly 0.1 s, a fixed side camera; a red / blue line where the left / right sole stands while it is on the ground (centroid within 3.5 cm of the floor). The line stays on the foot while the body walks on: 0.3-2.3 cm of slip during stance per 13.4 cm the body moves (the take's own mocap slip is ~1 cm; offline check below) |
+| `planted-feet.json` | the numbers of that strip, per step and foot: how far the sole moved, its height; the avatars' baked clips and speeds |
+| `rain-near.jpg` | rain at 11:00 from the road: four people walking with umbrellas in their hands (the stick's foot on the baked hand) |
+| `near-evening.jpg` | 17:30 from the road: the near footpath in front of the stall |
+
+Offline check of the walk itself (node, the same bake code, `stride-check`): with the body moving at the manifest's speed, the planted
+foot's centroid of uncle-kurta stays within +-0.5 cm (left) and drifts 3 cm over a 0.6 s stance (right); student-cap within +-0.5 cm and
+3 cm. My stance-contact measurement (`measureStride`) reads 0.957 m/s for student-cap against the manifest's 1.012, and 1.012 keeps the
+foot better planted, so the manifest speed is used and the measurement is only a fallback and a cross-check (it agrees within 0.3 % for
+uncle-kurta and abaya-hijab).
+
+Far LOD: beyond `crowdFar` a person snaps to the nearest baked frame: the same measurement there gives 2-5 cm per step, about a pixel
+at 20 m.
+
 
 ## Tests
 
