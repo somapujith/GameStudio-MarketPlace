@@ -106,6 +106,15 @@ describe('crowd-glb: the small GLB reader', () => {
     expect(clips[0].channels.map((c) => c.path)).toEqual(['translation', 'rotation']);
   });
 
+  it('reads clip names without their channels, and each clip once (a library holds 25+, the crowd needs a few)', () => {
+    const g = readGlb(makeGlb());
+    expect(g.clipNames()).toEqual(['walk', 'lean']);
+    const a = g.clip(1);
+    expect(a.name).toBe('lean');
+    expect(g.clip(1)).toBe(a);
+    expect(g.clips()[1]).toBe(a);
+  });
+
   it('refuses what it cannot read with a plain error', () => {
     expect(() => readGlb(new ArrayBuffer(8))).toThrow(/not a GLB/);
     const json = { asset: { version: '2.0' }, extensionsRequired: ['KHR_draco_mesh_compression'] };
