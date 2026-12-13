@@ -1,0 +1,171 @@
+# Traffic stream: a Hyderabad road that moves like one
+
+Branch `people/traffic` (worktree `GameHub-wt/people-traffic`), cut from `people/base`. Owner's ask: lively, real movement everywhere, with the hard
+floor of 30 fps on any PC. Before this stream the traffic was blocky shapes looping at constant speeds, 17 cm above the road, every instance tinted
+whole (so the riders' faces took the scooter's colour).
+
+Skills read and used: `game-ai` (layers: the model decides, the driver renders; hysteresis and a minimum time in state for lane changes: no
+flip-flop; stuck guards: a stalled lane change gives up after 2.5 s), `physics-tuning` (fixed 30 Hz step with an accumulator, interpolated
+rendering, a frame-rate probe as a test: 30 / 144 / ragged fps give identical traffic), `game-feel` (springs with a little overshoot for the
+suspension, lean and bumps, nothing that never returns to rest, restraint: a horn budget), `three-best-practices` (`geometry-batched-mesh`,
+`draw-call-optimization`, `render-avoid-allocations`: no allocation per vehicle per frame, `geometry-lod`), `performance-optimization`
+(measure on the real GPU, before / after, a CPU throttled 4x).
+
+## 1. What changed (files)
+
+| file | what |
+|---|---|
+| `scene/traffic-sim.js` (new, pure JS) | the model: car following, lane changes, the bus stop, people and the cow as obstacles, suspension / lean / wheels / bumps, lamps, sound events, the crowd queries |
+| `scene/traffic.js` (new) | binds the model to instances in the street's two existing BatchedMeshes; tier knobs; the public API |
+| `scene/street-vehicles.js` (rewritten) | the shapes at three detail levels, seated riders, `tintMask()`; the old API (`auto()`, `bike()`, `car()`, `bus()`, `bicycle()`, walker parts) still works |
+| `scene/traffic-sim.test.js`, `scene/traffic.test.js`, `scene/street-vehicles.test.js` | 14 + 7 + 6 tests |
+| `scripts/perf/tf-traffic.mjs` (new) | street / traffic CPU per frame on the real GPU, at normal speed and with `Emulation.setCPUThrottlingRate` |
+| `scripts/perf/tf-traffic-studio.html` + `.mjs` (new) | the garage: every shape drawn the way the street draws them, screenshotted |
+| `scene/street.js` (crowd stream's file, two isolated commits `fae151d`, `6b31fa0`) | see section 7 |
+
+`models/street-vehicles.js` (the detailed street props: the delivery rider's scooter, the catalogue's auto / motorbike) is unchanged: the moving
+traffic never used it.
+
+## 2. The model (`traffic-sim.js`)
+
+Two carriageways, left-hand traffic (near side drives -x, far side +x), each a continuous lateral band (a Hyderabad road is not used in lanes):
+a vehicle's leader is the nearest thing ahead whose lateral extent overlaps its own plus a passing clearance (0.25 m between four-wheelers,
+0.18 m when a two-wheeler is involved), so scooters ride beside a car, filter between lanes, and queue behind a bus that takes a lane and a half.
+
+- **Longitudinal: the ACC model** (Treiber & Kesting: the IDM blended with the constant-acceleration heuristic, so a vehicle that cuts in a little
+  close but is not slower makes the driver ease off instead of braking at -9 m/s^2), capped at the free-road acceleration, the free term never
+  braking harder than b above v0. Ballistic integration (never backwards).
+- **Lateral: MOBIL-style lane changes.** Incentive = acceleration gained + politeness x what the new follower loses + a keep-left bias for
+  four-wheelers (and a pothole penalty for two-wheelers and autos: they dodge the potholes); safety = the new follower never brakes harder than
+  b_safe and the gaps stay above 0.6 s0. Decisions every 0.45-0.95 s per driver, a 1.5-6 s cooldown after a change. Cars, autos and buses that
+  indicate (85 / 45 / 100 % of drivers; 25 % of two-wheelers) put the indicator on 0.6-1.3 s before moving. The move is a quintic path whose
+  lateral speed is limited to 0.3 x the forward speed (no crabbing at a standstill), held while anything is beside it, given up after 2.5 s
+  (it then stays where it is). Two-wheelers and autos weave a few centimetres (cosmetic: decisions use the position without the weave).
+- **Bus**: pulls in towards the kerb with the left indicator, stops with its nose at the stop (far side x = 11, right across from the stall; near
+  side x = -23), dwells 5-9 s (an air-brake `brake` event), indicates right 1.6-2.2 s, pulls out (often with a honk). No bus between 23:00 and 5:00.
+- **Autos**: 30 % are empty and crawl along the kerb looking for a fare (62 % of their pace); 65 % of the others carry a passenger.
+- **People and obstacles**: `setCrossers([{ x, z, vz?, r? }])` (the crowd: people on or stepping onto the road; where they will be in 1.5 s
+  counts) and `setObstacles([{ x, z, r, len }])` (the street: the cow). Near a person within 2.2 m of its path a vehicle's desired speed follows a
+  braking curve down to a passing pace (2.6 m/s + 1.6 m/s per metre of clearance); a person in its strip is a stationary leader; a vehicle held up
+  by one may decide a lane change from a crawl and edge round it. Nobody honks at people less than at cars.
+- **Density by hour**: the old activeFrac curve (thin at night, peaks at 9:00 and 18:00) plus an early-morning dip. Vehicles enter and leave only
+  at the ends of the road (x = +-52 m), never pop.
+- **No overlap, guaranteed**: after every step a vehicle closer than 0.1 m to the one ahead would be put back and slowed (`stats.clamps`). In the
+  tests (10 simulated minutes x 3 pool sizes x 3 seeds) and in sweeps up to 22 vehicles at the rush hour it never fires; the smallest gap seen is
+  0.2-0.8 m.
+- **Frame-rate independent and deterministic**: a fixed 1/30 s step with an accumulator (at most 8 steps a frame), seeded mulberry32. The renderer
+  interpolates between the last two steps (`sim.pose(v, alpha)`).
+- **What the renderer gets per vehicle**: x, z, yaw (the path tangent), **pitch** (a spring, w = 6-9 rad/s, zeta 0.42, on the measured
+  acceleration: the nose dives on braking, squats on accelerating), **lean** (two-wheelers: atan(lateral acceleration / g), so a scooter leans into
+  a lane change; four-wheelers roll a little out of it), **wheel angle** (distance / radius, exactly), a **bump** spring (potholes and manholes
+  from the street's decals: a drop and a rebound per axle plus a pitch kick), **brake** (decelerating > 0.6 m/s^2, or held at a standstill, 0.4 s
+  hold so it does not flicker), **indicator** blink (1.5 Hz).
+
+Parameters (`TYPES`): metres, seconds, m/s.
+
+| type | length x width | v0 (+-) | a | b | T | s0 | lane-change threshold / politeness | indicates | pitch / lean |
+|---|---|---|---|---|---|---|---|---|---|
+| auto | 2.65 x 1.30 | 8.3 (12 %) | 1.2 | 2.0 | 1.0 | 1.1 | 0.12 / 0.05 | 45 % | 0.011 rad per m/s^2, w 7 |
+| scooter | 1.80 x 0.70 | 9.2 (15 %) | 1.8 | 2.6 | 0.8 | 0.9 | 0.08 / 0 | 25 % | 0.009, leans |
+| motorbike | 2.00 x 0.74 | 10.4 (15 %) | 2.2 | 2.8 | 0.7 | 0.9 | 0.08 / 0 | 25 % | 0.009, leans |
+| hatchback | 3.60 x 1.55 | 9.8 (10 %) | 1.6 | 2.4 | 1.2 | 1.6 | 0.20 / 0.25 | 85 % | 0.006, rolls 0.018 |
+| bus | 11.0 x 2.50 | 7.8 (8 %) | 0.9 | 1.6 | 1.5 | 2.2 | keeps to the kerb lane | 100 % | 0.004, rolls 0.012 |
+| bicycle | 1.75 x 0.60 | 4.2 (12 %) | 0.8 | 1.6 | 1.0 | 0.8 | 0.15 / 0.3 | never | 0.004, leans |
+
+The fleet for a pool of n (`fleetFor`): a bus from 4 (two from 18), a bicycle from 9, the rest 28 % autos, 27 % cars, two-wheelers the remainder
+(45 % of them motorbikes), interleaved so any prefix is a mix. Mean speed at noon ~23 km/h, at the 18:00 rush ~17-21 km/h (pool 16-20).
+
+## 3. The queries for the crowd, and the sound events
+
+`street.traffic` (returned by `createStreet`):
+
+- `clearAhead(x, z0, z1, seconds = 4, margin = 1) -> boolean`: no vehicle reaches x (its nearest end within `margin` m) in the strip z0..z1 within
+  `seconds`, counting that a vehicle may accelerate to its desired speed (a stopped one is still a hazard). Use it before stepping off the kerb.
+- `timeToArrival(x, z0, z1, margin = 1) -> seconds` (0: one is there now, Infinity: none coming).
+- `setCrossers(list)`: the people on the road this frame (`{ x, z, vz?, r? }`; pass the same array every frame, or null). The traffic slows,
+  stops, edges round, honks.
+- `seatMatrix(i, 'rider' | 'pillion' | 'passenger', outMatrix4) -> boolean`: where a seated person goes on vehicle i, for a crowd stream that
+  brings its own riders; `createTraffic({ riders: false })` leaves this module's riders out (the anchors stay).
+- Sounds: `traffic.onSound(fn)` (or the `onSound` option of `createTraffic`); `fn({ type, kind, id, x, y, z, v, strength })`:
+  `honk` (`count`: 1-3 beeps; blocked for a while, somebody cut in, a person in the way, overtaking, a bus pulling out; a street-wide budget of one
+  every 3 s on average, three saved up), `brake` (deceleration past 3 m/s^2, strength = decel / 7; the bus at its stop: `air: true`), `rev`
+  (pulling away from a standstill, a two-wheeler starting an overtake). Positions are world metres, y = 0.9. Measured over 10 minutes at pool 16:
+  ~10 honks / 2 brakes / 2.5 revs a minute at noon, ~15 / 2.6 / 4 at the 18:00 rush (3.8 vehicles in view at noon, 5 at the rush). Nothing is wired to `audio/**` (another stream's): the audio
+  layer attaches with `scene.debug.street.traffic.onSound(fn)` or the runtime passes it on.
+
+## 4. The shapes (`street-vehicles.js`)
+
+One merged, vertex-coloured, non-indexed geometry per vehicle type for the shared body material (MeshStandardMaterial, vertex colours) and one for
+the shared lamp material (MeshBasicMaterial), split into **run** (head + tail lamps), **brake**, **indicator left / right** parts. Rounded panels come
+from extruded side profiles (the auto's nose, the car's body and greenhouse, the bus' body with its wheel arches) and one-segment rounded boxes.
+
+- **Auto-rickshaw** (Bajaj RE): curved nose narrowing to the round headlamp, arched canopy on pillars with rolled-up side curtains, open sides,
+  the rear bench and backrest, the driver in khaki with his hands on the bar, the mechanical meter with its red "for hire" flag on the left, the
+  spare wheel on the back, the yellow commercial plate. Two liveries: yellow body / black canopy and green body / yellow canopy (one in three),
+  the second made by repainting the first's vertices (not built twice).
+- **Scooter** (Activa class): leg shield, step-through floor, bulbous rear body, alloy wheels (5 arms that show the spin), mirrors.
+- **Motorbike** (100 cc commuter): tank and side panels, engine with fins, exhaust along the right, raked fork, spoked wheels, chain guard.
+- **Hatchback**: extruded body with real wheel arches, the greenhouse with tumblehome, the roof panel, A / B / C pillars, bumpers, grille, plates,
+  mirrors, door lines, a high-mounted stop lamp.
+- **City bus** (TSRTC red): red body (tinted) with a cream belt, a dark window band with red pillars, two doors on the kerb (left) side, the lit
+  amber route board, mirrors on arms, interior light through the windows at night.
+- **Bicycle**: the black roadster with a carrier and a brown saddle, spoked wheels.
+- **Seated people**: a two-wheeler rider (helmet, shirt tinted), a woman riding pillion side-saddle (sari tinted, a bun, hand on the rider's
+  shoulder; on 30 % of two-wheelers), the cyclist, the auto passenger. Seat anchors per type (`seats`).
+- **Wheels** are separate instances from detail 1 up (axle along z, symmetric), turned by the model's wheel angle; at detail 0 they are baked into
+  the body (static). The parked scooters on the footpath use the new scooter, leaning on its side stand, lamps off (a red reflector).
+
+Triangles (body + its wheels; riders separately):
+
+| detail | auto | scooter | motorbike | hatchback | bus | bicycle | rider |
+|---|---|---|---|---|---|---|---|
+| 0 (min, lite) | 1 308 | 460 | 776 | 616 | 872 | 652 | 504-576 |
+| 1 (low, medium) | 4 200 | 1 758 | 2 190 | 3 078 | 4 144 | 1 812 | 1 080-1 140 |
+| 2 (high) | 5 828 | 2 506 | 3 254 | 3 886 | 5 164 | 2 468 | 1 572-1 704 |
+
+The old shapes: auto 2 084, scooter with rider 1 980, car 740, bus 2 616, bicycle 844. Lamps are 12-228 triangles a part. Building all the shapes of
+one detail level takes 35 ms (detail 0) to 100-160 ms (detail 2) on this laptop, at load time (the old ones: ~90 ms).
+
+`tintMask(material)`: the per-instance colour reaches only the parts painted white (uv.x = 1). The street's old patch replaced
+`vColor.xyz *= instanceColor.xyz` in `onBeforeCompile`, which never matched (the chunk is still an `#include` there, and r187 writes
+`vColor *= getBatchingColor(...)` for a BatchedMesh): every instance was tinted whole. The new patch replaces `#include <color_vertex>` with
+r187's chunk, masked, for both the instanced and the batched paths (a test pins r187's chunk text). One program as before (cache key
+`tc-tintmask2`).
+
+## 5. Tier knobs
+
+`trafficKnobs(QUALITY[tier])` reads `vehicles` (pool size, 4-32) and `vehicleDetail` (0-2) **when the table has `vehicleDetail`** (the two arrive
+together); until then `vehicles` still holds the old per-kind formula's input (lite 0, low 4, medium 8, high 12), so the tier is recognised by its
+`decor` and gets these defaults. Recommended values for `scene/quality.js` (perf-floor):
+
+| tier | vehicles | vehicleDetail | body instances (bodies + wheels + riders) | lamp instances | body triangles if every instance were drawn |
+|---|---|---|---|---|---|
+| min | 8 | 0 | 16 | 32 | 10.8 k |
+| lite | 10 | 0 | 21 | 37 | 13.9 k |
+| low | 12 | 1 | 59 | 45 | 48.9 k |
+| medium | 16 | 1 | 79 | 61 | 65.7 k |
+| high | 20 | 2 | 99 | 77 | 113.6 k |
+
+Instances off the road, riders not riding and lamps not lit are hidden (`setVisibleAt`: not in the multi-draw at all); the batch culls the rest
+per instance against the frustum. About a third of the active vehicles are in view at a time (the road is 104 m long, the view of it ~25 m).
+
+MEASURED_NUMBERS_GO_HERE
+
+## 7. Edits outside my files
+
+`scene/street.js` (the crowd stream's), two small isolated commits:
+
+1. `fae151d` (14 lines in, 45 out): imports `createTraffic` and `tintMask`; the movers block builds `traffic` and adds `traffic.parts` to the same two
+   batches (`addKind`), then `traffic.bind(slotsOf)`; the update loop calls `traffic.update(dt, t)` and `traffic.shadows(setShadow, first)`;
+   `setLight` calls `traffic.setLight(L, k2)` after setting the lamp material; `dispose` and the return value (`traffic`). The old per-kind
+   counts, colours, lanes, loop, wrap and `dims` are gone; `STREET.lanes` is no longer read (still exported). The body material is
+   `tintMask(std(...))` instead of the inline patch. Vehicles sit on the road (`y = RD`); they were placed at RD + 0.17.
+2. `6b31fa0` (9 lines): the cow block hands the cow's place to `traffic.setObstacles` (null when it is gone), and the cow now walks the way the
+   near-side traffic drives (30 -> -30, turned to face -x) instead of head-on into cars queued behind it.
+
+`events-fx.js` (cpu-floor's) still has the old no-op tint patch on the cricket crowd (InstancedMesh): `tintMask()` would fix its faces too
+(their skin is tinted by the shirt colour today). Not touched.
+
+## 8. Open issues
+
+OPEN_ISSUES_GO_HERE
