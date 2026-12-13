@@ -482,6 +482,24 @@ describe('the world: rain, cricket, festival, power cut', () => {
     }
   });
 
+  it('cricket: the TV is across the road behind them, so they turn over the shoulder to watch (and back again)', () => {
+    let turned = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const brain = createBrain({ role: 'student', seed, traits: { cheer: 1 } });
+      const x = LAYOUT.spotX(1);
+      const ctx = { phase: 'wait', patience: 1, events: { cricket: 1 }, cook: { x: 0, z: 0 }, self: { x, z: LAYOUT.spotZ, yaw: 0 }, spot: { x, z: LAYOUT.spotZ }, t: 0 };
+      let maxTurn = 0;
+      for (let n = 1; n <= 60 * 120; n++) {
+        ctx.t = n / 60;
+        const I = brain.update(1 / 60, ctx);
+        if (I.gaze === 'street' && I.gazeZ < -10) maxTurn = Math.max(maxTurn, Math.abs(I.yaw));
+        if (n === 60 * 120) expect(Math.abs(I.yaw)).toBeLessThan(1.2);
+      }
+      if (maxTurn > 0.7) turned++;
+    }
+    expect(turned).toBeGreaterThanOrEqual(5);
+  });
+
   it('festival: claps here and there, a cheerful student dances once', () => {
     const { log } = scriptCustomer({
       role: 'student', seed: 3, seconds: 160, traits: { dance: 1, cheer: 1 }, script: (ctx) => {
@@ -694,6 +712,20 @@ describe('the decision rate knob and helpers', () => {
     expect(tv / 2).toBeLessThan(0.08); // total variation distance between the two pose mixes
     expect(Math.abs(a.gestures - b.gestures) / b.gestures).toBeLessThan(0.12);
   }, 60000);
+
+  it('a far person updated at 2 Hz (dt 0.5) keeps real time: arrives when a 60 fps one does', () => {
+    const arrive = (dt) => {
+      const brain = createBrain({ role: 'office', seed: 5 });
+      const st = arrivalStart(1);
+      const ctx = { phase: 'wait', patience: 1, events: {}, cook: { x: 0, z: 0 }, self: { x: st.x, z: st.z, yaw: 0.5 }, spot: { x: LAYOUT.spotX(1), z: LAYOUT.spotZ }, t: 0 };
+      for (let n = 1; n <= 20 / dt; n++) {
+        ctx.t = n * dt;
+        if (brain.update(dt, ctx).arrived) return n * dt;
+      }
+      return Infinity;
+    };
+    expect(Math.abs(arrive(0.5) - arrive(1 / 60))).toBeLessThanOrEqual(0.5);
+  });
 
   it('setHz and setClipDurations', () => {
     const b = createBrain({ role: 'student', seed: 1 });
