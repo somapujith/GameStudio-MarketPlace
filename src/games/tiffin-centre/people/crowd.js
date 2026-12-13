@@ -26,9 +26,9 @@ import { createCrowdSim } from './crowd-sim.js';
 export const CROWD_DEFAULTS = {
   min: { crowd: 0, crowdFrames: 10, crowdFar: 10, crowdAvatars: 0, crowdTex: 128, crowdFrameBudget: 0, crowdBakeMs: 1.5, crowdExtra: false },
   lite: { crowd: 6, crowdFrames: 12, crowdFar: 12, crowdAvatars: 2, crowdTex: 128, crowdFrameBudget: 36, crowdBakeMs: 1.5, crowdExtra: false },
-  low: { crowd: 12, crowdFrames: 15, crowdFar: 16, crowdAvatars: 3, crowdTex: 256, crowdFrameBudget: 100, crowdBakeMs: 2.5, crowdExtra: false },
-  medium: { crowd: 24, crowdFrames: 20, crowdFar: 20, crowdAvatars: 4, crowdTex: 256, crowdFrameBudget: 190, crowdBakeMs: 3, crowdExtra: false },
-  high: { crowd: 34, crowdFrames: 30, crowdFar: 26, crowdAvatars: 6, crowdTex: 512, crowdFrameBudget: 240, crowdBakeMs: 4, crowdExtra: true },
+  low: { crowd: 12, crowdFrames: 15, crowdFar: 16, crowdAvatars: 4, crowdTex: 256, crowdFrameBudget: 90, crowdBakeMs: 2.5, crowdExtra: false },
+  medium: { crowd: 24, crowdFrames: 20, crowdFar: 20, crowdAvatars: 6, crowdTex: 256, crowdFrameBudget: 150, crowdBakeMs: 3, crowdExtra: false },
+  high: { crowd: 34, crowdFrames: 24, crowdFar: 26, crowdAvatars: 8, crowdTex: 512, crowdFrameBudget: 180, crowdBakeMs: 4, crowdExtra: true },
 };
 
 /** The knobs for a tier's config: explicit QUALITY keys win, then the defaults of the tier named by `characters` (or by the walker count). */
