@@ -20,3 +20,62 @@ cook. The procedural people stay as the fallback when the files cannot be had (o
 | `intents.js` | a stand-in brain with the brain contract's interface (used until `people/brain.js` lands). |
 | `props.js`, `ring.js` | what people hold (glass, note, phone, umbrella, parcel, rider's bag, clipboard, paper) from the game's own models; the patience ring as one ShaderMaterial draw. |
 | `clips.js`, `blend.js`, `ik.js`, `walkpath.js`, `manifest.js`, `bones.js` | pure, unit-tested parts: clip binding by bone name, pelvis scale, cross-fade rules, two-bone IK, walk paths, manifest + tier knobs. |
+
+## The brain
+
+`people/brain.js` (brain stream, merged at `9e0d271`) drives every customer, the family's child and the rider through `actor.js`, exactly
+as `docs/people/brain.md` "How the runtime should call it" says: one fixed-shape ctx per person, `self` / `spot` / `exit` / `companions`
+at spawn, `neighbours` rebuilt only when somebody arrives or leaves (`sync.js rebuildNeighbours`), per frame `phase`, `patience`,
+`served`, `quality`, `got`, `outcome`, `regular`, `parcel`, `speaking` (ms of the line left), `events` (the smoothed world levels the
+lighting reads), `cook.x/z`, `extra`, `t`, `verdict`, `cheer` (a cook's combo). The brain owns x / z / yaw of visitors: the actor exposes
+it as `actor.pose` and sync puts the holder there after the actor's update (no frame of lag). `setClipDurations(manifest.clips)` runs once
+per library; `brainHz` per tier comes from the people knobs (high 30, medium 20, low 15, lite 10, min 10).
+
+Intent -> Person: `base` (cross-fade `fade`), `gesture` once per `gestureId` (never while walking), `speed` -> the walk clip and its
+timeScale = speed / the clip's own ground speed (per sex, from the manifest; floor 0.35, ceiling 1.6), turn clips (`turn_l90` /
+`turn_r90`) timed to `turnDur` with the clip's own body turn cancelled on the avatar root (the path turns the body; the clip makes the
+feet step; a turn without a clip in the library, e.g. `turn_180` in m1, steps on the walk clip), `face`, gaze (`gazeX/Y/Z`, or the
+symbol resolved by the actor), `props` (names -> `props.js`; the rider's `bag` is his red delivery bag), `arm` (eat: the right hand
+plate -> mouth by `arm.t`, two-bone IK blended over the clip; pay: the note held out over the counter by `arm.t`).
+
+`intents.js` is a small stand-in with the same interface; it is still used for the inspector (one person for every visit, moved by
+sync's own walk path) and by tests.
+
+## What changed outside `people/`
+
+- `scene/sync.js` (people only): `createSync({ ..., people })`; with a library EVERY person at the counter is real (customers incl. the
+  family's child, the rider, the inspector, the other players' cooks), else every one is procedural, never mixed. Customers spawn through
+  the existing sliced-build queue (one generator step: wait for the avatar to be on the GPU, then a clone + a mixer, well under 1 ms);
+  they stand 0.4 m nearer the counter than the procedural ones (`STEP_IN`: the plate is within an arm's reach); the eased slide and the
+  `gait()` hop are not used for them; they are removed when the brain says it is done (or 30 s after leaving at the latest). Kept: the
+  per-person culling (`personDrawn` incl. the shadow reach), the plates, the parcel (now in the left hand), the regular's star, the
+  torches, the picking proxies. Real people are animated EVERY frame while they or their shadow can be seen, at the tier's
+  `peopleFarAnimHz` beyond 12 m, 4 times a second off screen (look-at, IK and face only when in view). `warmPeople()` (one of every
+  loaded avatar, an actor, a cook and every prop) for the loading screen's compile and first draw. `peopleLib`, `peopleStats`,
+  `peopleDebug` for tooling. A chai / coffee is drunk from a glass in the hand (the one on the counter is hidden meanwhile).
+- `scene/index.js` (people loading only): `loadPeople()` starts right after the tier is known and downloads / parses while the stall and
+  the street are built; the textures are uploaded behind the loading screen (`uploadAll`); the library goes to `createSync`; the parked
+  procedural customers (for the compile) are replaced by `sync.warmPeople()` when the library loaded; `?tcpeople=0` forces the
+  procedural people, `?tcpeoplebase=/dir/` loads the files from another folder (tooling); `scene.debug.people`; the library is disposed
+  with the scene.
+- `models/inspector.js`: `clipboard()` and `deliveryBag()` exported (the real people hold them).
+- `scene/loader.js`: unchanged (the warm-up machinery already covered what was needed).
+
+## Fallback
+
+`loadPeople` rejects when the manifest or a core library is missing (offline, a 404, no fetch) or no avatar loads: `scene/index.js` logs one
+warning and passes `people = null`, and the whole session uses the procedural people (as before this work). An avatar that fails later
+(a lazy load) is skipped: spawning picks another loaded avatar of the same age. The synchronous build (`createTiffinScene`, tests and
+tooling) never loads the files and keeps the procedural people. `?tcpeople=0` forces the fallback for A/B.
+
+## Tier knobs (read from `QUALITY[tier]` with these defaults; `scene/quality.js` belongs to perf-floor)
+
+| knob | min | lite | low | medium | high | what |
+|---|---|---|---|---|---|---|
+| `peopleFiles` | lo | lo | lo | hi | hi | lo: 2.5 k tris, colour 512, no normal map; hi: 7.3 k tris, colour 1024 + normal 512 |
+| `peopleShadows` | false | false | false | true | true | skinned shadow casters (only where the tier has a shadow map anyway) |
+| `peopleFace` | 0 | 1 | 2 | 2 | 2 | 0 none, 1 blinks + jaw, 2 + smile / frown / brows |
+| `peopleLookAt` | 1 | 1 | 2 | 2 | 2 | 0 none, 1 head + neck, 2 + eyes |
+| `peopleFarAnimHz` | 10 | 15 | 20 | 30 | 60 | animation rate beyond 12 m (nearer people: every frame, always) |
+| `peopleMax` | 6 | 8 | 10 | 14 | 18 | visible skinned people (read by the crowd stream for pedestrians; the people at the counter are gameplay and are never culled by it) |
+| `brainHz` | 10 | 10 | 15 | 20 | 30 | the brain's decision rate (docs/people/brain.md) |
