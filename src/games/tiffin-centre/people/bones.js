@@ -28,6 +28,8 @@ export const B = {
   browMid: 'Bip01_MMiddleEyebrow',
   lipTop: 'Bip01_MUpperLip',
   lipBot: 'Bip01_MBottomLip',
+  cheekL: 'Bip01_LCheek',
+  cheekR: 'Bip01_RCheek',
   clavL: 'Bip01_L_Clavicle',
   clavR: 'Bip01_R_Clavicle',
   upperL: 'Bip01_L_UpperArm',
