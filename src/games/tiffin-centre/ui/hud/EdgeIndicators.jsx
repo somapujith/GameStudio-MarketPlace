@@ -47,6 +47,7 @@ export function freeBounds(root, w, h) {
 
 export default function EdgeIndicators({ scene, state, projector, rootRef, getCookX, spotXOf, onLook, reduced }) {
   const els = useRef(new Map());
+  const items = useRef([]).current; // reused every frame (each chip keeps its own item object): the frame allocates nothing while everybody is in view
   const register = (id, el) => {
     if (el) els.current.set(id, { el, last: '' });
     else els.current.delete(id);
@@ -58,15 +59,21 @@ export default function EdgeIndicators({ scene, state, projector, rootRef, getCo
     const h = projector.size.h || (typeof window !== 'undefined' ? window.innerHeight : 0);
     // the free rectangle is measured once per 400 ms for both layers (projector.bounds: shared with the head bubbles, read before their writes)
     const b = projector.bounds(t, freeBounds, rootRef?.current, w, h);
-    const items = [];
+    items.length = 0;
     for (const [id, rec] of els.current) {
       const hit = map.get(id);
-      if (hit && !hit.on && hit.edge) items.push({ id, side: hit.edge.side, x: hit.edge.x, y: hit.edge.y });
-      else if (rec.last !== 'off') {
+      if (hit && !hit.on && hit.edge) {
+        const it = rec.item || (rec.item = { id, side: 'right', x: 0, y: 0 });
+        it.side = hit.edge.side;
+        it.x = hit.edge.x;
+        it.y = hit.edge.y;
+        items.push(it);
+      } else if (rec.last !== 'off') {
         rec.last = 'off';
         rec.el.dataset.hidden = '1';
       }
     }
+    if (!items.length) return; // everybody in view: no chip to place
     for (const it of layoutEdgeChips(items, b)) {
       const rec = els.current.get(it.id);
       if (!rec) continue;
