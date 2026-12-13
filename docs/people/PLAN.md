@@ -129,3 +129,32 @@ allocation per frame):
   brain none. The perf harness (`scripts/perf/`) takes a machine-wide lock for GPU measurements; follow its README.
 - Proof, not claims: screenshots (`docs/people/<stream>/`), numbers from the perf harness on the real GPU, tests. Write your report
   in `docs/people/<stream>.md`: what changed, how it was measured, what is still open (honestly).
+
+## HARD REQUIREMENT (owner, 2026-12-14): never below 30 fps on any PC, even a low-spec laptop
+
+"I want minimum 30 FPS in any PC even at a low spec laptop ... do settings accordingly." Every stream's work is judged against this.
+
+- **Pass criterion** (perf-floor stream builds the harness, every stream uses it before its final report): after the game has settled
+  (<= 10 s after the reveal) and over 60 s of a BUSY shift (a full queue of customers, the street running, rain on), mean fps >= 30
+  AND p95 frame time <= 33.3 ms AND no frame over 100 ms, on each of these machines:
+  - **A** this laptop's real integrated GPU (AMD Radeon, Chrome/ANGLE D3D11), 1536x864 @ 1.25, Auto graphics;
+  - **B** the same + CPU throttled 4x through the DevTools protocol (`Emulation.setCPUThrottlingRate`): an old dual-core laptop;
+  - **C** SwiftShader software GL (`--soft`), 1366x768 @ 1, + CPU throttling 2x: the weakest GPUs (Intel HD 4000 class);
+  - **D** the real iGPU at 2560x1440 @ 1: a pixel-bound case.
+  On a fast machine Auto still aims for 60 fps and the best picture it can hold; on a slow one it gives up picture before frames.
+- **The governor protects 30 fps first**: a new floor tier `min` below `lite` (perf-floor owns the definition), dynamic resolution
+  down to the floor of the tier, and per-tier BUDGETS for everything that costs per frame. The `lite` 30 fps frame cap goes away (a
+  cap at exactly 30 turns every hiccup into a sub-30 frame); a player may still choose a 30 / 60 / unlimited frame cap in Settings.
+- **Every stream exposes its cost knobs per tier** in the quality table (`scene/quality.js` `QUALITY`, owned by perf-floor; send the
+  knob names and defaults to the coordinator in your report, read them with a fallback default so your branch works before the merge):
+  people (`peopleFiles: 'lo'|'hi'`, `peopleShadows`, `peopleFace`, `peopleLookAt`, `peopleFarAnimHz` (animation rate beyond ~12 m;
+  near people always every frame), `peopleMax` visible skinned people), crowd (`crowd` count, `crowdFrames`, `crowdFar`), traffic
+  (`vehicles`, `vehicleDetail`), hands (`handsReal`), brain (`brainHz`).
+- New streams: `perf-floor` (governor, tiers, settings, the low-spec harness), `cpu-floor` (main-thread cost on a throttled CPU: HUD,
+  audio, lighting, events, effects), `traffic` (believable traffic movement and vehicles).
+
+| stream | branch | owns |
+|---|---|---|
+| perf-floor | `people/perf-floor` | `src/platform/gfx/**`, `scene/quality.js`, `capabilities.js`, `adapt.js`, `renderer.js`, `post.js`, `gfx-tweaks.js`, `settings.js`, the Graphics part of `ui/menus/**`, new `scripts/perf/lowspec*.mjs`, the governor / loop lines of `scene/index.js` (isolated commits), `docs/people/perf-floor.md` |
+| cpu-floor | `people/cpu-floor` | `ui/hud/**`, `audio/**`, `scene/lighting.js`, `light-*.js`, `weather.js`, `sky.js`, `events-fx.js`, `fx.js`, `highlight.js`, `picking.js`, `tracker.js`, `ops-view.js`, `docs/people/cpu-floor.md` |
+| traffic | `people/traffic` | `scene/street-vehicles.js`, `models/street-vehicles.js` (+ tests), `docs/people/traffic.md` (carved out of the crowd stream) |
