@@ -171,6 +171,7 @@ export function createPerson(lib, entry, opts = {}) {
   const meta = lib.clipMetaFor ? lib.clipMetaFor(entry.sex) : lib.clipMeta || {};
   const mixer = new AnimationMixer(root);
   const actions = new Map();
+  const actionList = [];
   const action = (name) => {
     let n = name;
     for (let i = 0; i < 4 && n && !lib.hasClip(entry.sex, n); i++) n = FALLBACK[n];
@@ -185,6 +186,7 @@ export function createPerson(lib, entry, opts = {}) {
       a.clampWhenFinished = !loop;
       a.userData = { name: n, loop, speed: meta[n]?.speed || clip.userData?.speed || 0 };
       actions.set(n, a);
+      actionList.push(a);
     }
     return a;
   };
@@ -634,14 +636,17 @@ export function createPerson(lib, entry, opts = {}) {
         }
       }
       stepBlend(blend, d);
-      // weights onto the actions; a clip that left the blend stops
-      for (const a of actions.values()) {
-        const e = blend.list.find((x) => x.key === a);
-        if (e) {
+      // weights onto the actions; a clip that left the blend stops (plain loops: no iterator or closure per frame)
+      for (let i = 0; i < actionList.length; i++) actionList[i].userData.w = -1;
+      for (let i = 0; i < blend.list.length; i++) blend.list[i].key.userData.w = blend.list[i].w;
+      for (let i = 0; i < actionList.length; i++) {
+        const a = actionList[i];
+        const w = a.userData.w;
+        if (w >= 0) {
           if (!a.isRunning()) a.play();
-          a.setEffectiveWeight(e.w);
+          a.setEffectiveWeight(w);
         } else if (a.isRunning() && a !== st.baseAct) a.stop();
-        else if (a === st.baseAct && !e) a.setEffectiveWeight(0);
+        else if (a === st.baseAct) a.setEffectiveWeight(0);
       }
       const P = PEOPLE_STATS;
       const t0 = tnow();
