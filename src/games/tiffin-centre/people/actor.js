@@ -272,6 +272,10 @@ export function createActor(lib, { kind = 'office', seed = 0, role = null, brain
     verdict(pass) {
       verdict = pass ? 'pass' : 'fail';
     },
+    /** The prop the main person holds in a hand now ('glass', 'note' ...), or null. */
+    holding(side = 'right') {
+      return people[0].held[side === 'left' ? 'left' : 'right']?.name || null;
+    },
     /** Something the main person carries whatever the brain wants for that hand (null puts it away): the parcel of a take-away. */
     carry(side, name) {
       carried[side === 'left' ? 'left' : 'right'] = name || null;

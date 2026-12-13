@@ -3,7 +3,7 @@
 // on the line, station slots + emitters, the local cook's own walker (the camera follows it) and viewmodel, and the one-shot animations
 // that events trigger. Thin: the maths lives in interp.js / camera.js. Objects and animation outside the view are skipped.
 import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, Frustum, Matrix4, Sphere } from 'three';
-import { DISH_IDS, LAYOUT, STATIONS } from '../../../../shared/tiffin-centre/catalog.js';
+import { DISHES, DISH_IDS, LAYOUT, STATIONS } from '../../../../shared/tiffin-centre/catalog.js';
 import { WORK_MS, standX } from '../../../../shared/tiffin-centre/movement.js';
 import { buildDish, buildAvatar } from '../models/index.js';
 import { buildCustomerSteps } from '../models/customers.js';
@@ -424,6 +424,13 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
         if (n) plateP.set(e.sx - ((n - 1) / 2) * 0.4, counterY() + 0.02, PLATE_Z);
         payP.set(e.sx - 0.12, counterY() + 0.24, LAYOUT.counterZ + 0.04);
         m.setPoints({ plate: n ? plateP : null, pay: payP });
+        // a chai / coffee is drunk from the glass in the hand: the one on the counter is that glass
+        const sipping = m.holding('right') === 'glass';
+        const kids = e.plates.children;
+        for (let i = 0; i < kids.length && i < n; i++) {
+          const v = !(sipping && DISHES[c.got[i]]?.tag === 'drink');
+          if (kids[i].visible !== v) kids[i].visible = v;
+        }
       }
       const ps = m.pose;
       e.x = ps.x;
