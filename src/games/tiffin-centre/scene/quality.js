@@ -242,12 +242,16 @@ export const TIFFIN_TIER_MODELS = {
  */
 export const REF_UNITS = { fillNsPerPx: 0.55, callUs: 3.0 };
 export const TIER_REF = {
-  min: { fixedMs: 4, mpxMs: 1.4 },
-  lite: { fixedMs: 4.5, mpxMs: 1.5 },
-  low: { fixedMs: 6.5, mpxMs: 2.2 },
-  medium: { fixedMs: 10, mpxMs: 4 }, // day, 13:00: the scene pass 6.7 ms + 5.1 ms / Mpx, the post passes 1.7 ms + 0.8 / Mpx, FXAA 2.2 ms flat (measured: docs/perf/tf-int.md)
-  high: { fixedMs: 17, mpxMs: 2.6 },
+  min: { fixedMs: 4, mpxMs: 1.4, cpuMs: 20 },
+  lite: { fixedMs: 4.5, mpxMs: 1.5, cpuMs: 21 },
+  low: { fixedMs: 6.5, mpxMs: 2.2, cpuMs: 23 },
+  medium: { fixedMs: 10, mpxMs: 4, cpuMs: 30 }, // day, 13:00: the scene pass 6.7 ms + 5.1 ms / Mpx, the post passes 1.7 ms + 0.8 / Mpx, FXAA 2.2 ms flat (measured: docs/perf/tf-int.md)
+  high: { fixedMs: 17, mpxMs: 2.6, cpuMs: 32 },
 };
+// `cpuMs`: the MAIN-THREAD ms of a busy-shift frame on the reference CPU (the HUD, the simulation, the people, the scene graph, the draw submission). Measured on the
+// dev laptop with docs/people/perf-floor.md's harness: min 20-31 ms a frame (the HUD a third of it), lite 27 (baseline); the rest scaled from the tiers' draw counts.
+// A machine whose main thread is `cpuFactor` times slower (src/platform/gfx/cpuprobe.js) pays cpuMs x cpuFactor: the floor check takes the larger of that and the
+// GPU estimate, because a busy frame on a slow CPU is bound by its main thread whatever the GPU.
 
 /**
  * How far a calibration may say a machine is slower than the reference. For the 60 fps choice the factors are tight (a reading on a busy machine swings by 30 to 40 %,
@@ -279,9 +283,24 @@ export function estimateTierMs(units, tier, viewport, scale = 1, table = TIER_RE
  * The 30 fps floor check of a tier: its busy-shift frame at its lowest scale, estimated with the wide unit bounds. Returns { ok, ms } (ok = it holds `floorFps`
  * with 10 % to spare).
  */
-export function floorCheck(units, tier, viewport, { floorFps = FLOOR_FPS, scale = SCALE_MIN[tier] ?? 1 } = {}) {
-  const ms = estimateTierMs(units, tier, viewport, scale, TIER_REF, FLOOR_UNIT_BOUNDS) * BUSY_FACTOR;
-  return { ok: ms <= (1000 / floorFps) * 0.9, ms };
+export function floorCheck(units, tier, viewport, { floorFps = FLOOR_FPS, scale = SCALE_MIN[tier] ?? 1, cpuFactor = null } = {}) {
+  const gpu = estimateTierMs(units, tier, viewport, scale, TIER_REF, FLOOR_UNIT_BOUNDS) * BUSY_FACTOR;
+  // no CPU reading (null): the GPU side alone
+  const cpu = cpuFactor > 0 ? (TIER_REF[tier]?.cpuMs ?? 0) * cpuFactor : 0;
+  const ms = Math.max(gpu, cpu);
+  return { ok: ms <= (1000 / floorFps) * 0.9, ms, gpu, cpu };
+}
+
+/**
+ * The highest tier whose busy main thread holds the floor on a CPU `cpuFactor` times slower than the reference (no GPU reading needed: used when there is no
+ * calibration), or the lowest tier when none does.
+ */
+export function cpuCeiling(cpuFactor = 1, { floorFps = FLOOR_FPS } = {}) {
+  for (let i = QUALITY_ORDER.length - 1; i > 0; i--) {
+    const t = QUALITY_ORDER[i];
+    if ((TIER_REF[t]?.cpuMs ?? 0) * cpuFactor <= (1000 / floorFps) * 0.9) return t;
+  }
+  return QUALITY_ORDER[0];
 }
 
 /**
@@ -292,7 +311,7 @@ export function floorCheck(units, tier, viewport, { floorFps = FLOOR_FPS, scale 
  * else the highest floor-safe tier at the highest scale its floor allows; else `min` at its floor.
  * Returns { tier, scale, ms, estimates, floor: { [tier]: ms }, reasons, confident }.
  */
-export function recommendStart({ units, viewport, capTier = 'high', budgetMs = 1000 / 60, goodScale = 0.6, headroom = 0.9, ladder = SCALE_LADDER, confident = true, floorFps = FLOOR_FPS }) {
+export function recommendStart({ units, viewport, capTier = 'high', budgetMs = 1000 / 60, goodScale = 0.6, headroom = 0.9, ladder = SCALE_LADDER, confident = true, floorFps = FLOOR_FPS, cpuFactor = null }) {
   const est = {};
   const floor = {};
   const reasons = [];
@@ -303,7 +322,7 @@ export function recommendStart({ units, viewport, capTier = 'high', budgetMs = 1
     const tier = QUALITY_ORDER[i];
     const sMin = SCALE_MIN[tier];
     est[tier] = Math.round(estimateTierMs(units, tier, viewport, 1) * 10) / 10;
-    const fc = floorCheck(units, tier, viewport, { floorFps });
+    const fc = floorCheck(units, tier, viewport, { floorFps, cpuFactor });
     floor[tier] = Math.round(fc.ms * 10) / 10;
     if (!fc.ok) {
       reasons.push(`${tier} would not hold ${floorFps} fps in a busy shift even at scale ${sMin} (est. ${fc.ms.toFixed(1)} ms)`);
@@ -313,7 +332,7 @@ export function recommendStart({ units, viewport, capTier = 'high', budgetMs = 1
     let floorScale = sMin;
     for (const s of ladder) {
       if (s < sMin - 1e-6) continue;
-      if (floorCheck(units, tier, viewport, { floorFps, scale: s }).ok) {
+      if (floorCheck(units, tier, viewport, { floorFps, scale: s, cpuFactor }).ok) {
         floorScale = s;
         break;
       }

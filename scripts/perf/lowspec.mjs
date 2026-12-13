@@ -118,7 +118,7 @@ const TF_STATE = `(() => { const d = window.__tiffin.scene.debug; const g = d.go
   const ti = window.__tiffin.scene.getTierInfo ? window.__tiffin.scene.getTierInfo() : {};
   return { tier: d.gfx.quality, scale: d.gfx.scale, start: ti.start, describe: d.aq && d.aq.describe(), budgetMs: +st.budgetMs.toFixed(2), fpsCap: st.fpsCap, counts: st.counts,
     history: st.history.map((h) => h.kind + ' ' + h.from + '->' + h.to + ' @' + (h.t / 1000).toFixed(1) + 's: ' + h.reason), calls: i.render.calls, programs: i.programs ? i.programs.length : null,
-    reveal: d.reveal ? { count: d.reveal.count } : null, tierSwitches: d.tierSwitches,
+    reveal: d.reveal ? { count: d.reveal.count } : null, tierSwitches: d.tierSwitches, cpu: d.cpu || null, promotions: d.promotions || null,
     calib: d.calibration ? { units: d.calibration.units, rec: d.calibration.recommended && { tier: d.calibration.recommended.tier, scale: d.calibration.recommended.scale, reasons: d.calibration.recommended.reasons } } : null }; })()`;
 const AW_STATE = `(() => { const A = window.__autowala; const a = A.adaptive; const st = a.governor.stats(); const i = A.gfx.renderer.info;
   return { tier: A.gfx.quality, scale: A.gfx.scale, describe: a.describe(), budgetMs: +st.budgetMs.toFixed(2), fpsCap: st.fpsCap, counts: st.counts,
@@ -228,7 +228,7 @@ async function runMachine(M, port) {
     const pass = !!w && w.fps >= 30 && w.p95 <= 33.3 && w.over100 === 0;
     return {
       label, game, machine: M.id, what: M.what, viewport: `${M.w}x${M.h}@${M.dpr}`, soft: M.soft, throttle: M.throttle, tierAsked: tier || 'auto', cap, level: game === 'tiffin' ? level : null, pace, rain, bot,
-      loadMs, pass, window: w, first: sum.first, live: sum.live, startTier: startState.tier, startScale: startState.scale, describe: startState.describe, calib: startState.calib,
+      loadMs, pass, window: w, first: sum.first, live: sum.live, startTier: startState.tier, startScale: startState.scale, describe: startState.describe, calib: startState.calib, cpu: startState.cpu, promotions: end.promotions,
       endTier: end.tier, endScale: end.scale, budgetMs: end.budgetMs, fpsCap: end.fpsCap, counts: end.counts, history: end.history, calls: end.calls, programs: end.programs,
       lateProgramsAfterReveal: end.reveal ? end.reveal.count : null, tierSwitches: end.tierSwitches, changes: sum.log, pageErr: sum.err, shot, profile, ab, pics,
       errors: c.logs.filter((l) => !/GL Driver|GPU stall|ReadPixels|AudioContext|api\/(config|me)|Failed to load resource|swiftshader|SwiftShader/.test(l)).slice(0, 8),

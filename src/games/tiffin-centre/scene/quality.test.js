@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { QUALITY, QUALITY_ORDER, KNOB_KEYS, STREAM_KNOBS, FLOOR_FPS, BUSY_FACTOR, knob, floorCheck, pickQuality, lowerQuality, minTier, DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, REF_UNITS, SCALE_LADDER, SCALE_MIN, TIER_COST, TIER_REF, TIFFIN_TIER_MODELS, estimateTierMs, recommendStart, shadowEveryFor, deviceTweaks, applyDeviceTweaks, createCompileHold } from './quality.js';
+import { QUALITY, QUALITY_ORDER, KNOB_KEYS, STREAM_KNOBS, FLOOR_FPS, BUSY_FACTOR, knob, floorCheck, cpuCeiling, pickQuality, lowerQuality, minTier, DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, REF_UNITS, SCALE_LADDER, SCALE_MIN, TIER_COST, TIER_REF, TIFFIN_TIER_MODELS, estimateTierMs, recommendStart, shadowEveryFor, deviceTweaks, applyDeviceTweaks, createCompileHold } from './quality.js';
 
 describe('quality tiers', () => {
   it('has min <= lite <= low <= medium <= high on every numeric knob and a pipeline that grows with the tier', () => {
@@ -218,7 +218,11 @@ describe('the 30 fps floor check of the start tier', () => {
     expect(BUSY_FACTOR).toBeGreaterThan(1);
     for (const q of ['min', 'lite', 'low', 'medium']) expect(floorCheck(REF_UNITS, q, VP).ok, q).toBe(true);
     const f = floorCheck(REF_UNITS, 'low', VP);
-    expect(f.ms).toBeCloseTo(estimateTierMs(REF_UNITS, 'low', VP, SCALE_MIN.low) * BUSY_FACTOR, 6);
+    expect(f.gpu).toBeCloseTo(estimateTierMs(REF_UNITS, 'low', VP, SCALE_MIN.low) * BUSY_FACTOR, 6);
+    expect(f.cpu).toBe(0); // no CPU reading: the GPU side alone
+    const g = floorCheck(REF_UNITS, 'low', VP, { cpuFactor: 1 });
+    expect(g.cpu).toBe(TIER_REF.low.cpuMs);
+    expect(g.ms).toBe(Math.max(g.gpu, g.cpu));
   });
   it('reads a slow draw-call unit a little more pessimistically than the 60 fps estimate (2x, not 1.6x: the unit is too noisy to believe more)', () => {
     const u = { fillNsPerPx: REF_UNITS.fillNsPerPx, callUs: REF_UNITS.callUs * 4 };
@@ -233,6 +237,19 @@ describe('the 30 fps floor check of the start tier', () => {
     expect(r.scale).toBeLessThanOrEqual(0.6);
     expect(r.scale).toBeGreaterThanOrEqual(SCALE_MIN.min);
     expect(r.reasons.join(' ')).toMatch(/would not hold 30 fps/);
+  });
+  it('a main thread four times slower (an old dual-core laptop: cpuprobe.js) starts on the floor tier, whatever the GPU says', () => {
+    const r = recommendStart({ units: REF_UNITS, viewport: VP, capTier: 'medium', cpuFactor: 4 });
+    expect(r.tier).toBe('min');
+    expect(floorCheck(REF_UNITS, 'low', VP, { cpuFactor: 4 }).ok).toBe(false);
+    // twice as slow: the busy main thread of every tier misses 30 fps except ... none: the floor tier is still the best there is
+    expect(recommendStart({ units: REF_UNITS, viewport: VP, capTier: 'medium', cpuFactor: 1.4 }).tier).toBe('lite');
+  });
+  it('cpuCeiling: the highest tier whose busy main thread holds 30 fps on a CPU that many times slower (no GPU reading needed)', () => {
+    expect(cpuCeiling(1)).toBe('medium');
+    expect(cpuCeiling(0.5)).toBe('high');
+    expect(cpuCeiling(1.4)).toBe('lite');
+    expect(cpuCeiling(4)).toBe('min');
   });
   it('every tier has a reference cost, and min is the cheapest', () => {
     for (const q of QUALITY_ORDER) expect(TIER_REF[q], q).toBeTruthy();

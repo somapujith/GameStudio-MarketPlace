@@ -17,3 +17,4 @@ export { createGpuTimer } from './gpuTimer.js';
 export { DYNRES_GLSL, DYNRES_VERT, createBlit, createDynPass, createDynamicRes, dynResUniforms, dynUv, rewriteSamples } from './dynamicRes.js';
 export { createAdaptiveQuality, readBattery, readDeviceHints, runStandaloneCalibration, watchDeviceHints } from './adaptive.js';
 export { isNativeApp, probeWebgl2, webglFailureText } from './webgl.js';
+export { REF_OPS_PER_MS, cpuFactor, measureCpu } from './cpuprobe.js';
