@@ -208,22 +208,28 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
     if (disposed) return;
     // the libraries, per sex: every clip by logical name (or by its Rocketbox take name, as in a raw export)
     const libs = { m: [], f: [] };
-    libsWanted.forEach(([, s], i) => {
-      if (!libBufs[i]) return;
+    // one file a task: a library's JSON is ~450 KB (a 5-30 ms parse); the frame loop runs in between
+    for (let i = 0; i < libsWanted.length; i++) {
+      if (!libBufs[i]) continue;
+      await nextTask();
+      if (disposed) return;
       const g = readGlb(libBufs[i]);
-      libs[s].push({ glb: g, clips: g.clips() });
-    });
+      libs[libsWanted[i][1]].push({ glb: g, names: g.clipNames() });
+    }
     const findClip = (sex, name) => {
       const src = manifest.clips?.[name]?.src?.[sex];
       for (const L of libs[sex]) {
-        const k = L.clips.findIndex((c) => c.name === name || (src && c.name === src));
-        if (k >= 0) return { lib: L.glb, index: k, clip: L.clips[k] };
+        const k = L.names.findIndex((n) => n === name || (src && n === src));
+        if (k >= 0) return { lib: L.glb, index: k };
       }
       return null;
     };
-    // rigs, clip plans, the layout
+    // rigs, clip plans, the layout (an avatar a task)
     const entries = [];
-    chosen.forEach((a, i) => {
+    for (let i = 0; i < chosen.length; i++) {
+      await nextTask();
+      if (disposed) return;
+      const a = chosen[i];
       const sex = a.sex === 'f' ? 'f' : 'm';
       const glb = readGlb(avatarBufs[i]);
       const rig = createRig(glb);
@@ -263,7 +269,9 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
       // the person faces +Z by contract; a raw export that still walks along another axis is turned (its root motion says which way)
       const yaw = walk && walk.speed > 0.1 ? -Math.atan2(walk.dir[0], walk.dir[2]) : 0;
       entries.push({ avatar: a, sex, glb, rig, bind, plan, speedSrc, xf: { yaw, dy: 0 }, imageKeys: [] });
-    });
+    }
+    await nextTask();
+    if (disposed) return;
     const layout = planLayout(entries.map((e) => ({ id: e.avatar.id, V: e.rig.V, clips: e.plan })));
     api.debug = () => entries.map((e) => ({
       id: e.avatar.id,
@@ -624,6 +632,9 @@ export function uploadRows(tex, first, count) {
   }
   tex.needsUpdate = true;
 }
+
+/** Yield to the event loop (the frame loop runs before the next step of the loader). */
+const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function smoothstep(x) {
   return x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);

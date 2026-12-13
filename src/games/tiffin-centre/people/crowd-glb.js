@@ -10,6 +10,7 @@
 //   g.image(i)                   -> { bytes: Uint8Array, mimeType }
 //   g.textureImage(textureIndex) -> image index (EXT_texture_webp / KHR_texture_basisu sources included)
 //   g.clips()                    -> [{ name, duration, channels: [{ node, path, times, values, interp }] }]
+//   g.clipNames() / g.clip(k)    -> the names only / one clip, read on first use and cached
 //
 // Not supported (throws a plain error, the crowd then keeps the old walkers): sparse accessors, Draco, meshopt-compressed buffer views.
 const GLB_MAGIC = 0x46546c67;
@@ -140,8 +141,23 @@ export function readGlb(buffer) {
     return { bytes: new Uint8Array(v.bytes.buffer, v.bytes.byteOffset + v.offset, v.length), mimeType: im.mimeType || 'image/jpeg' };
   }
 
+  const clipCache = new Map();
+  /** Names of the animations (cheap: no channel is read). */
+  function clipNames() {
+    return (json.animations || []).map((a, k) => a.name || `clip${k}`);
+  }
+  /** One animation, read on first use and cached (a library holds 25+ clips; the crowd needs a few). */
+  function clip(k) {
+    if (clipCache.has(k)) return clipCache.get(k);
+    const c = readClip(json.animations[k], k);
+    clipCache.set(k, c);
+    return c;
+  }
   function clips() {
-    return (json.animations || []).map((a, k) => {
+    return (json.animations || []).map((_, k) => clip(k));
+  }
+  function readClip(a, k) {
+    {
       let duration = 0;
       const channels = [];
       for (const ch of a.channels) {
@@ -156,10 +172,10 @@ export function readGlb(buffer) {
         channels.push({ node: ch.target.node, path, times, values, interp });
       }
       return { name: a.name || `clip${k}`, duration, channels };
-    });
+    }
   }
 
-  return { json, bin, accessor, nodeByName, skinnedMesh, image, textureImage, clips };
+  return { json, bin, accessor, nodeByName, skinnedMesh, image, textureImage, clips, clip, clipNames };
 }
 
 /** Build a GLB file from a glTF JSON object and one binary buffer (tests and tools). */

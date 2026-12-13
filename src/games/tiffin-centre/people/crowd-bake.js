@@ -161,7 +161,7 @@ export function restLocal(rig, out = new Float32Array(rig.nodes.length * 10)) {
  * root motion and reports its ground `speed` (m/s, in the library's world space).
  */
 export function bindClip(rig, lib, clipIndex, { inPlace = false, keepScale = false, rootScale = null } = {}) {
-  const clip = lib.clips()[clipIndex];
+  const clip = lib.clip ? lib.clip(clipIndex) : lib.clips()[clipIndex];
   if (!clip) throw new Error(`crowd-bake: no clip ${clipIndex}`);
   const libNodes = lib.json.nodes;
   const channels = [];
