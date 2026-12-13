@@ -7,7 +7,7 @@
 //     rows    every avatar side by side, posed at --shots clip:t pairs, --views front,side   (+ the numeric checks below)
 //     lineup  contact sheet: every avatar alone in its cell, front + 3/4 view, --clip idle --t 1
 //     strip   one avatar (--ids x), one cell per --shots clip:t, --views front
-//     hands   hands.glb, rest pose, three views
+//     hands   hands.glb posed like --ids (default cook-tee, the same source) playing --clip at --t: first-person, front, the body
 // The pelvis of avatars whose hip differs from the library rig is scaled by avatar.hip / manifest.rig.hip[sex] after the mixer
 // update, as the runtime does (children). Checks (rows): textures on, no unbound tracks, skinned bounds sane (no exploded vertices),
 // lowest point on y = 0, faces +Z. Exit 1 on a failed check.
@@ -43,7 +43,7 @@ renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.setSize(i
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9aabbb);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x665544, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(2, 5, 4); sun.castShadow = true;
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(...(P.get('rake') ? [6, 2, 1] : [2, 5, 4])); sun.castShadow = true;
 sun.shadow.camera.left = -7; sun.shadow.camera.right = 7; sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -1; scene.add(sun);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 10), new THREE.MeshStandardMaterial({ color: 0xb8a88a }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
@@ -63,7 +63,10 @@ let x = -(avs.length - 1) * 0.6;
 for (const av of avs) {
   const g = await loader.loadAsync(base + av.files[tier]);
   const root = clone(g.scene); root.position.x = x; x += 1.2;
-  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  root.traverse((o) => { if (o.isMesh) { o.castShadow = P.get('shadow') !== '0'; o.frustumCulled = false;
+    if (P.get('nflip')) [].concat(o.material).forEach((m) => m.normalScale && (m.normalScale.y = -1));
+    if (P.get('nflat')) [].concat(o.material).forEach((m) => { m.normalMap = null; m.needsUpdate = true; });
+    if (P.get('normals')) o.material = new THREE.MeshNormalMaterial(); if (P.get('uv')) o.material = new THREE.MeshBasicMaterial({ map: o.material.map }); } });
   scene.add(root);
   people.push({ av, root, home: root.position.x, mixer: new THREE.AnimationMixer(root), mesh: root.getObjectByProperty('isSkinnedMesh', true),
     pelvis: root.getObjectByName('Bip01_Pelvis') });
@@ -81,6 +84,8 @@ function posePerson(p, clip, t) {
   p.mixer.setTime(Math.min(t, c.duration));
   const k = p.av.hip / man.rig.hip[p.av.sex];          // what the runtime does for avatars whose hip differs from the library rig
   if (Math.abs(k - 1) > 0.02) p.pelvis.position.multiplyScalar(k);
+  const jaw = +(P.get('jaw') || 0);                    // face-bone check: open the jaw like the runtime's speech would
+  if (jaw) p.root.getObjectByName('Bip01_MJaw').rotateZ(jaw);
   p.root.updateMatrixWorld(true);
   return c;
 }
@@ -146,23 +151,43 @@ window.strip = (id, shots, view, cols, cw, ch) => {
   p.root.position.x = 0;
   return cells(shots, cols, cw, ch, ({ clip, t }) => { posePerson(p, clip, t); frame(view, 0, 1.85); return clip + ' ' + t + 's'; });
 };
-window.handsView = (cw, ch) => {
-  for (const q of people) q.root.visible = false;
-  hands.visible = true; ground.visible = false; grid.visible = false; arrow.visible = false;
-  const views = [['eye', [0, 1.62, 0.05], [0, 1.1, 0.8]], ['front', [0, 1.3, 2.2], [0, 1.2, 0]], ['top', [0.0, 2.4, 0.3], [0, 1.2, 0]]];
-  return cells(views, 3, cw, ch, ([name, pos, at]) => { cam.position.set(...pos); cam.lookAt(...at); return 'hands ' + name; });
+window.handsView = (cw, ch, clip, t) => {
+  // pose the hands like a full avatar of the same source playing a clip: the root bones (UpperArm) take the avatar bone's world
+  // transform, the rest copy the local rotations (same bone lengths); then look from the avatar's eyes
+  const p = people[0];
+  posePerson(p, clip, t); p.root.position.x = 0; p.root.updateMatrixWorld(true);
+  hands.updateMatrixWorld(true);
+  const m = new THREE.Matrix4();
+  hands.traverse((b) => {
+    if (!b.isBone) return;
+    const src = p.root.getObjectByName(b.name);
+    if (!src) return;
+    if (!b.parent.isBone) { m.copy(b.parent.matrixWorld).invert().multiply(src.matrixWorld); m.decompose(b.position, b.quaternion, b.scale); }
+    else b.quaternion.copy(src.quaternion);
+  });
+  hands.updateMatrixWorld(true);
+  const eye = p.root.getObjectByName('Bip01_Head').getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.08, 0.08));
+  const views = [['first-person', eye, eye.clone().add(new THREE.Vector3(0, -0.75, 0.42)), false], ['front', new THREE.Vector3(0, 1.4, 2.0), new THREE.Vector3(0, 1.1, 0.2), false],
+    ['with body', new THREE.Vector3(0.9, 1.6, 1.6), new THREE.Vector3(0, 1.1, 0.2), true]];
+  arrow.visible = false;
+  return cells(views, 3, cw, ch, ([name, pos, at, body]) => { p.root.visible = body; hands.visible = !body; cam.position.copy(pos); cam.lookAt(at); return 'hands ' + name + ' (' + clip + ' ' + t + 's)'; });
 };
 window.__qa = { ready: true, unbound, tex: people.map((p) => ({ id: p.av.id, maps: [].concat(p.mesh.material).map((m) => !!m.map && !!m.map.image) })),
   clips: Object.fromEntries(Object.entries(libs).map(([s, l]) => [s, Object.keys(l)])) };
 `);
 
+// a previous run's Chrome may still be shutting down: wait (up to 15 s) for the debug port to be free
+for (let i = 0; i < 60; i++) {
+  try { await fetch(`http://127.0.0.1:${CDP}/json/version`, { signal: AbortSignal.timeout(500) }); } catch { break; }
+  await new Promise((r) => setTimeout(r, 250));
+}
 const W = MODE === 'rows' ? 1200 : 2000, H = MODE === 'rows' ? 700 : 1400;
 const c = await launch({ port: CDP, w: W, h: H, gl: GPU_FLAGS });
 const report = { tier: TIER, mode: MODE, poses: [], errors: [] };
 const fail = (m) => report.errors.push(m);
 try {
   await c.viewport(W, H, 1);
-  const q = `tier=${TIER}${IDS ? '&ids=' + IDS : ''}${MODE === 'hands' ? '&hands=1&ids=none' : ''}`;
+  const q = `tier=${TIER}${arg('--debug', '') ? arg('--debug').split(',').map((k) => '&' + k + '=1').join('') : ''}${arg('--shadow', '') ? '&shadow=' + arg('--shadow') : ''}${arg('--jaw', '') ? '&jaw=' + arg('--jaw') : ''}${MODE === 'hands' ? '&hands=1&ids=' + (IDS || 'cook-tee') : IDS ? '&ids=' + IDS : ''}`;
   await c.goto(`http://localhost:${PORT}/output/playwright/people-qa/index.html?${q}`);
   await c.waitFor('window.__qa && window.__qa.ready', 120000);
   report.qa = await c.ev('window.__qa');
@@ -197,7 +222,7 @@ try {
     const size = await c.ev(`window.strip(${JSON.stringify(IDS.split(',')[0])}, ${JSON.stringify(SHOTS)}, ${JSON.stringify(VIEWS[0])}, ${cols}, ${cw}, ${ch})`);
     report.file = await shotTo(`${PREFIX}-strip-${IDS.split(',')[0]}.jpg`, size);
   } else if (MODE === 'hands') {
-    const size = await c.ev('window.handsView(500, 400)');
+    const size = await c.ev(`window.handsView(500, 400, ${JSON.stringify(arg('--clip', 'work_table'))}, ${+arg('--t', 2)})`);
     report.file = await shotTo(`${PREFIX}-hands.jpg`, size);
   }
 } finally {
