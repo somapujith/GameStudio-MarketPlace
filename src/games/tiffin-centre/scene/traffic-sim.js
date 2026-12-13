@@ -719,7 +719,8 @@ export function createTrafficSim({
     v.pitch += v.pitchV * STEP;
     // lean: two-wheelers lean into the lateral acceleration, four-wheelers roll a little out of it
     const latA = clamp(v.latA, -6, 6);
-    const tL = P.two ? Math.atan(latA / G) : -P.rollK * latA;
+    // (stopped, a rider puts the left foot down and the two-wheeler leans onto it)
+    const tL = P.two ? (v.stopT > 0.25 ? -0.09 : Math.atan(latA / G)) : -P.rollK * latA;
     const wl = P.two ? 7 : 6;
     v.leanV += (wl * wl * (tL - v.lean) - 2 * (P.two ? 0.8 : 0.5) * wl * v.leanV) * STEP;
     v.lean = clamp(v.lean + v.leanV * STEP, -0.45, 0.45);

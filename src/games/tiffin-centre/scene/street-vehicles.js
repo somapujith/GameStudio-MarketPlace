@@ -232,7 +232,7 @@ export function createVehicleKit(k) {
   };
 
   // --- seated people (riders, pillions, passengers): pelvis at the origin, facing +x; shirts painted white take the tint ------------------------------
-  const person = (l, { hand = [0.72, 0.17, 0.3], knee = [0.36, 0.02, 0.14], foot = [0.3, -0.52, 0.15], lean = 0.16, helmet = true, skin = SKIN[1], legs = '#2a2a34', hair = '#141210' } = {}) => {
+  const person = (l, { hand = [0.72, 0.17, 0.3], knee = [0.36, 0.02, 0.14], foot = [0.3, -0.52, 0.15], lean = 0.16, helmet = true, skin = SKIN[1], legs = '#2a2a34', hair = '#141210', footDown = 0 } = {}) => {
     const sh = '#ffffff';
     cap(l, 0.12, 0.14, legs, [0, 0.04, 0], [PI / 2, 0, 0]); // hips
     cap(l, 0.15, 0.26, sh, [Math.sin(lean) * 0.3, 0.33, 0], [0, 0, -lean], [1, 1, 0.74]); // torso
@@ -251,8 +251,10 @@ export function createVehicleKit(k) {
       limb(l, sh0, el, hd, 0.048, 0.04, sh, skin);
       sph(l, 0.042, skin, hd, [1, 0.8, 1], 6, 4);
       const hp = [0.02, 0.02, s * 0.1];
-      const kn = [knee[0], knee[1], s * knee[2]];
-      const ft = [foot[0], foot[1], s * foot[2]];
+      // footDown (the seat height): stopped, the left foot reaches for the road beside the vehicle
+      const down = footDown > 0 && s < 0;
+      const kn = down ? [0.2, -0.28, -0.26] : [knee[0], knee[1], s * knee[2]];
+      const ft = down ? [0.12, -footDown + 0.06, -0.33] : [foot[0], foot[1], s * foot[2]];
       limb(l, hp, kn, ft, 0.075, 0.058, legs);
       box(l, 0.2, 0.07, 0.09, '#1a1714', [ft[0] + 0.05, ft[1] - 0.03, ft[2]]); // shoe
     }
@@ -288,7 +290,15 @@ export function createVehicleKit(k) {
     sidesaddle(pillion);
     const passenger = [];
     person(passenger, { hand: [0.32, 0.02, 0.16], knee: [0.42, 0.02, 0.14], foot: [0.46, -0.46, 0.15], lean: -0.05, helmet: false, skin: SKIN[0] });
-    return { ride: mergeList(ride, 0.9), cycle: mergeList(cycle, 0.9), pillion: mergeList(pillion, 0.9), passenger: mergeList(passenger, 0.9) };
+    // the same riders at a standstill, left foot down on the road (the vehicle leans onto it: traffic-sim.js)
+    const rideStop = [];
+    person(rideStop, { footDown: 0.88 });
+    const cycleStop = [];
+    person(cycleStop, { hand: [0.6, 0.07, 0.27], knee: [0.34, -0.06, 0.12], foot: [0.18, -0.6, 0.12], lean: 0.08, helmet: false, skin: SKIN[2], legs: '#d9d3c2', footDown: 0.96 });
+    return {
+      ride: mergeList(ride, 0.9), cycle: mergeList(cycle, 0.9), pillion: mergeList(pillion, 0.9), passenger: mergeList(passenger, 0.9),
+      rideStop: mergeList(rideStop, 0.9), cycleStop: mergeList(cycleStop, 0.9),
+    };
   };
 
   // --- the vehicles ----------------------------------------------------------------------------------------------------------------------------------

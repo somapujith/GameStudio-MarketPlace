@@ -83,8 +83,10 @@ export function createTraffic({ V, quality = {}, road, y = -0.17, seed = 2026, o
   const nTwo = nOf('scooter') + nOf('moto');
   if (riders) {
     add('veh:ride', S.riders.ride, null, nTwo);
+    add('veh:rideStop', S.riders.rideStop, null, nTwo);
     add('veh:pillion', S.riders.pillion, null, nTwo);
     add('veh:cycle', S.riders.cycle, null, nOf('bicycle'));
+    add('veh:cycleStop', S.riders.cycleStop, null, nOf('bicycle'));
     add('veh:passenger', S.riders.passenger, null, nOf('auto'));
   }
 
@@ -109,10 +111,15 @@ export function createTraffic({ V, quality = {}, road, y = -0.17, seed = 2026, o
       r.seats = [];
       if (riders) {
         if (two(r.type)) {
-          r.seats.push({ name: 'rider', slot: slot('veh:ride', 0), i: twoIdx, p: s.seats.rider, when: () => true });
+          // riding, or stopped with a foot on the road (the model's stopT: stopped for a moment, until it is moving properly again)
+          r.seats.push({ name: 'rider', slot: slot('veh:ride', 0), i: twoIdx, p: s.seats.rider, when: (v) => !(v.stopT > 0.25) });
+          r.seats.push({ name: 'rider', slot: slot('veh:rideStop', 0), i: twoIdx, p: s.seats.rider, when: (v) => v.stopT > 0.25, alt: true });
           r.seats.push({ name: 'pillion', slot: slot('veh:pillion', 0), i: twoIdx, p: s.seats.pillion, when: (v) => v.pillion });
           twoIdx++;
-        } else if (r.type === 'bicycle') r.seats.push({ name: 'rider', slot: slot('veh:cycle', 0), i: ti, p: s.seats.rider, when: () => true });
+        } else if (r.type === 'bicycle') {
+          r.seats.push({ name: 'rider', slot: slot('veh:cycle', 0), i: ti, p: s.seats.rider, when: (v) => !(v.stopT > 0.25) });
+          r.seats.push({ name: 'rider', slot: slot('veh:cycleStop', 0), i: ti, p: s.seats.rider, when: (v) => v.stopT > 0.25, alt: true });
+        }
         else if (r.type === 'auto') r.seats.push({ name: 'passenger', slot: slot('veh:passenger', 0), i: ti, p: s.seats.passenger, when: (v) => v.passenger, dz: ti % 2 ? 0.24 : -0.24 });
       }
       // colours: the body tint (cars, two-wheelers, the bus), shirts and saris; lamps white (their own colours are in the geometry)
@@ -269,7 +276,7 @@ export function createTraffic({ V, quality = {}, road, y = -0.17, seed = 2026, o
   /** The world matrix of a seat (rider / pillion / passenger) of vehicle i, for people provided by someone else; false when not on the road. */
   function seatMatrix(i, name, target) {
     const r = recs[i];
-    if (!r || !r.v.active) return false;
+    if (!r || !r.v.active || !r.body.slot) return false;
     const s = S.types[r.type].seats[name];
     if (!s) return false;
     target.copy(r.body.slot ? bodyMOf(r) : base);

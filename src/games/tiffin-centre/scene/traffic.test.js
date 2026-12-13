@@ -164,6 +164,28 @@ describe('createTraffic (traffic.js): the model on screen', () => {
     expect(bare.traffic.parts.some((x) => x.key === 'veh:ride')).toBe(false);
   });
 
+  it('a rider stopped in traffic has a foot on the road (the other pose, swapped by visibility) and the two-wheeler leans onto it', () => {
+    const { traffic } = host({ vehicles: 16, vehicleDetail: 1 });
+    let checked = 0;
+    for (let f = 0; f < 60 * 90 && checked < 20; f++) {
+      traffic.update(1 / 60, f / 60);
+      traffic.sim.vehicles.forEach((v, i) => {
+        if (!v.active || !v.P.two || v.type === 'bicycle') return;
+        const seats = traffic.debugParts(i).seats.filter((s) => s.name === 'rider');
+        expect(seats).toHaveLength(2);
+        const shown = seats.filter((s) => s.slot.mesh.getVisibleAt(s.slot.instanceIds[s.i]));
+        expect(shown).toHaveLength(1); // exactly one of the two poses
+        if (v.stopT > 1) {
+          expect(shown[0].alt).toBe(true);
+          if (v.stopT > 2) expect(v.lean).toBeLessThan(-0.04);
+          checked++;
+        }
+        if (v.v > 2) expect(shown[0].alt).toBeFalsy();
+      });
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
   it('casts a contact shadow per vehicle (off for those not on the road) and hands its sounds to the audio hook', () => {
     const { traffic } = host({ vehicles: 12, vehicleDetail: 0 });
     const calls = [];

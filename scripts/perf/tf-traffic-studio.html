@@ -25,6 +25,7 @@
       const detail = +(q.get('detail') ?? 1);
       const night = q.get('night') === '1';
       const view = q.get('view') || 'three';
+      const stopped = q.get('stop') === '1'; // two-wheelers at a standstill: the foot-down riders, leaning onto the foot
       const renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setPixelRatio(1);
       renderer.setSize(innerWidth, innerHeight);
@@ -64,6 +65,7 @@
         const s = S.types[r.t];
         const body = s.bodies[r.v || 'std'];
         const m = M(r.x, 0, 0, view === 'side' ? 0 : view === 'rear' ? 2.6 : -0.55);
+        if (stopped && (r.t === 'scooter' || r.t === 'moto' || r.t === 'bicycle')) m.multiply(new THREE.Matrix4().makeRotationX(-0.09));
         addB(body, m, r.tint);
         tris += trianglesOf(body);
         if (s.wheel) for (const w of s.wheels) {
@@ -72,9 +74,9 @@
           tris += trianglesOf(s.wheel);
         }
         const seat = (name, geo, dz = 0, colour) => { const p = s.seats[name]; if (p) addB(geo, m.clone().multiply(new THREE.Matrix4().makeTranslation(p[0], p[1], p[2] + dz)), colour); };
-        if (r.t === 'scooter' || r.t === 'moto') seat('rider', S.riders.ride, 0, shirts[n % 4]);
+        if (r.t === 'scooter' || r.t === 'moto') seat('rider', stopped ? S.riders.rideStop : S.riders.ride, 0, shirts[n % 4]);
         if (r.pillion) seat('pillion', S.riders.pillion, 0, '#c2186b');
-        if (r.t === 'bicycle') seat('rider', S.riders.cycle, 0, '#e2ddd0');
+        if (r.t === 'bicycle') seat('rider', stopped ? S.riders.cycleStop : S.riders.cycle, 0, '#e2ddd0');
         if (r.passenger) seat('passenger', S.riders.passenger, -0.24, '#2f5f8f');
         addL(s.lights.run, m);
         if (r.brake) addL(s.lights.brake, m);

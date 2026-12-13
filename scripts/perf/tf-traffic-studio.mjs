@@ -25,11 +25,11 @@ try {
   for (const view of views) {
     for (const d of details) {
       for (const n of nights) {
-        await c.goto(`${base}/scripts/perf/tf-traffic-studio.html?detail=${d}&night=${n}&view=${view}`);
+        await c.goto(`${base}/scripts/perf/tf-traffic-studio.html?detail=${d}&night=${n}&view=${view}${args.stop ? '&stop=1' : ''}`);
         await c.waitFor('!!(window.__studio && window.__studio.done)', 120000);
         await c.sleep(300);
         const info = await c.ev('window.__studio');
-        const file = path.join(out, `garage-${view}-d${d}${n ? '-night' : ''}.jpg`);
+        const file = path.join(out, `garage-${view}-d${d}${n ? '-night' : ''}${args.stop ? '-stopped' : ''}.jpg`);
         await c.shot(file, { jpeg: true, quality: 80 });
         console.log(file, JSON.stringify(info));
       }
