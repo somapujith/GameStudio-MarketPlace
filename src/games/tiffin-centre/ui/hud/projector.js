@@ -14,23 +14,36 @@ export function createProjector() {
   const size = { w: 0, h: 0 };
   const pool = new Map(); // customer id -> reusable objects (see frame): a frame allocates nothing per customer
   const bounds = { top: 0, bottom: 0, left: 0, right: 0, at: -1e9 };
+  let pending = false;
+  const take = (b, t) => {
+    bounds.top = b.top;
+    bounds.bottom = b.bottom;
+    bounds.left = b.left;
+    bounds.right = b.right;
+    bounds.at = t;
+  };
   return {
     size,
     map,
     inView,
     /**
-     * The free rectangle between the HUD panels, shared by the head bubbles and the edge arrows: measured (a layout read) at most once per `every` ms by the
-     * first reader of a frame, before that frame's transform writes. Each of them used to measure on its own timer, after the other had written: two forced
-     * layouts per window instead of one. `measure(root, w, h)` returns { top, bottom, left, right }; the result has `at` = the frame time it was measured.
+     * The free rectangle between the HUD panels, shared by the head bubbles and the edge arrows; `measure(root, w, h)` returns { top, bottom, left, right }.
+     * Measured at most once per `every` ms and NEVER inside the frame (only the very first time, when there is nothing yet): a layout read in the frame bus
+     * forced a synchronous style recalc + layout of whatever React had committed since the last frame (with the app shell's :has() rules, ~75 ms at 4x
+     * CPU, measured). The new value is taken in a task queued from the frame, i.e. after the browser has rendered it, when layout is clean; readers keep
+     * the previous value until then (one frame of a rectangle that is re-measured every 400 ms). `at` = when the last measure was asked for.
      */
     bounds(t, measure, root, w, h, every = 400) {
-      if (t - bounds.at > every || !bounds.right) {
-        const b = measure(root, w, h);
-        bounds.top = b.top;
-        bounds.bottom = b.bottom;
-        bounds.left = b.left;
-        bounds.right = b.right;
+      if (!bounds.right) take(measure(root, w, h), t);
+      else if (t - bounds.at > every && !pending) {
         bounds.at = t;
+        pending = true;
+        const run = () => {
+          pending = false;
+          take(measure(root, size.w || w, size.h || h), bounds.at);
+        };
+        if (typeof setTimeout === 'function') setTimeout(run, 0);
+        else run();
       }
       return bounds;
     },
