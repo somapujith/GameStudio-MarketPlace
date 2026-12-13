@@ -33,3 +33,33 @@ New harness `scripts/perf/cpu-floor.mjs` (takes the machine-wide bench lock like
 stream never touched (`sync`, `render`) swung 20x with them. So: every comparison is **interleaved** (base, after, base, after in one lock hold,
 `scripts/perf/matrix.mjs`), the headline metric is **thread time** (CPU work of the main thread, insensitive to waiting), and at 1x the two builds are
 capped at the same frame rate (`--cap 20`) so that "per frame" means the same thing for both. Wall-clock fps at 4x is reported, with that caveat.
+
+## What was wrong (baseline, measured)
+
+`lite`, level 12, busy, 4x CPU, the baseline build (`base-lite`, the cleanest baseline run): **181 ms per frame (5.5 fps), p95 406 ms, 51 of 67 frames over
+100 ms**. Main thread per frame in thread time (unthrottled CPU): task 32.2 ms, of which script 12.8, **style recalculation 14.6** (2.2 recalcs a frame),
+layout 1.2. V8 profile at 4x: three.js 48.8 ms/frame, **HUD 15.0, React 14.0**, GC 3.8, the people (models/*) ~8, audio ~1.5 (+2.4 of Web Audio node
+creation in the shared synth). Allocation 507 kB per frame. Long animation frames: the HUD frame bus spent 926 ms in 32 frames, **688 ms of it in
+forced style / layout**; `getBoundingClientRect <- freeBounds` was the HUD's top self time.
+
+The style-invalidation trace (`--trace`, 5 s at 4x) said why: **53 style recalcs took 2.0 s, 40 % of the main thread, for only ~130 elements each**. Every
+`el.textContent = x` in the frame bus (the chit's patience seconds, the slot's cooking seconds) REPLACES the element's text node, and the app shell's
+stylesheets have `:has()` rules whose subject is html / body / `.hub-app` (`src/styles/cine.css` `html:has(.hub-app), body:has(.hub-app)`,
+`cine/overlays.css` `:root:is(...):not(:has(.adm, .adm-page))`, `cine/shell.css` / `profile.css` `.hub-app:has(.cj-strips > :not(.hub-noticeslot),
+.cj-strips > .hub-noticeslot:not(:empty))` ...). Any node inserted anywhere marks html and body "affected by :has()", and the next recalc re-matches those
+arguments against the whole document: ~38 ms per recalc at 4x, up to 20 times a second from two counters. On top of that the chit's ring fill `--p` was
+written on the chit itself (a custom property inherits: the whole chit subtree restyled every frame), and the shift bar ran an endless width transition.
+
+## What changed (all in this stream's files)
+
+| # | fix | file(s) | why it costs less |
+|---|---|---|---|
+| 1 | counters update their text node in place (`domWrite.setText`) | `ui/hud/domWrite.js`, `OrderRail.jsx`, `StationsDock.jsx` | no node inserted, so no `:has()` re-match of html / body; an empty text node is still `:empty` in Chrome (checked), so `.tc-hud-slot-secs:empty { display: none }` is unchanged |
+| 2 | the ring fill `--p` is written on the coin and the rupee note that draw it, not on the chit | `OrderRail.jsx` | one small element restyled per chit per frame instead of the chit's ~40 |
+| 3 | the shift bar's inline `transitionDuration: '1s'` (no property, so `all`) removed | `TopBar.jsx` | it turned hud.css's deliberate "no transition" (its test checks the rule) into an endless width transition: one layout per frame for the whole shift. The bar now steps once a tick (a pixel or two) and shows the current tick (as reduced motion already did) |
+| 4 | the money count-up writes its own text node (`CountUp`) | `TopBar.jsx` | the old hook set React state every frame of the ease (about a second after every payment) and re-rendered the whole top bar each frame |
+| 5 | one shared measurement of the free rectangle per 400 ms (`projector.bounds`), every bubble size read before any transform is written | `projector.js`, `WorldBubbles.jsx`, `EdgeIndicators.jsx` | the bubbles and the edge arrows each measured on their own timer, after the other had written: two forced layouts per window instead of one, plus read-after-write inside the bubble loop |
+| 6 | no allocation per frame in the frame bus, the projector, the bubbles, the edge arrows (when everybody is in view), the rain drips, the cricket crowd | `frameBus.js`, `projector.js`, `offscreen.js`, `WorldBubbles.jsx`, `EdgeIndicators.jsx`, `scene/weather.js`, `scene/events-fx.js` | reused records / `out` parameters instead of arrays, objects and key strings every frame |
+| 7 | a particle pool with nothing alive is hidden and uploads nothing | `scene/fx.js` | it re-sent 8 buffers and drew 2 clouds of size-0 points every frame; a spawn wakes the pool (and its buffers) before the next draw, wherever in the frame it happens |
+| 8 | `DishIcon` / `HudIcon` memoised; the chits, the dock slots and the chalk board chips are memoised items compared by value (`sameData`) with stable `useEvent` handlers | `DishIcon.jsx`, `HudIcon.jsx`, `hooks.js`, `OrderRail.jsx`, `StationsDock.jsx`, `Availability.jsx` | every session notification re-rendered the whole HUD: ~49 ms of React per tick at 4x, one synchronous task (render 30, commit 18). Unchanged items are skipped; a changed one re-renders and re-registers with the frame bus exactly as before |
+| 9 | the festival drum plays pre-rendered strokes | `audio/opsAudio.js` | every stroke built an oscillator, a noise source, a filter, gains and panners (~35 Web Audio nodes a second, created on the main thread). Each stroke kind is rendered `FEST_TAKES` times through an `OfflineAudioContext` with the same recipe, level and pan (one take per scheduler tick, never one hitch), then every stroke is one `AudioBufferSource` on the same grid and lookahead. Live synthesis until the takes are in, and wherever there is no `OfflineAudioContext` |
