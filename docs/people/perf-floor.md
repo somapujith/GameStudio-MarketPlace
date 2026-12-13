@@ -6,6 +6,11 @@ the governor policy that protects 30 fps first, and the Graphics settings the pl
 
 ## 1. The matrix, before and after
 
+**Verdict.** No machine of the matrix passes the full criterion yet. A (the laptop's iGPU) now passes the mean and the p95 (69 fps, p95 26 ms) and fails
+only on a dozen frames over 100 ms; B went from 3 to 21 fps and C from 1 to 3 fps, both bound by work outside this stream's files (section 7); D showed the
+cold-switch failure that `UNPROVED_START_CAP` now prevents (FINAL_D). The governor, the tiers, the start and the settings do what the requirement asks of
+them (sections 3-5, unit-tested); what is left is main-thread and per-pixel cost in other streams' code, named with numbers in section 7.
+
 `node scripts/perf/lowspec.mjs` (section 9): a BUSY shift (level 9 Sunset Rush at Rush hour pace, the engine's bot playing, the queue kept full, rain forced
 on), the game's RENDERED frames timed from 10 s after the reveal for 60 s, a fresh Chrome profile (no tier memory: the first-visit case), Auto graphics.
 Pass = mean >= 30 fps AND p95 <= 33.3 ms AND no frame over 100 ms. Every row: `docs/people/perf-floor/lowspec.jsonl`.
@@ -263,6 +268,10 @@ on B) and the draw submission. Neither is in this stream's files:
   consumers until `1000 / QUALITY[tier].hudHz` ms have passed (min 15 Hz, lite 20, low 30, medium / high 60: a knob in the table now), and the count-up
   writes the text through a ref instead of a React state. The B profile (lite, 6 s) also has `getBoundingClientRect` (86 ms) and `measureText` (37 ms)
   in its top 15. Re-measure with `lowspec.mjs --ab` (`nohud` vs `base`) and `--nohud` on A / B.
+* **three.js render on the floor tier** (cpu-floor's measurement after their HUD fixes: lite at 4x CPU is 46 ms a frame, ~75 % of the remaining JS is
+  `renderer.render`, 27-29 ms at 4x including a 3.1 ms `updateMatrixWorld` walk): the next levers are freezing the static scenery's matrices after the
+  build (`freezeStatic` in `src/platform/gfx/batch.js` exists; the static roots are the street's and the stall's, crowd / tf owners) and cutting draw
+  calls on min / lite. That is what must close the gap to 33 ms on machine B.
 * **every stream that adds draws**: `min` is drawn in ~208 calls in the busy shift (`DRAW_CALL_BUDGET.min` 220); every draw costs main-thread time on a
   slow CPU. New people, crowd and traffic must stay inside the tier's budget: people `peopleMax` x (1 body + 1 head draw), the crowd ONE BatchedMesh, the
   traffic its existing two BatchedMeshes.
