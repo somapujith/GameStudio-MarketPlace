@@ -2,7 +2,9 @@
 // puddles, parked scooters, electric poles with tangled wires and a sodium street light, trees, the shopfronts across the road (kirana,
 // medical shop, sweet shop, mobile repair, shuttered shops with Telugu / Hindi / English boards) with their upper storeys, rooftop hoardings,
 // a cross lane that frames a hazy four-minaret monument far down the avenue, a city of far boxes, instanced traffic on a loop with head and
-// tail lights at night, pedestrians with walk cycles, a street dog, a midday cow and birds. Cheap: merged statics, instanced movers.
+// tail lights at night, pedestrians, a street dog, a midday cow and birds. Cheap: merged statics, instanced movers. The pedestrians are real
+// motion-captured people (people/crowd.js: vertex-animation textures, one draw for the whole crowd) once their files are loaded and baked; until then,
+// and for good on the lowest tiers or when the files cannot be loaded, the old box walkers walk.
 import {
   AdditiveBlending, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, MeshBasicMaterial,
   MeshStandardMaterial, Object3D, PlaneGeometry,
@@ -12,6 +14,8 @@ import * as models from '../models/index.js';
 import { createKit, shade } from './kit.js';
 import { createVehicleKit } from './street-vehicles.js';
 import { createInstanceBatch } from './street-batch.js';
+import { clearAhead } from './street-crossing.js';
+import { createCrowd } from '../people/crowd.js';
 import { mulberry } from './textures.js';
 import { smoothstep, clamp } from './interp.js';
 
@@ -21,6 +25,8 @@ export const STREET = {
   kerbZ: -6.5, roadMid: -11.1, farKerbZ: -15.8, shopZ: -17.0, laneX: 4.0, monument: { x: 40, z: -170 },
   lanes: [{ z: -8.0, dir: -1, v: 6.2 }, { z: -9.6, dir: -1, v: 8.4 }, { z: -12.5, dir: 1, v: 7.4 }, { z: -14.1, dir: 1, v: 5.4 }],
 };
+
+const CAMERA = { x: 0, z: 0 }; // the cook's eye (x moves +-3 m along the counter: close enough for the crowd's far / near LOD)
 
 export function createStreet({ scene, art, tr, quality }) {
   art.setQuality?.(quality);
@@ -459,7 +465,7 @@ export function createStreet({ scene, art, tr, quality }) {
     for (let i = 0; i < counts[t]; i++) {
       const lane = STREET.lanes[(ln++ + (t === 'bus' ? 2 : 0)) % 4];
       const colour = vcol[t][i % vcol[t].length];
-      vehicles.push({ t, i, lane, x: -38 + rnd() * 76, v: lane.v * speedMul[t] * (0.92 + rnd() * 0.16), bob: rnd() * 6, colour, scale: t === 'bus' ? 1 : 0.97 + rnd() * 0.06, dz: (rnd() - 0.5) * 0.5 });
+      vehicles.push({ k: vehicles.length, t, i, lane, x: -38 + rnd() * 76, v: lane.v * speedMul[t] * (0.92 + rnd() * 0.16), bob: rnd() * 6, colour, scale: t === 'bus' ? 1 : 0.97 + rnd() * 0.06, dz: (rnd() - 0.5) * 0.5 });
       for (const m of inst[t]) if (m) m.setColorAt(i, tmp.set(colour));
     }
   }
@@ -502,10 +508,16 @@ export function createStreet({ scene, art, tr, quality }) {
   const umbGeo = T(new ConeGeometry(0.5, 0.24, 14, 1, true).translate(0, 0.12, 0));
   const umbStick = T(new CylinderGeometry(0.012, 0.012, 0.9, 5).translate(0, -0.33, 0));
   const umbMat = T(new MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, side: DoubleSide }));
-  const umbrellas = new InstancedMesh(umbGeo, umbMat, nWalk);
-  const umbSticks = new InstancedMesh(umbStick, std('#2a2623', { roughness: 0.6 }), nWalk);
+  // the real crowd (people/crowd.js): it asks the traffic before crossing at the zebra (trafficView mirrors the vehicles every frame)
+  const trafficView = [];
+  const traffic = { clearAhead: (x, z0, z1, seconds) => clearAhead(trafficView, x, z0, z1, seconds) };
+  const crowd = createCrowd({ root, quality, traffic });
+  let crowdShown = false;
+  const nUmb = Math.max(nWalk, crowd.knobs.count);
+  const umbrellas = new InstancedMesh(umbGeo, umbMat, nUmb);
+  const umbSticks = new InstancedMesh(umbStick, std('#2a2623', { roughness: 0.6 }), nUmb);
   const umbCols = ['#d8392b', '#1f5fb4', '#e8b020', '#222222', '#2f8a4a', '#8a3fb0', '#f08a2a'];
-  for (let i = 0; i < nWalk; i++) umbrellas.setColorAt(i, tmp.set(umbCols[(i * 3) % umbCols.length]));
+  for (let i = 0; i < nUmb; i++) umbrellas.setColorAt(i, tmp.set(umbCols[(i * 3) % umbCols.length]));
   for (const m of [umbrellas, umbSticks]) {
     m.instanceMatrix.setUsage(DynamicDrawUsage);
     m.frustumCulled = false;
@@ -579,7 +591,7 @@ export function createStreet({ scene, art, tr, quality }) {
   for (const [x, z] of [[-15.5, STREET.kerbZ + 0.8], [14.2, STREET.kerbZ + 0.9], [-26, STREET.kerbZ + 0.8], [-9.5, STREET.farKerbZ - 0.7], [21, STREET.farKerbZ - 0.8]]) statics.push({ x, z, h: 7, len: 5, wid: 5.2 });
   for (const [x, z] of parkedList) statics.push({ x, z, h: 1.3, len: 1.5, wid: 0.5 });
   const dims = { auto: [1.9, 2.8, 1.5], bike: [1.7, 1.5, 0.55], car: [1.5, 3.9, 1.8], bus: [3.2, 9.8, 2.6], bicycle: [1.6, 1.3, 0.45] };
-  const maxShadows = statics.length + vehicles.length + walkers.length + 4;
+  const maxShadows = statics.length + vehicles.length + Math.max(walkers.length, crowd.knobs.count) + 4;
   const shadows = new InstancedMesh(shadowGeo, shadowMat, maxShadows);
   shadows.instanceMatrix.setUsage(DynamicDrawUsage);
   shadows.frustumCulled = false;
@@ -619,6 +631,13 @@ export function createStreet({ scene, art, tr, quality }) {
       const bob = Math.sin(t * 11 + v.bob) * 0.008;
       const lean = v.t === 'bike' ? Math.sin(t * 0.7 + v.bob) * 0.03 : 0;
       for (const m of inst[v.t]) if (m) setInst(m, v.i, v.x, bob + RD + 0.17, v.lane.z + v.dz, yaw, 0, s, lean);
+      const tv = trafficView[v.k] || (trafficView[v.k] = { x: 0, z: 0, dir: 1, v: 0, len: 4, on: true });
+      tv.x = v.x;
+      tv.z = v.lane.z + v.dz;
+      tv.dir = v.lane.dir;
+      tv.v = v.v;
+      tv.len = dims[v.t][1];
+      tv.on = on;
     }
     for (const t2 of Object.keys(inst)) for (const m of inst[t2]) if (m) m.instanceMatrix.needsUpdate = true;
     {
@@ -627,11 +646,43 @@ export function createStreet({ scene, art, tr, quality }) {
         const d = dims[v.t];
         setShadow(si++, v.x, v.lane.z + v.dz, d[0], d[1], d[2], v.i < nAct(v.t) ? 1 : 0);
       }
-      for (const w of walkers) setShadow(si++, w.x, w.z, 1.7, 0.4, 0.45, 1);
+      if (crowdShown) {
+        for (const a of crowd.sim.agents) setShadow(si++, a.x, a.z, 1.7 * a.scale, 0.4, 0.45, a.on ? 1 : 0);
+      } else for (const w of walkers) setShadow(si++, w.x, w.z, 1.7, 0.4, 0.45, 1);
       shadows.instanceMatrix.needsUpdate = true;
     }
+    // the real crowd: bakes a slice while it loads, then walks; the box walkers step aside for good once it is on the street
+    crowd.update(dt, t, { hour: hourNow, rain: rainNow, camera: CAMERA });
+    if (crowd.ready && !crowdShown) {
+      crowdShown = true;
+      for (const slot of [torso, legL, legR]) for (const id of slot.instanceIds) bodyBatch.mesh.setVisibleAt(id, false);
+    }
+    if (crowdShown) {
+      const ag = crowd.sim.agents;
+      for (let i = 0; i < nUmb; i++) {
+        const a = ag[i];
+        const open = a && a.on ? smoothstep(clamp(a.umbrella, 0, 1)) : 0;
+        const us = Math.max(0.0001, open) * (a ? a.scale : 1);
+        if (!a || open <= 0.001) {
+          setInst(umbrellas, i, 0, -50, 0, 0, 0, 0.0001);
+          setInst(umbSticks, i, 0, -50, 0, 0, 0, 0.0001);
+          continue;
+        }
+        // held over the head, a little forward and to the right hand's side, tilted into the walk
+        const fx = Math.sin(a.yaw);
+        const fz = Math.cos(a.yaw);
+        const ux = a.x + fx * 0.1 - fz * 0.1;
+        const uz = a.z + fz * 0.1 + fx * 0.1;
+        const uy = (a.path === 'road' ? RD : FP) + 1.93 * a.scale;
+        setInst(umbrellas, i, ux, uy, uz, a.yaw + i, 0.06 * Math.sin(a.phaseOff * 6 + t * 0.7), us);
+        setInst(umbSticks, i, ux, uy, uz, a.yaw + i, 0.06 * Math.sin(a.phaseOff * 6 + t * 0.7), us);
+      }
+      umbrellas.instanceMatrix.needsUpdate = true;
+      umbSticks.instanceMatrix.needsUpdate = true;
+      umbrellas.visible = umbSticks.visible = rainNow > 0.1;
+    }
     // pedestrians with a walk cycle: legs swing about the hip, a little body bob
-    for (let i = 0; i < walkers.length; i++) {
+    for (let i = 0; !crowdShown && i < walkers.length; i++) {
       const w = walkers[i];
       w.x += w.v * dt * (1 + 0.4 * rainNow); // people hurry in the rain
       if (w.x > 36) w.x = -36;
@@ -655,9 +706,11 @@ export function createStreet({ scene, art, tr, quality }) {
       setInst(umbrellas, i, w.x, FP + 1.66 * w.s + bob * s, w.z, yaw + i, 0.1 * Math.sin(w.ph + t * 0.7), us);
       setInst(umbSticks, i, w.x, FP + 1.66 * w.s + bob * s, w.z, yaw + i, 0.1 * Math.sin(w.ph + t * 0.7), us);
     }
-    umbrellas.instanceMatrix.needsUpdate = true;
-    umbSticks.instanceMatrix.needsUpdate = true;
-    umbrellas.visible = umbSticks.visible = rainNow > 0.1;
+    if (!crowdShown) {
+      umbrellas.instanceMatrix.needsUpdate = true;
+      umbSticks.instanceMatrix.needsUpdate = true;
+      umbrellas.visible = umbSticks.visible = rainNow > 0.1;
+    }
     torso.instanceMatrix.needsUpdate = true;
     legL.instanceMatrix.needsUpdate = true;
     legR.instanceMatrix.needsUpdate = true;
@@ -735,10 +788,11 @@ export function createStreet({ scene, art, tr, quality }) {
   }
 
   function dispose() {
+    crowd.dispose();
     scene.remove(root);
     for (const p of props) p.dispose?.();
     for (const m of [city, umbrellas, umbSticks, birds, shadows, bodyBatch.mesh, lightBatch?.mesh]) m?.dispose?.();
   }
 
-  return { root, update, setLight, dispose, STREET };
+  return { root, update, setLight, dispose, STREET, crowd, traffic };
 }

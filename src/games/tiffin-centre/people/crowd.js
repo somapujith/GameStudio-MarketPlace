@@ -1,0 +1,479 @@
+// The street crowd: real, motion-captured Rocketbox pedestrians drawn as vertex-animation textures (VAT) in ONE BatchedMesh.
+//
+//   const crowd = createCrowd({ root, quality, traffic })   in the scene build (the material is drawn on a placeholder before the reveal)
+//   crowd.update(dt, t, { hour, rain, camera })            every frame: bakes a slice while loading, then moves and animates everyone
+//   crowd.ready                                              true once the people are on the street (street.js hides the old box walkers then)
+//
+// Loading never blocks the reveal: the manifest, the avatars' lo meshes and the animation libraries download in the background, the GLBs are read
+// with crowd-glb.js (a JSON.parse and typed-array views), the frames are skinned a few milliseconds a frame (crowd-bake.js), the colour atlas is
+// decoded off the main thread (createImageBitmap). Until then the street shows its old walkers. Any failure (offline, a 404, a file this reader does
+// not support) leaves the old walkers for good: never a half crowd.
+//
+// Cost knobs per tier (read from QUALITY[tier] when the perf-floor stream adds them, else these defaults): see crowdKnobs.
+import { readGlb } from './crowd-glb.js';
+import { bindClip, createRig, jointMatrices, maskOf, samplePose, skinFrame } from './crowd-bake.js';
+import { framePair, framesFor, frameTime, layoutBytes, planLayout } from './crowd-vat.js';
+import { avatarGeometry, buildAtlas, createCrowdMaterial, createCrowdMesh, placeholderGeometry, setPersonMatrix, vatTexture } from './crowd-render.js';
+import { createCrowdSim } from './crowd-sim.js';
+
+/**
+ * Per-tier defaults. crowd: VAT pedestrians (0 = the old box walkers, nothing downloaded or baked); crowdFrames: baked frames a second of
+ * locomotion (idles get ~half); crowdFar: metres from the camera beyond which a person snaps to the nearest baked frame (one texture fetch, no
+ * cross-fade) instead of blending two; crowdAvatars: how many different avatars are baked; crowdTex: atlas tile (px) per texture;
+ * crowdFrameBudget: most baked frames per avatar (VAT memory = avatars x frames x vertices x 16 bytes); crowdBakeMs: main-thread ms a frame for the bake.
+ */
+export const CROWD_DEFAULTS = {
+  min: { crowd: 0, crowdFrames: 10, crowdFar: 0, crowdAvatars: 0, crowdTex: 128, crowdFrameBudget: 0, crowdBakeMs: 1.5 },
+  lite: { crowd: 6, crowdFrames: 12, crowdFar: 0, crowdAvatars: 2, crowdTex: 128, crowdFrameBudget: 36, crowdBakeMs: 1.5 },
+  low: { crowd: 10, crowdFrames: 15, crowdFar: 10, crowdAvatars: 3, crowdTex: 256, crowdFrameBudget: 80, crowdBakeMs: 2.5 },
+  medium: { crowd: 18, crowdFrames: 20, crowdFar: 14, crowdAvatars: 5, crowdTex: 256, crowdFrameBudget: 150, crowdBakeMs: 3 },
+  high: { crowd: 28, crowdFrames: 30, crowdFar: 22, crowdAvatars: 8, crowdTex: 512, crowdFrameBudget: 220, crowdBakeMs: 4 },
+};
+
+/** The knobs for a tier's config: explicit QUALITY keys win, then the defaults of the tier named by `characters` (or by the walker count). */
+export function crowdKnobs(quality = {}) {
+  const name = quality.crowdTier || quality.characters || (quality.walkers >= 10 ? 'high' : quality.walkers >= 6 ? 'medium' : quality.walkers >= 3 ? 'low' : 'lite');
+  const d = CROWD_DEFAULTS[name] || CROWD_DEFAULTS.low;
+  const pick = (k) => (quality[k] !== undefined ? quality[k] : d[k]);
+  return {
+    tier: name,
+    count: Math.max(0, pick('crowd') | 0),
+    frames: Math.max(6, +pick('crowdFrames') || 12),
+    far: Math.max(0, +pick('crowdFar') || 0),
+    avatars: Math.max(1, pick('crowdAvatars') | 0 || 1),
+    tex: pick('crowdTex') || 256,
+    frameBudget: pick('crowdFrameBudget') || 60,
+    bakeMs: pick('crowdBakeMs') || 2,
+  };
+}
+
+// clips in priority order (each avatar bakes these until its frame budget is spent); `layer` builds a clip from two: the base's whole body, the
+// layer's masked bones (e.g. walking while talking: legs and hips from the walk, arms and head from the talk)
+const CLIP_PLAN = [
+  { name: 'walk', loco: true },
+  { name: 'idle' },
+  { name: 'talk' },
+  { name: 'look_around' },
+  { name: 'walk_talk', base: 'walk', layer: 'talk', mask: 'upper', cycles: 2 },
+  { name: 'listen' },
+  { name: 'phone_text' },
+  { name: 'wait' },
+  { name: 'walk_umbrella', base: 'walk', layer: 'umbrella', mask: 'right', still: 0.6 },
+  { name: 'newspaper', elder: true },
+  { name: 'walk_fast', loco: true, child: true },
+];
+
+const ASSET_BASE = () => {
+  try {
+    const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('tccrowdbase') : null;
+    if (q) return q.endsWith('/') ? q : q + '/';
+  } catch {
+    /* no location */
+  }
+  const b = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
+  return `${b.endsWith('/') ? b : b + '/'}models/tiffin/`;
+};
+
+const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+/** Pick `n` avatars for the crowd from the manifest: pedestrians first, both sexes, one child and one elder when there are any. */
+export function chooseAvatars(manifest, n) {
+  const all = (manifest.avatars || []).filter((a) => a.files && (a.files.lo || a.files.hi));
+  const peds = all.filter((a) => !a.roles || a.roles.includes('pedestrian'));
+  const pool = (peds.length >= n ? peds : all).slice();
+  const out = [];
+  const take = (f) => {
+    const i = pool.findIndex(f);
+    if (i >= 0 && out.length < n) out.push(pool.splice(i, 1)[0]);
+  };
+  if (n >= 4) take((a) => a.age === 'child');
+  if (n >= 5) take((a) => a.age === 'elder');
+  let sex = 'm';
+  while (out.length < n && pool.length) {
+    const i = pool.findIndex((a) => a.sex === sex);
+    out.push(pool.splice(i >= 0 ? i : 0, 1)[0]);
+    sex = sex === 'm' ? 'f' : 'm';
+  }
+  return out;
+}
+
+/**
+ * The clips one avatar bakes and how many frames each: priority order, within `budget` frames, only clips its library has (layered ones need both
+ * parts). `has(name)` says whether the library has the clip; `durOf(name)` its loop length (s).
+ */
+export function planClips({ has, durOf, speedOf, fps, budget, age = 'adult' }) {
+  const out = [];
+  let used = 0;
+  for (const c of CLIP_PLAN) {
+    if (c.elder && age !== 'elder' && age !== 'adult') continue;
+    if (c.child && age !== 'child') continue;
+    const base = c.base || c.name;
+    if (!has(base) || (c.layer && !has(c.layer))) continue;
+    const dur = durOf(base) * (c.cycles || 1);
+    const loco = !!(c.loco || c.base);
+    const n = framesFor(dur, loco ? fps : Math.max(8, fps * 0.45), { loop: true, max: loco ? 48 : 40, min: 6 });
+    if (used + n > budget && out.length > 0) continue;
+    out.push({ ...c, frames: n, dur, loop: true, speed: loco ? speedOf(base) : 0 });
+    used += n;
+  }
+  return out;
+}
+
+export function createCrowd({ root, quality = {}, traffic = null, base = null, fetchImpl = null, seed = 2026 } = {}) {
+  const knobs = crowdKnobs(quality);
+  const api = {
+    knobs,
+    ready: false,
+    failed: false,
+    state: knobs.count > 0 ? 'loading' : 'off',
+    sim: null,
+    mesh: null,
+    stats: { downloadMs: 0, bytes: 0, bakeMs: 0, bakeFrames: 0, vatBytes: 0, atlasPx: 0, avatars: 0, vertices: 0, readyAt: 0, error: null },
+    update,
+    dispose,
+    agents: () => (api.sim ? api.sim.agents : []),
+    handOf: () => null,
+  };
+  // nothing to do on a tier without a crowd, or outside a browser (node tests build the street too: no canvas for the atlas there)
+  if (knobs.count <= 0 || (!fetchImpl && (typeof fetch === 'undefined' || typeof document === 'undefined'))) {
+    api.state = 'off';
+    return api;
+  }
+
+  // ---- the material, drawn before the reveal on a placeholder ----------------------------------------------------------------------------------------------
+  const mat = createCrowdMaterial({ maxInstances: knobs.count + 1 });
+  const ph = placeholderGeometry();
+  const placeholder = createCrowdMesh(mat.material, [ph], 1);
+  placeholder.mesh.addInstance(placeholder.geometryIds[0]);
+  placeholder.mesh.perObjectFrustumCulled = false;
+  placeholder.mesh.name = 'street-crowd-warm';
+  root.add(placeholder.mesh);
+
+  let job = null; // the bake generator
+  let finish = null; // what to do once the bake is done
+  let disposed = false;
+  const t0 = nowMs();
+  const fetcher = fetchImpl || ((u) => fetch(u));
+  const baseUrl = base || ASSET_BASE();
+  const get = async (rel, kind) => {
+    const r = await fetcher(baseUrl + rel);
+    if (!r.ok) throw new Error(`${rel}: HTTP ${r.status}`);
+    const v = kind === 'json' ? await r.json() : await r.arrayBuffer();
+    if (kind !== 'json') api.stats.bytes += v.byteLength;
+    return v;
+  };
+
+  (async () => {
+    const manifest = await get('people/manifest.json', 'json');
+    const chosen = chooseAvatars(manifest, knobs.avatars);
+    if (!chosen.length) throw new Error('no avatars in the manifest');
+    const sexes = [...new Set(chosen.map((a) => (a.sex === 'f' ? 'f' : 'm')))];
+    const libsWanted = [];
+    for (const s of sexes) {
+      if (manifest.libs?.core?.[s]) libsWanted.push(['core', s, manifest.libs.core[s]]);
+      if (knobs.tier !== 'lite' && knobs.tier !== 'low' && manifest.libs?.extra?.[s]) libsWanted.push(['extra', s, manifest.libs.extra[s]]);
+    }
+    const [avatarBufs, libBufs] = await Promise.all([
+      Promise.all(chosen.map((a) => get(a.files.lo || a.files.hi))),
+      Promise.all(libsWanted.map(([, , f]) => get(f).catch(() => null))),
+    ]);
+    api.stats.downloadMs = Math.round(nowMs() - t0);
+    if (disposed) return;
+    // the libraries, per sex: every clip by logical name (or by its Rocketbox take name, as in a raw export)
+    const libs = { m: [], f: [] };
+    libsWanted.forEach(([, s], i) => {
+      if (!libBufs[i]) return;
+      const g = readGlb(libBufs[i]);
+      libs[s].push({ glb: g, clips: g.clips() });
+    });
+    const findClip = (sex, name) => {
+      const src = manifest.clips?.[name]?.src?.[sex];
+      for (const L of libs[sex]) {
+        const k = L.clips.findIndex((c) => c.name === name || (src && c.name === src));
+        if (k >= 0) return { lib: L.glb, index: k, clip: L.clips[k] };
+      }
+      return null;
+    };
+    // rigs, clip plans, the layout
+    const entries = [];
+    chosen.forEach((a, i) => {
+      const sex = a.sex === 'f' ? 'f' : 'm';
+      const glb = readGlb(avatarBufs[i]);
+      const rig = createRig(glb);
+      const bound = new Map();
+      const bind = (name) => {
+        if (bound.has(name)) return bound.get(name);
+        const f = findClip(sex, name);
+        const loco = name.startsWith('walk') || name === 'run';
+        const b = f ? bindClip(rig, f.lib, f.index, { inPlace: loco }) : null;
+        if (b) b.period = loopPeriod(b);
+        bound.set(name, b);
+        return b;
+      };
+      const speedOf = (name) => manifest.clips?.[name]?.speed || bind(name)?.speed || 1.2;
+      const plan = planClips({
+        has: (n) => !!bind(n),
+        durOf: (n) => bind(n).period,
+        speedOf,
+        fps: knobs.frames,
+        budget: knobs.frameBudget,
+        age: a.age || 'adult',
+      });
+      const walk = bind('walk');
+      // the person faces +Z by contract; a raw export that still walks along another axis is turned (its root motion says which way)
+      const yaw = walk && walk.speed > 0.1 ? -Math.atan2(walk.dir[0], walk.dir[2]) : 0;
+      entries.push({ avatar: a, sex, glb, rig, bind, plan, xf: { yaw, dy: 0 }, imageKeys: [] });
+    });
+    const layout = planLayout(entries.map((e) => ({ id: e.avatar.id, V: e.rig.V, clips: e.plan })));
+    const data = new Float32Array(layout.width * layout.height * 4);
+    api.stats.vatBytes = layoutBytes(layout);
+    api.stats.vertices = entries.reduce((s, e) => s + e.rig.V, 0);
+    api.stats.avatars = entries.length;
+    // the atlas images: one tile per distinct base-colour image, decoded off the main thread while the bake runs
+    const imgs = [];
+    const keyOf = new Map();
+    entries.forEach((e, ai) => {
+      e.rig.prims.forEach((p, k) => {
+        const m = e.glb.json.materials?.[p.material];
+        const ti = m?.pbrMetallicRoughness?.baseColorTexture?.index;
+        const ii = ti !== undefined ? e.glb.textureImage(ti) : -1;
+        const key = `${ai}:${ii}`;
+        if (ii >= 0 && !keyOf.has(key)) {
+          keyOf.set(key, imgs.length);
+          imgs.push(e.glb.image(ii));
+        }
+        e.imageKeys[k] = ii >= 0 ? keyOf.get(key) : -1;
+      });
+    });
+    const atlasP = buildAtlas(imgs, { tile: knobs.tex, cols: 8 });
+    const hands = entries.map(() => ({}));
+    job = bakeJob(entries, layout, data, hands);
+    finish = async () => {
+      const atlas = await atlasP;
+      if (disposed) {
+        atlas.texture.dispose();
+        return;
+      }
+      api.stats.atlasPx = atlas.width * atlas.height;
+      mat.setMap(atlas.texture);
+      mat.setVat(vatTexture(layout, data));
+      const geos = entries.map((e, ai) =>
+        avatarGeometry(
+          e.rig,
+          data.subarray(layout.avatars[ai].base * 4, (layout.avatars[ai].base + e.rig.V) * 4),
+          layout.avatars[ai],
+          e.rig.prims.map((p, k) => (e.imageKeys[k] >= 0 ? atlas.tiles[e.imageKeys[k]] : null)),
+        ),
+      );
+      const { mesh, geometryIds } = createCrowdMesh(mat.material, geos, knobs.count + 1);
+      for (const g of geos) g.dispose(); // the batch holds its own copy of the vertex data
+      // instance 0 is never used (the shader's instance slot 0 is the placeholder's)
+      const spare = mesh.addInstance(geometryIds[0]);
+      mesh.setVisibleAt(spare, false);
+      const sim = createCrowdSim({
+        count: knobs.count,
+        seed,
+        traffic,
+        avatars: entries.map((e, ai) => ({ sex: e.sex, age: e.avatar.age || 'adult', id: e.avatar.id, clips: layout.avatars[ai].clips })),
+        clipInfo: (ai, name) => layout.avatars[ai]?.clips[name] || null,
+      });
+      const ids = sim.agents.map((a) => mesh.addInstance(geometryIds[a.avatar]));
+      api.sim = sim;
+      api.mesh = mesh;
+      api.layout = layout;
+      api.hands = hands;
+      state.ids = ids;
+      state.geometryIds = geometryIds;
+      state.avatarOf = sim.agents.map((a) => a.avatar);
+      root.add(mesh);
+      root.remove(placeholder.mesh);
+      placeholder.mesh.dispose();
+      ph.dispose();
+      api.ready = true;
+      api.state = 'ready';
+      api.stats.readyAt = Math.round(nowMs() - t0);
+    };
+    api.state = 'baking';
+  })().catch((e) => fail(e));
+
+  const state = { ids: null, geometryIds: null, avatarOf: null };
+
+  function fail(e) {
+    api.failed = true;
+    api.state = 'failed';
+    api.stats.error = String(e && e.message ? e.message : e);
+    job = null;
+    if (typeof console !== 'undefined') console.warn('[crowd] keeping the old walkers:', api.stats.error);
+  }
+
+  function* bakeJob(entries, layout, data, hands) {
+    for (let ai = 0; ai < entries.length; ai++) {
+      const e = entries[ai];
+      const L = layout.avatars[ai];
+      const local = new Float32Array(e.rig.nodes.length * 10);
+      const joints = new Float32Array(e.rig.joints.length * 16);
+      const masks = {};
+      const handNode = e.rig.byName.get('Bip01 R Hand') ?? e.rig.byName.get('Bip01_R_Hand') ?? -1;
+      for (const c of e.plan) {
+        const clip = L.clips[c.name];
+        const baseB = e.bind(c.base || c.name);
+        const layerB = c.layer ? e.bind(c.layer) : null;
+        if (c.mask && !masks[c.mask]) masks[c.mask] = maskOf(e.rig, c.mask);
+        const handTab = new Float32Array(clip.frames * 3);
+        let minY = Infinity;
+        const layers = [{ clip: baseB, time: 0, mask: null, weight: 1 }];
+        const la = layerB ? { clip: layerB, time: 0, mask: masks[c.mask], weight: 1 } : null;
+        const lb = layerB ? { clip: layerB, time: 0, mask: masks[c.mask], weight: 0 } : null;
+        if (la) layers.push(la, lb);
+        for (let k = 0; k < clip.frames; k++) {
+          const t = frameTime(clip, k);
+          layers[0].time = baseB.period > 0 ? t % baseB.period : t;
+          if (la) {
+            if (c.still !== undefined) {
+              la.time = Math.min(layerB.period, c.still);
+              lb.weight = 0;
+            } else {
+              // the layer loops with the clip's period: its own time, cross-faded into (time - period) over the last 40 % so the loop closes
+              const P = clip.dur;
+              const off = layerB.period > 2 * P ? P : 0;
+              la.time = (off + t) % Math.max(1e-3, layerB.period);
+              lb.time = (off + t - P + layerB.period * 4) % Math.max(1e-3, layerB.period);
+              lb.weight = off > 0 ? smoothstep((t / P - 0.6) / 0.4) : 0;
+            }
+          }
+          samplePose(e.rig, layers, local);
+          jointMatrices(e.rig, local, joints);
+          const y = skinFrame(e.rig, joints, data, L.base + (clip.start + k) * L.V, e.xf);
+          if (y < minY) minY = y;
+          if (handNode >= 0) {
+            const W = e.rig.world;
+            const o = handNode * 16;
+            const cy = Math.cos(e.xf.yaw);
+            const sy = Math.sin(e.xf.yaw);
+            handTab[k * 3] = cy * W[o + 12] + sy * W[o + 14];
+            handTab[k * 3 + 1] = W[o + 13] + e.xf.dy;
+            handTab[k * 3 + 2] = -sy * W[o + 12] + cy * W[o + 14];
+          }
+          api.stats.bakeFrames++;
+          yield;
+        }
+        // the walk sets the ground: its lowest point over the cycle is the sole on the floor (a raw export can float or sink a few cm)
+        if (c.name === 'walk' && Math.abs(minY) > 0.002 && Math.abs(minY) < 0.12) {
+          const dy = -minY;
+          for (let k = 0; k < clip.frames; k++) {
+            const o = (L.base + (clip.start + k) * L.V) * 4;
+            for (let v = 0; v < L.V; v++) data[o + v * 4 + 1] += dy;
+            handTab[k * 3 + 1] += dy;
+          }
+          e.xf.dy = dy;
+        }
+        hands[ai][c.name] = handTab;
+      }
+    }
+  }
+
+  // ---- per frame --------------------------------------------------------------------------------------------------------------------------------------
+  const pairA = { f0: 0, f1: 0, t: 0 };
+  const pairB = { f0: 0, f1: 0, t: 0 };
+  function update(dt, t, env = {}) {
+    if (disposed) return;
+    if (job) {
+      const t1 = nowMs();
+      try {
+        do {
+          if (job.next().done) {
+            api.stats.bakeMs += nowMs() - t1;
+            job = null;
+            const f = finish;
+            finish = null;
+            f().catch(fail);
+            break;
+          }
+        } while (nowMs() - t1 < knobs.bakeMs);
+        if (job) api.stats.bakeMs += nowMs() - t1;
+      } catch (e) {
+        fail(e);
+      }
+      return;
+    }
+    if (!api.ready) return;
+    const sim = api.sim;
+    sim.update(dt, env);
+    const mesh = api.mesh;
+    const L = api.layout;
+    const inst = mat.inst.data;
+    const cam = env.camera;
+    const cx = cam ? cam.x : 0;
+    const cz = cam ? cam.z : 0;
+    const far2 = knobs.far * knobs.far;
+    for (let i = 0; i < sim.agents.length; i++) {
+      const a = sim.agents[i];
+      const id = state.ids[i];
+      if (state.avatarOf[i] !== a.avatar) {
+        mesh.setGeometryIdAt(id, state.geometryIds[a.avatar]);
+        state.avatarOf[i] = a.avatar;
+      }
+      mesh.setVisibleAt(id, !!a.on);
+      if (!a.on) continue;
+      setPersonMatrix(mesh, id, a.x, a.path === 'road' ? -0.17 : -0.02, a.z, a.yaw, a.scale);
+      const clips = L.avatars[a.avatar].clips;
+      const ca = clips[a.anim.a] || clips.walk;
+      const cb = clips[a.anim.b] || ca;
+      const far = (a.x - cx) * (a.x - cx) + (a.z - cz) * (a.z - cz) > far2;
+      framePair(ca, a.anim.pa, pairA, far);
+      const o = id * 8;
+      inst[o] = pairA.f0;
+      inst[o + 1] = pairA.f1;
+      inst[o + 2] = pairA.t;
+      inst[o + 3] = far ? 1 : a.anim.w;
+      if (!far && a.anim.w < 1) {
+        framePair(cb, a.anim.pb, pairB, false);
+        inst[o + 4] = pairB.f0;
+        inst[o + 5] = pairB.f1;
+        inst[o + 6] = pairB.t;
+      }
+      inst[o + 7] = far ? 1 : 0;
+    }
+    mat.inst.tex.needsUpdate = true;
+  }
+
+  function dispose() {
+    disposed = true;
+    job = null;
+    if (placeholder.mesh.parent) placeholder.mesh.parent.remove(placeholder.mesh);
+    placeholder.mesh.dispose();
+    ph.dispose();
+    if (api.mesh) {
+      api.mesh.parent?.remove(api.mesh);
+      api.mesh.dispose();
+    }
+    mat.dispose();
+  }
+
+  return api;
+}
+
+function smoothstep(x) {
+  return x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+}
+
+/**
+ * The loop length of a bound clip: a closed loop (last key == first key) repeats every `duration`; an open one (the exporter stops one frame short)
+ * every duration + one key step.
+ */
+export function loopPeriod(b) {
+  let open = false;
+  let step = 0;
+  for (const ch of b.channels) {
+    if (ch.path !== 'rotation' || ch.times.length < 3) continue;
+    const n = ch.times.length;
+    step = ch.times[n - 1] - ch.times[n - 2];
+    const v = ch.values;
+    const dot = Math.abs(v[0] * v[(n - 1) * 4] + v[1] * v[(n - 1) * 4 + 1] + v[2] * v[(n - 1) * 4 + 2] + v[3] * v[(n - 1) * 4 + 3]);
+    if (dot < 0.9995) {
+      open = true;
+      break;
+    }
+  }
+  return Math.max(0.1, b.duration + (open ? step : 0));
+}
