@@ -6,9 +6,35 @@ sky / weather / effects / highlight / picking / tracker / ops-view files of `sce
 
 ## Results
 
-<!-- FINAL -->
+### Final: baseline vs this branch, one lock hold (`lite` 4x / 6x, `low` 4x; level 12, busy; real iGPU; after = commit a25f83f)
 
-### Interleaved runs (base, after, after in one lock hold; `lite`, level 12, busy; the "after" build here is commit 187f4a0: fixes 1-9 and 11, not yet 10 and 12)
+The two `lite` runs ran under comparable machine load (the untouched `render` section read 23.4 ms and 21.4 ms a frame at 4x; three.js 29 and 27 ms of JS):
+
+| tier, CPU | build | fps | mean / p95 / max ms | frames > 33 / > 50 / > 100 | main thread per frame (thread ms, unthrottled): task / script / **style** / layout | V8 ms per frame at the rate: **HUD / React** / audio / three.js / GC | frames > 50 ms (worst) |
+|---|---|---|---|---|---|---|---|
+| lite 4x | before | 10.9 | 91.7 / 146.1 / 276.9 | 110 / 110 / 25 of 110 | 22.2 / 8.9 / **10.0** / 0.52 | **6.1 / 4.0** / 0.67 / 29.1 / 0.18 | 110 (278) |
+| lite 4x | **after** | **21.6** | **46.4 / 73.8** / 254.9 | 188 / 59 / **4** of 216 | **11.2** / 7.4 / **1.6** / 0.19 | **1.8 / 1.4** / 0.38 / 27.0 / 0.06 | 32 (211) |
+| lite 6x | before | 4.8 | 207.0 / 273.2 / 311.4 | 49 / 49 / 49 of 49 | 33.3 / 13.1 / **14.4** / 1.06 | **30.1 / 17.6** / 2.5 / 61.0 / 0.55 | 49 (268) |
+| lite 6x | **after** | **10.6** | **94.3 / 144.2** / 211.8 | 107 / 107 / 32 of 107 | **15.1** / 9.2 / **2.7** / 0.32 | **9.2 / 5.9** / 1.4 / 48.2 / 1.37 | 108 (135) |
+| low 4x | before | 12.3 | 81.2 / 135.1 / 210.0 | 124 / 124 / 15 of 124 | 19.6 / 8.5 / **8.2** / 0.49 | **5.9 / 4.2** / 0.49 / 29.4 / 0.22 | 124 (200) |
+| low 4x | **after** | **19.2** | **52.1 / 76.1** / 139.6 | 193 / 84 / **4** of 193 | **12.6** / 8.3 / **2.2** / 0.18 | **2.6 / 1.7** / 0.40 / 29.2 / 0.38 | 53 (114) |
+
+* **This stream's share of a 4x `lite` frame went from about 51 ms to about 10 ms**: HUD + React + audio JavaScript 10.8 -> 3.6 ms, style recalculation
+  ~40 -> ~6 ms (thread time x4). The frame halved (91.7 -> 46.4 ms, 2x the fps at 4x and 6x, p95 halved, frames over 100 ms 25 -> 4).
+* **Not at 33 ms yet**: of the remaining 36 ms of JavaScript at 4x, **27 ms (75 %) is three.js rendering** and ~4 ms the people (`sync`); see the hotspots.
+* React per session tick at 4x: 33.9 -> 25.6 ms (this pair; 59 -> 27 in the earlier pair); the HUD frame bus 5.2 -> 1.4 ms per frame.
+* Allocation (sampling heap profiler, everything allocated, 4x): **517 -> 401 kB per frame**; HUD 48.9 -> 16.7, React 30.1 -> 6.9, audio 2.3 -> 1.6 kB.
+  GC 0.18 -> 0.06 ms per frame at 4x (at 6x 0.55 -> 1.37: one major GC landed in the window).
+* Style trace (3 s at 6x): recalcs 27 -> 31 (more frames), **thread time 158 -> 84 ms, 5.9 -> 2.7 ms per recalc**.
+* Long frames: at 4x every frame is one task, so "frames over 50 ms" counts frames; the HUD frame bus's forced style / layout fell from 241 ms in 17 long
+  frames to 139 ms in 6 (what is left is the one-time size read of a bubble that has just mounted, and the deferred panel measure: both now only resolve
+  what React committed since the last frame, work the frame's own rendering would do anyway, so it is moved, not added). No long task of this stream's
+  own (the React commit task at a tick is 25.6 ms at 4x, the audio scheduler tick 0.2-0.65 ms per frame of a 250 ms timer).
+* The sky's environment refresh (`--probe cpu-floor-env.probe.js`, 6x): +20 to +70 ms on the one frame that refreshes (113 / 101 / 152 / 103 ms against
+  95 / 95 / 80 / 68 ms plain frames); on `lite` that is 3 frames a level-12 shift (`envInterval` 6 h), none on shorter levels.
+
+
+### Earlier interleaved runs (base, after, after in one lock hold; `lite`, level 12, busy; the "after" build here is commit 187f4a0: fixes 1-9 and 11, not yet 10 and 12)
 
 At **1x with the game loop capped at 20 fps** both builds draw exactly 20 frames a second, so the main thread's CPU time per second compares directly (the
 HUD's own frame bus still runs at the browser's rAF rate: ~31 times a second in the baseline, ~98 in the after build, i.e. the after build does 3x more
@@ -101,13 +127,12 @@ This stream's per-frame costs are now small enough that they need no tier knob o
 
 * `particles` (fx.js pool sizes): already per tier. Idle pools cost nothing now, so the knob only matters while something steams or sparks.
 * `envInterval` / `envSize` (sky.js, the sky's image-based light): three r187's PMREM renders at least 256 px whatever `envSize` asks (`MIN_SIZE = 256` in
-  `PMREMGenerator`), so `lite`'s `envSize: 32` and `low`'s 64 change nothing. The refresh's cost is in the results below (`--probe
-  cpu-floor-env.probe.js`); on a `min` tier, `envInterval: 24` (one environment for the whole shift: the hour's light still changes through the sun, the
+  `PMREMGenerator`), so `lite`'s `envSize: 32` and `low`'s 64 change nothing. A refresh costs one frame +20 to +70 ms at 6x (results above); on a `min` tier, `envInterval: 24` (one environment for the whole shift: the hour's light still changes through the sun, the
   hemisphere, the fog and the sky colours) removes it.
 * `hudHz` (perf-floor's table, on its branch): **consumed** now. The HUD's frame bus runs at most `hudHz` times a second (`ui/hud/hudRate.js` reads
   `QUALITY[scene.getQuality()].hudHz`, every frame, so a tier change applies at once; absent or 0 = every frame, which is what this branch does until the
   merge). Note for the values: below the game's frame rate the head bubbles and edge arrows move in steps while the head turns (a 15 Hz bus trails the 3D
-  heads by up to 67 ms). After the fixes here the whole bus is a few ms per frame at 4x (results below), so 30 on `lite` / `low` and 15 only on `min`
+  heads by up to 67 ms). After the fixes here the whole bus is 1.4 ms per frame at 4x (results above), so 30 on `lite` / `low` and 15 only on `min`
   keeps most of the gain without the stepping.
 * No knob is needed for the audio (the scheduled loops are pre-rendered).
 
