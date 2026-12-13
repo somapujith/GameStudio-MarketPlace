@@ -163,7 +163,7 @@ per instance against the frustum. About a third of the active vehicles are in vi
 The traffic still costs exactly the two multi-draw calls it had (both batches existed before); no new material, no new program (the body
 material's program is replaced by the tint-masked one, same count).
 
-**CPU per frame** (V8, `scratchpad bench-update.mjs` pattern: the real `createTraffic` + `createInstanceBatch` objects, 4 200 frames at 60 fps,
+**CPU per frame** (V8, `node scripts/perf/tf-traffic-bench.mjs`: the real `createTraffic` + `createInstanceBatch` objects, 4 200 frames at 60 fps,
 median of 7 runs; the batch culling is three's `_updateDrawParameters`, what it runs in `onBeforeRender` every frame):
 
 | tier default | traffic.update | batch culling | instances drawn (body + lamp) |
