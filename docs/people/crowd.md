@@ -161,6 +161,9 @@ at 20 m.
   adds no shadow-pass draw and no depth program).
 * **Customers and the crowd do not avoid each other** (customers come from the near footpath to their spots at z = -2.5; the crowd's near
   lanes are z = -4.8 .. -5.95, so they rarely meet, but a customer walking in can pass through a walker).
+* **The material keeps `alphaTest: 0.5`** (decided before the manifest is read, so a lo avatar with hair cards would still cut out); the
+  final lo files have no alpha primitive (`avatars[].alpha.lo` is false for all 20), so `alphaTest: 0` would give the crowd's pixels
+  early depth rejection back. Not changed after the measurement.
 * Children have no school uniform or bags (the Rocketbox kids as they are); the uncle's newspaper and the real umbrella arm need the
   extra library (high only, `crowdExtra`).
 
