@@ -149,7 +149,46 @@ together); until then `vehicles` still holds the old per-kind formula's input (l
 Instances off the road, riders not riding and lamps not lit are hidden (`setVisibleAt`: not in the multi-draw at all); the batch culls the rest
 per instance against the frustum. About a third of the active vehicles are in view at a time (the road is 104 m long, the view of it ~25 m).
 
-MEASURED_NUMBERS_GO_HERE
+## 6. Measured (before = `people/base`, after = this branch; dev laptop, AMD Radeon iGPU, Chrome / ANGLE D3D11, production builds)
+
+**Draw calls and programs** (medium, practice level 1, three customers in view, `tf-probe.mjs --js tf-draws.probe.js`; `tf-census.mjs --strict`):
+
+| | before | after |
+|---|---|---|
+| main-pass draw calls / with the shadow pass | 154 / 192 | 153 / 191 (customers differ by a draw) |
+| shader programs at the reveal / created after it (45 s on the GPU; 60 s on SwiftShader, final build) | 112 / 0 | 112 / 0 (`--strict` exit 0) |
+| the street's body batch: instances owned / submitted in a frame | 34 / 12-17 | 110 / 29-43 (still 1 multi-draw call) |
+| the street's lamp batch | 16 / 5-8 | 67 / 8-11 (1 call) |
+
+The traffic still costs exactly the two multi-draw calls it had (both batches existed before); no new material, no new program (the body
+material's program is replaced by the tint-masked one, same count).
+
+**CPU per frame** (V8, `scratchpad bench-update.mjs` pattern: the real `createTraffic` + `createInstanceBatch` objects, 4 200 frames at 60 fps,
+median of 7 runs; the batch culling is three's `_updateDrawParameters`, what it runs in `onBeforeRender` every frame):
+
+| tier default | traffic.update | batch culling | instances drawn (body + lamp) |
+|---|---|---|---|
+| min (8, detail 0) | 8 us | 2 us | 3 + 3 |
+| lite (10, detail 0) | 43 us | 3 us | 3 + 3 |
+| low (12, detail 1) | 49 us | 6 us | 10 + 2 |
+| medium (16, detail 1) | 45 us | 9 us | 26 + 11 |
+| high (20, detail 2) | 68 us | 8 us | 36 + 16 |
+| **old loop**, 9 / 14 vehicles | 4 / 5 us | 2 / 3 us | |
+
+The model itself is ~7 us per 30 Hz step at 16 vehicles (profiled: integrate 29 %, the leader search 9 %); the rest is the ~15 matrix writes per
+vehicle (body, 2-4 wheels, riders, lamps). With the CPU throttled 4x that is ~0.2-0.3 ms of a 33 ms frame at medium / high (under 1 %). This laptop
+was shared with five other streams' builds and benchmarks all night: absolute numbers move by 20-40 %, the ratios hold.
+
+GPU_FRAME_NUMBERS_GO_HERE
+
+**Screenshots** (`docs/people/traffic/`, JPEG, HUD hidden, medium, `tf-qa.mjs`; the traffic differs between two shots by nature):
+`before-day9 / day13 / dusk19_5.jpg` against `after-*.jpg` (the after shots were taken on the build before the last model fixes, which change no
+shape); the garage: `garage-three-d0 / d1 / d2.jpg` (every shape at each detail), `garage-a / b / c-d2.jpg` (close-ups), `garage-a-d2-stopped.jpg`
+(riders with a foot down), `garage-three-d1-night.jpg` (lamps only).
+
+**Tests**: `scene/traffic-sim.test.js` (14), `scene/traffic.test.js` (8), `scene/street-vehicles.test.js` (6) pass. Full suite (`$env:CI=1; npx
+vitest run`, PowerShell): 480 of 481 files, 8 278 of 8 279 tests; the one failure, `worker/solo.test.js` (a timing check on the server API, not
+touched here), passes alone (36 / 36): load on the machine.
 
 ## 7. Edits outside my files
 
