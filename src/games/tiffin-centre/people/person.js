@@ -187,6 +187,49 @@ export function createPerson(lib, entry, opts = {}) {
     return a;
   };
   const blend = createBlend();
+  // turn clips rotate the body in place (manifest `turn`): the brain's path turns the group instead, so the clip's own yaw is cancelled on the avatar's
+  // root, weighted like the clip (a turn fading out un-cancels as it goes): the feet step, the body faces where the path says, never twice the turn
+  const yawTables = new Map();
+  const yawTable = (clip) => {
+    let tb = yawTables.get(clip);
+    if (tb) return tb;
+    const tr = clip.tracks.find((k) => k.name === `${B.pelvis}.quaternion`);
+    tb = { times: tr ? tr.times : new Float32Array([0]), yaw: new Float32Array(tr ? tr.times.length : 1) };
+    if (tr) {
+      const v = tr.values;
+      _q2.set(v[0], v[1], v[2], v[3]).invert();
+      let prev = 0;
+      for (let i = 0; i < tr.times.length; i++) {
+        _q1.set(v[i * 4], v[i * 4 + 1], v[i * 4 + 2], v[i * 4 + 3]).multiply(_q2);
+        let y = 2 * Math.atan2(_q1.y, _q1.w);
+        while (y - prev > Math.PI) y -= 2 * Math.PI;
+        while (y - prev < -Math.PI) y += 2 * Math.PI;
+        tb.yaw[i] = y;
+        prev = y;
+      }
+    }
+    yawTables.set(clip, tb);
+    return tb;
+  };
+  const yawAt = (tb, t) => {
+    const T = tb.times;
+    if (t <= T[0]) return tb.yaw[0];
+    const n = T.length - 1;
+    if (t >= T[n]) return tb.yaw[n];
+    let i = 1;
+    while (T[i] < t) i++;
+    const k = (t - T[i - 1]) / (T[i] - T[i - 1] || 1);
+    return tb.yaw[i - 1] + (tb.yaw[i] - tb.yaw[i - 1]) * k;
+  };
+  const turnComp = () => {
+    let c = 0;
+    for (const e of blend.list) {
+      const a = e.key;
+      if (!a.userData.name.startsWith('turn_')) continue;
+      c += e.w * yawAt(yawTable(a.getClip()), a.time);
+    }
+    root.rotation.y = -c;
+  };
   const st = {
     base: null, // the intent's base clip (looping)
     baseAct: null, // the action playing as the base now (a walk clip while moving)
@@ -195,6 +238,8 @@ export function createPerson(lib, entry, opts = {}) {
     speed: 0,
     turn: 0,
     loco: null, // current locomotion clip name
+    turnClip: null, // a turn-in-place clip the brain asked for (turn_l90 / turn_r90 / turn_180)
+    turnDur: 0,
     seed: Number(opts.seed) || 0,
   };
   const setTop = (act, fade) => {
@@ -207,10 +252,21 @@ export function createPerson(lib, entry, opts = {}) {
     blendTo(blend, act, fade);
   };
   const startBase = (fade) => {
-    // what plays as the base: a walk clip matched to the ground speed while moving, else the intent's base
+    // what plays as the base: a turn clip while turning in place, a walk clip matched to the ground speed while moving, else the intent's base
     let act = null;
     const moving = st.speed >= STAND_SPEED || Math.abs(st.turn) > 0.4;
-    if (moving) {
+    if (st.turnClip && !(st.speed >= STAND_SPEED)) {
+      act = action(st.turnClip);
+      if (act && act !== st.baseAct) {
+        act.reset();
+        act.play();
+        // the clip's steps over the brain's turn time (the body's yaw comes from the walk path: the clip's own turn is cancelled, see turnComp)
+        const cd = act.getClip().duration;
+        act.setEffectiveTimeScale(st.turnDur > 0.1 ? Math.min(3, Math.max(0.6, cd / st.turnDur)) : 1);
+      }
+      if (act) st.loco = null;
+    }
+    if (!act && moving) {
       // a shorter avatar strides shorter on the same clip (its pelvis track is scaled): its cadence is the ground speed over the scaled clip speed
       const sc = entry.scale > 0 ? entry.scale : 1;
       const pick = pickLocomotion(Math.max(st.speed, Math.abs(st.turn) > 0.4 ? 0.45 : 0) / sc, meta, st.loco);
@@ -510,6 +566,18 @@ export function createPerson(lib, entry, opts = {}) {
     get speaking() {
       return clock < face.talkUntil;
     },
+    /** Milliseconds of speech left (the brain's ctx.speaking). */
+    get speakingMs() {
+      return clock < face.talkUntil ? (face.talkUntil - clock) * 1000 : 0;
+    },
+    /** A turn-in-place clip the brain asked for (null: none) and the time the brain gives the turn (s). */
+    setTurn(name, dur = 0) {
+      const n = name && lib.hasClip(entry.sex, name) ? name : null;
+      if (n === st.turnClip) return;
+      st.turnClip = n;
+      st.turnDur = Number(dur) || 0;
+      startBase(0.25);
+    },
     /** Put `obj` in a hand ('left' | 'right'), positioned in the palm's grip frame (x along the fingers, y to the thumb side, z out of the palm); null empties it. */
     hold(side, obj) {
       const s = side === 'left' || side === 'L' ? 'left' : 'right';
@@ -572,6 +640,7 @@ export function createPerson(lib, entry, opts = {}) {
       const P = PEOPLE_STATS;
       const t0 = tnow();
       mixer.update(d);
+      if (st.turnClip || root.rotation.y !== 0) turnComp();
       let tA = tnow();
       if (t0) P.parts.mixer += tA - t0;
       if (full) {

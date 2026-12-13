@@ -23,7 +23,7 @@ import {
 } from './ops-view.js';
 import { createEventsFx, makeLevels, stepLevels } from './events-fx.js';
 import { createWeather } from './weather.js';
-import { createActor } from '../people/actor.js';
+import { createActor, createBasicBrain } from '../people/actor.js';
 import { createWalk } from '../people/walkpath.js';
 import { createCook } from '../people/cook.js';
 import { PROP_NAMES, makeProp } from '../people/props.js';
@@ -285,6 +285,14 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     if (e.real) {
       if (c.kind === 'uncle') e.cruise = 0.85;
       model.setEvents?.(world);
+      // the brain walks them: where they stand (a step nearer the counter than the procedural people: the plate is within an arm's reach) and where they
+      // leave to (far enough along the street to be out of the picture); someone already there (the first state, a late join) starts on the spot
+      if (model.drives) {
+        const side = c.spot % 2 === 0 ? -1 : 1;
+        model.setPlaces({ self: { x: sx, z: LAYOUT.spotZ + STEP_IN, yaw: 0 }, spot: { x: sx, z: LAYOUT.spotZ + STEP_IN }, exit: { x: sx + side * 7.5, z: LAYOUT.spotZ - 3.4 } });
+        e.z = LAYOUT.spotZ + STEP_IN;
+        model.setFlags?.({ parcel: !!c.parcel, regular: !!c.regular });
+      }
     }
     if (!snap) arriveStart(e);
     holder.position.set(e.x, 0, e.z);
@@ -301,7 +309,14 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     e.fx1 = e.sx; e.fz1 = LAYOUT.spotZ;
     e.x = e.fx0; e.z = e.fz0;
     e.yaw = Math.atan2(e.fx1 - e.fx0, e.fz1 - e.fz0);
-    if (e.real) {
+    if (e.real && e.model.drives) {
+      // the brain's walk (people/locomotion.js): in from the street behind the line of customers, up to the spot, a turn to the counter
+      e.model.setPlaces({ self: { x: e.fx0, z: e.fz0, yaw: e.yaw } });
+      e.x = e.fx0;
+      e.z = e.fz0;
+      e.dur = Infinity;
+      e.model.setPhase('arrive');
+    } else if (e.real) {
       // a real walk: accelerate, cruise, slow into the spot, turn to the counter; it lasts as long as the walk does (the HUD does not wait for it)
       e.path = createWalk({ from: { x: e.fx0, z: e.fz0, yaw: e.yaw }, to: { x: e.fx1, z: e.fz1 }, endYaw: 0, cruise: e.cruise });
       e.dur = e.path.duration;
@@ -321,7 +336,16 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     e.dur = kind === 'angry' ? 2.6 : kind === 'unpaid' ? 1.6 : 2.2;
     e.stompDone = false;
     e.plates.visible = false;
-    if (e.real) {
+    if (e.real && e.model.drives) {
+      // the brain says goodbye (a wave, a nod, a headshake ...) and walks to the exit; they are removed when it says it is done
+      e.dur = Infinity;
+      e.model.setPhase('leave', kind);
+      e.model.setMood(kind === 'angry' ? 'angry' : kind === 'happy' ? 'happy' : 'walkaway');
+      if (kind === 'angry') {
+        fx.burst('angry', e.x, 1.75, e.z + 0.2, 1);
+        onShake?.(0.12);
+      }
+    } else if (e.real) {
       // a wave goodbye / a headshake where they stand, then they turn and walk off along the street until they are out of the picture
       e.hold = kind === 'happy' ? 1.25 : kind === 'angry' ? 1.35 : 0.15;
       const side = e.spot % 2 === 0 ? -1 : 1;
@@ -387,6 +411,28 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     const m = e.model;
     const c = e.c;
     const cfg = st?.cfg;
+    if (m.drives) {
+      // the brain walks and turns them; the game state says what they are doing
+      if (e.phase !== 'out' && c) {
+        setMood(e, moodOf(c));
+        setPat(e, c.st === 'paying' ? payFrac(c, frac, cfg) : c.st === 'eating' ? 1 : patienceFrac(c, frac, cfg));
+        m.setPhase(c.st === 'eating' ? 'eat' : c.st === 'paying' ? 'pay' : e.phase === 'in' ? 'arrive' : 'wait');
+        m.setServed(c.got?.length || 0, (c.qs && c.qs[c.qs.length - 1]) || 'good', c.got);
+        const n = c.got?.length || 0;
+        if (n) plateP.set(e.sx - ((n - 1) / 2) * 0.4, counterY() + 0.02, PLATE_Z);
+        payP.set(e.sx - 0.12, counterY() + 0.24, LAYOUT.counterZ + 0.04);
+        m.setPoints({ plate: n ? plateP : null, pay: payP });
+      }
+      const ps = m.pose;
+      e.x = ps.x;
+      e.z = ps.z;
+      e.yaw = ps.yaw;
+      if (e.phase === 'in' && ps.arrived) e.phase = 'stand';
+      e.holder.position.set(e.x, 0, e.z);
+      e.holder.rotation.y = e.yaw;
+      if (e.star && vis) e.star.update(dt, t);
+      return;
+    }
     if (e.phase === 'in') {
       e.path.sample(clock - e.t0, smp);
       e.x = smp.x;
@@ -571,7 +617,8 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     const make = () => {
       if (model) return true;
       try {
-        model = real ? createActor(people, { kind: 'inspector', role: 'inspector', seed: 7, ring: false }) : buildInspector(7);
+        // (real: one person for every visit, walked by this block's own paths, so the stand-in brain: the brain's visitor life cycle ends at the exit)
+        model = real ? createActor(people, { kind: 'inspector', role: 'inspector', seed: 7, ring: false, brain: createBasicBrain }) : buildInspector(7);
       } catch (err) {
         console.error('[tiffin] buildInspector failed', err);
         return false;
@@ -1150,6 +1197,15 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
           e.model.lookAt(camPos);
           e.model.update(e.acc, t, vis);
           e.acc = 0;
+          if (e.model.drives) {
+            // the brain moved them this frame: the holder follows now, not a frame late (the feet stay planted on the ground they walk)
+            const ps = e.model.pose;
+            e.x = ps.x;
+            e.z = ps.z;
+            e.yaw = ps.yaw;
+            e.holder.position.set(e.x, 0, e.z);
+            e.holder.rotation.y = e.yaw;
+          }
         }
         continue;
       }
@@ -1160,7 +1216,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       }
     }
     for (const [id, e] of customers) {
-      if (e.phase === 'out' && clock - e.t0 >= e.dur) {
+      if (e.phase === 'out' && (e.real && e.model.drives ? e.model.pose.done || clock - e.t0 > 30 : clock - e.t0 >= e.dur)) {
         root.remove(e.holder, e.plates);
         e.bag?.dispose?.();
         e.star?.dispose?.();
