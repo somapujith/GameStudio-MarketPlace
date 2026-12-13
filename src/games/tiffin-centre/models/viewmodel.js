@@ -346,40 +346,48 @@ function quatOf(v, out) {
   return out.set(v.x * s, v.y * s, v.z * s, Math.cos(a * 0.5));
 }
 const V3S = () => ({ x: new Vector3(), v: new Vector3() });
-/** decay() on each component of a vector spring { x: Vector3, v: Vector3 }. */
-const _s1 = S0();
-const _s2 = S0();
-const _s3 = S0();
+/** decay() on each component of a vector spring { x: Vector3, v: Vector3 } (one exp for the three). */
 function decay3(s, omega, dt) {
-  _s1.x = s.x.x;
-  _s1.v = s.v.x;
-  _s2.x = s.x.y;
-  _s2.v = s.v.y;
-  _s3.x = s.x.z;
-  _s3.v = s.v.z;
-  decay(_s1, omega, dt);
-  decay(_s2, omega, dt);
-  decay(_s3, omega, dt);
-  s.x.set(_s1.x, _s2.x, _s3.x);
-  s.v.set(_s1.v, _s2.v, _s3.v);
+  const e = Math.exp(-omega * dt);
+  const ex = s.x;
+  const ev = s.v;
+  let j = ev.x + omega * ex.x;
+  ex.x = e * (ex.x + j * dt);
+  ev.x = e * (ev.x - j * omega * dt);
+  j = ev.y + omega * ex.y;
+  ex.y = e * (ex.y + j * dt);
+  ev.y = e * (ev.y - j * omega * dt);
+  j = ev.z + omega * ex.z;
+  ex.z = e * (ex.z + j * dt);
+  ev.z = e * (ev.z - j * omega * dt);
 }
-/** spring() on each component of a vector spring towards the vector g. */
+/** spring() on each component of a vector spring towards the vector g (the constants once for the three). */
 function spring3(s, g, omega, zeta, dt) {
-  _s1.x = s.x.x;
-  _s1.v = s.v.x;
-  _s2.x = s.x.y;
-  _s2.v = s.v.y;
-  _s3.x = s.x.z;
-  _s3.v = s.v.z;
-  spring(_s1, g.x, omega, zeta, dt);
-  spring(_s2, g.y, omega, zeta, dt);
-  spring(_s3, g.z, omega, zeta, dt);
-  s.x.set(_s1.x, _s2.x, _s3.x);
-  s.v.set(_s1.v, _s2.v, _s3.v);
+  const a = zeta * omega;
+  const wd = omega * Math.sqrt(1 - zeta * zeta);
+  const e = Math.exp(-a * dt);
+  const c = Math.cos(wd * dt);
+  const sn = Math.sin(wd * dt);
+  const X = s.x;
+  const V = s.v;
+  let y = X.x - g.x;
+  let B = (V.x + a * y) / wd;
+  X.x = e * (y * c + B * sn) + g.x;
+  V.x = e * ((-a * y + wd * B) * c + (-a * B - wd * y) * sn);
+  y = X.y - g.y;
+  B = (V.y + a * y) / wd;
+  X.y = e * (y * c + B * sn) + g.y;
+  V.y = e * ((-a * y + wd * B) * c + (-a * B - wd * y) * sn);
+  y = X.z - g.z;
+  B = (V.z + a * y) / wd;
+  X.z = e * (y * c + B * sn) + g.z;
+  V.z = e * ((-a * y + wd * B) * c + (-a * B - wd * y) * sn);
 }
 
 // fingers settle one after another: index first, little finger last (rates 1/s), thumb, spread
 const FINGER_OMEGA = [27, 23, 20, 17, 24];
+const FINGER_E = new Float64Array(5); // exp(-omega dt) of this frame
+const still = (q) => Math.abs(q.x) < 1e-6 && Math.abs(q.v) < 1e-5;
 // idle breathing: ~14 breaths a minute, inhale quicker than exhale
 const BREATH_T = 4.3;
 const breath = (t) => {
@@ -470,7 +478,7 @@ export function buildViewmodel(opts = {}) {
       toolList: [], // { id, t, w (0..1 shown), held (pose set this frame) }
       // fingers: [index, middle, ring, little, thumb] + spread, each a critically damped spring
       fs: [S0(), S0(), S0(), S0(), S0(), S0()],
-      curlQ: new Int16Array(6).fill(-1), // the curls last handed to the mesh (in 1/100, the mesh's own resolution): an unchanged hand costs nothing
+      curlQ: new Int16Array(6).fill(-1), // the curls last handed to the mesh, in steps of 0.02 (~1.6 degrees, 2 mm at a fingertip): a hand that barely moves costs nothing
       dPos: new Vector3(), // desired pose this frame
       dQuat: new Quaternion(),
       oPos: new Vector3(), // output pose (what is shown)
@@ -685,7 +693,7 @@ export function buildViewmodel(opts = {}) {
         }
       }
       // head-turn sway: angular velocity (rad/s) -> a lag target -> underdamped spring. A jump of the head (a scene cut) is not a turn.
-      if (d > 1e-5) {
+      if (d > 1e-5 && !(lookYaw === 0 && lookPitch === 0 && still(sway.yaw) && still(sway.pitch))) {
         const wy = Math.abs(lookYaw) > 0.6 ? 0 : lookYaw / d;
         const wp = Math.abs(lookPitch) > 0.6 ? 0 : lookPitch / d;
         spring(sway.yaw, clamp(SWAY_K * wy, -SWAY_MAX, SWAY_MAX), SWAY_W, SWAY_Z, d);
@@ -699,20 +707,23 @@ export function buildViewmodel(opts = {}) {
       rig.position.set(-sy * 0.09 + 0.0015 * drift(tt * 0.5, 0.3), sp * 0.06 + 0.0032 * br, -0.002 * br);
       rig.rotation.set(sp * 0.25 - 0.006 * br, sy * 0.25, 0);
 
-      // idle: hands rest on the counter edge (wandering a few millimetres), or hold the carried plates
+      // idle: hands rest on the counter edge (wandering a few millimetres), or hold the carried plates (only needed when no action runs)
       const carrying = handCount > 0;
-      const nR = 0.0022 * drift(tt, 0.0);
-      const nL = 0.0022 * drift(tt, 2.1);
-      const nRy = 0.0018 * drift(tt * 0.8, 4.0);
-      const nLy = 0.0018 * drift(tt * 0.8, 5.3);
-      if (carrying) {
-        T0(IR, 2, REST_R[0] - 0.03 + nR, REST_R[1] + 0.02 + nRy, REST_R[2], -0.1, 0.1, -1, 0, 1, 0, 'tray');
-        T0(IL, 2, REST_L[0] + 0.03 + nL, REST_L[1] + 0.02 + nLy, REST_L[2], 0.1, 0.1, -1, 0, 1, 0, 'tray');
-      } else {
-        T0(IR, 0, REST_R[0] + nR, REST_R[1] + nRy, REST_R[2], -0.15, -0.2, -1, -1, 0.2, 0, 'relaxed');
-        T0(IL, 0, REST_L[0] + nL, REST_L[1] + nLy, REST_L[2], 0.15, -0.2, -1, 1, 0.2, 0, 'relaxed');
+      if (!kind) {
+        const nR = 0.0022 * drift(tt, 0.0);
+        const nL = 0.0022 * drift(tt, 2.1);
+        const nRy = 0.0018 * drift(tt * 0.8, 4.0);
+        const nLy = 0.0018 * drift(tt * 0.8, 5.3);
+        if (carrying) {
+          T0(IR, 2, REST_R[0] - 0.03 + nR, REST_R[1] + 0.02 + nRy, REST_R[2], -0.1, 0.1, -1, 0, 1, 0, 'tray');
+          T0(IL, 2, REST_L[0] + 0.03 + nL, REST_L[1] + 0.02 + nLy, REST_L[2], 0.1, 0.1, -1, 0, 1, 0, 'tray');
+        } else {
+          T0(IR, 0, REST_R[0] + nR, REST_R[1] + nRy, REST_R[2], -0.15, -0.2, -1, -1, 0.2, 0, 'relaxed');
+          T0(IL, 0, REST_L[0] + nL, REST_L[1] + nLy, REST_L[2], 0.15, -0.2, -1, 1, 0.2, 0, 'relaxed');
+        }
+        IR.tool = IL.tool = null;
       }
-      IR.tool = IL.tool = null;
+      for (let f = 0; f < 5; f++) FINGER_E[f] = Math.exp(-FINGER_OMEGA[f] * d);
       // a jump of the whole pose this frame: 'start' (an action from rest, or a new sequence), 'seg' (the next segment), 'rest' (back to rest).
       // When an action ends the hands hold its last pose for REST_GRACE before they go back to rest, so a sequence that follows at once flows on.
       let how = null;
@@ -783,10 +794,14 @@ export function buildViewmodel(opts = {}) {
             s.x = goal;
             s.v = 0;
           }
-          s.x -= goal;
-          decay(s, FINGER_OMEGA[Math.min(f, 4)], d);
-          s.x += goal;
-          const q = Math.round(clamp(s.x, -0.1, 1.2) * 100);
+          // critically damped towards the goal (decay() with the frame's exp shared by both hands)
+          const w = FINGER_OMEGA[f < 4 ? f : 4];
+          const e = FINGER_E[f < 4 ? f : 4];
+          const y = s.x - goal;
+          const j = s.v + w * y;
+          s.x = goal + e * (y + j * d);
+          s.v = e * (s.v - j * w * d);
+          const q = Math.round(clamp(s.x, -0.1, 1.2) * 50);
           if (q !== A.curlQ[f]) {
             A.curlQ[f] = q;
             changed = true;
