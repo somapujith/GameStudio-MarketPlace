@@ -68,7 +68,7 @@ describe('avatars and clips for the crowd', () => {
     expect(plan[0]).toMatchObject({ frames: 24, dur: 1.2, speed: 1.01, loop: true });
     expect(plan.find((c) => c.name === 'talk').dur).toBe(4); // a 7.4 s take baked as a 4 s loop
     expect(plan.find((c) => c.name === 'look_around')).toMatchObject({ loop: false, dur: 4.6 });
-    expect(plan.find((c) => c.name === 'walk_talk')).toMatchObject({ dur: 2.4, speed: 1.01, loop: true });
+    expect(plan.find((c) => c.name === 'walk_talk')).toMatchObject({ dur: 2.4, speed: 1.01, loop: true, layer: 'talk', mask: 'upper' });
     expect(plan.reduce((s, c) => s + c.frames, 0)).toBeLessThanOrEqual(180);
     const tight = planClips({ has: (n) => n !== 'talk', durOf: (n) => durOf(n) || 1.2, speedOf: () => 1, fps: 12, budget: 36 });
     expect(tight.map((c) => c.name)).toEqual(['walk', 'idle']); // idle is never dropped (a stander would freeze mid-stride): it shrinks
@@ -83,6 +83,15 @@ describe('avatars and clips for the crowd', () => {
     expect(clipSpeed(manifest, 'walk', 'm', 0.707 / 0.895, 0).speed).toBeCloseTo(1.0117 * 0.79, 3);
     expect(clipSpeed({}, 'walk', 'm', 1, 0.98)).toEqual({ speed: 0.98, from: 'root' });
     expect(clipSpeed({}, 'walk', 'm', 1, 0)).toEqual({ speed: 1.2, from: 'none' });
+  });
+
+  it('the umbrella walk takes the umbrella take\'s LEFT arm, or phone_text\'s right arm without the extra library', () => {
+    const base = { durOf: () => 1.2, speedOf: () => 1, fps: 20, budget: 400 };
+    const withExtra = planClips({ ...base, has: (n) => ['walk', 'idle', 'umbrella', 'phone_text'].includes(n) }).find((c) => c.name === 'walk_umbrella');
+    expect(withExtra).toMatchObject({ layer: 'umbrella', mask: 'left', hand: 'L', base: 'walk' });
+    const core = planClips({ ...base, has: (n) => ['walk', 'idle', 'phone_text', 'drink'].includes(n) }).find((c) => c.name === 'walk_umbrella');
+    expect(core).toMatchObject({ layer: 'phone_text', mask: 'right', hand: 'R' });
+    expect(planClips({ ...base, has: (n) => ['walk', 'idle'].includes(n) }).find((c) => c.name === 'walk_umbrella')).toBeUndefined();
   });
 
   it('a closed loop repeats every duration, an open one a key step later', () => {

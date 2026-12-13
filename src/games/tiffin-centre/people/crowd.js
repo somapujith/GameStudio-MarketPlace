@@ -58,7 +58,8 @@ const CLIP_PLAN = [
   { name: 'walk', loco: true },
   { name: 'idle', seg: 4, required: true }, // somebody standing must never freeze mid-stride: idle shrinks to fit instead of being dropped
   { name: 'walk_talk', base: 'walk', layer: 'talk', mask: 'upper', cycles: 2, fpsK: 0.8 },
-  { name: 'walk_umbrella', base: 'walk', layer: ['umbrella', 'drink'], mask: 'right', still: 'auto' },
+  // Rocketbox's umbrella take holds it in the LEFT hand; without the extra library, phone_text's right hand (in front of the chest) holds it
+  { name: 'walk_umbrella', base: 'walk', layer: [{ clip: 'umbrella', mask: 'left', hand: 'L' }, { clip: 'phone_text', mask: 'right', hand: 'R' }, { clip: 'drink', mask: 'right', hand: 'R' }], still: 'auto' },
   { name: 'walk_fast', loco: true }, // a brisk walker (and every child: a kid's walk is slow at its scaled stride) does not hurry the cadence
   { name: 'talk', seg: 4 },
   { name: 'look_around', seg: 5 },
@@ -126,7 +127,8 @@ export function planClips({ has, durOf, speedOf, loopOf = () => true, fps, budge
     if (c.elder && age !== 'elder' && age !== 'adult') continue;
     if (c.child && age !== 'child') continue;
     const base = c.base || c.name;
-    const layer = c.layer ? [].concat(c.layer).find((n) => has(n)) : null;
+    const pick = c.layer ? [].concat(c.layer).map((l) => (typeof l === 'string' ? { clip: l } : l)).find((l) => has(l.clip)) : null;
+    const layer = pick ? pick.clip : null;
     if (!has(base) || (c.layer && !layer)) continue;
     const loop = c.base ? true : loopOf(base);
     const full = durOf(base) * (c.cycles || 1);
@@ -135,7 +137,7 @@ export function planClips({ has, durOf, speedOf, loopOf = () => true, fps, budge
     let n = framesFor(dur, loco ? fps * (c.fpsK || 1) : Math.max(7, fps * 0.4), { loop, max: loco ? 48 : 40, min: 6 });
     if (c.required && used + n > budget) n = Math.max(8, budget - used);
     if (used + n > budget && out.length > 0 && !c.required) continue;
-    out.push({ ...c, layer, frames: n, dur, full, loop, speed: loco ? speedOf(base) : 0 });
+    out.push({ ...c, layer, mask: pick?.mask || c.mask, hand: pick?.hand || c.hand || 'R', frames: n, dur, full, loop, speed: loco ? speedOf(base) : 0 });
     used += n;
   }
   return out;
@@ -375,12 +377,13 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
       const local = new Float32Array(e.rig.nodes.length * 10);
       const joints = new Float32Array(e.rig.joints.length * 16);
       const masks = {};
-      const handNode = e.rig.byName.get('Bip01 R Hand') ?? e.rig.byName.get('Bip01_R_Hand') ?? -1;
+      const handOf = (side) => e.rig.byName.get(`Bip01 ${side} Hand`) ?? e.rig.byName.get(`Bip01_${side}_Hand`) ?? -1;
       for (const c of e.plan) {
         const clip = L.clips[c.name];
         const baseB = e.bind(c.base || c.name);
         const layerB = c.layer ? e.bind(c.layer) : null;
         if (c.mask && !masks[c.mask]) masks[c.mask] = maskOf(e.rig, c.mask);
+        const handNode = handOf(c.hand === 'L' ? 'L' : 'R'); // the hand this clip's track follows (the umbrella's)
         const handTab = new Float32Array(clip.frames * 3);
         let minY = Infinity;
         // a plain clip baked as a shorter loop than its take: the take's time t, cross-faded into t - seg over the last 35 % (the loop closes)
@@ -586,7 +589,7 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
   return api;
 }
 
-/** The moment of `clip` when the right hand is in front of the chest at about two thirds of the body's height (a handle held up). */
+/** The moment of `clip` when the given hand is in front of the chest at about two thirds of the body's height (a handle held up). */
 function handPoseTime(e, clip, local, joints, handNode) {
   if (handNode < 0) return 0;
   const H = e.avatar.height || 1.75;
@@ -599,7 +602,7 @@ function handPoseTime(e, clip, local, joints, handNode) {
     const W = e.rig.world;
     const o = handNode * 16;
     const fwd = Math.cos(e.xf.yaw) * W[o + 14] - Math.sin(e.xf.yaw) * W[o + 12];
-    const score = Math.abs(W[o + 13] - 0.66 * H) + 0.6 * Math.abs(fwd - 0.22);
+    const score = Math.abs(W[o + 13] - 0.64 * H) + 0.6 * Math.abs(fwd - 0.18);
     if (score < bestScore) {
       bestScore = score;
       best = t;
