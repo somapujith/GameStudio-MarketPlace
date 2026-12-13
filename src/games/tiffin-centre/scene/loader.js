@@ -86,8 +86,8 @@ export const LOAD_STEPS = {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // tiers -> model libraries
-const FOOD_TIER = { lite: 'low', low: 'low', medium: 'medium', high: 'high' };
-const TEX_TIER = { lite: 'low', low: 'low', medium: 'medium', high: 'high' };
+const FOOD_TIER = { min: 'low', lite: 'low', low: 'low', medium: 'medium', high: 'high' }; // min: the 30 fps floor tier (scene/quality.js)
+const TEX_TIER = { min: 'low', lite: 'low', low: 'low', medium: 'medium', high: 'high' };
 
 /** Points characters, food and procedural textures at tier `q`. Call BEFORE building anything; later calls only affect new objects. */
 export function applyModelTier(q) {
