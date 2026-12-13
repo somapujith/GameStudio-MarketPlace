@@ -127,4 +127,76 @@ the 30 vs 144 fps check, no velocity jumps), `input-systems` (direct response to
   the real hands cost less main-thread time than the procedural ones, one 2 078-triangle skinned draw and a 126 KB download; `min` keeps
   the procedural hands only to skip the download and one more program on the weakest devices).
 
-RESULTS_PLACEHOLDER
+## Results (before = commit `d37fc69`, after = this branch)
+
+### Hand motion, node harness (`viewmodel.motion.test.js`, `VM_METRICS`): every sequence, from rest / carrying / back to back / cut short, random frames of 6-50 ms, 3 seeds, ~1 600 frames each ([motion.json](hands/motion.json), [speed-harness.svg](hands/speed-harness.svg))
+
+| | before | after |
+|---|---|---|
+| peak wrist speed (m/s) | 40.5 / 46.7 / 56.5 | 3.04 / 3.15 / 3.07 |
+| frames over 3.5 m/s (a teleport) | 185 / 195 / 200 | 0 / 0 / 0 |
+| peak at a kind change / sequence end (m/s) | 40.5-56.5 | 2.67-2.81 |
+| peak wrist acceleration (m/s^2), p99 | 3 936-6 281, 712-810 | 92-113, 59-61 |
+| tool tip peak (m/s), frames over 6 m/s | 13.7-27.6, 9-13 | 3.85-4.04, 0 |
+| tools / dishes popping in or out in one frame | 356-360 | 0 |
+| head-turn sway, peak at 144 fps (rad) | 0.0178 (0.0625 at 30 fps) | 0.035 (the same at any rate) |
+| sway difference 30 vs 144 fps (rad) | 0.049 (3.5x) | 0.0003 |
+
+### Head (`rig.motion.test.js`; the turn round to the back counter and back, free look)
+
+| | before | after |
+|---|---|---|
+| peak head speed 30 / 144 fps (rad/s) | 10.9 / 12.5 (the hand-over jump) | 5.65 / 5.6 (capped) |
+| peak head acceleration 30 / 144 fps (rad/s^2) | 158 / 993 | 34 / 34 |
+| share of a drag applied after 33 ms | 26 % (30 fps), ~25 % (144 fps) | 63 % at both |
+
+### Viewmodel CPU (node, same process, old and new interleaved, 8 rounds of every sequence, 12 829 frames each)
+
+| ms per `update` | before | after |
+|---|---|---|
+| median | 0.0994 | 0.0981 |
+| trimmed mean (lowest 90 %) | 0.0928 | 0.0853 |
+| idle frames, trimmed mean | 0.0916 | 0.0773 |
+| action frames, trimmed mean | 0.0933 | 0.0889 |
+
+CPU_PLACEHOLDER
+
+### Programs (`tf-census.mjs --strict`, medium, practice level 1, 45 s, SwiftShader: program counts do not depend on the GPU)
+With the real hands loaded: 114 programs at the reveal, 0 created after it (`late: []`): the skinned program links behind the loading screen.
+
+### Proof files (`docs/people/hands/`)
+- `hands-cook.webp`, `hands-flip.webp`, `hands-serve.webp`: side by side, real time (one frame every 1/30 s): BEFORE | AFTER (procedural) | AFTER
+  with the real hands; `*-slow.webp`: the same 4x slower; `strip-*.jpg`: every frame. Made by `scripts/perf/tf-hands.mjs --cmd strip` in ONE
+  page of the real game (the old viewmodel swapped into the live sync layer: same scene, same events, only the hands differ), the loop stopped
+  and stepped at exactly 1/30 s, the shift paused.
+- `speed-harness.svg`, `motion.json`: the node harness; `speed.svg`, `speed.md`, `trace*.json`: the real game loop (below).
+
+## Edits outside this stream's files (each in its own commit, for the coordinator)
+- `9fee488` `scene/sync.js` (+21 / -1: `createHandPredictor`, `predictEvents`, the echo skip in `handleEvents`), `scene/index.js` (+2:
+  `predictEvents` passed on), new `scene/sync.predict.test.js`.
+- `58be50e` `session/roomCore.js` (+24: `onPredict`, predicted events on dispatch, `{ refused }` from `setError`), `TiffinGameImpl.jsx`
+  (+9: `session.onPredict` -> `scene.predictEvents`), new `session/roomCore.predict.test.js`.
+- `f3758a7` `scene/sync.js` (+12: the predicted walk in `advance`), `session/roomCore.js` (+2: `{ move }`), tests.
+- `b48f5dc` `scene/index.js` (+5: preload `hands.glb` during the async build, `setRealHands` on a tier change).
+- New files: `scripts/perf/tf-hands.mjs` (proof tool), `models/hands-real.js` (+ test), `models/viewmodel.motion.harness.js` (+ test),
+  `scene/rig.motion.test.js`. Merge `d0e0976`: `people/assets` (hands.glb and the assets stream's files, unchanged).
+- The runtime stream also edits `scene/sync.js`: the hands only need `predictEvents` + the one-line echo skip in `handleEvents` + the
+  predicted walk in `advance`; the viewmodel API used by sync (`setAction`, `setHands`, `setLookDelta`, `update`) is unchanged.
+
+## Open issues (honest)
+- **The HUD runner coalesces walks to one `move` a second** (`ui/hud/actionRunner.js` `minMoveMs = 1000`, now cpu-floor's file), in solo
+  too, where there is no rate limit: two quick taps (or keyboard nudges) send the second walk up to 1 s late, so the eye walks late while
+  the HUD thinks the cook arrived, and work dispatched on the runner's arrival is held back by `onActionFrame`'s "walking" rule. Proposal:
+  `minMoveMs` 0 for a local session (keep 1000 online), or let the scene's walker follow `runner.at()` for the local cook.
+- The sequences in `scene/interp.js` `SEQ` give a tawa action 0.22-0.4 s (the whole of `WORK_MS` = 650 ms for oil + pour + spread). The
+  actions were retimed to look deliberate at that pace, but a calmer pace (longer `WORK_MS`) would read better still; that is a game
+  design decision (`shared/tiffin-centre/movement.js`).
+- The first segment of a sequence from rest is reached in ~0.2 s (the jump is speed-capped), so its first half is partly "in transit"
+  (offset ~7 cm halfway through a 0.22 s oil wipe); later segments land exactly (< 1 cm).
+- 30 vs 144 fps: identical smoothing, but a segment boundary is seen on the frame it lands in, so at 30 fps a segment can start up to 33 ms
+  later (< 2 cm of path difference for a frame or two).
+- Real hands: the elbow end of the mesh is cut (it stays below the picture; the procedural sleeve and cuff cover it when it shows); the
+  finger flexion gains, the 1.6 cm tray lift and the thumb are tuned by eye on the frame strips, not measured against reference poses;
+  `--strict` census verified on medium only (lite / low keep their post-reveal warm-up flow by design, see `scene/index.js`).
+- The station props (dosa, lid, kettle) play predicted beats online too; on a server refusal they lapse after 0.9 s (`stations.js`).
+
