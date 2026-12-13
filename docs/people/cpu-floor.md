@@ -81,7 +81,8 @@ sound), the stars / gas / stock bar width transitions (they run only for 0.4 s a
   of one tick ahead, fix 3) and on a landscape phone, 844x390 @ 2 (`hud-before-phone.jpg` / `hud-after-phone.jpg`, 0.004 %). (The "999999965s" on the
   event chips is the harness forcing the events with an endless `until`.)
 * **Shaders**: `tf-census.mjs --strict` (level 12, `lite`, SwiftShader): the final build and the baseline both create the same 6 programs after the reveal
-  (the first dosa / masala / fried dishes the bot cooks), so nothing in this stream adds one; the particle pools stay drawable for the loader's warm-up.
+  (the first dosa / masala / fried dishes the bot cooks), so nothing in this stream adds one; the particle pools stay drawable for the loader's warm-up. On
+  `low` (40 s): 0 programs after the reveal for both builds; draw calls 161 (final) against 166 (base): the idle particle pools no longer draw.
 * **Tests**: `$env:CI=1; npx vitest run` from PowerShell: **480 files, 8260 tests, all pass**. New: `audio/strokes.test.js` (the stroke bank), the
   pre-rendered drum test in `opsAudio.test.js`, the tabla test in `ambience.test.js`. A slice of my own edit removed `TV_FORMANTS` once; the cricket test
   caught it before the commit.
