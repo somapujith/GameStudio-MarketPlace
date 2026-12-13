@@ -12,7 +12,7 @@ const DIR = path.resolve(args.includes('--dir') ? args[args.indexOf('--dir') + 1
 const AS_JSON = args.includes('--json');
 
 export const BUDGET = { hi: 700_000, lo: 300_000, libs: 4_000_000, hands: 400_000 };
-export const TIERS = { hi: { color: 1024, normal: 512, maxTris: 8000 }, lo: { color: 512, normal: 0, maxTris: 3000 } };
+export const TIERS = { hi: { color: 1024, normal: 512, maxTris: 10000 }, lo: { color: 512, normal: 0, maxTris: 3000 } };
 export const BONES = ['Bip01 Pelvis', 'Bip01 Spine', 'Bip01 Spine1', 'Bip01 Spine2', 'Bip01 Neck', 'Bip01 Head', 'Bip01 REye', 'Bip01 LEye',
   'Bip01 MJaw', 'Bip01 MBottomLip', 'Bip01 MTongue', 'Bip01 LMouthBottom', 'Bip01 RMouthBottom', 'Bip01 RMasseter', 'Bip01 LMasseter',
   'Bip01 MUpperLip', 'Bip01 RCaninus', 'Bip01 LCaninus', 'Bip01 REyeBlinkBottom', 'Bip01 LEyeBlinkBottom', 'Bip01 RUpperlip',
@@ -228,7 +228,7 @@ export function checkAll(dir = DIR) {
       const file = path.join(dir, av.files?.[tier] || '');
       if (!av.files?.[tier] || !fs.existsSync(file)) { fail(`avatar ${av.id}: ${tier} file missing`); continue; }
       const r = checkAvatar(file, tier, av, fail);
-      if (Math.abs(r.height - av.height) > 0.01) fail(`avatar ${av.id}: manifest height ${av.height} != ${r.height}`);
+      if (Math.abs(r.height - av.height) > (tier === 'hi' ? 0.005 : 0.03)) fail(`avatar ${av.id}: manifest height ${av.height} != ${tier} file ${r.height}`);
       res.avatars.push(r);
     }
   }

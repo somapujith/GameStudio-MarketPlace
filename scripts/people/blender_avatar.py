@@ -24,6 +24,8 @@ ap.add_argument('--info', required=True)
 ap.add_argument('--lo-tris', type=int, default=2500)
 ap.add_argument('--lo-drop-alpha', action='store_true', help='drop the alpha-tested (lashes / fringe) primitive in lo')
 ap.add_argument('--blend', help='optional: save the normalised hi scene as .blend (QA renders)')
+ap.add_argument('--hands', action='store_true', help='first-person hands: keep both forearms + hands (cut at the elbow), only the '
+                'UpperArm / Forearm / Hand / Finger bones, UVs cropped to the kept islands (info.uvCrop)')
 a = ap.parse_args(argv)
 
 FACE_KEYS = ('Eye', 'Jaw', 'Lip', 'lip', 'Tongue', 'Mouth', 'Masseter', 'Caninus', 'Cheek', 'brow', 'Nose', 'Head')
@@ -42,6 +44,14 @@ mesh = meshes[0]
 for o in list(bpy.data.objects):
     if o not in (arm, mesh):
         bpy.data.objects.remove(o, do_unlink=True)
+
+# ---- one skeleton for everybody: the Rocketbox children are rigged as `Bip02 *`; rename bones + vertex groups to `Bip01 *`
+for b in arm.data.bones:
+    if b.name.startswith('Bip02'):
+        b.name = 'Bip01' + b.name[5:]
+for g in mesh.vertex_groups:
+    if g.name.startswith('Bip02'):
+        g.name = 'Bip01' + g.name[5:]
 
 # ---- material -> texture files, as authored in the FBX --------------------------------------------------------------
 mat_info = []
@@ -94,6 +104,77 @@ for i, m in enumerate(me.materials):
     bsdf.inputs['Roughness'].default_value = 0.7
     bsdf.inputs['Base Color'].default_value = (1, 1, 1, 1)
     me.materials[i] = nm
+
+def make_hands():
+    """cut the mesh to both forearms + hands, prune bones and vertex groups, crop the UVs to the kept islands."""
+    keep_bones = {f'Bip01 {s} {b}' for s in 'LR' for b in ('UpperArm', 'Forearm', 'Hand')}
+    keep_bones |= {b.name for b in arm.data.bones if ' Finger' in b.name}
+    lower = {n for n in keep_bones if 'UpperArm' not in n}
+    gname = {g.index: g.name for g in mesh.vertex_groups}
+    me = mesh.data
+    armw = [sum(g.weight for g in v.groups if gname.get(g.group) in lower) for v in me.vertices]
+    bm = bmesh.new(); bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    dead = [f for f in bm.faces if any(armw[v.index] < 0.5 for v in f.verts)]
+    bmesh.ops.delete(bm, geom=dead, context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(me); bm.free()
+    for g in list(mesh.vertex_groups):
+        if g.name not in keep_bones:
+            mesh.vertex_groups.remove(g)
+    for v in me.vertices:   # renormalise the remaining weights
+        s = sum(g.weight for g in v.groups)
+        if s > 0:
+            for g in v.groups:
+                g.weight /= s
+    bpy.ops.object.select_all(action='DESELECT')
+    arm.select_set(True); bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='EDIT')
+    for eb in list(arm.data.edit_bones):
+        if eb.name not in keep_bones:
+            arm.data.edit_bones.remove(eb)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    # drop materials no face uses any more
+    used = sorted({p.material_index for p in me.polygons})
+    crop = {}
+    uv = me.uv_layers.active.data
+    for mi in used:
+        us = [uv[li].uv for p in me.polygons if p.material_index == mi for li in p.loop_indices]
+        u0, u1 = min(c.x for c in us), max(c.x for c in us)
+        v0, v1 = min(c.y for c in us), max(c.y for c in us)
+        pad = 8 / 2048
+        u0, v0, u1, v1 = max(0, u0 - pad), max(0, v0 - pad), min(1, u1 + pad), min(1, v1 + pad)
+        for p in me.polygons:
+            if p.material_index == mi:
+                for li in p.loop_indices:
+                    c = uv[li].uv
+                    uv[li].uv = ((c.x - u0) / (u1 - u0), (c.y - v0) / (v1 - v0))
+        # image space (top-left origin) for avatar_post.py
+        crop[me.materials[mi].name] = [u0, 1 - v1, u1, 1 - v0]
+    for i in reversed(range(len(me.materials))):
+        if i not in used:
+            me.materials.pop(index=i)
+    return crop, sorted(keep_bones)
+
+
+if a.hands:
+    crop, kept = make_hands()
+    me = mesh.data
+    me.calc_loop_triangles()
+    mesh.name = 'hands'
+    info = {'fbx': os.path.basename(a.fbx), 'bones': kept, 'materials': [m for m in mat_info if m['name'] in crop],
+            'uvCrop': crop, 'tris': {'hi': len(me.loop_triangles)}, 'verts': len(me.vertices)}
+    log('hands: tris', info['tris']['hi'], 'verts', info['verts'], 'bones', len(kept), 'crop', crop)
+    bpy.ops.object.select_all(action='DESELECT')
+    arm.select_set(True); mesh.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.export_scene.gltf(
+        filepath=a.out_hi, export_format='GLB', use_selection=True, export_yup=True, export_apply=False,
+        export_animations=False, export_morph=False, export_skins=True, export_influence_nb=4, export_tangents=False,
+        export_vertex_color='NONE', export_all_vertex_colors=False, export_attributes=False, export_image_format='NONE',
+        export_materials='EXPORT', export_def_bones=False, export_rest_position_armature=True, export_extras=False)
+    json.dump(info, open(a.info, 'w'), indent=1)
+    sys.exit(0)
 
 # ---- measurements ---------------------------------------------------------------------------------------------------
 bones = arm.data.bones
