@@ -296,6 +296,11 @@ export function createTraffic({ V, quality = {}, road, y = -0.17, seed = 2026, o
     get instances() {
       return { body: parts.filter((p) => p.body).reduce((s, p) => s + p.count, 0), lamps: parts.filter((p) => p.lights).reduce((s, p) => s + p.count, 0) };
     },
+    /** where vehicle i lives in the batches: { body, wheels: [...], seats: [...], lamps: { run, brake, indL, indR } } of { slot, i } (tests, probes) */
+    debugParts: (i) => {
+      const r = recs[i];
+      return r ? { body: r.body, wheels: r.wheels, seats: r.seats, lamps: r.lamps } : null;
+    },
     clearAhead: (x, z0, z1, seconds = 4, margin = 1) => sim.clearAhead(x, z0, z1, seconds, margin),
     timeToArrival: (x, z0, z1, margin = 1) => sim.timeToArrival(x, z0, z1, margin),
     setCrossers: (list) => sim.setCrossers(list),
