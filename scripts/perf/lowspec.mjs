@@ -2,7 +2,7 @@
 //
 //   node scripts/perf/lowspec.mjs --game tiffin|autowala --base http://127.0.0.1:5815 [--machine A,B,C,D | all] [--port 9815]
 //        [--settle 10] [--seconds 60] [--level 9] [--pace rush] [--no-rain] [--no-bot] [--tier auto|min|lite|low|medium|high]
-//        [--cap 0|30|60] [--label x] [--shot dir] [--no-lock] [--out file.jsonl]
+//        [--cap 0|30|60] [--label x] [--shot dir] [--profile] [--no-lock] [--out file.jsonl]
 //
 // Machines (one fresh Chrome profile each: no tier memory, the first-visit case):
 //   A  the real GPU (Chrome picks the integrated AMD Radeon on the dev laptop, ANGLE / D3D11), 1536x864 @ 1.25
@@ -17,6 +17,7 @@
 // (window.__tiffin / window.__autowala appears) for `seconds` s. Pass = mean fps >= 30 AND p95 <= 33.3 ms AND no frame over 100 ms.
 // Also printed: the first `settle` seconds (the start must not be a slideshow), the governor's decisions with their time after the reveal, the start /
 // end tier and scale. One JSON line per machine is appended to --out (default $PERF_OUT or <tmp>/jalebi-lowspec.jsonl); a table at the end.
+// --profile: a V8 CPU profile of 6 s in the middle of the window (heaviest self-time functions, printed and kept in the JSON line).
 // The machine-wide bench lock (lock.mjs) is taken PER MACHINE (a run is 2-4 minutes; a hold must stay under ~8), so other streams can interleave.
 // Ports: vite preview 5815, Chrome debug 9815-9818 (the perf-floor stream's; pass --port for another base port).
 import fs from 'node:fs';
@@ -146,7 +147,12 @@ async function runMachine(M, port) {
     const loadMs = Date.now() - t0;
     await c.ev(RECORDER(game, { rain, bot }));
     const startState = await c.ev(game === 'tiffin' ? TF_STATE : AW_STATE);
-    await c.sleep((SETTLE + SEC) * 1000 + 300);
+    let profile = null;
+    if (args.profile) {
+      await c.sleep((SETTLE + Math.max(0, SEC / 2 - 3)) * 1000);
+      profile = await c.cpuProfile(6000, 30);
+      await c.sleep(Math.max(0, (SEC / 2 - 3) * 1000) + 300);
+    } else await c.sleep((SETTLE + SEC) * 1000 + 300);
     const sum = await c.ev(SUMMARY(SETTLE, SETTLE + SEC));
     const end = await c.ev(game === 'tiffin' ? TF_STATE : AW_STATE);
     let shot = null;
@@ -157,7 +163,7 @@ async function runMachine(M, port) {
       label, game, machine: M.id, what: M.what, viewport: `${M.w}x${M.h}@${M.dpr}`, soft: M.soft, throttle: M.throttle, tierAsked: tier || 'auto', cap, level: game === 'tiffin' ? level : null, pace, rain, bot,
       loadMs, pass, window: w, first: sum.first, live: sum.live, startTier: startState.tier, startScale: startState.scale, describe: startState.describe, calib: startState.calib,
       endTier: end.tier, endScale: end.scale, budgetMs: end.budgetMs, fpsCap: end.fpsCap, counts: end.counts, history: end.history, calls: end.calls, programs: end.programs,
-      lateProgramsAfterReveal: end.reveal ? end.reveal.count : null, tierSwitches: end.tierSwitches, changes: sum.log, pageErr: sum.err, shot,
+      lateProgramsAfterReveal: end.reveal ? end.reveal.count : null, tierSwitches: end.tierSwitches, changes: sum.log, pageErr: sum.err, shot, profile,
       errors: c.logs.filter((l) => !/GL Driver|GPU stall|ReadPixels|AudioContext|api\/(config|me)|Failed to load resource|swiftshader|SwiftShader/.test(l)).slice(0, 8),
     };
   } finally {
@@ -177,7 +183,8 @@ for (const [i, id] of wanted.entries()) {
     row = { label, game, machine: id, what: M.what, error: String(e && e.message ? e.message : e) };
   }
   rows.push(row);
-  console.log(JSON.stringify(row));
+  console.log(JSON.stringify({ ...row, profile: undefined }));
+  if (row.profile) console.log(`CPU self-time ${id}, heaviest first:\n` + row.profile.map((p) => `  ${String(p.ms).padStart(7)} ms ${String(p.pct).padStart(5)}%  ${p.fn}`).join('\n'));
   fs.appendFileSync(out, JSON.stringify({ at: new Date().toISOString(), ...row }) + '\n');
   await new Promise((r) => setTimeout(r, 1500)); // the last Chrome lets go of its port and the GPU
 }

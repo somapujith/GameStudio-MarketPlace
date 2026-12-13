@@ -18,6 +18,8 @@ export const FPS_CAP_KEY = 'jalebi.tiffin.fpscap.v1';
 /** The frame caps the player can pick: 0 = unlimited (the default), 60, 30 (saves battery). */
 export const FPS_CAPS = [0, 60, 30];
 export const SHOW_FPS_KEY = 'jalebi.tiffin.showfps.v1';
+/** The DOM event (on window) the Graphics menu fires when the frame cap or Show FPS changes: { detail: { fpsCap?, showFps? } }; a running scene applies it at once. */
+export const DISPLAY_EVENT = 'jalebi:tiffin-display';
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The Graphics preference (never throws: storage can be missing, full or blocked)
