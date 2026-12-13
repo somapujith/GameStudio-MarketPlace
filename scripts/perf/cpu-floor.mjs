@@ -2,7 +2,7 @@
 // real GPU. The 30 fps floor (docs/people/PLAN.md "HARD REQUIREMENT") on an old laptop is a main-thread budget: this script says where it goes.
 //
 //   node scripts/perf/cpu-floor.mjs --base http://127.0.0.1:5816 --port 9819 --tier lite --cpus 4,6 [--level 12] [--warm 12] [--seconds 12]
-//        [--profile 8] [--alloc 8] [--trace 4] [--callers getParameters,renderBufferDirect] [--events rain,festival] [--bot 1500] [--full 1] [--refill 3000] [--shot out.jpg] [--label x] [--json out.json] [--no-lock] [--soft]
+//        [--profile 8] [--alloc 8] [--trace 4] [--cap 0] [--callers getParameters,renderBufferDirect] [--events rain,festival] [--bot 1500] [--full 1] [--refill 3000] [--shot out.jpg] [--label x] [--json out.json] [--no-lock] [--soft]
 //
 // One page, one shift (practice level 12 by default: six stations, six spots, the whole operations layer), played like a busy player:
 //   * the HUD stays visible (tf-probe hides it; here it is half of what is measured), the audio is unlocked (as a player's first tap does),
@@ -45,6 +45,7 @@ const PROFILE = +(args.profile ?? 8);
 const ALLOC = +(args.alloc ?? 8);
 const CALLERS = String(args.callers || 'getParameters,renderBufferDirect,getBoundingClientRect,updateMatrixWorld').split(',').filter(Boolean);
 const TRACE = +(args.trace ?? 0);
+const CAP = +(args.cap ?? 0); // a frame cap while measuring (0 = none): two builds at the same frame rate do the same frames per second, so thread time per frame compares
 const CPUS = String(args.cpus || '4').split(',').map(Number).filter((x) => x >= 1);
 const EVENTS = String(args.events ?? 'rain,festival').split(',').filter(Boolean);
 const BOT_MS = +(args.bot ?? 1500);
@@ -230,7 +231,7 @@ async function summariseProfile(profile, { frames = 1, ticks = 1, top = 30, call
     callers: Object.fromEntries(Object.entries(byCaller).map(([k, m]) => [k, per(m).slice(0, 8).map(([f, v]) => ({ fn: f, msPerFrame: +(v / Math.max(1, frames)).toFixed(3) }))])),
     topInclusive: per(incl)
       .filter(([k]) => !/^\((root|program|idle)\)/.test(k))
-      .slice(0, top * 2)
+      .slice(0, top * 6)
       .map(([k, v]) => ({ fn: k, msPerFrame: r(v / Math.max(1, frames)), ms: r(v) })),
   };
 }
@@ -370,7 +371,7 @@ const PROGRESS = JSON.stringify({ best: Object.fromEntries(Array.from({ length: 
 const SETUP = `(() => {
   const T = window.__tiffin; const s = T.session; const g = T.scene.debug.gfx;
   g.holdAdaptation(1e6);
-  try { T.scene.debug.loop.setMaxFps(0); } catch {}
+  try { T.scene.debug.loop.setMaxFps(${CAP}); } catch {}
   const W = window.__cf = { lt: [], loaf: [], botErr: null, refills: 0, botActs: 0 };
   // a player's first tap unlocks the audio (Chrome runs with --autoplay-policy=no-user-gesture-required and --mute-audio: the graph runs, nothing is heard)
   let audio = false;
@@ -451,6 +452,8 @@ async function run() {
       const row = {
         cpu: rate, ...w,
         perFrame: { taskMs: d('TaskDuration'), scriptMs: d('ScriptDuration'), styleMs: d('RecalcStyleDuration'), layoutMs: d('LayoutDuration'), styleCount: +((metric(m1, 'RecalcStyleCount') - metric(m0, 'RecalcStyleCount')) / Math.max(1, w.frames)).toFixed(2), layoutCount: +((metric(m1, 'LayoutCount') - metric(m0, 'LayoutCount')) / Math.max(1, w.frames)).toFixed(2) },
+        // thread time (timeDomain threadTicks: CPU time of the main thread, UNthrottled, not counting the time it waits for a busy machine) per second of wall time
+        perSecond: Object.fromEntries(['TaskDuration', 'ScriptDuration', 'RecalcStyleDuration', 'LayoutDuration'].map((k) => [k.replace('Duration', '').replace('RecalcStyle', 'style').toLowerCase() + 'Ms', +(((metric(m1, k) - metric(m0, k)) * 1000) / SECONDS).toFixed(1)])),
         heapMB: +(metric(m1, 'JSHeapUsedSize') / 1048576).toFixed(1), nodes: metric(m1, 'Nodes'), listeners: metric(m1, 'JSEventListeners'),
       };
       row.loafTop = await summariseLoaf(w.loaf);
@@ -492,6 +495,7 @@ const NL = '\n';
 const lines = [`${res.label}  tier ${res.rows[0]?.tier} scale ${res.rows[0]?.scale}  level ${res.level}  events ${res.events.join('+')}  load ${res.loadMs} ms`];
 for (const r of res.rows) {
   lines.push(`-- cpu x${r.cpu}: ${r.frames} frames, ${r.fps} fps, mean ${r.meanMs} p50 ${r.p50} p95 ${r.p95} p99 ${r.p99} max ${r.maxMs} ms; >33 ${r.over33} >50 ${r.over50} >100 ${r.over100}; ticks ${r.ticks} (tick frame ${r.tickFrameMs}, next ${r.afterTickMs}, other ${r.otherFrameMs} ms)`);
+  lines.push(`   thread ms per second (unthrottled CPU): ${Object.entries(r.perSecond).map(([k, v]) => `${k} ${v}`).join(', ')}`);
   lines.push(`   per frame: task ${r.perFrame.taskMs} script ${r.perFrame.scriptMs} style ${r.perFrame.styleMs} (${r.perFrame.styleCount}x) layout ${r.perFrame.layoutMs} (${r.perFrame.layoutCount}x) ms; heap ${r.heapMB} MB, nodes ${r.nodes}`);
   lines.push(`   scene sections (ms/frame): ${Object.entries(r.sections || {}).map(([k, v]) => `${k} ${v}`).join(', ')}`);
   lines.push(`   long tasks ${r.longTasks.length} (${r.longTasks.filter((x) => x > 50).length} > 50 ms, worst ${Math.max(0, ...r.longTasks)} ms); LoAF ${r.loafCount}; state ${JSON.stringify(r.state)}; bot ${r.botActs} refills ${r.refills}${r.botErr ? ' botErr ' + r.botErr : ''}`);
