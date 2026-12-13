@@ -17,6 +17,7 @@
 // (window.__tiffin / window.__autowala appears) for `seconds` s. Pass = mean fps >= 30 AND p95 <= 33.3 ms AND no frame over 100 ms.
 // Also printed: the first `settle` seconds (the start must not be a slideshow), the governor's decisions with their time after the reveal, the start /
 // end tier and scale. One JSON line per machine is appended to --out (default $PERF_OUT or <tmp>/jalebi-lowspec.jsonl); a table at the end.
+// --nohud: the HUD hidden for the whole run (a what-if for the HUD's share of the frame).
 // --pics dir [--hours 13,19.5] [--scales 1,0.5]: fixed pictures of the running tier (HUD hidden) instead of the window.
 // --profile: a V8 CPU profile of 6 s in the middle of the window (heaviest self-time functions, printed and kept in the JSON line).
 // --ab variants.json [--rounds 3] [--leg 5]: instead of the passive window, an interleaved A/B in the SAME busy page (the machine drifts 20-40 % in a minute):
@@ -160,6 +161,8 @@ async function runMachine(M, port) {
     }
     const loadMs = Date.now() - t0;
     await c.ev(RECORDER(game, { rain, bot }));
+    // --nohud: everything over the canvas display:none (what-if: the frame without the DOM HUD's per-frame work)
+    if (args.nohud) await c.ev("(() => { document.querySelectorAll('.tc > *:not(canvas), .aw-hud').forEach((e) => { e.style.display = 'none'; }); return true; })()");
     const startState = await c.ev(game === 'tiffin' ? TF_STATE : AW_STATE);
     let ab = null;
     if (args.ab) {
@@ -227,7 +230,7 @@ async function runMachine(M, port) {
     const w = sum.window;
     const pass = !!w && w.fps >= 30 && w.p95 <= 33.3 && w.over100 === 0;
     return {
-      label, game, machine: M.id, what: M.what, viewport: `${M.w}x${M.h}@${M.dpr}`, soft: M.soft, throttle: M.throttle, tierAsked: tier || 'auto', cap, level: game === 'tiffin' ? level : null, pace, rain, bot,
+      label, game, machine: M.id, what: M.what, viewport: `${M.w}x${M.h}@${M.dpr}`, soft: M.soft, throttle: M.throttle, tierAsked: tier || 'auto', cap, nohud: !!args.nohud, level: game === 'tiffin' ? level : null, pace, rain, bot,
       loadMs, pass, window: w, first: sum.first, live: sum.live, startTier: startState.tier, startScale: startState.scale, describe: startState.describe, calib: startState.calib, cpu: startState.cpu, promotions: end.promotions,
       endTier: end.tier, endScale: end.scale, budgetMs: end.budgetMs, fpsCap: end.fpsCap, counts: end.counts, history: end.history, calls: end.calls, programs: end.programs,
       lateProgramsAfterReveal: end.reveal ? end.reveal.count : null, tierSwitches: end.tierSwitches, changes: sum.log, pageErr: sum.err, shot, profile, ab, pics,
