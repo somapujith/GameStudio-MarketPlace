@@ -167,7 +167,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   });
   const art = makeArt(tr);
   const cfg = QUALITY[q0];
-  // the cook's real hands (hands.glb, 126 KB): fetched while the stall builds, waited for before the hands are made (their program links with the rest)
+  // the cook's real hands (hands.glb, ~110 KB): fetched while the stall builds, waited for before the hands are made (their program links with the rest)
   const handsP = isAsync && handsRealFor(cfg, q0) ? preloadRealHands() : null;
   let reduced = !!reducedMotion;
   const rig = createCameraRig(camera, { reducedMotion: reduced });
