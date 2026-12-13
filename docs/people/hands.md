@@ -68,6 +68,10 @@ the 30 vs 144 fps check, no velocity jumps), `input-systems` (direct response to
   starts the local cook's sequence at once (hands + the station's beat, VISUAL only, the game state still comes from the server) and
   `handleEvents` skips `actions.start` for the echo; a refusal cancels the hands, which glide back to rest. Solo is unchanged (its events
   already arrive on the frame of the tap).
+- **The walk too** (found while doing the above): online the eye followed the server's echo of `move` a round trip late, while the HUD's
+  runner walked at once and dispatched the work on ITS arrival, so the predicted hands were held back by `onActionFrame`'s "walking" rule
+  until the eye caught up. A sent `move` now calls `onPredict({ move: to })` and `sync.js` points the local walker there at once; the
+  prediction holds until the server's `at` agrees or 3 s pass, then the cook follows the server again.
 
 ## Tests (vitest, PowerShell)
 - `models/viewmodel.motion.test.js` (+ `viewmodel.motion.harness.js`): the REAL viewmodel driven exactly like `scene/sync.js` drives it
