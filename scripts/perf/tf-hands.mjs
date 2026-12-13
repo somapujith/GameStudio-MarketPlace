@@ -112,7 +112,7 @@ async function strip(c) {
   // the shift is paused (a slow software render would otherwise run it out and the results card would cover the stall), the loop stopped
   await c.ev('(() => { window.__tiffin.session.pause?.(); window.__hk.scene.stop(); return true; })()');
   const hide = "document.querySelectorAll('.tc > *:not(canvas)').forEach((e) => { e.style.visibility = 'hidden'; }); true";
-  const clip = { x: 0, y: Math.round(H * 0.3), width: W, height: Math.round(H * 0.7), scale: 0.25 };
+  const clip = { x: Math.round(W * 0.1), y: Math.round(H * 0.32), width: Math.round(W * 0.8), height: Math.round(H * 0.68), scale: 0.5 };
   const files = {};
   for (const [act, n] of Object.entries(ACTIONS)) {
     for (const variant of ['before', 'after']) {
@@ -130,27 +130,51 @@ async function strip(c) {
     }
   }
   await c.ev('window.__hk.use("after").then(() => { window.__tiffin.session.resume?.(); window.__hk.scene.start(); return true; })');
-  // contact sheets: 13 frames a row, before on top, after below; every frame is 1/30 s
+  // per action: an animated side-by-side (before | after) at real time (1/30 s a frame) and 4x slower, and a contact sheet of every frame
   const made = [];
+  const fw = Math.round(clip.width * clip.scale);
+  const fh = Math.round(clip.height * clip.scale);
+  const bar = 28;
+  const label = (w, text) => Buffer.from(`<svg width="${w}" height="${bar}"><rect width="100%" height="100%" fill="#111"/><text x="10" y="19" font-family="Segoe UI, Arial" font-size="16" fill="#fff">${text}</text></svg>`);
   for (const act of Object.keys(ACTIONS)) {
-    const fw = Math.round(clip.width * clip.scale);
-    const fh = Math.round(clip.height * clip.scale);
-    const cols = 13;
+    const pairs = [];
+    for (let i = 0; i < ACTIONS[act]; i++) {
+      const buf = await sharp({ create: { width: 2 * fw + 6, height: fh + bar, channels: 3, background: '#222' } })
+        .composite([
+          { input: label(fw, `BEFORE  ${act}  frame ${i + 1} (1/30 s)`), left: 0, top: 0 },
+          { input: label(fw, `AFTER  ${act}  frame ${i + 1} (1/30 s)`), left: fw + 6, top: 0 },
+          { input: files[`before-${act}`][i], left: 0, top: bar },
+          { input: files[`after-${act}`][i], left: fw + 6, top: bar },
+        ])
+        .png()
+        .toBuffer();
+      pairs.push(buf);
+    }
+    for (const [suffix, delay] of [['', 33], ['-slow', 133]]) {
+      const file = path.join(out, `hands-${act}${suffix}.webp`);
+      const hold = Array(pairs.length).fill(delay);
+      hold[hold.length - 1] = 900; // a beat at the end before it loops
+      await sharp(pairs, { join: { animated: true } }).webp({ quality: 70, delay: hold, loop: 0 }).toFile(file);
+      made.push(file);
+    }
+    // contact sheet: 8 frames a row, before on top, after below
+    const cols = 8;
+    const tw = 300;
+    const th = Math.round((fh * tw) / fw);
     const rowsPer = Math.ceil(ACTIONS[act] / cols);
-    const label = 26;
-    const Wd = cols * fw;
-    const Hd = 2 * (label + rowsPer * fh);
+    const Wd = cols * tw;
     const comps = [];
     let y = 0;
     for (const variant of ['before', 'after']) {
-      const txt = `<svg width="${Wd}" height="${label}"><rect width="100%" height="100%" fill="#111"/><text x="8" y="18" font-family="Segoe UI, Arial" font-size="15" fill="#fff">${variant.toUpperCase()}  ${act}: one picture every 1/30 s (left to right, top to bottom)</text></svg>`;
-      comps.push({ input: Buffer.from(txt), left: 0, top: y });
-      y += label;
-      files[`${variant}-${act}`].forEach((f, i) => comps.push({ input: f, left: (i % cols) * fw, top: y + Math.floor(i / cols) * fh }));
-      y += rowsPer * fh;
+      comps.push({ input: label(Wd, `${variant.toUpperCase()}  ${act}: every frame at 1/30 s, left to right, top to bottom`), left: 0, top: y });
+      y += bar;
+      for (let i = 0; i < files[`${variant}-${act}`].length; i++) {
+        comps.push({ input: await sharp(files[`${variant}-${act}`][i]).resize(tw, th).toBuffer(), left: (i % cols) * tw, top: y + Math.floor(i / cols) * th });
+      }
+      y += rowsPer * th;
     }
     const file = path.join(out, `strip-${act}.jpg`);
-    await sharp({ create: { width: Wd, height: Hd, channels: 3, background: '#222' } }).composite(comps).jpeg({ quality: 72 }).toFile(file);
+    await sharp({ create: { width: Wd, height: y, channels: 3, background: '#222' } }).composite(comps).jpeg({ quality: 70 }).toFile(file);
     made.push(file);
   }
   fs.rmSync(tmp, { recursive: true, force: true });
