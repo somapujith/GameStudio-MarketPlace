@@ -208,12 +208,15 @@ export function createRenderer(canvas, { quality = 'medium', onQuality, onScale,
     return { post: !!cfg.post };
   };
 
+  // A window re-size comes from a ResizeObserver, which runs AFTER this frame's draw and before the paint: re-sizing the drawing buffer there clears it and the
+  // compositor showed a blank (clear-colour) frame on every resize step (a window being dragged: a flicker per step). The buffer is re-sized at the start of the
+  // next draw instead (the old picture, stretched, is what shows for that one frame). The post targets and the camera follow at once.
   const resize = (w, h) => {
     width = Math.max(2, Math.floor(w));
     height = Math.max(2, Math.floor(h));
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    build();
+    build(true);
   };
 
   /**
