@@ -163,6 +163,22 @@ describe('Person: the procedural layer', () => {
     p.hold('right', null);
     expect(prop.parent).toBeNull();
   });
+  it('a turn clip steps the feet while its own body turn is cancelled on the root (the path turns the body)', () => {
+    const { lib, entry } = makeLib();
+    const p = createPerson(lib, entry);
+    run(p, 0.3);
+    p.setTurn('turn_l90', 1);
+    run(p, 1.0);
+    // the clip has turned the pelvis ~90 degrees; the root carries the opposite, weighted like the clip: the body still faces where the group faces
+    p.group.updateMatrixWorld(true);
+    const pelvis = p.bone('Bip01_Pelvis').getWorldQuaternion(new Quaternion());
+    const f = new Vector3(0, 0, 1).applyQuaternion(pelvis);
+    expect(Math.abs(Math.atan2(f.x, f.z))).toBeLessThan(0.05);
+    expect(p.root.rotation.y).toBeLessThan(-1.2);
+    p.setTurn(null);
+    run(p, 1.0);
+    expect(Math.abs(p.root.rotation.y)).toBeLessThan(1e-6);
+  });
   it('disposes cleanly', () => {
     const { lib, entry } = makeLib();
     const p = createPerson(lib, entry);

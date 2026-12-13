@@ -55,12 +55,14 @@ export function clips() {
   m.set('idle', new AnimationClip('idle', 4, [pel(4), rot('Bip01_Spine', V(1, 0, 0), 0.02, 4), ...arms(4)]));
   m.set('wait', new AnimationClip('wait', 4, [pel(4), rot('Bip01_Spine', V(0, 0, 1), 0.05, 4)]));
   m.set('walk', new AnimationClip('walk', 1, [pel(1), rot('Bip01_L_Thigh', V(1, 0, 0), 0.5), rot('Bip01_R_Thigh', V(1, 0, 0), -0.5)]));
+  // a turn in place: the pelvis turns 90 degrees left about +y over the clip (as the library's turn_l90)
+  m.set('turn_l90', new AnimationClip('turn_l90', 1, [pel(1), new QuaternionKeyframeTrack('Bip01_Pelvis.quaternion', [0, 0.5, 1], [...q(V(0, 1, 0), 0), ...q(V(0, 1, 0), Math.PI / 4), ...q(V(0, 1, 0), Math.PI / 2)]), ...arms(1)]));
   m.set('nod', new AnimationClip('nod', 1.2, [pel(1.2), rot('Bip01_Head', V(1, 0, 0), 0.3, 1.2)]));
   return m;
 }
 export function makeLib(knobs = {}) {
   const C = clips();
-  const meta = { idle: { loop: true }, wait: { loop: true }, walk: { loop: true, speed: 1.0 }, nod: { loop: false } };
+  const meta = { idle: { loop: true }, wait: { loop: true }, walk: { loop: true, speed: 1.0 }, nod: { loop: false }, turn_l90: { loop: false, turn: 90 } };
   const { root, mesh } = makeTemplate();
   const entry = { def: { id: 't', sex: 'm', age: 'adult' }, template: root, meshes: [mesh], height: 1.75, hip: 0.9, sex: 'm', scale: 1, tris: 12 };
   const kid = { ...entry, def: { id: 'kid', sex: 'f', age: 'child' }, height: 1.2, hip: 0.6, sex: 'f', scale: 0.67 };
