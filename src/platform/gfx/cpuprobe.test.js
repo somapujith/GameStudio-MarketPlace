@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { REF_OPS_PER_MS, cpuFactor, measureCpu } from './cpuprobe.js';
+import { CLEARLY_SLOW, REF_OPS_PER_MS, cpuFactor, measureCpu } from './cpuprobe.js';
 
 describe('the main-thread speed probe', () => {
-  it('measures a positive rate in blocks and reports the median', () => {
+  it('measures a positive rate in blocks and reports the median and the best block', () => {
     const r = measureCpu({ blocks: 3, blockMs: 4 });
     expect(r.opsPerMs).toBeGreaterThan(0);
     expect(r.runs.length).toBe(3);
     const s = r.runs.slice().sort((a, b) => a - b);
     expect(Math.abs(r.opsPerMs - s[1])).toBeLessThanOrEqual(1);
+    expect(Math.abs(r.high - s[2])).toBeLessThanOrEqual(1);
+    expect(CLEARLY_SLOW).toBe(2);
   });
   it('a clock that runs 4x fast (a throttled page) reads about 4x slower', () => {
     let t = 0;

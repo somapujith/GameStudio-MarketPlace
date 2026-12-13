@@ -2,15 +2,18 @@
 // draw-call unit read the same on the dev laptop with and without the CPU throttled 4x (docs/people/perf-floor.md). A game whose busy frame is bound by its
 // main thread (the HUD, the simulation, the scene graph, the draw submission) scales that frame with this factor to choose a start tier that holds 30 fps.
 //
-//   const cpu = measureCpu();            // { opsPerMs (median block), high (second-best block), ms, runs }
+//   const cpu = measureCpu();            // { opsPerMs (median block), high (the best block), ms, runs }
 //   const f = cpuFactor(cpu.high);       // 1 = the reference machine (the dev laptop), 4 = four times slower
+//   if (f >= CLEARLY_SLOW) ...           // only a clear verdict is acted on: on a shared machine one probe read anything from 1x to 4x (see below)
 //
 // The work is integer hashing over a typed array plus a little float math and an object allocation (what a game's frame is made of), in BLOCKS of `blockMs`
-// wall time. The result is the MEDIAN block rate: a block that lands on a GC pause or a preempted slice is an outlier either way, and a CPU-throttled page
-// (DevTools' setCPUThrottlingRate suspends the thread in slices) is seen at its average speed only over blocks longer than the throttler's slice.
+// wall time. The verdict is the BEST block: another program competing for the CPU only ever slows a block down (on the dev laptop, shared with other builds,
+// single blocks read 20 to 1980 ops / ms within a second), while a CPU-throttled thread (DevTools' setCPUThrottlingRate, an old CPU) is slow in every block.
 
-/** ops / ms of the dev laptop (AMD Ryzen, Chrome 14x, production build) at the reference: measured with measureCpu() on the real page. */
-export const REF_OPS_PER_MS = 9000;
+/** ops / ms of the dev laptop's best block (AMD Ryzen, V8 of Chrome / Node 24): ~1750-1980 measured, quiet moments. */
+export const REF_OPS_PER_MS = 1900;
+/** A factor at or above this is a clearly slow main thread (acted on); below it the reading is noise on a busy machine (ignored). */
+export const CLEARLY_SLOW = 2;
 
 const buf = new Uint32Array(4096);
 
@@ -27,10 +30,10 @@ function unit(seed) {
 }
 
 /**
- * measureCpu({ blocks = 5, blockMs = 20, now }) -> { opsPerMs, ms, runs: [ops / ms per block] }. Synchronous, about blocks x blockMs of wall time.
+ * measureCpu({ blocks = 8, blockMs = 15, now }) -> { opsPerMs (median), high (best), ms, runs: [ops / ms per block] }. Synchronous, about blocks x blockMs of wall time.
  * Never throws; without a clock it answers the reference rate.
  */
-export function measureCpu({ blocks = 5, blockMs = 20, now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) } = {}) {
+export function measureCpu({ blocks = 8, blockMs = 15, now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) } = {}) {
   const runs = [];
   let sink = 0;
   let t0 = 0;
@@ -51,9 +54,8 @@ export function measureCpu({ blocks = 5, blockMs = 20, now = () => (typeof perfo
     return { opsPerMs: REF_OPS_PER_MS, ms: 0, runs: [], sink };
   }
   const sorted = runs.slice().sort((a, b) => a - b);
-  // `high`: the second-best block. Another program competing for the CPU only ever slows a block down, so the high end is the machine's own speed;
-  // a throttled thread is slow in every block
-  const high = sorted.length > 1 ? sorted[sorted.length - 2] : sorted[0];
+  // `high`: the best block (see the header)
+  const high = sorted[sorted.length - 1];
   return { opsPerMs: sorted[sorted.length >> 1] || REF_OPS_PER_MS, high: high || REF_OPS_PER_MS, ms: Math.round(now() - t0), runs: runs.map((r) => Math.round(r)), sink };
 }
 
