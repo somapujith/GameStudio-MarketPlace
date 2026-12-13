@@ -201,10 +201,12 @@ and the driver's waits) 8.2 / 23.4 / 28.4 ms, `sync` (the people) 1.4 / 4.4 / 2.
 So on the floor tier the frame is MAIN-THREAD bound (resolution buys nothing), and two things fill it: the DOM HUD (a third of the frame on A, two thirds
 on B) and the draw submission. Neither is in this stream's files:
 
-* **cpu-floor (ui/hud)**: the HUD is the biggest single item. Read `QUALITY[tier].hudHz` (min 15, lite 20, low 30, medium / high 60) and run the per-frame
-  HUD work (`useFrame` consumers: `EdgeIndicators` (its `freeBounds` reads six `getBoundingClientRect`s), the bubbles, the projector) at that rate on
-  the low tiers; avoid layout reads after DOM writes in the same frame (the B profile shows `getBoundingClientRect` and `measureText` in the top 15 of
-  the main thread); keep React re-renders off the session tick where a ref write does. Re-measure with `lowspec.mjs --ab` (`nohud` vs `base`) on B.
+* **cpu-floor (ui/hud)**: the HUD is the biggest single item. `ui/hud/frameBus.js` runs its own requestAnimationFrame loop with four consumers every
+  frame (`EdgeIndicators`, `OrderRail`, `StationsDock`, `WorldBubbles`: projections and DOM style writes, so a style recalc and a composite of the HUD layer
+  every frame), and `useCountUp` (hooks.js) sets React state on every animation frame while a money counter eases. Cheapest fix: the bus skips its
+  consumers until `1000 / QUALITY[tier].hudHz` ms have passed (min 15 Hz, lite 20, low 30, medium / high 60: a knob in the table now), and the count-up
+  writes the text through a ref instead of a React state. The B profile (lite, 6 s) also has `getBoundingClientRect` (86 ms) and `measureText` (37 ms)
+  in its top 15. Re-measure with `lowspec.mjs --ab` (`nohud` vs `base`) and `--nohud` on A / B.
 * **every stream that adds draws**: `min` is drawn in ~208 calls in the busy shift (`DRAW_CALL_BUDGET.min` 220); every draw costs main-thread time on a
   slow CPU. New people, crowd and traffic must stay inside the tier's budget: people `peopleMax` x (1 body + 1 head draw), the crowd ONE BatchedMesh, the
   traffic its existing two BatchedMeshes.
