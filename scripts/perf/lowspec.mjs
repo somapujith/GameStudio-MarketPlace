@@ -124,6 +124,16 @@ const AW_STATE = `(() => { const A = window.__autowala; const a = A.adaptive; co
   return { tier: A.gfx.quality, scale: A.gfx.scale, describe: a.describe(), budgetMs: +st.budgetMs.toFixed(2), fpsCap: st.fpsCap, counts: st.counts,
     history: st.history.map((h) => h.kind + ' ' + h.from + '->' + h.to + ' @' + (h.t / 1000).toFixed(1) + 's: ' + h.reason), calls: i.render.calls, programs: i.programs ? i.programs.length : null }; })()`;
 
+/** Performance.getMetrics as { name: value } (or null). */
+async function metrics(c) {
+  try {
+    const r = await c.send('Performance.getMetrics');
+    return Object.fromEntries(r.metrics.map((m) => [m.name, m.value]));
+  } catch {
+    return null;
+  }
+}
+
 // ---- one machine --------------------------------------------------------------------------------------------------------------------------
 async function runMachine(M, port) {
   const c = await launch({ port, w: M.w, h: M.h, gl: M.soft ? SOFT_FLAGS : GPU_FLAGS });
@@ -154,6 +164,7 @@ async function runMachine(M, port) {
     let ab = null;
     if (args.ab) {
       const variants = JSON.parse(fs.readFileSync(String(args.ab), 'utf8'));
+      await c.send('Performance.enable').catch(() => {});
       const rounds = +(args.rounds || 3);
       const leg = +(args.leg || 5);
       await c.sleep(SETTLE * 1000);
@@ -163,16 +174,24 @@ async function runMachine(M, port) {
           if (v.on) await c.ev(`(() => { ${v.on}; return true; })()`);
           await c.sleep(1000);
           const from = await c.ev('performance.now() - window.__ls.t0');
+          const m0 = await metrics(c);
           await c.sleep(leg * 1000);
+          const m1 = await metrics(c);
           const st = await c.ev(`(() => { const L = window.__ls; const to = performance.now() - L.t0; const d = []; for (let i = 1; i < L.rt.length; i++) if (L.rt[i] >= ${'${from}'} && L.rt[i] < to) d.push(L.rt[i] - L.rt[i - 1]);
             const s = d.slice().sort((a, b) => a - b); const mean = d.reduce((a, b) => a + b, 0) / Math.max(1, d.length);
             return { fps: +(1000 / mean).toFixed(1), meanMs: +mean.toFixed(2), p95: s.length ? +s[Math.floor(s.length * 0.95)].toFixed(1) : null, over33: d.filter((x) => x > 33.4).length, frames: d.length }; })()`.replace('${from}', String(from)));
           if (v.off) await c.ev(`(() => { ${v.off}; return true; })()`);
+          // main-thread ms per second of the leg, by kind (Performance.getMetrics): where a CPU-bound frame goes (script, style, layout, the whole task)
+          if (m0 && m1) {
+            const span = (m1.Timestamp - m0.Timestamp) || leg;
+            st.mainMsPerSec = Object.fromEntries(['TaskDuration', 'ScriptDuration', 'RecalcStyleDuration', 'LayoutDuration'].map((k) => [k.replace('Duration', ''), Math.round(((m1[k] - m0[k]) / span) * 1000)]));
+          }
           (per[v.name] ||= []).push(st);
         }
       }
       const med = (a) => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
-      ab = Object.fromEntries(Object.entries(per).map(([k, a]) => [k, { fps: med(a.map((x) => x.fps)), meanMs: med(a.map((x) => x.meanMs)), p95: med(a.map((x) => x.p95)), rounds: a }]));
+      const medMain = (a) => (a[0].mainMsPerSec ? Object.fromEntries(Object.keys(a[0].mainMsPerSec).map((k) => [k, med(a.map((x) => x.mainMsPerSec?.[k] ?? 0))])) : null);
+      ab = Object.fromEntries(Object.entries(per).map(([k, a]) => [k, { fps: med(a.map((x) => x.fps)), meanMs: med(a.map((x) => x.meanMs)), p95: med(a.map((x) => x.p95)), main: medMain(a), rounds: a }]));
       ab.__extra = await c.ev('window.__lsExtra || null'); // a variant may leave data there (e.g. scene.debug.profile results)
     }
     let pics = null;
@@ -233,7 +252,7 @@ for (const [i, id] of wanted.entries()) {
   rows.push(row);
   console.log(JSON.stringify({ ...row, profile: undefined }));
   if (row.ab?.__extra) console.log(`  ab ${id} extra ${JSON.stringify(row.ab.__extra)}`);
-  if (row.ab) for (const [k, v] of Object.entries(row.ab)) if (k !== '__extra') console.log(`  ab ${id} ${k.padEnd(14)} fps ${String(v.fps).padStart(6)}  mean ${String(v.meanMs).padStart(7)} ms  p95 ${String(v.p95).padStart(7)} ms   (${v.rounds.map((x) => x.fps).join(' / ')})`);
+  if (row.ab) for (const [k, v] of Object.entries(row.ab)) if (k !== '__extra') console.log(`  ab ${id} ${k.padEnd(14)} fps ${String(v.fps).padStart(6)}  mean ${String(v.meanMs).padStart(7)} ms  p95 ${String(v.p95).padStart(7)} ms   (${v.rounds.map((x) => x.fps).join(' / ')})${v.main ? `  main ms/s ${JSON.stringify(v.main)}` : ''}`);
   if (row.profile) console.log(`CPU self-time ${id}, heaviest first:\n` + row.profile.map((p) => `  ${String(p.ms).padStart(7)} ms ${String(p.pct).padStart(5)}%  ${p.fn}`).join('\n'));
   fs.appendFileSync(out, JSON.stringify({ at: new Date().toISOString(), ...row }) + '\n');
   await new Promise((r) => setTimeout(r, 1500)); // the last Chrome lets go of its port and the GPU
