@@ -15,7 +15,7 @@ import { B, armBones } from './bones.js';
 import { MIN_FADE, STAND_SPEED, blendTo, createBlend, matchPhase, pickLocomotion, stepBlend } from './blend.js';
 import { aimAngles, clamp, damp, makeIkOut, rotateBoneWorld, solveTwoBone } from './ik.js';
 
-/** Per-frame cost of the people (performance.now around update): read by the perf probes. `on` false = no timing at all. */
+/** Per-frame cost of the people (performance.now around an actor's whole update: brain, mixer, IK, look-at, face, props): read by the perf probes. `calls` counts persons. `on` false = no timing at all. */
 export const PEOPLE_STATS = { on: false, ms: 0, calls: 0, reset() { this.ms = 0; this.calls = 0; } };
 
 const LOCO_SET = new Set(['walk_slow', 'walk', 'walk_fast', 'run']);
@@ -196,7 +196,9 @@ export function createPerson(lib, entry, opts = {}) {
     let act = null;
     const moving = st.speed >= STAND_SPEED || Math.abs(st.turn) > 0.4;
     if (moving) {
-      const pick = pickLocomotion(Math.max(st.speed, Math.abs(st.turn) > 0.4 ? 0.45 : 0), lib.clipMeta, st.loco);
+      // a shorter avatar strides shorter on the same clip (its pelvis track is scaled): its cadence is the ground speed over the scaled clip speed
+      const sc = entry.scale > 0 ? entry.scale : 1;
+      const pick = pickLocomotion(Math.max(st.speed, Math.abs(st.turn) > 0.4 ? 0.45 : 0) / sc, lib.clipMeta, st.loco);
       if (pick) {
         act = action(pick.name);
         if (act) {
@@ -213,7 +215,9 @@ export function createPerson(lib, entry, opts = {}) {
     }
     if (!act) {
       st.loco = null;
-      act = action(st.base || 'idle') || action('idle');
+      // a walk clip asked for as the base while standing would walk on the spot: stand instead
+      const want = st.base && !LOCO_SET.has(st.base) ? st.base : 'idle';
+      act = action(want) || action('idle');
       if (act) act.setEffectiveTimeScale(1);
     }
     if (!act) return;
@@ -517,7 +521,6 @@ export function createPerson(lib, entry, opts = {}) {
      */
     update(dt, t, full = true) {
       if (disposed) return;
-      const t0 = PEOPLE_STATS.on ? performance.now() : 0;
       const d = Math.min(0.25, Math.max(0, Number(dt) || 0));
       clock += d;
       if (!st.baseAct) startBase(MIN_FADE);
@@ -546,10 +549,6 @@ export function createPerson(lib, entry, opts = {}) {
         if (reach.right.has || reach.right.w > 0.003) applyReach('right', d);
         applyLook(d);
         applyFace(d);
-      }
-      if (t0) {
-        PEOPLE_STATS.ms += performance.now() - t0;
-        PEOPLE_STATS.calls++;
       }
     },
     dispose() {

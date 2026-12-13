@@ -33,6 +33,7 @@ import { hourAt, tickFrac } from './interp.js';
 import * as models from '../models/index.js';
 import { SHADOW_LAYER, createShadowProxy, disposeFlatMaterials, disposeUberMaterials } from '../models/merge.js';
 import { disposeBakedMaterials } from '../models/baked.js';
+import { loadPeople } from '../people/library.js';
 
 export { QUALITY, QUALITY_ORDER, pickQuality } from './quality.js';
 export { getGfxPref, setGfxPref, GFX_PREFS } from './capabilities.js';
@@ -141,6 +142,19 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     gov.setMaxTier(verdict.tier);
   }
   applyModelTier(q0);
+  // the real people (people/library.js): the manifest, the animation libraries and the avatars download and parse WHILE the stall and the street are built
+  // (the async build only; the synchronous one, for tests and tooling, keeps the procedural people). A failure (offline, a 404) is not an error: the
+  // procedural people stay for the whole session. `?tcpeople=0` forces the procedural ones (A/B and screenshots).
+  const peopleOff = typeof location !== 'undefined' && /[?&]tcpeople=0\b/.test(location.search);
+  // `?tcpeoplebase=/some/dir/` (dev tooling) loads the people files from another folder of the same origin
+  const peopleBase = typeof location !== 'undefined' ? /[?&]tcpeoplebase=(\/[\w\-./]*)/.exec(location.search)?.[1] : null;
+  const peopleP = isAsync && !peopleOff
+    ? loadPeople({ tier: q0, cfg: QUALITY[q0], ...(peopleBase ? { base: peopleBase } : {}) }).catch((err) => {
+      console.warn('[tiffin] real people unavailable, procedural people instead:', err?.message || err);
+      return null;
+    })
+    : null;
+  let people = null;
   // an aborted or failed build gives back what it already made (generator return() runs this finally)
   const undo = [];
   let built = false;
@@ -189,7 +203,18 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   undo.push(() => fx.dispose());
   const highlight = createHighlight({ scene, art, tr });
   undo.push(() => highlight.dispose());
-  const sync = createSync({ scene, camera, stall, fx, art, tr, quality: cfg, reducedMotion: reduced, onShake: (a) => rig.shake(a) });
+  if (peopleP) {
+    yield step('people', 0.72);
+    yield peopleP.then((lib) => {
+      people = lib;
+    });
+    if (people) {
+      undo.push(() => people.dispose());
+      people.setRenderer(gfx.renderer);
+      people.uploadAll(); // behind the loading screen: no texture upload is left for the first frames of play
+    }
+  }
+  const sync = createSync({ scene, camera, stall, fx, art, tr, quality: cfg, reducedMotion: reduced, onShake: (a) => rig.shake(a), people });
 
   // the stall's small lights (station flames, candles, the prep lamp) are served by a few proxy lights: see light-pool.js. They are pooled BEFORE anything compiles, so
   // the shaders are built for the pooled light count, and again whenever the stall rebuilds its stations / spots (the new lights must not show up in a shader).
@@ -686,6 +711,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       batcher?.dispose();
       for (const a of parked) a.dispose?.();
       sync.dispose();
+      people?.dispose();
       scene.remove(camera);
       highlight.dispose();
       fx.dispose();
@@ -785,6 +811,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       stall,
       street,
       sync,
+      /** The real people's library (people/library.js), or null when the procedural people are in use. */
+      get people() { return people; },
       fx,
       rig,
       camera,
@@ -918,7 +946,14 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   // compile every shader the first frames will need now (stall, street, a customer, a cook, the post passes), not when the first customer walks up
   try {
     // one of every kind of customer and a cook, parked out of sight: their programs (skin, eyes, hair, cloth variants) compile now, not mid-shift
-    const kinds = models.CUSTOMER_KIND_IDS || ['office'];
+    // (real people: one of every loaded avatar, the ring, the steam and every prop instead: sync.warmPeople; the cook's avatar is still procedural)
+    const warm = people ? sync.warmPeople() : null;
+    if (warm) {
+      warm.group.position.set(0, -40, 0);
+      scene.add(warm.group);
+      parked.push(warm);
+    }
+    const kinds = warm ? [] : models.CUSTOMER_KIND_IDS || ['office'];
     for (let i = 0; i < kinds.length + 1; i++) {
       const m = i < kinds.length ? models.buildCustomer(kinds[i], 7 + i) : models.buildAvatar({ color: '#ff8a1f', name: 'x' });
       m.group.position.set(0, -40, 0);

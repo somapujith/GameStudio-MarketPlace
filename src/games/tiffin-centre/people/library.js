@@ -324,7 +324,13 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
     clipFor,
     /** Spawn a person: `which` = an avatar id or { role, seed, sex, avoid }. Throws when the avatar is not loaded yet (check isReady / request first). */
     spawn(which, opts = {}) {
-      const id = typeof which === 'string' ? which : lib.pick(which).id;
+      let id = typeof which === 'string' ? which : lib.pick(which).id;
+      if (!avatars.has(id) && typeof which !== 'string') {
+        // nobody of that role is loaded yet: someone of the same age who is (a person now beats the right person later)
+        const child = which.role === 'child';
+        const alt = [...avatars.values()].find((e) => e.ready && (e.def.age === 'child') === child) || [...avatars.values()].find((e) => e.ready);
+        if (alt) id = alt.def.id;
+      }
       const entry = avatars.get(id);
       if (!entry) throw new Error(`people: avatar ${id} is not loaded`);
       return createPerson(lib, entry, opts);
