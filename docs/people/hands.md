@@ -205,6 +205,12 @@ node scripts/perf/tf-census.mjs --base http://127.0.0.1:5812 --port 9812 --tier 
   (+9: `session.onPredict` -> `scene.predictEvents`), new `session/roomCore.predict.test.js`.
 - `f3758a7` `scene/sync.js` (+12: the predicted walk in `advance`), `session/roomCore.js` (+2: `{ move }`), tests.
 - `b48f5dc` `scene/index.js` (+5: preload `hands.glb` during the async build, `setRealHands` on a tier change).
+- `2f012d6` `models/tools.js` (2 properties): the clear glass shell of the steel glass and the oil bottle were transparent + `DoubleSide`,
+  which three.js draws in two passes by flipping `material.side` with `needsUpdate = true` (WebGLRenderer `renderObject`): the material's
+  version was bumped and its program re-resolved twice per draw, every frame (the chai station's glasses always; the cook's hands during
+  a chai pour / a tawa oil wipe). The cpu-floor stream measured the `tool-steel-glass` bumps. Now `forceSinglePass: true` (as `flame.js` and
+  `stall.js` already do); new `models/tools.passes.test.js` guards every tool and the warmed first-person hands.
+- `3066245` `scene/index.js`: a comment (the asset size).
 - New files: `scripts/perf/tf-hands.mjs` (proof tool), `models/hands-real.js` (+ test), `models/viewmodel.motion.harness.js` (+ test),
   `scene/rig.motion.test.js`. Merge `d0e0976`: `people/assets` (hands.glb and the assets stream's files, unchanged).
 - The runtime stream also edits `scene/sync.js`: the hands only need `predictEvents` + the one-line echo skip in `handleEvents` + the
