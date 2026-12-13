@@ -107,3 +107,22 @@ plays solo): checked on the synthetic rig (tests) and in the staged proof strip 
 - **Caching**: `public/sw.js` only caches the offline page (it does not intercept asset requests), and `public/_headers` has no rule for
   `/models/*`, so the GLBs are revalidated on every load (an ETag round trip each, no re-download). Suggested (owner of `public/`):
   `/models/tiffin/*  Cache-Control: public, max-age=604800` (or content-hashed file names + `immutable`).
+
+## Open issues (honest list)
+
+- **m1 has three avatars** (`uncle-kurta`, `abaya-hijab`, `student-cap`) and eleven clips. Every role maps onto them (the office worker,
+  the techie, the autowala, the rider, the inspector and the cooks are played by whoever of the three fits: no uniform, no red tee, no
+  clipboard look); **there is no child avatar, so the family's child does not come** (the parent comes alone). Clips the brain asks for
+  that m1 lacks fall back (`impatient` -> `wait`, `angry_idle` -> `wait`, `cheer` / `clap` -> `wave`, `laugh` -> `nod`, `phone_text` ->
+  `idle` with the phone in the hand, `work_mid` -> `work_table`, `walk_slow` / `walk_fast` / `run` -> `walk` at its time scale, a
+  `turn_180` steps on the walk clip) or are skipped (`headshake`, `point`): an angry customer leaves with a frown and steam but no
+  headshake until the assets stream ships it. Everything switches to the real clips by name when the next milestone is merged.
+- **The face** (blink, jaw, mouth corners, brows) was tuned on `Male_Adult_15` (the same rig as every Rocketbox avatar); the smile is
+  subtle at counter distance (the corners move ~8 mm).
+- **Customers stand 0.4 m nearer the counter** than the brain's default spot (`STEP_IN`), so the eating IK reaches the plate; the brain's
+  own routes are unchanged.
+- **The inspector** keeps the stand-in brain and sync's own walk paths (one person for all his visits; the brain's visitor life cycle
+  ends at the exit). He nods / frowns at the verdict and carries the clipboard.
+- **Phase B** is not verified in a real co-op session (solo harness).
+- **Draw calls per person**: 2 (body + head), 3 for an avatar with an alpha-tested lashes / fringe primitive (abaya-hijab hi), + the patience
+  ring (1, while waiting / paying; mostly hidden behind the counter in first person, as before) + what is in the hands (1-5).
