@@ -105,7 +105,7 @@ The crowd needs one question answered, and gives one answer back:
 | `before-{day9,day13,dusk19_5,rain13}.jpg` / `after-...jpg` | `tf-qa.mjs`, medium, the tutorial's camera, HUD hidden, scale 1, same hours (the people and the traffic move by themselves, so who is where differs) |
 | `planted-feet-strip.jpg` | a walker (student-cap) on the near footpath, the crowd stepped by exactly 0.1 s, a fixed side camera; a red / blue line where the left / right sole stands while it is on the ground (centroid within 3.5 cm of the floor). The line stays on the foot while the body walks on: 0.3-2.3 cm of slip during stance per 13.4 cm the body moves (the take's own mocap slip is ~1 cm; offline check below) |
 | `planted-feet.json` | the numbers of that strip, per step and foot: how far the sole moved, its height; the avatars' baked clips and speeds |
-| `rain-near.jpg` | rain at 11:00 from the road: four people walking with umbrellas in their hands (the stick's foot on the baked hand) |
+| `rain-near.jpg` | rain at 11:00 from the road (SwiftShader, final build): people walking with umbrellas in their right hands (the stick's foot on the baked hand; `phone_text`'s arm, no extra library on medium) |
 | `near-evening.jpg` | 17:30 from the road: the near footpath in front of the stall |
 
 Offline check of the walk itself (node, the same bake code, `stride-check`): with the body moving at the manifest's speed, the planted
