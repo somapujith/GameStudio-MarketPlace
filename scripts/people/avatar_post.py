@@ -17,7 +17,34 @@ from glb import GLB, repack  # noqa: E402
 import recolour as rc  # noqa: E402
 
 TIERS = {'hi': {'color': 1024, 'normal': 512, 'alpha_div': 1, 'q': 82, 'qn': 80},
-         'lo': {'color': 512, 'normal': 0, 'alpha_div': 2, 'q': 80, 'qn': 0}}
+         'lo': {'color': 512, 'normal': 0, 'alpha_div': 2, 'q': 80, 'qn': 0},
+         # first-person forearms + hands: textures cropped to the kept UV islands (info.uvCrop), long side 1024 / 512
+         'hands': {'color': 1024, 'normal': 512, 'alpha_div': 1, 'q': 85, 'qn': 85, 'crop': True}}
+
+
+def fit(size, long):
+    w, h = size
+    k = long / max(w, h)
+    return max(4, int(round(w * k / 4)) * 4), max(4, int(round(h * k / 4)) * 4)
+
+
+def crop(im, box):
+    W, H = im.size
+    return im.crop((int(box[0] * W), int(box[1] * H), int(np.ceil(box[2] * W)), int(np.ceil(box[3] * H))))
+
+
+def recoloured(src, im, spec, part, cache_dir):
+    """full-resolution recolour, cached per (texture, spec) so the hi and lo passes do the work once."""
+    import hashlib
+    key = hashlib.sha1((os.path.basename(src) + rc.spec_key(spec)).encode()).hexdigest()[:12]
+    fn = os.path.join(cache_dir, f'recol-{os.path.splitext(os.path.basename(src))[0]}-{key}.png') if cache_dir else None
+    if fn and os.path.exists(fn):
+        return Image.open(fn).convert('RGB')
+    out = rc.apply_full(src, im, spec, part)
+    if fn:
+        os.makedirs(cache_dir, exist_ok=True)
+        out.save(fn)
+    return out
 
 
 def webp(img, q, alpha=False):
@@ -76,14 +103,19 @@ def main():
             src = os.path.join(a.src, tex['color'])
             if is_alpha:
                 im = load(src, 'RGBA')
-                w, h = im.size
-                im = im.resize((max(1, w // T['alpha_div']), max(1, h // T['alpha_div'])), Image.LANCZOS)
+                # hair cards / lashes / fringe: long side <= half the colour size (512 hi, 256 lo)
+                im = im.resize(fit(im.size, min(max(im.size), T['color'] // 2)), Image.LANCZOS)
                 if recol: im = rc.apply(im, recol, part='alpha')
                 tex_ids[key] = add_image(webp(im, T['q'], alpha=True), os.path.splitext(tex['color'])[0])
             else:
                 im = load(src, 'RGB')
-                if recol: im = rc.apply_full(src, im, recol, part=('head' if '_head_' in tex['color'] else 'body'))
-                im = im.resize((T['color'], T['color']), Image.LANCZOS)
+                if recol: im = recoloured(src, im, recol, 'head' if '_head_' in tex['color'] else 'body', a.texdir)
+                box = info.get('uvCrop', {}).get(mat['name']) if T.get('crop') else None
+                if box:
+                    im = crop(im, box)
+                    im = im.resize(fit(im.size, T['color']), Image.LANCZOS)
+                else:
+                    im = im.resize((T['color'], T['color']), Image.LANCZOS)
                 tex_ids[key] = add_image(webp(im, T['q']), os.path.splitext(tex['color'])[0])
             if a.texdir:
                 os.makedirs(a.texdir, exist_ok=True)
@@ -95,7 +127,10 @@ def main():
         if T['normal'] and 'normal' in tex:
             nk = tex['normal']
             if nk not in tex_ids:
-                im = load(os.path.join(a.src, nk), 'RGB').resize((T['normal'], T['normal']), Image.LANCZOS)
+                im = load(os.path.join(a.src, nk), 'RGB')
+                box = info.get('uvCrop', {}).get(mat['name']) if T.get('crop') else None
+                im = crop(im, box).resize(fit(crop(im, box).size, T['normal']), Image.LANCZOS) if box else \
+                    im.resize((T['normal'], T['normal']), Image.LANCZOS)
                 tex_ids[nk] = add_image(webp(im, T['qn']), os.path.splitext(nk)[0])
             newmat['normalTexture'] = {'index': tex_ids[nk]}
         mat.clear(); mat.update(newmat)
