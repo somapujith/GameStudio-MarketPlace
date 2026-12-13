@@ -5,7 +5,7 @@
 import { Vector3 } from 'three';
 import { HOME_X } from '../../../../shared/tiffin-centre/movement.js';
 import {
-  CHANGE_NONE, classifyGpu, createAdaptiveQuality, createGpuTimer, createLoop, createTierMemory, formatCensus, probeGpu, programCensus, runStandaloneCalibration, shouldCalibrate, viewportClass,
+  CHANGE_NONE, classifyGpu, cpuFactor, createAdaptiveQuality, measureCpu, createGpuTimer, createLoop, createTierMemory, formatCensus, probeGpu, programCensus, runStandaloneCalibration, shouldCalibrate, viewportClass,
   watchDeviceHints,
 } from '../../../platform/gfx/index.js';
 import { createRenderer } from './renderer.js';
@@ -21,7 +21,7 @@ import { createSync } from './sync.js';
 import { makeArt } from './art.js';
 import { createTracker } from './tracker.js';
 import { whenFontsReady } from './textures.js';
-import { DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, QUALITY, QUALITY_ORDER, SCALE_LADDER, SCALE_MIN, TIER_COST, TIFFIN_TIER_MODELS, minTier, pickQuality, recommendStart } from './quality.js';
+import { DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, QUALITY, QUALITY_ORDER, SCALE_LADDER, SCALE_MIN, TIER_COST, TIFFIN_TIER_MODELS, cpuCeiling, minTier, pickQuality, recommendStart } from './quality.js';
 import { MEMORY_EVENT, combineFpsCap, createGovernorFeed, memoryResponse, startTier, usableCalibration } from './adapt.js';
 import { DISPLAY_EVENT, describeCaps, getFpsCapPref, getGfxPref, getShowFps, probeBrowser, resolveTier, setGfxPref } from './capabilities.js';
 import { createFpsMeter } from './fps-meter.js';
@@ -99,12 +99,22 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   // the start-up benchmark (~250 ms on a throw-away context, the loading screen keeps animating): only when nothing is remembered for this GPU + viewport and the
   // player did not choose a tier; the async build only (the synchronous build is for tests and screenshot tooling)
   let calibration = null;
+  let cpu = null; // the main thread's speed (gfx cpuprobe.js): the busy frame of a weak laptop is bound by it, and the GPU benchmark cannot see it
+  let cpuF = null;
+  let mem = null;
   if (isAsync && auto) {
-    let mem = null;
     try {
       mem = createTierMemory({ game: GFX_GAME_KEY }).get(gpu0.key, viewportClass(vw, vh, vdpr));
     } catch {
       mem = null;
+    }
+    if (!mem) {
+      try {
+        cpu = measureCpu({ blocks: 5, blockMs: 25 });
+        cpuF = cpuFactor(cpu.high);
+      } catch {
+        cpu = null;
+      }
     }
     if (shouldCalibrate({ gpu: gpu0, memory: mem, pref: prefNow, tiers: QUALITY_ORDER }).run) {
       yield runStandaloneCalibration({ width: vw, height: vh, dpr: vdpr, gpu: gpu0, tiers: TIFFIN_TIER_MODELS }).then((r) => {
@@ -119,6 +129,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       if (calibration?.ok && calibration.units && calibration.recommended) {
         const rec = recommendStart({
           units: calibration.units, viewport: { w: vw, h: vh, dpr: vdpr }, capTier: gpu0.tierCap, budgetMs: calibration.budgetMs || 1000 / 60, confident: calibration.recommended.confident !== false,
+          cpuFactor: cpuF,
         });
         calibration = { ...calibration, recommended: { ...calibration.recommended, tier: rec.tier, scale: rec.scale, estimates: rec.estimates, reasons: rec.reasons, confident: rec.confident } };
       }
@@ -153,8 +164,11 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     onTier: (tier, info) => switchTierFn?.(tier, info.reason, info.scale),
   });
   gov = aq.governor;
-  // the verdict above is a ceiling too (phones, Safari, no float targets: chooseTier): an Auto start never exceeds it and the governor never climbs past it
-  const q0 = pickQuality(startTier({ auto, initial: aq.initial.tier, ceiling: verdict.tier }));
+  // the verdict above is a ceiling too (phones, Safari, no float targets: chooseTier): an Auto start never exceeds it and the governor never climbs past it.
+  // A first visit (nothing remembered) on a slow main thread starts no higher than the tier whose busy frame that CPU holds at 30 fps (quality.js cpuCeiling):
+  // the GPU benchmark cannot see a slow CPU, and finding it from real frames costs a tier switch (a held picture) in the first seconds
+  const cpuCap = auto && !mem && cpuF ? cpuCeiling(cpuF) : null;
+  const q0 = pickQuality(startTier({ auto, initial: cpuCap ? minTier(aq.initial.tier, cpuCap) : aq.initial.tier, ceiling: verdict.tier }));
   if (auto) {
     if (q0 !== aq.initial.tier) gov.setTier(q0, { scale: aq.initial.scale });
     gov.setMaxTier(verdict.tier);
@@ -804,6 +818,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       get lightPool() { return lightPool; },
       /** The start-up calibration result (null when none ran: a remembered tier, an explicit choice, the synchronous build): { units, recommended: { estimates } ... }. */
       get calibration() { return calibration; },
+      /** The main-thread probe of the start (null when a tier was remembered or chosen): { opsPerMs, high, runs, factor, cap }. */
+      get cpu() { return cpu ? { ...cpu, factor: cpuF, cap: cpuCap } : null; },
       /** The program census of the renderer (gfx warmup.js): which tokens split the programs. `census(true)` returns the formatted text. */
       census: (text = false) => {
         const c = programCensus(gfx.renderer);
