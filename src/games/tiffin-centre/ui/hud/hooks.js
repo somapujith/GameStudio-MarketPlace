@@ -72,8 +72,11 @@ export function useFrame(cb) {
   }, [ctx]);
 }
 
-export function useHudBus() {
-  return useMemo(() => ({ bus: createFrameBus(), live: createLive() }), []);
+/** The HUD's frame bus and live box. `minIntervalMs()` (optional, read every frame) rate-limits the bus (the tier's hudHz: hudRate.js). */
+export function useHudBus(minIntervalMs = null) {
+  const rate = useRef(minIntervalMs);
+  rate.current = minIntervalMs;
+  return useMemo(() => ({ bus: createFrameBus({ minIntervalMs: () => (rate.current ? rate.current() : 0) }), live: createLive() }), []);
 }
 
 /** A rupee counter that eases toward `target` (snaps with `instant`, i.e. reduced motion). */

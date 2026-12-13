@@ -40,6 +40,7 @@ import { createProjector } from './projector.js';
 import { usePrefs } from './prefs.js';
 import { useDialogue } from './useDialogue.js';
 import { createPointerGuard, useFullscreen, useTouchDevice } from './mobileUi.js';
+import { hudIntervalMs } from './hudRate.js';
 import './hud.css';
 
 const EMPTY = new Set();
@@ -49,7 +50,8 @@ const spotXOf = (c) => LAYOUT.spotX(c.spot);
 export default function HudLayer({ session, scene, audio = null, state, tickAt, status, connection, onMute, muted, onRunner, onLeave, reducedOverride }) {
   const osReduced = useReducedMotion();
   const reduced = reducedOverride ?? osReduced;
-  const { bus, live } = useHudBus();
+  // the per-frame HUD runs at most `hudHz` times a second on tiers that set it (quality.js; hudRate.js): read each frame, so a tier change applies at once
+  const { bus, live } = useHudBus(() => hudIntervalMs(sceneRef.current));
   const meId = session?.meId;
   live.set(state, tickAt, status, meId);
 

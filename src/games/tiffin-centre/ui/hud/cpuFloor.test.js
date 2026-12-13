@@ -151,3 +151,38 @@ describe('frame bus: a snapshot per frame without allocating', () => {
     expect(bus.size()).toBe(0);
   });
 });
+
+describe('hudHz: the frame bus at most so many times a second', () => {
+  it('runs every frame without a rate, and at the tier rate with one (3/4 tolerance: a slightly fast display never halves it)', async () => {
+    const { hudIntervalMs } = await import('./hudRate.js');
+    const q = [];
+    let t = 0;
+    let gap = 0;
+    const bus = createFrameBus({ raf: (fn) => (q.push(fn), q.length), caf: () => {}, now: () => t, minIntervalMs: () => gap });
+    let runs = 0;
+    bus.add(() => runs++);
+    const frames = (n, dt) => {
+      for (let i = 0; i < n; i++) {
+        t += dt;
+        q.shift()();
+      }
+    };
+    frames(60, 1000 / 60);
+    expect(runs).toBe(60);
+    runs = 0;
+    gap = 1000 / 20; // hudHz 20 on a 60 Hz display: every third frame
+    frames(60, 1000 / 60);
+    expect(runs).toBe(20);
+    runs = 0;
+    gap = 1000 / 60; // hudHz 60 on a 61 Hz display: never halved
+    frames(61, 1000 / 61);
+    expect(runs).toBe(61);
+    // the knob: read from the tier's row, absent or 0 = every frame, a scene without getQuality = every frame
+    const table = { lite: { hudHz: 20 }, low: { hudHz: 0 }, medium: {} };
+    expect(hudIntervalMs({ getQuality: () => 'lite' }, table)).toBe(50);
+    expect(hudIntervalMs({ getQuality: () => 'low' }, table)).toBe(0);
+    expect(hudIntervalMs({ getQuality: () => 'medium' }, table)).toBe(0);
+    expect(hudIntervalMs(null, table)).toBe(0);
+    expect(hudIntervalMs({ getQuality: () => { throw new Error('x'); } }, table)).toBe(0);
+  });
+});
