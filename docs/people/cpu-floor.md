@@ -63,3 +63,30 @@ written on the chit itself (a custom property inherits: the whole chit subtree r
 | 7 | a particle pool with nothing alive is hidden and uploads nothing | `scene/fx.js` | it re-sent 8 buffers and drew 2 clouds of size-0 points every frame; a spawn wakes the pool (and its buffers) before the next draw, wherever in the frame it happens |
 | 8 | `DishIcon` / `HudIcon` memoised; the chits, the dock slots and the chalk board chips are memoised items compared by value (`sameData`) with stable `useEvent` handlers | `DishIcon.jsx`, `HudIcon.jsx`, `hooks.js`, `OrderRail.jsx`, `StationsDock.jsx`, `Availability.jsx` | every session notification re-rendered the whole HUD: ~49 ms of React per tick at 4x, one synchronous task (render 30, commit 18). Unchanged items are skipped; a changed one re-renders and re-registers with the frame bus exactly as before |
 | 9 | the festival drum plays pre-rendered strokes | `audio/opsAudio.js` | every stroke built an oscillator, a noise source, a filter, gains and panners (~35 Web Audio nodes a second, created on the main thread). Each stroke kind is rendered `FEST_TAKES` times through an `OfflineAudioContext` with the same recipe, level and pan (one take per scheduler tick, never one hitch), then every stroke is one `AudioBufferSource` on the same grid and lookahead. Live synthesis until the takes are in, and wherever there is no `OfflineAudioContext` |
+| 10 | the HUD frame bus never reads layout: the free rectangle is measured in a task queued after the frame (clean layout, same 400 ms period), bubble sizes come from a `ResizeObserver` | `projector.js`, `WorldBubbles.jsx` | after fixes 1-9 the one remaining forced layout (the 400 ms measure) still cost 973 ms in 13 long frames at 4x: a layout read in the frame resolves whatever React committed since the last frame, html / body `:has()` included |
+| 11 | the evening tabla plays pre-rendered strokes too (one shared stroke bank) | `audio/strokes.js`, `audio/ambience.js` | ~2.8 strokes a second of 5 to 9 live nodes each in every evening / night shift. Rendered at full level, each stroke plays through one gain at the hour's level (the only difference from a live stroke is where the 2-3 ms exponential attack starts and where the tail ends, both below -60 dB) |
+| 12 | `QuickBar` and `HandsTray` memoised (stable handlers) | `QuickBar.jsx`, `HandsTray.jsx`, `HudLayer.jsx` | same pattern as 8 |
+
+Not changed, on purpose: the lighting snapshot and its applier (`lighting.js`, `light-apply.js`: 0.2 to 0.5 ms a frame at 4x, allocation-free; throttling it
+would step the fog and sky in a rain fade), `highlight.js` (0.005 ms), `picking.js` (already proxy-based, hover throttled to one pick per frame in the HUD),
+`tracker.js`, `ops-view.js` (pure, per state change), the rain drips and the sporadic ambience one-shots (random pitch per drop: a pre-render would change the
+sound), the stars / gas / stock bar width transitions (they run only for 0.4 s after a change).
+
+## Proof that nothing changed for the player
+
+* **HUD**: `docs/people/cpu-floor/hud-before.jpg` and `hud-after.jpg` are the same saved busy state (level 12, tick 35, four waiting customers, rain and the
+  festival, a burnt idly) rendered by the baseline and the final build (`cpu-floor-hud.mjs`). Identical content; pixel diff 0.12 % against one baseline shot
+  and 0.50 % against another, while two shots of the BASELINE differ by 0.38 % from each other (the pulsing "Hurry!" outline and a 1-2 px rail position move
+  between runs). (The "999999965s" on the event chips is the harness forcing the events with an endless `until`.)
+* **Shaders**: `tf-census.mjs --strict` (level 12, `lite`, SwiftShader): the final build and the baseline both create the same 6 programs after the reveal
+  (the first dosa / masala / fried dishes the bot cooks), so nothing in this stream adds one; the particle pools stay drawable for the loader's warm-up.
+* **Tests**: `$env:CI=1; npx vitest run` from PowerShell: **480 files, 8260 tests, all pass**. New: `audio/strokes.test.js` (the stroke bank), the
+  pre-rendered drum test in `opsAudio.test.js`, the tabla test in `ambience.test.js`. A slice of my own edit removed `TV_FORMANTS` once; the cricket test
+  caught it before the commit.
+
+## Skills used
+
+`performance-optimization` (the loop: a number, the one bottleneck, fix, measure again; per-subsystem budgets; GC / pooling), `game-ui-ux` (an event-driven
+HUD: React re-renders on change only, per-frame values written straight to the DOM), `audio-design` (sample pools against the machine-gun repeat: several
+rendered takes per stroke, one picked at random), `three-best-practices` (render loop: no allocation per frame, no uploads of unchanged buffers, hide what
+draws nothing; raycasting: picking was already proxy-based and throttled).
