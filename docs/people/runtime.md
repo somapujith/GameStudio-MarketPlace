@@ -91,13 +91,16 @@ plays solo): checked on the synthetic rig (tests) and in the staged proof strip 
 
 ## Loading, caching and the CSP
 
-- One `GLTFLoader` for every file; the manifest and the core libraries first, then the avatars the loading screen holds (all of a shift's
-  roles, within a 9 MB budget: with m1 all three), all fetched and parsed WHILE the stall and the street are built. Parse cost (wall time
+- One `GLTFLoader` for every file; the manifest and the core libraries first, then the avatars the loading screen holds (one per role a
+  shift can bring: office, student, family, the child, uncle, autowala, techie, the rider, the inspector, a cook: 10 of the 20), all
+  fetched and parsed WHILE the stall and the street are built. Parse cost (wall time
   of `parseAsync`, textures decoded off the main thread by `createImageBitmap`): 16-34 ms a library, 75-110 ms an avatar (lab, dev build).
-  Textures are uploaded behind the loading screen (`uploadAll`); avatars loaded after the reveal (`loadRest()` 5 s into play, one file at
-  a time) upload one texture a frame and cannot be spawned before that (`isReady`).
-- Download (m1): a `medium` / `high` session 1,345 KB of avatars + 674 KB of clips + 7 KB manifest = **2.0 MB**; `lite` / `low` 488 KB +
-  674 KB = **1.2 MB** (budgets 12 MB / 5 MB). JavaScript: +67 KB gzipped (the runtime and the brain +38 KB in `tiffin-scene`,
+  Textures are uploaded behind the loading screen (`uploadAll`). 5 s into play `loadRest()` brings the `extra` clip libraries (the brain
+  then uses them: `ctx.extra`) and, up to 10 resident avatars, any others (one file at a time, one texture upload a frame, never spawned
+  before that: `isReady`). GPU memory is the reason for the cap: a hi avatar is ~13 MB of textures with mipmaps, a lo one ~3 MB.
+- Download (the full set: 20 avatars, 46 clips): a `medium` / `high` session loads 5.15 MB of avatars (10 hi) + 1.73 MB of core clips +
+  31 KB of manifest behind the loading screen and 1.54 MB of extra clips after the reveal = **8.4 MB** (budget 12 MB); `lite` / `low`
+  1.54 MB (10 lo) + 1.73 + 1.54 = **4.8 MB** (budget 5 MB). JavaScript: +67 KB gzipped (the runtime and the brain +38 KB in `tiffin-scene`,
   GLTFLoader + SkeletonUtils +29 KB in `tiffin-three`); the procedural people stay in the bundle as the fallback.
 - **CSP** (`public/_headers`: `connect-src 'self'`, `script-src 'self'`): GLTFLoader's default path for embedded textures is
   `fetch(blob:...)`, which `connect-src 'self'` refuses (untextured people in production). The loader decodes embedded images with
@@ -110,13 +113,10 @@ plays solo): checked on the synthetic rig (tests) and in the staged proof strip 
 
 ## Open issues (honest list)
 
-- **m1 has three avatars** (`uncle-kurta`, `abaya-hijab`, `student-cap`) and eleven clips. Every role maps onto them (the office worker,
-  the techie, the autowala, the rider, the inspector and the cooks are played by whoever of the three fits: no uniform, no red tee, no
-  clipboard look); **there is no child avatar, so the family's child does not come** (the parent comes alone). Clips the brain asks for
-  that m1 lacks fall back (`impatient` -> `wait`, `angry_idle` -> `wait`, `cheer` / `clap` -> `wave`, `laugh` -> `nod`, `phone_text` ->
-  `idle` with the phone in the hand, `work_mid` -> `work_table`, `walk_slow` / `walk_fast` / `run` -> `walk` at its time scale, a
-  `turn_180` steps on the walk clip) or are skipped (`headshake`, `point`): an angry customer leaves with a frown and steam but no
-  headshake until the assets stream ships it. Everything switches to the real clips by name when the next milestone is merged.
+- **Assets**: merged the full set (`b8fd241`: 20 avatars incl. three children, the rider, the inspector, two cooks; 46 clips core + extra).
+  `nod` / `headshake` / `point` are stand-in takes (assets.md). The runtime still falls back by name for any clip a library lacks
+  (`person.js FALLBACK`), so a future library change cannot break a person. The resident cap (10) means a session sees at most 10 of the
+  20 avatars.
 - **The face** (blink, jaw, mouth corners, brows) was tuned on `Male_Adult_15` (the same rig as every Rocketbox avatar); the smile is
   subtle at counter distance (the corners move ~8 mm).
 - **Customers stand 0.4 m nearer the counter** than the brain's default spot (`STEP_IN`), so the eating IK reaches the plate; the brain's
