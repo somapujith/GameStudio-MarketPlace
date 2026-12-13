@@ -123,13 +123,27 @@ async function run() {
           const a = P.createActor({ kind: 'student', seed: 11 }); const h = holderOf(a);
           a.setPlaces({ self: { x: sx + 2.8, z: sz - 2.6, yaw: Math.atan2(-2.8, 2.6) }, spot: { x: sx, z: sz + 0.4 }, exit: { x: sx + 7.5, z: sz - 3.4 } });
           a.setMood('waiting'); a.setPhase('arrive'); a.setPatience(1);
-          const drive = (dt, tt) => { a.lookAt(new T(0, 1.55, 0)); a.update(dt, tt); h.position.set(a.pose.x, 0, a.pose.z); h.rotation.y = a.pose.yaw; };
+          // foot sliding: the horizontal speed of a foot while it is down (its toe within 6 cm of the ground), every frame of the walk
+          const pp = a.people[0]; const feet = ['Bip01_L_Toe0', 'Bip01_R_Toe0'].map((n) => ({ b: pp.bone(n), prev: null }));
+          const slide = []; const speeds = [];
+          const drive = (dt, tt) => {
+            a.lookAt(new T(0, 1.55, 0)); a.update(dt, tt); h.position.set(a.pose.x, 0, a.pose.z); h.rotation.y = a.pose.yaw;
+            h.updateMatrixWorld(true);
+            for (const f of feet) {
+              const w = f.b.getWorldPosition(new T());
+              if (f.prev && w.y < 0.06 && f.prev.y < 0.06) slide.push(Math.hypot(w.x - f.prev.x, w.z - f.prev.z) / dt);
+              f.prev = w;
+            }
+            speeds.push(pp.speed);
+          };
           t = 0;
           look(sx + 3.6, 1.05, sz + 1.6, sx + 1.2, 0.75, sz - 1.2, 40);
           const urls = [];
           const toes = [];
           for (const at of [0.8, 1.4, 2.0, 2.6, 3.2, 3.8]) { frame(Math.round((at - t) * 60), 1 / 60, drive); urls.push(grab()); }
           res.walk = await strip(urls); res.walkDur = t;
+          slide.sort((x, y) => x - y);
+          res.footSlide = { samples: slide.length, median: +(slide[slide.length >> 1] || 0).toFixed(3), p90: +(slide[Math.floor(slide.length * 0.9)] || 0).toFixed(3), maxBodySpeed: +Math.max(...speeds).toFixed(2) };
           // feet: the ground-contact check: toe heights while walking
           h.removeFromParent(); a.dispose();
         }
@@ -209,7 +223,7 @@ async function run() {
         return res;
       })()`);
       for (const [k, v] of Object.entries(r)) if (typeof v === 'string' && v.startsWith('data:')) files.push(save(`strip-${k}`, v));
-      console.log('walk path s', r.walkDur, 'family people', r.familyPeople);
+      console.log('walk path s', r.walkDur, 'family people', r.familyPeople, 'foot slide (m/s while down)', JSON.stringify(r.footSlide));
     }
     const errs = c.logs.filter((l) => !/GL Driver|GPU stall|ReadPixels|AudioContext|api\/(config|me)|Failed to load resource/.test(l));
     if (errs.length) console.log('page errors:', errs.slice(0, 8).join('\n'));
