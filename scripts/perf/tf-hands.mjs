@@ -43,21 +43,25 @@ const KIT = `(() => {
   let active = 'after';
   const times = [];
   const wrap = (fn) => (dt, t) => { const a = performance.now(); fn(dt, t); times.push(performance.now() - a); };
+  // 'before' = the old viewmodel; 'after' = the current one with the procedural hands; 'real' = the current one with the real hands (phase 2)
   const use = async (name) => {
-    if (!impl[name]) {
+    const base = name === 'before' ? 'before' : 'after';
+    if (!impl[base]) {
       const m = await import(${JSON.stringify(before)});
       const old = m.buildViewmodel();
       old.warmTools?.();
-      impl[name] = Object.fromEntries(KEYS.map((k) => [k, old[k]]));
-      impl[name].group = old.group;
+      impl[base] = Object.fromEntries(KEYS.map((k) => [k, old[k]]));
+      impl[base].group = old.group;
     }
     cam.remove(impl[active].group);
-    cam.add(impl[name].group);
-    impl[name].group.visible = true;
-    for (const k of KEYS) cur[k] = impl[name][k];
-    cur.update = wrap(impl[name].update);
-    active = name;
+    cam.add(impl[base].group);
+    impl[base].group.visible = true;
+    for (const k of KEYS) cur[k] = impl[base][k];
+    cur.update = wrap(impl[base].update);
+    if (base === 'after') cur.setRealHands?.(name === 'real');
+    active = base;
   };
+  const variants = cur.realHands && cur.realHands.loaded ? ['before', 'after', 'real'] : ['before', 'after'];
   cur.update = wrap(impl.after.update);
   const ev = (type, extra) => ({ type, by: me, ...extra });
   const EV = {
@@ -83,7 +87,7 @@ const KIT = `(() => {
     }
     return r;
   };
-  return { scene, sync, cur, use, fire, wrist, times, get active() { return active; } };
+  return { scene, sync, cur, use, fire, wrist, times, variants, get active() { return active; } };
 })()`;
 
 async function boot(c) {
@@ -105,7 +109,8 @@ async function boot(c) {
   await c.ev(`window.__hk = ${KIT}; true`);
 }
 
-const ACTIONS = { cook: 26, flip: 22, serve: 20 }; // frames of 1/30 s to show (the sequence plus the settle)
+const ALL_ACTIONS = { cook: 26, flip: 22, serve: 20 }; // frames of 1/30 s to show (the sequence plus the settle)
+const ACTIONS = args.actions && args.actions !== true ? Object.fromEntries(String(args.actions).split(',').map((a) => [a, ALL_ACTIONS[a]])) : ALL_ACTIONS;
 
 async function strip(c) {
   const tmp = fs.mkdtempSync(path.join(process.env.TEMP || '/tmp', 'tf-hands-'));
@@ -114,8 +119,9 @@ async function strip(c) {
   const hide = "document.querySelectorAll('.tc > *:not(canvas)').forEach((e) => { e.style.visibility = 'hidden'; }); true";
   const clip = { x: Math.round(W * 0.1), y: Math.round(H * 0.32), width: Math.round(W * 0.8), height: Math.round(H * 0.68), scale: 0.5 };
   const files = {};
+  const variants = await c.ev('window.__hk.variants');
   for (const [act, n] of Object.entries(ACTIONS)) {
-    for (const variant of ['before', 'after']) {
+    for (const variant of variants) {
       await c.ev(`window.__hk.use('${variant}').then(() => true)`);
       await c.ev(hide);
       await c.ev('(() => { for (let i = 0; i < 45; i++) window.__hk.scene.debug.step(1 / 30); return true; })()');
@@ -139,16 +145,12 @@ async function strip(c) {
   for (const act of Object.keys(ACTIONS)) {
     const pairs = [];
     for (let i = 0; i < ACTIONS[act]; i++) {
-      const buf = await sharp({ create: { width: 2 * fw + 6, height: fh + bar, channels: 3, background: '#222' } })
-        .composite([
-          { input: label(fw, `BEFORE  ${act}  frame ${i + 1} (1/30 s)`), left: 0, top: 0 },
-          { input: label(fw, `AFTER  ${act}  frame ${i + 1} (1/30 s)`), left: fw + 6, top: 0 },
-          { input: files[`before-${act}`][i], left: 0, top: bar },
-          { input: files[`after-${act}`][i], left: fw + 6, top: bar },
-        ])
-        .png()
-        .toBuffer();
-      pairs.push(buf);
+      const comps = [];
+      variants.forEach((v, k) => {
+        comps.push({ input: label(fw, `${v === 'real' ? 'AFTER, REAL HANDS' : v.toUpperCase()}  ${act}  frame ${i + 1} (1/30 s)`), left: k * (fw + 6), top: 0 });
+        comps.push({ input: files[`${v}-${act}`][i], left: k * (fw + 6), top: bar });
+      });
+      pairs.push(await sharp({ create: { width: variants.length * (fw + 6) - 6, height: fh + bar, channels: 3, background: '#222' } }).composite(comps).png().toBuffer());
     }
     for (const [suffix, delay] of [['', 33], ['-slow', 133]]) {
       const file = path.join(out, `hands-${act}${suffix}.webp`);
@@ -165,8 +167,8 @@ async function strip(c) {
     const Wd = cols * tw;
     const comps = [];
     let y = 0;
-    for (const variant of ['before', 'after']) {
-      comps.push({ input: label(Wd, `${variant.toUpperCase()}  ${act}: every frame at 1/30 s, left to right, top to bottom`), left: 0, top: y });
+    for (const variant of variants) {
+      comps.push({ input: label(Wd, `${variant === 'real' ? 'AFTER, REAL HANDS' : variant.toUpperCase()}  ${act}: every frame at 1/30 s, left to right, top to bottom`), left: 0, top: y });
       y += bar;
       for (let i = 0; i < files[`${variant}-${act}`].length; i++) {
         comps.push({ input: await sharp(files[`${variant}-${act}`][i]).resize(tw, th).toBuffer(), left: (i % cols) * tw, top: y + Math.floor(i / cols) * th });
@@ -184,9 +186,15 @@ async function strip(c) {
 /** The real loop: rounds of [cook, flip, serve, chai] per variant, before / after interleaved; wrists and vm.update time every frame. */
 async function trace(c, label) {
   if (throttle > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: throttle });
-  const res = { before: [], after: [], cpu: { before: [], after: [] } };
+  const variants = await c.ev('window.__hk.variants');
+  const res = { cpu: {} };
+  for (const v of variants) {
+    res[v] = [];
+    res.cpu[v] = [];
+  }
   for (let round = 0; round < 4; round++) {
-    for (const variant of round % 2 ? ['after', 'before'] : ['before', 'after']) {
+    const order = variants.slice(round % variants.length).concat(variants.slice(0, round % variants.length));
+    for (const variant of order) {
       await c.ev(`window.__hk.use('${variant}').then(() => true)`);
       await c.sleep(600);
       const r = await c.ev(`(async () => {
@@ -213,9 +221,12 @@ async function trace(c, label) {
     const s = a.slice().sort((x, y) => x - y);
     return { frames: s.length, mean: +(s.reduce((x, y) => x + y, 0) / Math.max(1, s.length)).toFixed(4), p50: +s[s.length >> 1].toFixed(4), p95: +s[Math.floor(s.length * 0.95)].toFixed(4), max: +s[s.length - 1].toFixed(3) };
   };
-  const summary = { throttle, before: stat(res.cpu.before), after: stat(res.cpu.after) };
+  const summary = { throttle };
+  for (const v of variants) summary[v] = stat(res.cpu[v]);
   const file = path.join(out, `trace${label}.json`);
-  fs.writeFileSync(file, JSON.stringify({ summary, before: res.before, after: res.after }));
+  const rec = {};
+  for (const v of variants) rec[v] = res[v];
+  fs.writeFileSync(file, JSON.stringify({ summary, ...rec }));
   return { file, summary };
 }
 
@@ -235,10 +246,10 @@ function speedSvg(series, { title, tmax, marks = [] }) {
   for (let t = 0; t <= tmax + 1e-9; t += 1) xt.push(`<text x="${X(t)}" y="${Hd - B + 18}" font-size="12" text-anchor="middle" fill="#555">${t} s</text>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${Hd}" font-family="Segoe UI, Arial"><rect width="100%" height="100%" fill="#fff"/>${yt}${xt.join('')}${mk}
 <line x1="${L}" x2="${Wd - 20}" y1="${Y(3.5)}" y2="${Y(3.5)}" stroke="#7a5" stroke-dasharray="6 4"/><text x="${Wd - 24}" y="${Y(3.5) - 5}" font-size="12" text-anchor="end" fill="#7a5">3.5 m/s: the fastest legitimate wrist move (test limit)</text>
-${line(series.before, '#d9480f')}${line(series.after, '#0b7285')}
+${line(series.before, '#d9480f')}${line(series.after, '#0b7285')}${series.real ? line(series.real, '#5f3dc4') : ''}
 <text x="${L}" y="20" font-size="15" fill="#222">${title}</text>
 <rect x="${Wd - 300}" y="58" width="14" height="4" fill="#d9480f"/><text x="${Wd - 280}" y="64" font-size="13">before (old viewmodel)</text>
-<rect x="${Wd - 300}" y="78" width="14" height="4" fill="#0b7285"/><text x="${Wd - 280}" y="84" font-size="13">after</text>
+<rect x="${Wd - 300}" y="78" width="14" height="4" fill="#0b7285"/><text x="${Wd - 280}" y="84" font-size="13">after</text>${series.real ? `<rect x="${Wd - 300}" y="98" width="14" height="4" fill="#5f3dc4"/><text x="${Wd - 280}" y="104" font-size="13">after, real hands (phase 2)</text>` : ''}
 <text x="14" y="${Hd / 2}" font-size="12" fill="#555" transform="rotate(-90 14 ${Hd / 2})" text-anchor="middle">m/s (clipped at 12)</text></svg>`;
 }
 
@@ -273,7 +284,8 @@ function plot() {
   };
   const rows = [];
   const series = {};
-  for (const variant of ['before', 'after']) {
+  for (const variant of ['before', 'after', 'real']) {
+    if (!tr[variant]) continue;
     tr[variant].forEach((rec, i) => {
       const s = speeds(rec);
       if (i === 0) series[variant] = s;
