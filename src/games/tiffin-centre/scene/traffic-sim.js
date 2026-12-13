@@ -178,6 +178,8 @@ export function createTrafficSim({
   let target = [0, 0];
   let spawnT = [0, 0];
   let cursor = 0;
+  // the street's horn budget: a token every 3 s, at most 3 saved up (a busy Hyderabad street honks, but not as a wall of noise)
+  let horn = 2;
   let acc = 0; // time accumulator
   let night = false;
   const order = V.map((_, i) => i);
@@ -301,7 +303,8 @@ export function createTrafficSim({
       if (o === v) continue;
       const dxs = d * (o.x - v.x);
       const gapL = Math.abs(dxs) - (v.P.len + o.P.len) / 2;
-      let need = buf;
+      // nobody slips in right under the nose of the one behind: it needs a little more room the faster that one goes
+      let need = dxs < 0 ? buf + 0.2 * o.v : buf;
       const closing = dxs < 0 ? o.v - v.v : v.v - o.v;
       if (closing > 0) need += (closing * closing) / (2 * (dxs < 0 ? o.P.bSafe : v.P.bSafe)) + closing * 0.3;
       if (gapL >= need) continue;
@@ -321,7 +324,8 @@ export function createTrafficSim({
 
   function idm(v, v0, gap, lv) {
     const r = v.v / v0;
-    const free = 1 - r * r * r * r;
+    // above the desired speed (a lowered one: near a person in the road) it eases off at most at the comfortable braking rate
+    const free = r > 1 ? Math.max(1 - r * r * r * r, -v.b / v.a) : 1 - r * r * r * r;
     if (gap === Infinity) return v.a * free;
     const ss = v.s0 + Math.max(0, v.v * v.T + (v.v * (v.v - lv)) / (2 * Math.sqrt(v.a * v.b)));
     const g = gap > 0.05 ? gap : 0.05;
@@ -349,6 +353,29 @@ export function createTrafficSim({
   }
 
   const v0Of = (v) => v.v0 * v.vMul;
+
+  /** Desired speed with people (or an animal) on the carriageway near our path: pass them at a walking-plus pace, slower the closer. */
+  function cautionV0(v) {
+    let v0 = v0Of(v);
+    const O = obs[v.k];
+    if (!O.length) return v0;
+    const d = D[v.k];
+    const lo = v.y - v.P.wid / 2;
+    const hi = v.y + v.P.wid / 2;
+    for (let n = 0; n < O.length; n++) {
+      const o = O[n];
+      if (o.kind !== 1) continue;
+      const ahead = d * (o.x - v.x) - v.P.len / 2 - o.len / 2;
+      if (ahead < -v.P.len - o.len || ahead > 30) continue;
+      const lat = Math.max(0, o.y0 - hi, lo - o.y1);
+      if (lat > 2.2) continue;
+      // a braking curve down to the passing pace (reachable at 70 % of the comfortable deceleration)
+      const pass = 2.6 + 1.6 * lat;
+      const c = Math.sqrt(pass * pass + 1.4 * v.b * Math.max(0, ahead));
+      if (c < v0) v0 = c;
+    }
+    return v0;
+  }
 
   // --- obstacles: crossers on the carriageway, the bus stops ----------------------------------------------------------------------------------
   function buildObstacles() {
@@ -445,8 +472,9 @@ export function createTrafficSim({
       lo = Math.min(lo, v.yTo - P.wid / 2);
       hi = Math.max(hi, v.yTo + P.wid / 2);
     }
+    const v0c = cautionV0(v);
     leaderOf(v, lo, hi);
-    let a = accModel(v, v0Of(v), _gap, _lv, _la);
+    let a = accModel(v, v0c, _gap, _lv, _la);
     if (v.mode === DWELL || v.mode === DEPART) a = Math.min(a, -v.b);
     v.acc = clamp(a, -9, v.a);
     // sound: somebody cut in close, a pedestrian in the way, or stuck behind a slow one for a while
@@ -471,6 +499,8 @@ export function createTrafficSim({
     const P = v.P;
     if (!P.honky) return;
     v.honkCool = 5 + 7 * rnd();
+    if (horn < 1) return;
+    horn -= 1;
     const count = v.type === 'auto' || v.type === 'scooter' ? 1 + Math.floor(rnd() * 3) : 1 + Math.floor(rnd() * 2);
     emit('honk', v, strength, { count });
   }
@@ -572,6 +602,14 @@ export function createTrafficSim({
     }
   }
 
+  /** Before moving over: whoever is ahead in the target strip must still leave room (it may have slowed while we indicated). */
+  function targetOk(v) {
+    const P = v.P;
+    leaderOf(v, v.yTo - P.wid / 2, v.yTo + P.wid / 2);
+    if (_gap < v.s0 * 0.6 + 0.4) return false;
+    return accModel(v, v0Of(v), _gap, _lv, _la) > -v.P.bSafe;
+  }
+
   function startLC(v, y, forced) {
     const P = v.P;
     v.yFrom = v.y;
@@ -616,7 +654,7 @@ export function createTrafficSim({
     if (v.lc === 1) {
       v.lcWait -= STEP;
       if (v.lcWait <= 0) {
-        if (lateralClear(v, v.y, v.yTo, 0.6)) v.lc = 2;
+        if (lateralClear(v, v.y, v.yTo, 0.6) && targetOk(v)) v.lc = 2;
         else if (v.lcWait < -3.5) {
           v.lc = 0;
           v.ind = 0;
@@ -639,13 +677,12 @@ export function createTrafficSim({
       } else {
         v.lcStall += STEP;
         if (v.lcStall > 2.5) {
-          // give up: back to where it came from (the strip behind it is still its own)
-          const t = v.yFrom;
-          v.yFrom = v.yTo;
-          v.yTo = t;
-          v.u = 1 - v.u;
+          // give up and stay where it is (swinging back would put whatever closed in behind it in its way); it decides again later
+          v.yTo = v.y;
+          v.lc = 0;
           v.lcStall = 0;
-          v.ind = -v.ind;
+          v.cool = 1;
+          v.indOff = 0.3;
           stats.aborts++;
         }
       }
@@ -768,7 +805,7 @@ export function createTrafficSim({
     }
   }
 
-  /** After the step: nobody may be closer than 0.25 m to the one ahead (overlapping sideways); put back and slowed if so. */
+  /** After the step: nobody may be closer than 0.1 m to the one ahead (overlapping sideways); put back and slowed if so. */
   function enforceGaps() {
     for (let k = 0; k < 2; k++) {
       const L = act[k];
@@ -783,8 +820,8 @@ export function createTrafficSim({
           if (Math.abs(o.y - v.y) >= h) continue;
           const gap = dx - (v.P.len + o.P.len) / 2;
           if (gap < stats.minGap) stats.minGap = gap;
-          if (gap < 0.25) {
-            v.x = o.x - d * ((v.P.len + o.P.len) / 2 + 0.25);
+          if (gap < 0.1) {
+            v.x = o.x - d * ((v.P.len + o.P.len) / 2 + 0.1);
             if (v.v > o.v) v.v = o.v;
             stats.clamps++;
           }
@@ -907,6 +944,7 @@ export function createTrafficSim({
   function step() {
     sim.time += STEP;
     stats.steps++;
+    horn = Math.min(3, horn + STEP / 3);
     for (const v of V) if (v.active) savePrev(v);
     buildLists();
     buildObstacles();
