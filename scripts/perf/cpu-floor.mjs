@@ -357,6 +357,9 @@ async function traceStyle(c, sec) {
     animationFrames: frames,
     recalcPerFrame: r(recalcs.length / rafs),
     recalcMsPerFrame: r(sum(recalcs, (e) => (e.dur || 0) / 1000) / rafs),
+    recalcThreadMs: r(sum(recalcs, (e) => (e.tdur ?? e.dur ?? 0) / 1000)), // thread time (tdur): what the recalcs cost the CPU, waits excluded
+    recalcThreadMsEach: r(sum(recalcs, (e) => (e.tdur ?? e.dur ?? 0) / 1000) / Math.max(1, recalcs.length)),
+    layoutThreadMs: r(sum(layouts, (e) => (e.tdur ?? e.dur ?? 0) / 1000)),
     elementsPerFrame: r(sum(recalcs, (e) => e.args?.elementCount || 0) / rafs),
     layoutPerFrame: r(layouts.length / rafs),
     layoutMsPerFrame: r(sum(layouts, (e) => (e.dur || 0) / 1000) / rafs),
@@ -521,7 +524,7 @@ if (res.alloc) {
 }
 if (res.trace) {
   const t = res.trace;
-  lines.push(`-- style trace (${t.seconds} s, ${t.frames} frames): ${t.recalcPerFrame} recalcs / ${t.recalcMsPerFrame} ms / ${t.elementsPerFrame} elements per frame; ${t.layoutPerFrame} layouts / ${t.layoutMsPerFrame} ms per frame`);
+  lines.push(`-- style trace (${t.seconds} s): ${t.recalcPerFrame} recalcs, ${t.recalcMsPerFrame} ms wall / ${t.recalcThreadMs} ms thread (${t.recalcThreadMsEach} ms each), ${t.elementsPerFrame} elements; ${t.layoutPerFrame} layouts, ${t.layoutMsPerFrame} ms wall / ${t.layoutThreadMs} ms thread`);
   for (const x of t.byForcer) lines.push(`     ${String(x.msPerFrame).padStart(6)} ms ${String(x.perFrame).padStart(5)}x ${String(x.elementsPerCall).padStart(5)} el  ${x.what}`);
   for (const x of t.invalidations.slice(0, 24)) lines.push(`     inval ${String(x.perFrame).padStart(6)}/frame  ${x.why}`);
 }
