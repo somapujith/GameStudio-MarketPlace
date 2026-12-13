@@ -6,11 +6,12 @@ export const MANIFEST_PATH = 'people/manifest.json';
 /** Tier -> cost knobs of the people (read from QUALITY[tier] when present; these are the defaults per tier). */
 export const PEOPLE_KNOBS = {
   //        files  shadows  face (0 none, 1 blink + jaw, 2 + smile / frown / brows)  lookAt (0 none, 1 head + neck, 2 + eyes)  farAnimHz (beyond 12 m)  max (visible)
-  min: { peopleFiles: 'lo', peopleShadows: false, peopleFace: 0, peopleLookAt: 1, peopleFarAnimHz: 10, peopleMax: 6 },
-  lite: { peopleFiles: 'lo', peopleShadows: false, peopleFace: 1, peopleLookAt: 1, peopleFarAnimHz: 15, peopleMax: 8 },
-  low: { peopleFiles: 'lo', peopleShadows: false, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 20, peopleMax: 10 },
-  medium: { peopleFiles: 'hi', peopleShadows: true, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 30, peopleMax: 14 },
-  high: { peopleFiles: 'hi', peopleShadows: true, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 60, peopleMax: 18 },
+  // brainHz: the brain stream's decision rate (docs/people/brain.md), read here so a person gets it at spawn
+  min: { peopleFiles: 'lo', peopleShadows: false, peopleFace: 0, peopleLookAt: 1, peopleFarAnimHz: 10, peopleMax: 6, brainHz: 10 },
+  lite: { peopleFiles: 'lo', peopleShadows: false, peopleFace: 1, peopleLookAt: 1, peopleFarAnimHz: 15, peopleMax: 8, brainHz: 10 },
+  low: { peopleFiles: 'lo', peopleShadows: false, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 20, peopleMax: 10, brainHz: 15 },
+  medium: { peopleFiles: 'hi', peopleShadows: true, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 30, peopleMax: 14, brainHz: 20 },
+  high: { peopleFiles: 'hi', peopleShadows: true, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 60, peopleMax: 18, brainHz: 30 },
 };
 
 /** The people knobs of a tier: `cfg` (QUALITY[tier]) wins key by key, the table above fills what it does not set. */

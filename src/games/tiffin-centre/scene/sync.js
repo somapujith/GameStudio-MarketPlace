@@ -298,6 +298,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     holder.position.set(e.x, 0, e.z);
     holder.rotation.y = e.yaw;
     customers.set(c.id, e);
+    neighboursDirty = true;
     return e;
   }
   function arriveStart(e) {
@@ -325,6 +326,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   }
 
   function startLeave(e, c) {
+    neighboursDirty = true;
     const outcome = c?.outcome || null;
     const kind = outcome === 'angry' ? 'angry' : outcome === 'unpaid' ? 'unpaid' : 'happy';
     e.phase = 'out';
@@ -1165,6 +1167,18 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   const meHands = [];
   /** Per frame, AFTER the camera rig: positions, animation of what is in view, the viewmodel. `look` = the head's change this frame. */
   let restAsked = false;
+  // the brains of the people at the next spots know each other (they chat, they never fidget in step): rebuilt only when somebody arrives or leaves
+  let neighboursDirty = false;
+  const bySpot = [];
+  function rebuildNeighbours() {
+    neighboursDirty = false;
+    bySpot.length = 0;
+    for (const e of customers.values()) if (e.real && e.model.drives && e.phase !== 'out') bySpot[e.spot] = e;
+    for (const e of customers.values()) {
+      if (!e.real || !e.model.drives || e.phase === 'out') continue;
+      e.model.setNeighbours([bySpot[e.spot - 1]?.model.brain, bySpot[e.spot + 1]?.model.brain]);
+    }
+  }
   function update(dt, t, now, look) {
     refreshView();
     stepBuilds();
@@ -1172,6 +1186,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       // the people library's background work: one texture upload of a freshly downloaded avatar per frame, then the next lazy download; the avatars and
       // clips the loading screen did not hold are asked for a few seconds into play
       people.tick(2);
+      if (neighboursDirty) rebuildNeighbours();
       if (!restAsked && clock > 5) {
         restAsked = true;
         people.loadRest();
@@ -1359,6 +1374,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
         }
         case 'combo':
           if (!(ev.combo >= 2)) break;
+          if (real) for (const e of customers.values()) if (e.real && e.phase === 'stand') e.model.cheer?.();
           fx.burst('sparkle', meE ? meE.w.x : 0, 1.9, LAYOUT.counterZ + 0.2, 2);
           fx.floatText(`COMBO x${ev.combo}`, '#ff9a3a', meE ? meE.w.x : 0, 2.2, LAYOUT.counterZ - 0.3, { life: 1.6, rise: 0.8, scale: 1.2 });
           break;

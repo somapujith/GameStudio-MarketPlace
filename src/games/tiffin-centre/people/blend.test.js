@@ -74,7 +74,8 @@ describe('locomotion speed matching', () => {
     expect(pickLocomotion(v, clips, 'walk').name).toBe('walk');
   });
   it('clamps the time scale and survives a missing clip table', () => {
-    expect(pickLocomotion(0.2, { walk: { speed: 1.2 } }).timeScale).toBe(0.55);
+    expect(pickLocomotion(0.5, { walk: { speed: 1.2 } }).timeScale).toBeCloseTo(0.5 / 1.2, 6);
+    expect(pickLocomotion(0.13, { walk: { speed: 1.2 } }).timeScale).toBe(0.35);
     expect(pickLocomotion(1, {})).toBeNull();
   });
   it('matches the phase across clips of different length', () => {

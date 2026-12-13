@@ -304,6 +304,7 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
 
   const lazyQueue = [];
   let extraAsked = false;
+  let extraDone = false;
   const lib = {
     manifest,
     variant,
@@ -370,9 +371,15 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
       for (const a of manifest.avatars) if (!avatars.has(a.id) && !failed.has(a.id) && !lazyQueue.includes(a.id)) lazyQueue.push(a.id);
       if (extra && !extraAsked && manifest.libs.extra) {
         extraAsked = true;
-        loadLib('extra').catch((err) => stats.errors.push(`extra: ${err?.message || err}`));
+        loadLib('extra')
+          .then(() => {
+            extraDone = true;
+          })
+          .catch((err) => stats.errors.push(`extra: ${err?.message || err}`));
       }
     },
+    /** The `extra` clip library is in (the brain may use its clips: ctx.extra). */
+    extraLoaded: () => extraDone,
     /** Ids of the loaded avatars. */
     loaded: () => [...avatars.keys()],
     entry: (id) => avatars.get(id) || null,

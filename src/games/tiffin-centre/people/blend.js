@@ -57,7 +57,8 @@ const LOCO = ['walk_slow', 'walk', 'walk_fast', 'run'];
 /**
  * The walk clip for a ground speed and its time scale, so the feet travel exactly as fast as the body: timeScale = speed / clip.speed (the clip's own
  * ground speed, measured by the asset stream). `clips` = { name: { speed } } (the manifest's clip table or the loaded clips' userData). The clip whose own
- * speed is nearest wins, with a little hysteresis towards `current` (no flip-flop at a boundary), clamped to a plausible 0.55 .. 1.6 time scale.
+ * speed is nearest wins, with a little hysteresis towards `current` (no flip-flop at a boundary), clamped to a 0.35 .. 1.6 time scale (the brain's speed ramps from rest: a
+ * floor any higher would slide the feet in the first and last steps).
  * Returns { name, timeScale } or null when standing (or when no walk clip is known).
  */
 export function pickLocomotion(speed, clips, current = null) {
@@ -76,7 +77,7 @@ export function pickLocomotion(speed, clips, current = null) {
     }
   }
   if (!best) return null;
-  return { name: best.name, timeScale: Math.min(1.6, Math.max(0.55, v / best.speed)) };
+  return { name: best.name, timeScale: Math.min(1.6, Math.max(0.35, v / best.speed)) };
 }
 
 /** Phase-matched start time for a new walk clip (feet in step across a walk -> walk_fast switch): the old clip's normalised phase on the new one's length. */

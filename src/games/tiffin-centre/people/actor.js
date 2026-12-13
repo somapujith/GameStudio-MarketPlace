@@ -12,7 +12,7 @@
 import { Group, Quaternion, Vector3 } from 'three';
 import { Puffs } from '../models/fx.js';
 import { materials } from '../models/util.js';
-import { createBrain } from './brain.js';
+import { createBrain, setClipDurations } from './brain.js';
 import { createBasicBrain } from './intents.js';
 import { makeProp } from './props.js';
 import { createPatienceRing } from './ring.js';
@@ -43,7 +43,14 @@ function makeCtx(events) {
   };
 }
 
+let durationsFor = null;
+
 export function createActor(lib, { kind = 'office', seed = 0, role = null, brain = createBrain, ring = true, name = null } = {}) {
+  // one-shots last as long as the real takes (once per library)
+  if (lib.manifest?.clips && durationsFor !== lib.manifest) {
+    durationsFor = lib.manifest;
+    setClipDurations(lib.manifest.clips);
+  }
   const r0 = role || kind;
   const drives = brain === createBrain;
   const group = new Group();
@@ -54,7 +61,7 @@ export function createActor(lib, { kind = 'office', seed = 0, role = null, brain
   const add = (p, kid, avatarRole) => {
     group.add(p.group);
     const def = p.avatar;
-    const br = brain({ role: BRAIN_ROLE[avatarRole] || avatarRole, kind: avatarRole === 'child' ? 'family' : kind, seed: seed * 31 + people.length + 1, sex: def.sex, age: def.age });
+    const br = brain({ role: BRAIN_ROLE[avatarRole] || avatarRole, kind: avatarRole === 'child' ? 'family' : kind, seed: seed * 31 + people.length + 1, sex: def.sex, age: def.age, hz: lib.knobs?.brainHz || 20 });
     people.push({ p, kid, props: {}, held: { right: null, left: null }, brain: br, ctx: makeCtx(NO_EVENTS), it: null, bite: (seed % 7) * 0.5, gid: null });
   };
   const used = new Set();
