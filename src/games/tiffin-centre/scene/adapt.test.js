@@ -32,18 +32,22 @@ describe('memoryResponse (the Android bridge\'s jalebi:memory warnings)', () => 
     expect(memoryResponse('low', { ...S, tier: 'medium', scale: 0.75 })).toEqual({ action: 'scale', tier: 'medium', scale: 0.7 });
     expect(memoryResponse('low', { ...S, tier: 'medium', scale: 0.7 })).toEqual({ action: 'scale', tier: 'medium', scale: 0.6 });
   });
-  it('low at the floor of the tier steps the TIER down (and a direct tier, whose floor is 1, always does)', () => {
+  it('low at the floor of the tier steps the TIER down (the direct tiers have a resolution range too now: min 0.5, lite 0.7, low 0.8)', () => {
     expect(memoryResponse('low', { ...S, tier: 'medium', scale: 0.6 })).toEqual({ action: 'tier', tier: 'low', scale: 1 });
     expect(memoryResponse('low', { ...S, tier: 'high', scale: 0.6 })).toEqual({ action: 'tier', tier: 'medium', scale: 1 });
-    expect(memoryResponse('low', { ...S, tier: 'low', scale: 1 })).toEqual({ action: 'tier', tier: 'lite', scale: 1 });
+    expect(memoryResponse('low', { ...S, tier: 'low', scale: 1 })).toEqual({ action: 'scale', tier: 'low', scale: 0.95 });
+    expect(memoryResponse('low', { ...S, tier: 'low', scale: 0.8 })).toEqual({ action: 'tier', tier: 'lite', scale: 1 });
+    expect(memoryResponse('low', { ...S, tier: 'lite', scale: 0.7 })).toEqual({ action: 'tier', tier: 'min', scale: 1 });
+    expect(memoryResponse('low', { ...S, tier: 'min', scale: 0.6 })).toEqual({ action: 'scale', tier: 'min', scale: 0.5 });
   });
-  it('critical: the lowest tier at once, from anywhere', () => {
-    expect(memoryResponse('critical', { ...S, tier: 'high', scale: 1 })).toEqual({ action: 'tier', tier: 'lite', scale: 1 });
-    expect(memoryResponse('critical', { ...S, tier: 'medium', scale: 0.8 })).toEqual({ action: 'tier', tier: 'lite', scale: 1 });
+  it('critical: the lowest tier (the floor tier, min) at once, from anywhere', () => {
+    expect(memoryResponse('critical', { ...S, tier: 'high', scale: 1 })).toEqual({ action: 'tier', tier: 'min', scale: 1 });
+    expect(memoryResponse('critical', { ...S, tier: 'medium', scale: 0.8 })).toEqual({ action: 'tier', tier: 'min', scale: 1 });
+    expect(memoryResponse('critical', { ...S, tier: 'lite', scale: 1 })).toEqual({ action: 'tier', tier: 'min', scale: 1 });
   });
   it('nothing left to give, an unknown level or tier: none', () => {
-    expect(memoryResponse('low', { ...S, tier: 'lite', scale: 1 }).action).toBe('none');
-    expect(memoryResponse('critical', { ...S, tier: 'lite', scale: 1 }).action).toBe('none');
+    expect(memoryResponse('low', { ...S, tier: 'min', scale: 0.5 }).action).toBe('none');
+    expect(memoryResponse('critical', { ...S, tier: 'min', scale: 1 }).action).toBe('none');
     expect(memoryResponse('moderate', { ...S, tier: 'medium', scale: 1 }).action).toBe('none');
     expect(memoryResponse(undefined, { ...S, tier: 'medium', scale: 1 }).action).toBe('none');
     expect(memoryResponse('low', { ...S, tier: 'ultra', scale: 1 }).action).toBe('none');

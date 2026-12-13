@@ -2,7 +2,11 @@
 // choice live in capabilities.js; this file owns the tier tables and the runtime adaptation.
 //
 //   tier    post pipeline                                                shadows        real lights                 extras
-//   lite    none (direct render, no AA unless free), 30 fps cap           none           none (baked-looking pools)  no clouds / shafts / reflections / birds, merged customers,
+//   min     none (direct render, no AA), render scale down to 0.5         none           none (baked-looking pools)  the 30 fps FLOOR (docs/people/perf-floor.md): lite's picture with
+//                                                                                                                     fewer particles, the slowest env refresh, every per-stream knob
+//                                                                                                                     at its cheapest; what Auto falls back to on a machine that cannot
+//                                                                                                                     hold 30 fps anywhere else (software GL, a weak / throttled CPU)
+//   lite    none (direct render, no AA unless free)                       none           none (baked-looking pools)  no clouds / shafts / reflections / birds, merged customers,
 //                                                                                                                     128 px textures, no normal maps, pixel ratio 1, minimal traffic
 //   low     none (direct render, native MSAA, ACES in the materials)      none           none (baked-looking pools)  cheap sky, no clouds / shafts / reflections
 //   medium  HDR target + bloom (half res) + grade + vignette + grain +    1024 PCF       2 bulbs + tube + sodium     clouds, stars, shafts, fake wet reflections, heat haze
@@ -10,27 +14,52 @@
 //   high    MSAA 4 HDR target + GTAO-lite + bloom + depth of field +      2048 PCF       4 bulbs + tube + 2 sodium   everything above + planar wet road, PMREM refreshed often
 //           grade + vignette + grain + chromatic fringe
 //
-// Runtime knobs (not 'more is better' values): fpsCap (frame cap), scaleMin (the lowest dynamic-resolution scale: 0.7 on medium / high so the picture is never
-// left blurry for a few fps, the tier is the lever after that), shadowEvery (the most frames between two redraws of the shadow map, see shadowEveryFor), the
-// model knobs (characters, bakedCustomers, flatScenery, customerMeshBudget, batchStatics: statics are merged on every tier now). deviceTweaks() trims 'high' on an
-// integrated GPU. Measured cost of each effect and what each tier gives on the dev laptop's integrated GPU: docs/perf/tf-gpu.md.
-export const QUALITY_ORDER = ['lite', 'low', 'medium', 'high'];
+// No tier caps the frame rate any more (lite used to be capped at 30 fps: a cap at exactly 30 turns every hiccup into a sub-30 frame). The player's own frame
+// cap (Settings: unlimited / 60 / 30) lives in capabilities.js (getFpsCapPref).
+//
+// Runtime knobs (not 'more is better' values): fpsCap (a tier's own frame cap: 0 everywhere), scaleMin (documentation; the governor reads SCALE_MIN), shadowEvery
+// (the most frames between two redraws of the shadow map, see shadowEveryFor), the model knobs (characters, bakedCustomers, flatScenery, customerMeshBudget,
+// batchStatics: statics are merged on every tier now). deviceTweaks() trims 'high' on an integrated GPU. Measured cost of each effect and what each tier gives on
+// the dev laptop's integrated GPU: docs/perf/tf-gpu.md.
+//
+// PER-STREAM COST KNOBS (docs/people/PLAN.md, "HARD REQUIREMENT"): every stream reads its own with a fallback default, so a branch works before the merge.
+//   people  peopleFiles 'lo' | 'hi' (avatar files), peopleShadows (skinned people in the shadow pass), peopleFace (0 none, 1 blink + jaw, 2 + smile / frown / brows),
+//           peopleLookAt (0 none, 1 head + neck, 2 + eyes), peopleFarAnimHz (animation updates a second beyond ~12 m; near people animate every frame),
+//           peopleMax (skinned people drawn at once; the rest are not spawned / are culled)
+//   crowd   crowd (street crowd people), crowdFrames (baked VAT frames a second of locomotion; idles get half), crowdFar (metres beyond which the crowd is not drawn)
+//   traffic vehicles (live vehicles; also read by today's street.js), vehicleDetail (0 boxes + no lamps, 1 low mesh + lamps, 2 full)
+//   hands   handsReal (the skinned forearms of hands.glb instead of the procedural arms)
+//   brain   brainHz (decision ticks a second of each person's brain)
+export const QUALITY_ORDER = ['min', 'lite', 'low', 'medium', 'high'];
 
 export const QUALITY = {
+  min: {
+    pixelRatio: 1, shadow: 0, bloom: false, particles: 24, vehicles: 0, walkers: 2, lights: false, shelfDetail: 0.15, wires: false,
+    post: false, msaa: 0, nativeAA: false, fxaa: false, ao: false, dof: false, grain: false, bloomScale: 0,
+    bulbLights: 0, tubeLight: false, lampLights: 0, lightPool: 0, shafts: false, clouds: 0, stars: false, reflect: 'none', heat: false,
+    envSize: 32, envInterval: 12, texSize: 128, birds: 0, decor: 0.1, normalMaps: false, shadowRadius: 1,
+    fpsCap: 0, scaleMin: 0.5, characters: 'lite', bakedCustomers: true, flatScenery: true, customerMeshBudget: 6, batchStatics: true, shadowEvery: 1, hdr: 'half',
+    peopleFiles: 'lo', peopleShadows: false, peopleFace: 0, peopleLookAt: 1, peopleFarAnimHz: 10, peopleMax: 6,
+    crowd: 6, crowdFrames: 8, crowdFar: 30, vehicleDetail: 0, handsReal: false, brainHz: 10,
+  },
   lite: {
     pixelRatio: 1, shadow: 0, bloom: false, particles: 60, vehicles: 0, walkers: 2, lights: false, shelfDetail: 0.25, wires: false,
     post: false, msaa: 0, nativeAA: false, fxaa: false, ao: false, dof: false, grain: false, bloomScale: 0,
     bulbLights: 0, tubeLight: false, lampLights: 0, lightPool: 0, shafts: false, clouds: 0, stars: false, reflect: 'none', heat: false,
     envSize: 32, envInterval: 6, texSize: 128, birds: 0, decor: 0.25, normalMaps: false, shadowRadius: 1,
     // runtime / model knobs (read by renderer.js, loader.js and the models, not by the stall or the street)
-    fpsCap: 30, scaleMin: 0.6, characters: 'lite', bakedCustomers: true, flatScenery: true, customerMeshBudget: 8, batchStatics: true, shadowEvery: 1, hdr: 'half',
+    fpsCap: 0, scaleMin: 0.7, characters: 'lite', bakedCustomers: true, flatScenery: true, customerMeshBudget: 8, batchStatics: true, shadowEvery: 1, hdr: 'half',
+    peopleFiles: 'lo', peopleShadows: false, peopleFace: 1, peopleLookAt: 1, peopleFarAnimHz: 15, peopleMax: 8,
+    crowd: 10, crowdFrames: 10, crowdFar: 40, vehicleDetail: 0, handsReal: true, brainHz: 10,
   },
   low: {
     pixelRatio: 1, shadow: 0, bloom: false, particles: 140, vehicles: 4, walkers: 3, lights: false, shelfDetail: 0.5, wires: false,
     post: false, msaa: 0, nativeAA: true, fxaa: false, ao: false, dof: false, grain: false, bloomScale: 0,
     bulbLights: 0, tubeLight: false, lampLights: 0, lightPool: 0, shafts: false, clouds: 0, stars: false, reflect: 'none', heat: false,
     envSize: 64, envInterval: 2.5, texSize: 128, birds: 0, decor: 0.5, normalMaps: false, shadowRadius: 1,
-    fpsCap: 0, scaleMin: 0.5, characters: 'low', bakedCustomers: true, flatScenery: false, customerMeshBudget: 8, batchStatics: true, shadowEvery: 1, hdr: 'half',
+    fpsCap: 0, scaleMin: 0.8, characters: 'low', bakedCustomers: true, flatScenery: false, customerMeshBudget: 8, batchStatics: true, shadowEvery: 1, hdr: 'half',
+    peopleFiles: 'lo', peopleShadows: false, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 20, peopleMax: 10,
+    crowd: 16, crowdFrames: 12, crowdFar: 55, vehicleDetail: 1, handsReal: true, brainHz: 15,
   },
   medium: {
     pixelRatio: 1.25, shadow: 1024, bloom: true, particles: 320, vehicles: 8, walkers: 6, lights: true, shelfDetail: 1, wires: true,
@@ -39,19 +68,32 @@ export const QUALITY = {
     envSize: 128, envInterval: 0.6, texSize: 256, birds: 4, decor: 1, normalMaps: true, shadowRadius: 2,
     // hdr 'r11': the scene's HDR colour in R11G11B10F (4 bytes a pixel, no alpha) instead of RGBA16F: half the traffic of the scene write and of every full-size read
     // (interleaved A/B, 6 pairs by day and night: the scene pass -1.0 ms by day and -1.4 ms at night, the bloom's first pass 0.55 -> 0.26 ms)
-    fpsCap: 0, scaleMin: 0.7, characters: 'medium', bakedCustomers: false, flatScenery: false, customerMeshBudget: 64, batchStatics: true, shadowEvery: 3, hdr: 'r11',
+    fpsCap: 0, scaleMin: 0.6, characters: 'medium', bakedCustomers: false, flatScenery: false, customerMeshBudget: 64, batchStatics: true, shadowEvery: 3, hdr: 'r11',
+    peopleFiles: 'hi', peopleShadows: true, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 30, peopleMax: 14,
+    crowd: 28, crowdFrames: 15, crowdFar: 80, vehicleDetail: 2, handsReal: true, brainHz: 20,
   },
   high: {
     pixelRatio: 1.75, shadow: 2048, bloom: true, particles: 640, vehicles: 12, walkers: 10, lights: true, shelfDetail: 1, wires: true,
     post: true, msaa: 4, nativeAA: false, fxaa: false, ao: true, dof: true, grain: true, bloomScale: 0.5,
     bulbLights: 4, tubeLight: true, lampLights: 2, lightPool: 4, shafts: true, clouds: 2, stars: true, reflect: 'planar', heat: true,
     envSize: 256, envInterval: 0.2, texSize: 512, birds: 8, decor: 1.4, normalMaps: true, shadowRadius: 3,
-    fpsCap: 0, scaleMin: 0.7, characters: 'high', bakedCustomers: false, flatScenery: false, customerMeshBudget: 64, batchStatics: true, shadowEvery: 2, hdr: 'half',
+    fpsCap: 0, scaleMin: 0.6, characters: 'high', bakedCustomers: false, flatScenery: false, customerMeshBudget: 64, batchStatics: true, shadowEvery: 2, hdr: 'half',
+    peopleFiles: 'hi', peopleShadows: true, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 60, peopleMax: 18,
+    crowd: 40, crowdFrames: 20, crowdFar: 110, vehicleDetail: 2, handsReal: true, brainHz: 30,
   },
 };
 
+/** The per-stream cost knobs (see the header): every tier sets every one of them. */
+export const STREAM_KNOBS = ['peopleFiles', 'peopleShadows', 'peopleFace', 'peopleLookAt', 'peopleFarAnimHz', 'peopleMax', 'crowd', 'crowdFrames', 'crowdFar', 'vehicleDetail', 'handsReal', 'brainHz'];
+
 /** Keys that are runtime knobs rather than a monotone "more is better" quality value (the tier test skips them). */
-export const KNOB_KEYS = ['fpsCap', 'scaleMin', 'characters', 'bakedCustomers', 'flatScenery', 'customerMeshBudget', 'batchStatics', 'shadowEvery', 'hdr'];
+export const KNOB_KEYS = ['fpsCap', 'scaleMin', 'characters', 'bakedCustomers', 'flatScenery', 'customerMeshBudget', 'batchStatics', 'shadowEvery', 'hdr', ...STREAM_KNOBS];
+
+/** A knob of a tier with a fallback (for code that may meet a tier table from before the knob existed). */
+export const knob = (tier, key, fallback) => {
+  const v = QUALITY[tier]?.[key];
+  return v === undefined || v === null ? fallback : v;
+};
 
 /**
  * How many frames may pass between two redraws of the shadow map (the stall is static: only a few people move through it). `cfg.shadowEvery` is the most the
@@ -144,10 +186,13 @@ export function createCompileHold({ holdSec = 0.6 } = {}) {
  * counts at the time of writing: lite 189, low 293, medium 1147 (before the build-time merge), high 1379. A tier that stays over its budget
  * on a device that is also missing its frame budget is too heavy for that device, whatever the capability probe guessed. (The governor enforces it.)
  */
-export const DRAW_CALL_BUDGET = { lite: 250, low: 350, medium: 700, high: 1000 };
+export const DRAW_CALL_BUDGET = { min: 220, lite: 250, low: 350, medium: 700, high: 1000 };
 
-/** The key of this game's tier memory (src/platform/gfx/tierMemory.js): bump it when a release changes what a tier costs. */
-export const GFX_GAME_KEY = 'tiffin-centre';
+/**
+ * The key of this game's tier memory (src/platform/gfx/tierMemory.js): bump it when a release changes what a tier costs. v2: the tier ladder gained `min` below
+ * `lite`, lite lost its 30 fps cap and the governor protects 30 fps first (a remembered 'lite' of v1 meant something else).
+ */
+export const GFX_GAME_KEY = 'tiffin-centre-v2';
 
 /**
  * The render-scale rungs the governor steps on. Dynamic resolution is free on the post tiers (no re-allocation), so the ladder is fine: 0.05 steps down to 0.7
@@ -156,15 +201,16 @@ export const GFX_GAME_KEY = 'tiffin-centre';
 export const SCALE_LADDER = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.6, 0.5];
 
 /**
- * The lowest scale each tier may be pushed to before the tier itself is asked to drop: a lower tier is a much bigger loss of picture (no bloom, no shadows) and a
- * full rebuild, so the post tiers go further down the ladder than the old 0.7. The DIRECT tiers (lite / low: no post pipeline, they draw straight to the canvas) have no
- * dynamic resolution: every step re-sizes the canvas, which was measured at 100 to 700 ms of blank frames on a busy machine, so they hold their pixel ratio and only the
- * tier moves (lite, the last resort, is also the 30 fps one).
+ * The lowest scale each tier may be pushed to before the tier itself is asked to drop. A tier change is a new set of shader programs: on a cold shader cache the
+ * picture holds still for seconds while they link (measured: medium -> low, 107 programs, more than 7 s on the dev laptop's iGPU), so resolution is the first
+ * lever everywhere. The post tiers render into a sub-rect of targets allocated once (free). The DIRECT tiers (min / lite / low: no post pipeline) re-size the
+ * canvas's drawing buffer instead (2 to 3 ms, done right before the next draw so no blank frame is ever composited: renderer.js), so they get a scale range
+ * too: min, the floor, goes down to half resolution (a quarter of the pixels: what keeps software GL and a 1440p iGPU above 30 fps).
  */
-export const SCALE_MIN = { lite: 1, low: 1, medium: 0.6, high: 0.6 };
+export const SCALE_MIN = { min: 0.5, lite: 0.7, low: 0.8, medium: 0.6, high: 0.6 };
 
 /** Relative cost of a tier for the governor's tier-up prediction and for the scale a tier change resumes at (measured: see docs/perf/tf-int.md). */
-export const TIER_COST = { lite: 1, low: 1.6, medium: 3.3, high: 3.9 };
+export const TIER_COST = { min: 0.85, lite: 1, low: 1.6, medium: 3.3, high: 3.9 };
 
 /**
  * What one frame of each tier asks of the machine, in the units the start-up calibration measures (src/platform/gfx/calibrate.js): `layers` = shaded overdraw at the
@@ -172,6 +218,7 @@ export const TIER_COST = { lite: 1, low: 1.6, medium: 3.3, high: 3.9 };
  * frame times on the dev laptop's integrated GPU (docs/perf/tf-int.md section "tier cost model").
  */
 export const TIFFIN_TIER_MODELS = {
+  min: { pixelRatio: 1, layers: 1.3, calls: 175, mtris: 0.08, post: 0, scaleMin: SCALE_MIN.min },
   lite: { pixelRatio: 1, layers: 1.5, calls: 190, mtris: 0.1, post: 0, scaleMin: SCALE_MIN.lite },
   low: { pixelRatio: 1, layers: 2.5, calls: 240, mtris: 0.15, post: 0, scaleMin: SCALE_MIN.low },
   medium: { pixelRatio: 1.25, layers: 3.5, calls: 420, mtris: 0.25, post: 3, scaleMin: SCALE_MIN.medium },
@@ -187,68 +234,116 @@ export const TIFFIN_TIER_MODELS = {
  */
 export const REF_UNITS = { fillNsPerPx: 0.55, callUs: 3.0 };
 export const TIER_REF = {
+  min: { fixedMs: 4, mpxMs: 1.4 },
   lite: { fixedMs: 4.5, mpxMs: 1.5 },
   low: { fixedMs: 6.5, mpxMs: 2.2 },
   medium: { fixedMs: 10, mpxMs: 4 }, // day, 13:00: the scene pass 6.7 ms + 5.1 ms / Mpx, the post passes 1.7 ms + 0.8 / Mpx, FXAA 2.2 ms flat (measured: docs/perf/tf-int.md)
   high: { fixedMs: 17, mpxMs: 2.6 },
 };
 
+/**
+ * How far a calibration may say a machine is slower than the reference. For the 60 fps choice the factors are tight (a reading on a busy machine swings by 30 to 40 %,
+ * and a tier chosen from a transient used to poison tier memory for weeks): 1.6x slower at submitting calls, 3x at filling pixels. For the 30 fps FLOOR check they are
+ * wide: a CPU four times slower (an old dual-core laptop) or software GL (SwiftShader fills ~20x slower) really is that slow, and believing it is what keeps the first
+ * seconds of such a machine from being a slideshow. A wrong "slow" reading costs one session of picture (the governor promotes the tier in memory when it sees headroom).
+ */
+export const UNIT_BOUNDS = { pixel: [0.3, 3], call: [0.4, 1.6] };
+export const FLOOR_UNIT_BOUNDS = { pixel: [0.3, 40], call: [0.4, 8] };
+/** The busy shift (six customers, rain, traffic, the HUD) costs this much more than the calibrated quiet frame; the floor check holds 30 fps with that margin. */
+export const BUSY_FACTOR = 1.35;
+/** The frame-rate floor the governor protects first (docs/people/PLAN.md "HARD REQUIREMENT"). */
+export const FLOOR_FPS = 30;
+
 /** Estimated frame ms of `tier` at `scale` for a viewport { w, h, dpr } (css px) on a machine whose calibration measured `units` ({ fillNsPerPx, callUs }). */
-export function estimateTierMs(units, tier, viewport, scale = 1, table = TIER_REF) {
+export function estimateTierMs(units, tier, viewport, scale = 1, table = TIER_REF, bounds = UNIT_BOUNDS) {
   const ref = table[tier];
   if (!ref) return Infinity;
   const pr = Math.max(0.25, Math.min(QUALITY[tier]?.pixelRatio ?? 1, viewport.dpr || 1));
   const mpx = (viewport.w * viewport.h * pr * pr * scale * scale) / 1e6;
-  // the calibration runs on a machine that is also doing other things (the loading screen, other tabs, other programs): a single reading swings by 30 to 40 %, and a
-  // tier chosen from a transient poisons tier memory for weeks. The factors are therefore bounded: a machine can be judged 1.6x slower at submitting calls and 3x slower
-  // at filling pixels than the reference, not more (a really weak machine is that slow, and the governor does the rest from real frames)
-  const pixel = Math.min(3, Math.max(0.3, (units?.fillNsPerPx || REF_UNITS.fillNsPerPx) / REF_UNITS.fillNsPerPx));
-  const call = Math.min(1.6, Math.max(0.4, (units?.callUs || REF_UNITS.callUs) / REF_UNITS.callUs));
+  const pixel = Math.min(bounds.pixel[1], Math.max(bounds.pixel[0], (units?.fillNsPerPx || REF_UNITS.fillNsPerPx) / REF_UNITS.fillNsPerPx));
+  const call = Math.min(bounds.call[1], Math.max(bounds.call[0], (units?.callUs || REF_UNITS.callUs) / REF_UNITS.callUs));
   return ref.fixedMs * call + ref.mpxMs * mpx * pixel;
+}
+
+/**
+ * The 30 fps floor check of a tier: its busy-shift frame at its lowest scale, estimated with the wide unit bounds. Returns { ok, ms } (ok = it holds `floorFps`
+ * with 10 % to spare).
+ */
+export function floorCheck(units, tier, viewport, { floorFps = FLOOR_FPS, scale = SCALE_MIN[tier] ?? 1 } = {}) {
+  const ms = estimateTierMs(units, tier, viewport, scale, TIER_REF, FLOOR_UNIT_BOUNDS) * BUSY_FACTOR;
+  return { ok: ms <= (1000 / floorFps) * 0.9, ms };
 }
 
 /**
  * The tier and scale to START on from a calibration: the highest tier (not above `capTier`) whose frame fits `budgetMs * headroom` at a scale of at least `goodScale`
  * (0.6, the post tiers' floor: a post tier at 0.6 beats the plain tier at 1.0, the picture and not the pixels is what a tier is; the governor lowers the TIER from real
- * frames, never from one calibration run), at the highest ladder scale that fits; else the highest tier that
- * fits at its floor; else the lowest tier at its floor. Returns { tier, scale, ms, estimates, reasons, confident }.
+ * frames, never from one calibration run), at the highest ladder scale that fits, AND that still holds the 30 fps floor in a busy shift at its scale floor (floorCheck,
+ * believing a slow machine; the start scale is never above the highest one at which the floor holds); else the highest floor-safe tier that fits at any scale;
+ * else the highest floor-safe tier at the highest scale its floor allows; else `min` at its floor.
+ * Returns { tier, scale, ms, estimates, floor: { [tier]: ms }, reasons, confident }.
  */
-export function recommendStart({ units, viewport, capTier = 'high', budgetMs = 1000 / 60, goodScale = 0.6, headroom = 0.9, ladder = SCALE_LADDER, confident = true }) {
+export function recommendStart({ units, viewport, capTier = 'high', budgetMs = 1000 / 60, goodScale = 0.6, headroom = 0.9, ladder = SCALE_LADDER, confident = true, floorFps = FLOOR_FPS }) {
   const est = {};
+  const floor = {};
   const reasons = [];
   const top = Math.max(0, QUALITY_ORDER.indexOf(capTier));
   let anyFit = null;
+  let anySafe = null;
   for (let i = top; i >= 0; i--) {
     const tier = QUALITY_ORDER[i];
-    const floor = SCALE_MIN[tier];
+    const sMin = SCALE_MIN[tier];
     est[tier] = Math.round(estimateTierMs(units, tier, viewport, 1) * 10) / 10;
+    const fc = floorCheck(units, tier, viewport, { floorFps });
+    floor[tier] = Math.round(fc.ms * 10) / 10;
+    if (!fc.ok) {
+      reasons.push(`${tier} would not hold ${floorFps} fps in a busy shift even at scale ${sMin} (est. ${fc.ms.toFixed(1)} ms)`);
+      continue;
+    }
+    // the highest scale at which the floor holds (the 60 fps estimate's bounded units may think a software renderer fits at full resolution)
+    let floorScale = sMin;
+    for (const s of ladder) {
+      if (s < sMin - 1e-6) continue;
+      if (floorCheck(units, tier, viewport, { floorFps, scale: s }).ok) {
+        floorScale = s;
+        break;
+      }
+    }
+    if (!anySafe) anySafe = { tier, scale: floorScale };
     let fit = null;
     for (const s of ladder) {
-      if (s < floor - 1e-6) continue;
+      if (s < sMin - 1e-6 || s > floorScale + 1e-6) continue;
       const ms = estimateTierMs(units, tier, viewport, s);
       if (ms <= budgetMs * headroom) {
         fit = { tier, scale: s, ms };
         break;
       }
     }
-    if (fit && fit.scale >= Math.max(floor, goodScale) - 1e-6) {
+    if (fit && fit.scale >= Math.max(sMin, goodScale) - 1e-6) {
       reasons.push(`${tier} fits ${budgetMs.toFixed(1)} ms at scale ${fit.scale} (est. ${fit.ms.toFixed(1)} ms)`);
-      return { tier, scale: fit.scale, ms: fit.ms, estimates: est, reasons, confident };
+      return { tier, scale: fit.scale, ms: fit.ms, estimates: est, floor, reasons, confident };
     }
     if (fit && !anyFit) anyFit = fit;
     reasons.push(fit ? `${tier} only fits at scale ${fit.scale}` : `${tier} does not fit ${budgetMs.toFixed(1)} ms even at its floor`);
   }
-  if (anyFit) return { tier: anyFit.tier, scale: anyFit.scale, ms: anyFit.ms, estimates: est, reasons, confident };
-  return { tier: QUALITY_ORDER[0], scale: SCALE_MIN[QUALITY_ORDER[0]], ms: estimateTierMs(units, QUALITY_ORDER[0], viewport, SCALE_MIN[QUALITY_ORDER[0]]), estimates: est, reasons, confident };
+  if (anyFit) return { tier: anyFit.tier, scale: anyFit.scale, ms: anyFit.ms, estimates: est, floor, reasons, confident };
+  const t = anySafe ? anySafe.tier : QUALITY_ORDER[0];
+  const sc = anySafe ? anySafe.scale : SCALE_MIN[t];
+  return { tier: t, scale: sc, ms: estimateTierMs(units, t, viewport, sc), estimates: est, floor, reasons, confident };
 }
 
 /**
  * The governor's policy for this game (see docs/GFX_ENGINE.md section 6.2): `downRatio` how far over the frame budget the windowed mean may sit before the scale
  * steps down (a vsync-locked 60 Hz display reads 1.00, so 1.04 never trips on a held frame rate and keeps an unlocked benchmark within ~58 fps); `tierDownRatio` how
- * slow the frame must be before the TIER drops (1.6 x 16.7 = 27 ms, about 37 fps: a lower tier is a much bigger loss of picture than a slow-ish frame, and a CPU-bound
- * medium at 40 fps keeps its bloom, shadows and lights); `stableSaveMs` how long a rung must hold before tier memory writes it down (30 s: the next session starts there
- * without a benchmark, so a rung reached during a transient, a busy machine for a few seconds, must not be remembered);
+ * slow the frame must be before the TIER drops for the 60 fps target (1.6 x 16.7 = 27 ms, about 37 fps: a lower tier is a much bigger loss of picture than a slow-ish
+ * frame, and a CPU-bound medium at 40 fps keeps its bloom, shadows and lights); `floorFps` the frame rate protected FIRST: a breach of it (the mean below 30 fps, or
+ * more than 5 % of the frames over 33.3 ms while the frame is generally heavy) overrides `tierDownRatio` and the futile-scale pause and acts within a window;
+ * `tierUpInPlay` false: the governor never switches UP mid-shift to a tier whose shader programs were not built in this session (a cold switch holds the picture
+ * still for seconds); headroom is written to tier memory instead and the NEXT session starts there (index.js); `stableSaveMs` how long a rung must hold before tier
+ * memory writes it down (30 s: the next session starts there without a benchmark, so a rung reached during a transient must not be remembered);
  * `upRatio` how far under the budget a predicted frame must be before the scale steps up; `loadHoldMs` / `tierHoldMs` how long the governor ignores frames after the
  * load / after a tier change.
  */
-export const GOVERNOR_OPTIONS = { downRatio: 1.04, tierDownRatio: 1.6, stableSaveMs: 30000, loadHoldMs: 3000, tierHoldMs: 2500, warmHoldMs: 1500, warmGateMs: 10000, memoryHoldMs: 5000 };
+export const GOVERNOR_OPTIONS = {
+  downRatio: 1.04, tierDownRatio: 1.6, floorFps: FLOOR_FPS, stableSaveMs: 30000, loadHoldMs: 3000, tierHoldMs: 2500, warmHoldMs: 1500, warmGateMs: 10000, memoryHoldMs: 5000,
+  promoteMs: 45000, promoteRatio: 0.55,
+};

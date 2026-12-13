@@ -20,6 +20,17 @@
 //     load changes). A probe that misses the budget is reverted at once. Tier up needs 20 s of calm and an observable prediction (gpuMs / cpuMs help here).
 //   * Hysteresis band: [up threshold .. down threshold] does nothing, so a steady load settles on one rung and stays.
 //
+// The floor (`floorFps`, 0 = off; Tiffin passes 30: docs/people/perf-floor.md). The budget is what the governor AIMS for (60 fps); the floor is what it PROTECTS
+// first. Every window adds its frames over the floor interval (1000 / floorFps; a little over the cap's interval when the player capped the frame rate at the floor)
+// to a ~2 s record. A BREACH is the window's mean under the floor rate, or more than `floorSlowFrac` (5 %) of the recent frames over the interval while the mean is at
+// least `floorHeavyRatio` of it (a light frame with a few spikes is not a load the scale or the tier can fix). A breach acts in the window it is seen in: the scale
+// first while there is any left, the tier when the main thread is the limit, when the scale floor is reached or when the frame is under half the floor rate; such a
+// tier step ignores `tierDownRatio` and the pause after a futile scale step, jumps as many tiers as the measured frame needs (cost ratios), and marks the tier it
+// left as failed (no climbing back into it this session: no oscillation; `onTierFailed(tier, { floor: true })` lets the game remember it). No tier up for
+// `floorQuietMs` after a breach, and a tier up must be predicted under `floorUpRatio` of the floor interval too. `slideshowFrames` frames over `maxDtMs` in a row
+// outside any hold are not a tab switch: the floor tier at its lowest scale at once. A game can refuse a tier up (`canTierUp(tier)`, e.g. its programs are not
+// built and the switch would freeze the picture): it is told through `onHeadroom(tier, info)` instead, once per rung after `headroomHoldMs` of calm.
+//
 // Pure and deterministic: time is the sum of the dt it is fed, there is no clock. `frame()` allocates nothing (typed-array scratch); callbacks and
 // `stats()` allocate, but only on a change / on demand.
 
@@ -116,6 +127,15 @@ export function createGovernor(rawOpts = {}) {
     scaleMin: 0.5,
     tierDownRatio: 0, // a tier step is only taken when the window's ratio reaches this (0 = whenever a down step is due): a game may prefer a slow-ish frame to a lower tier
     futileMs: 60000, // after a scale step bought nothing and no tier step was possible, scale steps are not tried again for this long (doubling each time, up to 8x)
+    // ---- the FLOOR (0 = off, the old behaviour): the frame rate protected before anything else (see "The floor" in the header)
+    floorFps: 0,
+    floorSlowFrac: 0.05, // more than this share of the frames over the floor interval ...
+    floorHeavyRatio: 0.6, // ... while the mean is at least this share of it (a light frame with spikes is not a load the scale or the tier can fix) = a breach
+    floorWindowMs: 2000, // the slow-frame share is taken over this much of the recent past
+    floorCapSlack: 1.12, // under a frame cap at (or below) the floor rate the frames sit AT the interval: the floor test allows this much jitter
+    floorQuietMs: 60000, // no tier up within this long after a breach
+    floorUpRatio: 0.75, // a tier up must be predicted under this share of the floor interval too
+    slideshowFrames: 3, // this many frames over maxDtMs in a row is not a tab switch: it is a machine far too slow for the tier (floor on only)
     ...opts,
   };
   const costOf = (i) => (opts.tierCost && opts.tierCost[tiers[i]]) ?? Math.pow(1.7, i);
@@ -184,7 +204,21 @@ export function createGovernor(rawOpts = {}) {
   const probeFail = new Uint8Array(ladder.length);
   const tierFail = new Uint8Array(tiers.length);
   if (opts.failedTiers) for (const f of opts.failedTiers) if (tiers.indexOf(f) >= 0) tierFail[tiers.indexOf(f)] = cfg.maxTierFailures;
-  const counts = { scaleDown: 0, scaleUp: 0, tierDown: 0, tierUp: 0, reverts: 0, hitches: 0, discontinuities: 0, windows: 0 };
+  const counts = { scaleDown: 0, scaleUp: 0, tierDown: 0, tierUp: 0, reverts: 0, hitches: 0, discontinuities: 0, windows: 0, floorBreaches: 0, slideshows: 0, headroom: 0 };
+  // ---- the floor: the slow-frame share over the last ~floorWindowMs (a ring of per-window counts), the last breach, the run of slideshow frames
+  const FL = 16;
+  const flSpan = new Float32Array(FL);
+  const flKept = new Uint16Array(FL);
+  const flOver = new Uint16Array(FL);
+  let flPos = 0;
+  let lastBreachAt = -1e9;
+  let slideRun = 0;
+  let holdLeft = cfg.warmupMs; // explicit holds (warm-up, hold(), a tier change): a slideshow inside one is the load, not the machine
+  let headroomFired = -1;
+  const clearFloor = () => {
+    flKept.fill(0);
+    flPos = 0;
+  };
   const history = [];
   let last = { ratio: 0, mean: 0, cpu: -1, gpu: -1, calls: -1, slowFrac: 0 };
   let lastReason = 'start';
@@ -203,9 +237,17 @@ export function createGovernor(rawOpts = {}) {
   const discontinuity = (ms = 300) => {
     ignoreMs = Math.max(ignoreMs, ms);
     resetWindow();
+    clearFloor();
     badWindows = 0;
     okMs = 0;
     pending = null;
+  };
+  /** The floor interval in ms (0 = no floor): 1000 / floorFps, or a little over the cap's interval when the frame rate is capped at (or below) the floor. */
+  const floorMsNow = () => {
+    if (!(cfg.floorFps > 0)) return 0;
+    const base = 1000 / cfg.floorFps;
+    if (cap > 0 && cap <= cfg.floorFps * 1.1) return Math.max(base, 1000 / cap) * cfg.floorCapSlack;
+    return base;
   };
 
   const fire = {
@@ -219,6 +261,7 @@ export function createGovernor(rawOpts = {}) {
     cool = kind === 'up' ? 1500 : 600;
     ignoreMs = Math.max(ignoreMs, settle);
     resetWindow();
+    clearFloor();
     badWindows = 0;
     okMs = 0;
     stableMs = 0;
@@ -235,7 +278,10 @@ export function createGovernor(rawOpts = {}) {
     scaleI = scaleTo;
     cool = cfg.tierWarmupMs;
     ignoreMs = Math.max(ignoreMs, cfg.tierWarmupMs);
+    holdLeft = Math.max(holdLeft, cfg.tierWarmupMs);
+    headroomFired = -1;
     resetWindow();
+    clearFloor();
     badWindows = 0;
     okMs = 0;
     noGain = 0;
@@ -251,19 +297,34 @@ export function createGovernor(rawOpts = {}) {
     return CHANGE_TIER;
   }
 
-  function tierDown(reason, ratio, restoreScaleI = -1) {
+  /**
+   * One tier down (`force`: a breach of the floor, which overrides `tierDownRatio`, and jumps as many tiers as the measured frame needs: a machine at 5 fps
+   * does not pay for three tier switches in a row). A tier left because of the floor is marked failed (no tier up back to it in this session; onTierFailed
+   * lets the game remember it).
+   */
+  function tierDown(reason, ratio, restoreScaleI = -1, force = false, m = 0) {
     if (locked || tierI <= minI) return CHANGE_NONE;
-    if (ratio < cfg.tierDownRatio) return CHANGE_NONE;
-    const next = tierI - 1;
+    if (!force && ratio < cfg.tierDownRatio) return CHANGE_NONE;
+    let next = tierI - 1;
+    const floorMs = floorMsNow();
+    if (force && floorMs > 0 && m > 0) {
+      const need = m / (floorMs * 0.8); // how many times cheaper the frame must get to sit 20 % under the floor interval
+      while (next > minI && costOf(next) / costOf(tierI) > 1 / need) next--;
+    }
     let to = restoreScaleI >= 0 ? restoreScaleI : nearestIndex(ladder, Math.min(1, ladder[scaleI] / Math.sqrt(Math.max(0.2, costOf(next) / costOf(tierI)))));
     to = Math.min(to, nearestIndex(ladder, floorFor(next))); // never below the new tier's floor (ladder is descending: smaller index = larger scale)
     if (ladder[to] < floorFor(next)) to = nearestIndex(ladder, floorFor(next));
+    if (force) {
+      const left = tierI;
+      tierFail[left] = Math.max(tierFail[left], cfg.maxTierFailures);
+      opts.onTierFailed?.(tiers[left], { ratio, floor: true });
+    }
     pending = { kind: 'tier', from: tierI };
     counts.tierDown++;
     return setTierIndex(next, to, 'down', reason, ratio);
   }
 
-  function stepDown(m, ratio, cpuMean, gpuMean, windowDur) {
+  function stepDown(m, ratio, cpuMean, gpuMean, windowDur, force = false) {
     // a down step soon after a probe up means that rung does not hold: remember it (and the load it failed under)
     if (t - lastUpAt < 30000 && scaleI > 0) {
       probeFail[scaleI] = Math.min(255, probeFail[scaleI] + 1);
@@ -276,11 +337,17 @@ export function createGovernor(rawOpts = {}) {
     if (cpuBound) {
       // the main thread, not the pixels, is the limit: resolution cannot help; the tier is the lever (restore any sharpness a no-gain run cost).
       // With no lower tier to give (locked / lowest) fall through and try the scale anyway: the cpu reading is only a hint, the no-gain check decides.
-      const r = tierDown(`cpu bound (cpu ${cpuMean.toFixed(1)} ms of ${m.toFixed(1)} ms)`, ratio, noGain > 0 ? baseScaleI : scaleI);
+      const r = tierDown(`${force ? 'floor: ' : ''}cpu bound (cpu ${cpuMean.toFixed(1)} ms of ${m.toFixed(1)} ms)`, ratio, noGain > 0 ? baseScaleI : scaleI, force, m);
       if (r) return r;
     }
-    // the resolution was just shown not to help and nothing else can be given: stay put (only a severe overload tries again before the pause is over)
-    if (t < futileUntil && ratio < cfg.severeRatio) return CHANGE_NONE;
+    // far under the floor (under half of it: a machine at 12 fps): the tier, not a few rungs of resolution, is the lever
+    const floorMs = floorMsNow();
+    if (force && floorMs > 0 && m > floorMs * 2) {
+      const r = tierDown(`floor: ${m.toFixed(1)} ms is under half the floor rate`, ratio, -1, true, m);
+      if (r) return r;
+    }
+    // the resolution was just shown not to help and nothing else can be given: stay put (only a severe overload or the floor tries again before the pause is over)
+    if (!force && t < futileUntil && ratio < cfg.severeRatio) return CHANGE_NONE;
     if (ladder[scaleI] > floor + 1e-6) {
       const wanted = ladder[scaleI] * Math.sqrt(Math.min(1, (budget * 0.9) / m));
       let to = nearestIndex(ladder, wanted);
@@ -294,7 +361,7 @@ export function createGovernor(rawOpts = {}) {
         return setScaleIndex(to, 'down', `mean ${m.toFixed(1)} ms vs budget ${budget.toFixed(1)} ms`, ratio);
       }
     }
-    return tierDown(`scale floor ${floor} reached, still ${m.toFixed(1)} ms vs ${budget.toFixed(1)} ms`, ratio);
+    return tierDown(`${force ? 'floor: ' : ''}scale floor ${floor} reached, still ${m.toFixed(1)} ms vs ${budget.toFixed(1)} ms`, ratio, -1, force, m);
   }
 
   function tryUp(m, load, span) {
@@ -327,10 +394,22 @@ export function createGovernor(rawOpts = {}) {
     // top rung: consider a better tier
     if (locked || tierI >= maxI || tierFail[tierI + 1] >= cfg.maxTierFailures) return CHANGE_NONE;
     if (okMs < cfg.tierUpHoldMs) return CHANGE_NONE;
+    if (cfg.floorFps > 0 && t - lastBreachAt < cfg.floorQuietMs) return CHANGE_NONE; // the floor was breached a moment ago: not the time to ask for more
     const predicted = load * (costOf(tierI + 1) / costOf(tierI));
     const tInterval = 1000 / (refreshHz || 60);
     const tSlots = Math.max(1, Math.floor((budget * 1.08) / tInterval));
-    if (predicted <= Math.min(budget * cfg.tierUpRatio, tSlots * tInterval * 0.95)) {
+    const floorMs = floorMsNow();
+    if (predicted <= Math.min(budget * cfg.tierUpRatio, tSlots * tInterval * 0.95) && (!floorMs || predicted <= floorMs * cfg.floorUpRatio)) {
+      // the game may refuse a switch now (Tiffin: a tier whose shader programs are not built yet holds the picture still for seconds): it is told about the
+      // headroom instead, once per rung after `headroomHoldMs` of calm, and can remember it for the next session
+      if (opts.canTierUp && !opts.canTierUp(tiers[tierI + 1])) {
+        if (headroomFired !== tierI + 1 && okMs >= (cfg.headroomHoldMs ?? cfg.tierUpHoldMs)) {
+          headroomFired = tierI + 1;
+          counts.headroom++;
+          opts.onHeadroom?.(tiers[tierI + 1], { from: tiers[tierI], predicted, budgetMs: budget, scale: ladder[scaleI] });
+        }
+        return CHANGE_NONE;
+      }
       pending = { kind: 'tierUp', from: tierI };
       lastUpAt = t;
       counts.tierUp++;
@@ -354,15 +433,18 @@ export function createGovernor(rawOpts = {}) {
     }
     const median = sorted[n >> 1];
     const hitchAt = Math.max(cfg.hitchFactor * median, cfg.hitchMinMs);
+    const floorMs = floorMsNow();
     let sum = 0;
     let k = 0;
     let slow = 0;
+    let overFloor = 0;
     for (let i = 0; i < n; i++) {
       const v = win[i];
       if (v > hitchAt) continue;
       sum += v;
       k++;
       if (v > budget * 1.3) slow++;
+      if (floorMs > 0 && v > floorMs) overFloor++;
     }
     counts.hitches += n - k;
     const span = wSpan;
@@ -376,6 +458,30 @@ export function createGovernor(rawOpts = {}) {
     const m = sum / k;
     const ratio = m / budget;
     const slowFrac = slow / k;
+    // ---- 0. the floor: the mean under the floor rate, or too many frames over its interval while the frame is generally heavy
+    let floorBreach = false;
+    if (floorMs > 0) {
+      flSpan[flPos] = span;
+      flKept[flPos] = k;
+      flOver[flPos] = overFloor;
+      flPos = (flPos + 1) % FL;
+      let sp = 0;
+      let kk = 0;
+      let oo = 0;
+      for (let i = 0, p = flPos; i < FL; i++) {
+        p = (p - 1 + FL) % FL;
+        if (!flKept[p]) break;
+        sp += flSpan[p];
+        kk += flKept[p];
+        oo += flOver[p];
+        if (sp >= cfg.floorWindowMs) break;
+      }
+      floorBreach = m > floorMs * 0.97 || (kk >= 15 && oo / kk > cfg.floorSlowFrac && m > floorMs * cfg.floorHeavyRatio);
+      if (floorBreach) {
+        counts.floorBreaches++;
+        lastBreachAt = t;
+      }
+    }
     // headroom estimate: with BOTH sides measured (cpu submit + gpu timer) the real load can be far below a vsync-pinned frame time.
     // cpuMs alone says nothing about the GPU, so without gpuMs the frame time itself is the load.
     const busy = (hadGpu && cpuMean >= 0 ? Math.max(cpuMean, gpuMean * cfg.gpuTimerBias) : gpuMean * cfg.gpuTimerBias);
@@ -409,11 +515,11 @@ export function createGovernor(rawOpts = {}) {
         if (ratio > cfg.downRatio && gain < Math.max(cfg.noGainMin, p.expected * 0.3)) {
           noGain++;
           badWindows = cfg.downWindows - 1; // the step did nothing: do not wait another window to try the next lever
-          if (noGain >= 2 || ratio >= cfg.severeRatio) {
+          if (noGain >= 2 || ratio >= cfg.severeRatio || floorBreach) {
             // two scale steps bought (almost) nothing: the pixels are not the bottleneck. Put the sharpness back and use the tier.
             const restore = baseScaleI;
             noGain = 0;
-            const r = tierDown(`resolution did not help (${p.preMean.toFixed(1)} -> ${m.toFixed(1)} ms): cpu / draw-call bound`, ratio, restore);
+            const r = tierDown(`${floorBreach ? 'floor: ' : ''}resolution did not help (${p.preMean.toFixed(1)} -> ${m.toFixed(1)} ms): cpu / draw-call bound`, ratio, restore, floorBreach, m);
             if (r) return r;
             futileUntil = t + cfg.futileMs * 2 ** Math.min(3, futileCount++);
             if (restore !== scaleI) return setScaleIndex(restore, 'up', 'scale restored: lowering it bought nothing and no lower tier exists', ratio);
@@ -440,15 +546,15 @@ export function createGovernor(rawOpts = {}) {
       }
     } else callOver = 0;
 
-    // ---- 3. down
-    if (ratio > cfg.downRatio) {
+    // ---- 3. down (a breach of the floor acts at once, whatever the ratio and the pause after a futile scale step say)
+    if (ratio > cfg.downRatio || floorBreach) {
       badWindows++;
       okMs = 0;
       calmMs = 0;
       stableMs = 0;
       if (cool > 0) return CHANGE_NONE;
       const severe = ratio >= cfg.severeRatio && slowFrac >= 0.7;
-      if (severe || badWindows >= cfg.downWindows) return stepDown(m, ratio, cpuMean, gpuMean, span);
+      if (severe || floorBreach || badWindows >= cfg.downWindows) return stepDown(m, ratio, cpuMean, gpuMean, span, floorBreach);
       return CHANGE_NONE;
     }
     badWindows = 0;
@@ -496,11 +602,36 @@ export function createGovernor(rawOpts = {}) {
       if (!(dtMs > 0)) return CHANGE_NONE;
       t += dtMs;
       if (cool > 0) cool -= dtMs;
+      if (holdLeft > 0) holdLeft -= dtMs;
       if (dtMs > cfg.maxDtMs) {
         counts.discontinuities++;
+        // a run of them outside any hold is not a tab switch or a debugger: the machine draws a few frames a second. With a floor, go to the floor tier at
+        // once (and its lowest scale): a slideshow must not wait for windows that never fill
+        if (cfg.floorFps > 0 && ++slideRun >= cfg.slideshowFrames && holdLeft <= 0) {
+          slideRun = 0;
+          counts.slideshows++;
+          lastBreachAt = t;
+          if (!locked && tierI > minI) {
+            const left = tierI;
+            tierFail[left] = Math.max(tierFail[left], cfg.maxTierFailures);
+            opts.onTierFailed?.(tiers[left], { ratio: dtMs / budget, floor: true });
+            pending = null;
+            counts.tierDown++;
+            const r = setTierIndex(minI, nearestIndex(ladder, floorFor(minI)), 'down', `floor: slideshow (${cfg.slideshowFrames} frames over ${cfg.maxDtMs} ms in a row)`, dtMs / budget);
+            discontinuity(400);
+            return r;
+          }
+          const fi = nearestIndex(ladder, floorFor(tierI));
+          if (fi !== scaleI) {
+            const r = setScaleIndex(fi, 'down', `floor: slideshow (${cfg.slideshowFrames} frames over ${cfg.maxDtMs} ms in a row)`, dtMs / budget);
+            discontinuity(400);
+            return r;
+          }
+        }
         discontinuity(400); // a tab switch, a long compile or a debugger pause: not evidence about the load
         return CHANGE_NONE;
       }
+      slideRun = 0;
       ring[ringPos] = dtMs;
       ringPos = (ringPos + 1) % RING;
       if (ringN < RING) ringN++;
@@ -535,6 +666,10 @@ export function createGovernor(rawOpts = {}) {
     get fpsCap() { return cap; },
     get locked() { return locked; },
     get stableMs() { return stableMs; },
+    /** The floor interval in force (ms; 0 = no floor) and the governor time (ms of frames seen) of the last breach. */
+    get floorMs() { return floorMsNow(); },
+    get lastFloorBreachAt() { return lastBreachAt; },
+    get elapsedMs() { return t; },
     get lastReason() { return lastReason; },
     get history() { return history; },
     ladder,
@@ -542,7 +677,9 @@ export function createGovernor(rawOpts = {}) {
     /** Ignore the next `ms` of frames (a long load, a tab switch, a level change). */
     hold(ms = 1500) {
       ignoreMs = Math.max(ignoreMs, ms);
+      holdLeft = Math.max(holdLeft, ms);
       resetWindow();
+      clearFloor();
       pending = null;
     },
     discontinuity,
@@ -588,6 +725,8 @@ export function createGovernor(rawOpts = {}) {
       probeFail.fill(0);
       futileUntil = -1e9;
       futileCount = 0;
+      headroomFired = -1;
+      holdLeft = Math.max(holdLeft, cfg.tierWarmupMs);
       discontinuity(cfg.tierWarmupMs);
     },
     setLock(v) { locked = !!v || tiers.length < 2; },
@@ -607,7 +746,7 @@ export function createGovernor(rawOpts = {}) {
       const a = Array.prototype.slice.call(ring, 0, n).sort((x, y) => x - y);
       const pct = (p) => (n ? a[Math.min(n - 1, Math.floor(n * p))] : 0);
       return {
-        tier: tiers[tierI], scale: ladder[scaleI], budgetMs: budget, refreshHz: refreshHz || 60, refreshKnown: refreshHz > 0, fpsCap: cap, locked,
+        tier: tiers[tierI], scale: ladder[scaleI], budgetMs: budget, refreshHz: refreshHz || 60, refreshKnown: refreshHz > 0, fpsCap: cap, locked, floorMs: floorMsNow(),
         mean: n ? a.reduce((s, v) => s + v, 0) / n : 0, p50: pct(0.5), p95: pct(0.95), p99: pct(0.99),
         lastWindow: { ...last }, counts: { ...counts }, stableMs, lastReason, probeFailures: Array.from(probeFail), tierFailures: Array.from(tierFail),
         elapsedMs: t, history: history.slice(),
