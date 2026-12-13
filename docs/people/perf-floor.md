@@ -308,7 +308,10 @@ switches are already pre-built, see aw-int), then run `lowspec.mjs --game autowa
   `scene/scene.test.js` (lowerQuality('lite') is min). The existing governor anti-pumping tests and every Autowala test are unchanged and green.
 * `node scripts/perf/lowspec.mjs --game tiffin --base <preview> --machine A,B,C,D` (the matrix); `--ab`, `--nohud`, `--pics`, `--profile`
   (scripts/perf/README.md, "The 30 fps floor"); `node scripts/perf/lowspec-table.mjs docs/people/perf-floor/lowspec.jsonl <label>` (the tables above).
-* `node scripts/perf/tf-census.mjs --base <preview> --level 1 --seconds 60 --strict`: CENSUS.
+* `node scripts/perf/tf-census.mjs --base <preview> --level 1 --seconds 60 --strict` (build `655d79d`, the laptop's iGPU): **passes** on Auto (it ran on lite:
+  96 programs at the reveal, 96 after 60 s, "programs created after the reveal: none") and with `--tier minimum` (min at 0.85: 96 / 96, none). Before
+  this stream lite / low linked their dishes after the reveal (19 late programs in every baseline lowspec run); every tier now preloads. A tier switch to
+  an unbuilt family still links its programs on purpose (listed in `scene.debug.reveal`, e.g. the D run's medium -> low).
 
 ## 10. Files touched
 
