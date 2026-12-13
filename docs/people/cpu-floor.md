@@ -122,7 +122,8 @@ This stream's per-frame costs are now small enough that they need no tier knob o
 * **Shaders**: `tf-census.mjs --strict` (level 12, `lite`, SwiftShader): the final build and the baseline both create the same 6 programs after the reveal
   (the first dosa / masala / fried dishes the bot cooks), so nothing in this stream adds one; the particle pools stay drawable for the loader's warm-up. On
   `low` (40 s): 0 programs after the reveal for both builds; draw calls 161 (final) against 166 (base): the idle particle pools no longer draw.
-* **Tests**: `$env:CI=1; npx vitest run` from PowerShell: **480 files, 8260 tests, all pass**. New: `audio/strokes.test.js` (the stroke bank), the
+* **Tests**: `$env:CI=1; npx vitest run` from PowerShell: **481 files, 8271 tests, all pass**. New: `ui/hud/cpuFloor.test.js` (in-place text, the value
+  comparison, the deferred panel measure, the `out` parameters, the frame bus's snapshot and `hudHz` rate), `audio/strokes.test.js` (the stroke bank), the
   pre-rendered drum test in `opsAudio.test.js`, the tabla test in `ambience.test.js`. A slice of my own edit removed `TV_FORMANTS` once; the cricket test
   caught it before the commit.
 
