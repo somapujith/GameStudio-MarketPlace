@@ -27,7 +27,7 @@ import TendButton from './TendButton.jsx';
 import Toasts from './Toasts.jsx';
 import TopBar from './TopBar.jsx';
 import WorldBubbles from './WorldBubbles.jsx';
-import { HudContext, useActionRunner, useHudBus } from './hooks.js';
+import { HudContext, useActionRunner, useEvent, useHudBus } from './hooks.js';
 import {
   BIN_TARGET, GATE_TEXT, activeCustomers, availability, bestTarget, cookAction, cookReason, customerTarget, decideAction, dishInfo, effectiveHand, eventNotice, gateDecision,
   isActionAllowed, nearestTarget, patienceWarnings, pendingTarget, placeName, playerChanges, prepButtonGate, runOutAlerts, slotTarget, spotKeys, stationTarget, targetKey,
@@ -374,7 +374,7 @@ export default function HudLayer({ session, scene, audio = null, state, tickAt, 
     if (best.mode === 'cook') setSheet({ station: best.station, slot: best.slot, dish });
     else push({ text: `${name} is ready at ${placeName(best.station, live.state)}: tap it to take`, tone: 'info', icon: 'check' });
   };
-  const onTrash = () => onTarget(BIN_TARGET);
+  const onTrash = useEvent(() => onTarget(BIN_TARGET));
 
   // ---- session events -> notices --------------------------------------------------------------------------------------------------
   useEffect(() => {
@@ -779,6 +779,9 @@ export default function HudLayer({ session, scene, audio = null, state, tickAt, 
     };
   }, [hasState, session?.mode, avail.length, projector]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // stable handlers for the memoised quick bar (a skipped render must never keep a stale closure)
+  const onRecentre = useEvent(() => manualLook('recentre'));
+  const onHelp = useEvent(() => setHelpOpen((o) => !o));
   if (!state) return null;
   const online = session?.mode === 'online';
   const canPause = !online && typeof session?.pause === 'function';
@@ -866,9 +869,9 @@ export default function HudLayer({ session, scene, audio = null, state, tickAt, 
               prefs={prefs}
               onPrefs={setPrefs}
               turned={turned}
-              onRecentre={() => manualLook('recentre')}
+              onRecentre={onRecentre}
               helpOpen={helpOpen}
-              onHelp={() => setHelpOpen((o) => !o)}
+              onHelp={onHelp}
             />
           </div>
           <StationsDock
