@@ -241,7 +241,7 @@ async function runMachine(M, port) {
 const rows = [];
 for (const [i, id] of wanted.entries()) {
   const M = MACHINES[id];
-  const port = basePort + (i % 4);
+  const port = basePort + (i % 2); // two ports alternate (a Chrome that is still closing holds the previous one)
   const go = () => runMachine(M, port);
   let row;
   try {
