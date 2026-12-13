@@ -304,6 +304,8 @@ export function createTraffic({ V, quality = {}, road, y = -0.17, seed = 2026, o
     clearAhead: (x, z0, z1, seconds = 4, margin = 1) => sim.clearAhead(x, z0, z1, seconds, margin),
     timeToArrival: (x, z0, z1, margin = 1) => sim.timeToArrival(x, z0, z1, margin),
     setCrossers: (list) => sim.setCrossers(list),
+    /** the street's own obstacles on the road edge (the midday cow): [{ x, z, r, len }] or null */
+    setObstacles: (list) => sim.setObstacles(list),
     /** the audio layer's hook: fn({ type: 'honk' | 'brake' | 'rev', kind, id, x, y, z, v, strength, count?, air? }) */
     onSound(fn) {
       sim.onSound = fn || null;

@@ -163,6 +163,22 @@ describe('the traffic model (traffic-sim.js)', () => {
     expect(queued.some((v) => !v.active || v.x < 0)).toBe(true);
   });
 
+  it('goes round (or waits behind) the street\'s cow at the road edge, never through it', () => {
+    const sim = createTrafficSim({ road: ROAD, fleet: fleetFor(16), seed: 31 });
+    const cow = { x: 0, z: -6.8, r: 0.4, len: 2.3 };
+    sim.setObstacles([cow]);
+    let hit = 0;
+    run(sim, 240, (s, i) => {
+      cow.x = 25 - (i * STEP) * 0.4; // ambling along the edge at 0.4 m/s, the way the near-side traffic goes (street.js)
+      for (const v of s.vehicles) {
+        if (!v.active || v.k !== 0) continue;
+        if (Math.abs(v.z - cow.z) < v.P.wid / 2 + 0.3 && Math.abs(v.x - cow.x) < v.P.len / 2 + cow.len / 2) hit++; // the cow is 0.6 m wide
+      }
+    });
+    expect(hit).toBe(0);
+    expect(sim.debugOverlaps()).toBe(0);
+  });
+
   it('a person walking across in front of a car: the car brakes, honks maybe, and lets them pass', () => {
     const fleet = ['car'];
     const sim = createTrafficSim({ road: ROAD, fleet, seed: 4, warm: 0 });

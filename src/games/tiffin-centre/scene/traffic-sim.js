@@ -164,7 +164,7 @@ export function createTrafficSim({
       ind: 0, indT: 0, indOff: 0, blink: false, brake: false, brakeHold: 0,
       yaw: 0, pitch: 0, pitchV: 0, lean: 0, leanV: 0, wheel: 0, bump: 0, bumpV: 0,
       mode: DRIVE, modeT: 0, stopX: 0, hail: false, passenger: false, pillion: false,
-      honkCool: rnd() * 4, frustr: 0, stopT: 0, leaderId: -1, gap: Infinity,
+      honkCool: rnd() * 4, frustr: 0, stopT: 0, leaderId: -1, gap: Infinity, leadKind: -1,
       px: 0, pz: 0, pyaw: 0, ppitch: 0, plean: 0, pwheel: 0, pbump: 0,
     });
   });
@@ -174,6 +174,7 @@ export function createTrafficSim({
   const obs = [[], []]; // obstacles per carriageway: crossers and bus stops, { x, y, len, wid, extra, kind }
   const obsPool = [];
   let crossers = null;
+  let statics = null; // things standing on the road edge (the street's cow): [{ x, z, r, len }]
   let target = [0, 0];
   let spawnT = [0, 0];
   let cursor = 0;
@@ -382,6 +383,26 @@ export function createTrafficSim({
         }
       }
     }
+    if (statics) {
+      for (let i = 0; i < statics.length; i++) {
+        const c = statics[i];
+        if (!c) continue;
+        for (let k = 0; k < 2; k++) {
+          const y = yOf(k, c.z);
+          const r = c.r ?? 0.4;
+          if (y + r < 0 || y - r > WID[k]) continue;
+          const o = take();
+          o.x = c.x;
+          o.y0 = y - r - 0.15;
+          o.y1 = y + r + 0.15;
+          o.len = c.len ?? 2 * r;
+          o.extra = 0.8;
+          o.kind = 1; // in the way like a person: slow, stop, go round it, honk
+          o.owner = null;
+          obs[k].push(o);
+        }
+      }
+    }
     for (const v of V) {
       if (!v.active || v.mode !== APPROACH) continue;
       const o = take();
@@ -437,6 +458,7 @@ export function createTrafficSim({
       v.leaderId = _lid;
     }
     v.gap = _gap;
+    v.leadKind = _lid === -1 ? -1 : _lkind;
     if (v.mode === DRIVE && v.lc === 0 && _gap < 10 && v.v < 0.6 * v0Of(v) && _lkind === 0) v.frustr += STEP * (0.4 + P.honky);
     else v.frustr = Math.max(0, v.frustr - STEP);
     if (v.frustr > v.patience && v.honkCool <= 0 && P.honky > 0) {
@@ -484,7 +506,8 @@ export function createTrafficSim({
       return;
     }
     if (v.lc !== 0 || v.cool > 0 || v.mode === DWELL || v.mode === DEPART) return;
-    if (v.v < (P.two ? 0.5 : 1.5)) return;
+    const blocked = v.leadKind === 1 && v.gap < 12; // a person or an animal in the way: go round it, even from a crawl
+    if (v.v < (P.two ? 0.5 : 1.5) && !blocked) return;
     const k = v.k;
     const lo0 = bandLo(P);
     const hi0 = bandHi(k, P);
@@ -493,6 +516,10 @@ export function createTrafficSim({
       n = 0; // the bus keeps to the kerb lane (it is slow and has a stop to make)
     } else if (v.type === 'car') {
       cands[n++] = v.y < WID[k] / 2 ? laneY(k, 1) : laneY(k, 0);
+      if (blocked) {
+        cands[n++] = v.y + 0.5;
+        cands[n++] = v.y - 0.5;
+      }
     } else if (v.type === 'auto') {
       const other = v.y < WID[k] / 2 ? laneY(k, 1) : laneY(k, 0);
       cands[n++] = other;
@@ -600,7 +627,8 @@ export function createTrafficSim({
     if (v.lc === 2) {
       const dy = v.yTo - v.yFrom;
       let du = STEP / v.lcD;
-      const vmax = 0.3 * v.v + 0.03; // no crabbing: lateral speed follows the forward speed (a ~17 degree heading at most)
+      // no crabbing: lateral speed follows the forward speed (a ~17 degree heading at most); edging round something in the way may creep
+      const vmax = 0.3 * v.v + (v.leadKind === 1 ? 0.2 : 0.03);
       du = Math.min(du, (vmax * STEP) / (1.875 * Math.abs(dy) + 1e-6));
       const uN = Math.min(1, v.u + du);
       const yN = v.yFrom + dy * smooth5(uN);
@@ -937,6 +965,10 @@ export function createTrafficSim({
   /** Pedestrians on (or stepping onto) the road: [{ x, z, vz?, r? }] (read every step; pass the same array each frame, or null). */
   sim.setCrossers = (list) => {
     crossers = list && list.length ? list : null;
+  };
+  /** Obstacles of the street itself (an animal at the road edge, a parked cart): [{ x, z, r, len }], or null. Separate from the crowd's crossers. */
+  sim.setObstacles = (list) => {
+    statics = list && list.length ? list : null;
   };
 
   /** Seconds until the first vehicle reaches x (its nearest end within `margin` m) in the strip z0..z1 (0: one is there now, Infinity: none). */
