@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Group } from 'three';
-import { chooseAvatars, clipSpeed, createCrowd, CROWD_DEFAULTS, crowdKnobs, loopPeriod, planClips } from './crowd.js';
+import { chooseAvatars, clipSpeed, createCrowd, CROWD_DEFAULTS, crowdKnobs, loopPeriod, planClips, uploadRows } from './crowd.js';
 import { QUALITY } from '../scene/quality.js';
 
 describe('crowd knobs per tier', () => {
@@ -100,5 +100,16 @@ describe('avatars and clips for the crowd', () => {
     const open = { duration: 1.2, channels: [{ path: 'rotation', times: [0, 0.6, 1.2], values: new Float32Array([...q, 0, 0.1, 0, 0.995, 0, 0.2, 0, 0.98]) }] };
     expect(loopPeriod(closed)).toBeCloseTo(1.2);
     expect(loopPeriod(open)).toBeCloseTo(1.8);
+  });
+});
+
+describe('VAT upload in row ranges', () => {
+  it('queues one range a row (three uploads a range as a single-row texSubImage2D), covering exactly the texels asked', () => {
+    const ranges = [];
+    const tex = { image: { width: 2048 }, addUpdateRange: (start, count) => ranges.push({ start, count }), needsUpdate: false };
+    uploadRows(tex, 2000, 5000); // texels 2000 .. 6999: rows 0, 1, 2, 3
+    expect(tex.needsUpdate).toBe(true);
+    expect(ranges.map((r) => [r.start / 4, r.count / 4])).toEqual([[2000, 48], [2048, 2048], [4096, 2048], [6144, 856]]);
+    for (const r of ranges) expect(Math.floor(r.start / 4 / 2048)).toBe(Math.floor((r.start / 4 + r.count / 4 - 1) / 2048));
   });
 });
