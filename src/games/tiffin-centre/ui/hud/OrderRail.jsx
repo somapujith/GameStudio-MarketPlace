@@ -1,12 +1,13 @@
 // The kitchen chit rail: one paper chit per customer on a steel clip, in spot order. The coin ring on each chit drains smoothly between
 // ticks (written straight to CSS variables from the shared frame bus: no React state per frame). A paying customer shows a glowing
 // rupee note with a countdown ring and a big COLLECT button.
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import { LOOK } from './look.js';
 import { formatINR } from '@shared/format.js';
 import DishIcon from './DishIcon.jsx';
 import HudIcon from './HudIcon.jsx';
-import { useFrame } from './hooks.js';
+import { sameData, useEvent, useFrame } from './hooks.js';
+import { setText } from './domWrite.js';
 import { activeCustomers, customerTarget, ticketFrame, ticketModel } from './hudLogic.js';
 
 const STATE_WORD = { waiting: 'waiting', eating: 'eating', paying: 'ready to pay' };
@@ -19,7 +20,9 @@ function chitLabel(t) {
   return `Token ${t.token}, ${t.name}, ${t.kindLabel}, ${STATE_WORD[t.st] || t.st}, ${what}${done ? `, ${done} of ${t.chips.length} served` : ''}${extra ? `. ${extra}` : ''}`;
 }
 
-function Chit({ t, spotOn, walkOn, collectSpot, collectWalk, onTap, onLook, register }) {
+// memo: a chit re-renders only when its model (`t`, rebuilt on every session notification) or its spotlight / walking flags hold different values;
+// its handlers are stable (useEvent in OrderRail), so a skipped render never keeps a stale one
+const Chit = memo(function Chit({ t, spotOn, walkOn, collectSpot, collectWalk, onTap, onLook, register }) {
   return (
     <li
       ref={(el) => register(t.id, el)}
@@ -106,13 +109,13 @@ function Chit({ t, spotOn, walkOn, collectSpot, collectWalk, onTap, onLook, regi
       )}
     </li>
   );
-}
+}, (a, b) => sameData(a, b, 6));
 
 export default function OrderRail({ state, hands, spot, walking, onTarget, onLook }) {
   const els = useRef(new Map());
   const lastTap = useRef({ id: null, t: 0 });
   // One tap works on the customer; a second tap on the same chit within a moment turns your head to them instead (no second job queued).
-  const onTap = (id, force = false) => {
+  const onTap = useEvent((id, force = false) => {
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const l = lastTap.current;
     if (!force && l.id === id && now - l.t < LOOK.doubleMs && onLook) {
@@ -122,11 +125,22 @@ export default function OrderRail({ state, hands, spot, walking, onTarget, onLoo
     }
     lastTap.current = { id, t: now };
     onTarget(customerTarget(id));
-  };
-  const register = (id, el) => {
-    if (el) els.current.set(id, { el, num: el.querySelector('[data-num]'), secs: null, last: {} });
-    else els.current.delete(id);
-  };
+  });
+  const lookAt = useEvent((id) => onLook?.(id));
+  // the ring's fill `--p` is written on the two elements that draw a ring (the coin, and the rupee note of a paying customer), not on the chit: a custom
+  // property inherits, so a write on the chit restyled its whole subtree (token, dish chips, icons, badges) every frame
+  const register = useEvent((id, el) => {
+    if (el) {
+      els.current.set(id, {
+        el,
+        num: el.querySelector('[data-num]'),
+        coin: el.querySelector('.tc-hud-coin'),
+        note: el.querySelector('.tc-hud-note'),
+        pay: el.querySelector('[data-paysecs]'),
+        last: {},
+      });
+    } else els.current.delete(id);
+  });
   useFrame((_t, frac, st) => {
     if (!st) return;
     for (const c of st.customers || []) {
@@ -136,7 +150,8 @@ export default function OrderRail({ state, hands, spot, walking, onTarget, onLoo
       const { el, last } = rec;
       const p = f.p.toFixed(3);
       if (last.p !== p) {
-        el.style.setProperty('--p', p);
+        (rec.coin || el).style.setProperty('--p', p);
+        if (rec.note) rec.note.style.setProperty('--p', p);
         last.p = p;
       }
       if (last.tone !== f.tone) {
@@ -150,15 +165,12 @@ export default function OrderRail({ state, hands, spot, walking, onTarget, onLoo
       }
       const text = c.st === 'eating' ? '' : String(f.secs);
       if (rec.num && last.text !== text) {
-        rec.num.textContent = text;
+        setText(rec.num, text);
         last.text = text;
       }
-      if (c.st === 'paying') {
-        const ps = el.querySelector('[data-paysecs]');
-        if (ps && last.pay !== f.secs) {
-          ps.textContent = `${f.secs}s`;
-          last.pay = f.secs;
-        }
+      if (c.st === 'paying' && rec.pay && last.pay !== f.secs) {
+        setText(rec.pay, `${f.secs}s`);
+        last.pay = f.secs;
       }
     }
   });
@@ -179,7 +191,7 @@ export default function OrderRail({ state, hands, spot, walking, onTarget, onLoo
               collectSpot={spot.has(`collect:${c.id}`)}
               collectWalk={walking.has(`collect:${c.id}`)}
               onTap={onTap}
-              onLook={(id) => onLook?.(id)}
+              onLook={lookAt}
               register={register}
             />
           );

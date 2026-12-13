@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeAudioContext } from '@/lib/soundscape/fakeAudio.js';
-import { createAmbience, LAYER_SPECS, TICK_MS } from './ambience.js';
+import { createAmbience, LAYER_SPECS, TABLA_KINDS, TABLA_TAKES, TICK_MS } from './ambience.js';
 import { CONTINUOUS_LAYERS, layerLevels } from './mix.js';
 
 let ctx;
@@ -103,6 +103,41 @@ describe('createAmbience', () => {
     const n1 = ctx.sources.length;
     a.tick();
     expect(ctx.sources.length).toBeGreaterThan(n1); // keeps scheduling the next steps
+  });
+
+  it('the tabla plays pre-rendered strokes once they are in: one buffer source through one gain at the hour\'s level', async () => {
+    const rendered = [];
+    const offline = (channels, length, rate) => {
+      const oc = new FakeAudioContext();
+      oc.startRendering = () => Promise.resolve({ channels, length, rate, duration: length / rate });
+      rendered.push(oc);
+      return oc;
+    };
+    const a = createAmbience({ ctx, dest, now: () => t, timers, rng, offline });
+    a.setLevels(layerLevels(17.75));
+    a.start();
+    for (let i = 0; i < TABLA_KINDS.length * TABLA_TAKES + 1; i++) {
+      a.tick();
+      ctx.advance(0.2);
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    expect(rendered.length).toBe(TABLA_KINDS.length * TABLA_TAKES);
+    for (const oc of rendered) expect(oc.sources.length).toBeGreaterThan(0); // the live recipe, rendered
+    expect(a.tablaTakes()).toEqual(Object.fromEntries(TABLA_KINDS.map((k) => [k, TABLA_TAKES])));
+    const level = layerLevels(17.75).tabla;
+    ctx.advance(0.5); // past what was scheduled while the takes were rendering
+    const n0 = ctx.sources.length;
+    a.tick();
+    const added = ctx.sources.slice(n0).filter((src) => src.kind === 'buffer' && src.buffer && src.buffer.length);
+    expect(added.length).toBeGreaterThan(0);
+    for (const src of added) {
+      const [g] = [...src.outs];
+      expect(g.kind).toBe('gain');
+      expect(g.gain.value).toBeCloseTo(level, 6);
+      expect([...g.outs][0]).toBe(dest);
+      expect(src.stopAt).toBeCloseTo(src.startAt + src.buffer.duration, 6);
+    }
+    expect(ctx.sources.slice(n0).some((src) => src.kind === 'osc')).toBe(false); // no live tabla stroke any more
   });
 
   it('does nothing while the context is suspended (hidden tab)', () => {

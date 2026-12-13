@@ -1,10 +1,13 @@
 // Your two hands: dish chips with a quality star row, tap to select (the selected hand serves first), plus the discard bin.
+import { memo } from 'react';
 import { HANDS_MAX } from '@shared/tiffin-centre/catalog.js';
+import { sameData } from './hooks.js';
 import DishIcon from './DishIcon.jsx';
 import HudIcon from './HudIcon.jsx';
 import { dishInfo, effectiveHand, qualityView } from './hudLogic.js';
 
-export default function HandsTray({ hands, selectedHand, spot, walking, onSelect, onTrash }) {
+// memo: it changes only with the hands (compared by value), the selection and the spotlight / walking sets (handlers are stable in HudLayer)
+function HandsTray({ hands, selectedHand, spot, walking, onSelect, onTrash }) {
   const sel = effectiveHand(hands, selectedHand);
   return (
     <div className={`tc-hud-hands${spot.has('hands') ? ' is-spot' : ''}`} data-spot="hands" role="group" aria-label="Your hands">
@@ -54,3 +57,5 @@ export default function HandsTray({ hands, selectedHand, spot, walking, onSelect
     </div>
   );
 }
+
+export default memo(HandsTray, sameData);

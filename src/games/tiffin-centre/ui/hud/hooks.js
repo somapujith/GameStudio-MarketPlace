@@ -33,6 +33,34 @@ export function createLive() {
 
 export const HudContext = createContext(null);
 
+/**
+ * A callback with a stable identity that always runs the latest `fn` (the "latest ref" pattern). Memoised HUD items (chits, slots, chips) receive their
+ * handlers through it, so skipping a re-render never leaves them holding a stale closure.
+ */
+export function useEvent(fn) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  return useCallback((...args) => ref.current?.(...args), []);
+}
+
+/**
+ * Do two HUD view models hold the same DATA? Plain objects / arrays compared by value (to `depth` levels), functions ignored (they are stable `useEvent`
+ * handlers or refs registered by id), everything else by identity. The comparator of the memoised HUD items: their models are rebuilt on every session
+ * notification (a new object each time) but mostly hold the same values.
+ */
+export function sameData(a, b, depth = 4) {
+  if (a === b) return true;
+  if (typeof a === 'function' && typeof b === 'function') return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || depth <= 0) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (a instanceof Set || b instanceof Set || a instanceof Map || b instanceof Map) return false; // (sets / maps: identity only)
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (const k of ka) if (!Object.prototype.hasOwnProperty.call(b, k) || !sameData(a[k], b[k], depth - 1)) return false;
+  return true;
+}
+
 /** Run `cb(now, frac, state)` every animation frame through the shared bus. `cb` may change between renders. */
 export function useFrame(cb) {
   const ctx = useContext(HudContext);
@@ -44,8 +72,11 @@ export function useFrame(cb) {
   }, [ctx]);
 }
 
-export function useHudBus() {
-  return useMemo(() => ({ bus: createFrameBus(), live: createLive() }), []);
+/** The HUD's frame bus and live box. `minIntervalMs()` (optional, read every frame) rate-limits the bus (the tier's hudHz: hudRate.js). */
+export function useHudBus(minIntervalMs = null) {
+  const rate = useRef(minIntervalMs);
+  rate.current = minIntervalMs;
+  return useMemo(() => ({ bus: createFrameBus({ minIntervalMs: () => (rate.current ? rate.current() : 0) }), live: createLive() }), []);
 }
 
 /** A rupee counter that eases toward `target` (snaps with `instant`, i.e. reduced motion). */

@@ -23,6 +23,7 @@
 // once (opsMix.pickLoops); at most MAX_ONE_SHOTS scheduler one-shots sound at once; all of them share the one noise buffer of the context.
 
 import { createSynth } from '@/lib/soundscape/synth.js';
+import { createStrokeBank, defaultOffline } from './strokes.js';
 import { buildLayer } from './ambience.js';
 import { OPS_RECIPES, OPS_AMBIENT, dhol } from './opsRecipes.js';
 import { eventIdsOf, opsTargets, pickLoops, LOOP_ORDER, NOISE_COST, GENERATOR_DELAY_MS } from './opsMix.js';
@@ -35,6 +36,12 @@ const LOOKAHEAD_S = 0.45;
 const FEST_STEP = 60 / 116 / 4; // sixteenth notes at 116 bpm
 const FEST_V = 0.06; // the festival drum's loudest stroke: low on purpose
 const FEST_PATTERN = ['dum', null, 'ta', 'ta', 'dum', null, 'ta', null, 'dum', 'dum', 'ta', null, 'dum', null, 'ta', 'ta'];
+// The drum's strokes, pre-rendered: each kind the pattern uses is rendered a few times (the noise of every take starts somewhere else, like the live strokes)
+// through an OfflineAudioContext with the SAME recipe, level and pan, then every stroke is one AudioBufferSource. Synthesised live, each stroke built an
+// oscillator, a noise source, a filter, gains and panners: ~35 Web Audio nodes a second on the main thread for as long as a festival lasts.
+export const FEST_KINDS = [...new Set(FEST_PATTERN.filter(Boolean))];
+export const FEST_TAKES = 3;
+const FEST_HIT_S = 0.42; // the longest stroke (the dum: 3 ms attack, 300 ms decay, 50 ms release) and a little room
 const TV_FORMANTS = [620, 800, 1050, 700, 900];
 
 /**
@@ -106,7 +113,7 @@ export const GAPS = {
   horn: [10000, 22000],
 };
 
-export function createOpsAudio({ ctx, dest, now = () => Date.now(), timers = globalThis, rng = Math.random } = {}) {
+export function createOpsAudio({ ctx, dest, now = () => Date.now(), timers = globalThis, rng = Math.random, offline = defaultOffline() } = {}) {
   const loops = new Map(); // id -> { id, out, chains, srcs, nodes, want, idleAt, tau }
   const nextAt = {};
   let evSet = new Set();
@@ -123,6 +130,8 @@ export function createOpsAudio({ ctx, dest, now = () => Date.now(), timers = glo
   let festAt = null;
   let festStep = 0;
   let tickNo = 0;
+  // the festival drum's strokes, pre-rendered (strokes.js): one take asked for per scheduler tick while the festival plays
+  const drum = createStrokeBank({ ctx, offline, kinds: FEST_KINDS, takes: FEST_TAKES, seconds: FEST_HIT_S, rng, render: (s, kind) => dhol(s, 0, kind, FEST_V, -0.25) });
 
   const flagsNow = () => ({ rain: evSet.has('rain'), power: evSet.has('power') });
   const set = (param, v, tau) => {
@@ -266,12 +275,12 @@ export function createOpsAudio({ ctx, dest, now = () => Date.now(), timers = glo
       festAt = null;
       return;
     }
+    drum.ask();
     if (festAt === null || festAt < ctx.currentTime) festAt = ctx.currentTime + 0.05;
-    const voice = { sources: 0, loud: 0, end: 0, onIdle: null };
-    const s = createSynth(ctx, dest, voice);
+    let s = null;
     while (festAt < ctx.currentTime + LOOKAHEAD_S) {
       const kind = FEST_PATTERN[festStep % FEST_PATTERN.length];
-      if (kind) dhol(s, festAt, kind, FEST_V, -0.25);
+      if (kind && !drum.play(kind, festAt, dest)) dhol((s ||= createSynth(ctx, dest, { sources: 0, loud: 0, end: 0, onIdle: null })), festAt, kind, FEST_V, -0.25);
       festStep++;
       festAt += FEST_STEP;
     }
@@ -351,6 +360,8 @@ export function createOpsAudio({ ctx, dest, now = () => Date.now(), timers = glo
     loopIds: () => [...loops.keys()],
     /** Loops that are WANTED right now (not the ones still fading out). */
     activeLoops: () => [...loops.values()].filter((L) => L.want).map((L) => L.id),
+    /** How many rendered takes of the festival drum's strokes are ready (by kind). */
+    strokeTakes: () => drum.ready(),
     stats: () => ({
       loops: loops.size,
       active: [...loops.values()].filter((L) => L.want).length,
@@ -362,6 +373,7 @@ export function createOpsAudio({ ctx, dest, now = () => Date.now(), timers = glo
       this.stop();
       disposed = true;
       for (const L of [...loops.values()]) destroyLoop(L);
+      drum.dispose();
     },
   };
 }

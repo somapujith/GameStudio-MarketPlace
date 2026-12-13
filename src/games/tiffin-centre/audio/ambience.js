@@ -10,6 +10,7 @@ import { createSynth, noiseBuffer } from '@/lib/soundscape/synth.js';
 import { AMBIENT_RECIPES, tabla } from './recipes.js';
 import { CONTINUOUS_LAYERS, SPORADIC, SPORADIC_LAYERS, LAYER_FLOOR, nextDelayMs } from './mix.js';
 import { TABLA_PATTERN, tablaStepSeconds } from './score.js';
+import { createStrokeBank, defaultOffline } from './strokes.js';
 
 /** How a continuous layer is built: noise and/or oscillators, optional filters, amplitude modulators (LFOs), and its top gain. */
 export const LAYER_SPECS = {
@@ -86,7 +87,12 @@ export function buildLayer(c, dest, spec) {
   return { out, nodes, sources, top: spec.gain };
 }
 
-export function createAmbience({ ctx, dest, now = () => Date.now(), timers = globalThis, rng = Math.random } = {}) {
+// the tabla's strokes, pre-rendered at full level (strokes.js): each plays through one gain at the hour's level instead of 5 to 9 live nodes
+export const TABLA_KINDS = [...new Set(TABLA_PATTERN.filter(Boolean))];
+export const TABLA_TAKES = 2;
+const TABLA_HIT_S = 0.4; // the longest stroke (dha: a 300 ms bayan boom) and a little room
+
+export function createAmbience({ ctx, dest, now = () => Date.now(), timers = globalThis, rng = Math.random, offline = defaultOffline() } = {}) {
   const layers = new Map(); // id -> built layer
   const levels = {}; // target level per layer, 0..1
   const nextAt = {}; // sporadic id -> ms
@@ -95,6 +101,7 @@ export function createAmbience({ ctx, dest, now = () => Date.now(), timers = glo
   let disposed = false;
   let tablaAt = null; // ctx time of the next tabla step
   let tablaStep = 0;
+  const tablaBank = createStrokeBank({ ctx, offline, kinds: TABLA_KINDS, takes: TABLA_TAKES, seconds: TABLA_HIT_S, rng, render: (s, kind) => tabla(s, 0, kind, TABLA_V, -0.2) });
   let sporadicCount = 0;
   let lastOneShot = -Infinity;
 
@@ -151,11 +158,11 @@ export function createAmbience({ ctx, dest, now = () => Date.now(), timers = glo
     if (tl >= LAYER_FLOOR) {
       const step = tablaStepSeconds();
       if (tablaAt === null || tablaAt < ctx.currentTime) tablaAt = ctx.currentTime + 0.05;
-      const voice = { sources: 0, loud: 0, end: 0, onIdle: null };
-      const s = createSynth(ctx, dest, voice);
+      tablaBank.ask();
+      let s = null;
       while (tablaAt < ctx.currentTime + LOOKAHEAD_S) {
         const kind = TABLA_PATTERN[tablaStep % TABLA_PATTERN.length];
-        if (kind) tabla(s, tablaAt, kind, TABLA_V * tl, -0.2);
+        if (kind && !tablaBank.play(kind, tablaAt, dest, tl)) tabla((s ||= createSynth(ctx, dest, { sources: 0, loud: 0, end: 0, onIdle: null })), tablaAt, kind, TABLA_V * tl, -0.2);
         tablaStep++;
         tablaAt += step;
       }
@@ -189,10 +196,13 @@ export function createAmbience({ ctx, dest, now = () => Date.now(), timers = glo
     isRunning: () => running,
     layerIds: () => [...layers.keys()],
     stats: () => ({ layers: layers.size, sporadic: sporadicCount }),
+    /** How many rendered takes of the tabla's strokes are ready (by kind). */
+    tablaTakes: () => tablaBank.ready(),
     dispose() {
       if (disposed) return;
       this.stop();
       disposed = true;
+      tablaBank.dispose();
       for (const L of layers.values()) {
         for (const s of L.sources) {
           try {
