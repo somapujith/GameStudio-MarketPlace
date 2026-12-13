@@ -45,6 +45,10 @@ describe('manifest', () => {
     expect(pickAvatar(m, { role: 'office', seed: 11 }).id).toBe(a.id);
     expect(pickAvatar(m, { role: 'child', seed: 1 }).id).toBe('kid');
     expect(pickAvatar(m, { role: 'inspector', seed: 1 }).age).not.toBe('child'); // nobody has the role: a grown-up
+    // the assets' role names: `family-kid` is our `child`, `rider` our `delivery`
+    const m2 = parseManifest({ ...M, avatars: [...M.avatars, { id: 'rider', sex: 'm', roles: ['rider'], files: { hi: 'r.glb' } }, { id: 'kid2', sex: 'm', age: 'child', roles: ['family-kid'], files: { hi: 'k.glb' } }] });
+    expect(pickAvatar(m2, { role: 'delivery', seed: 3 }).id).toBe('rider');
+    expect(['kid', 'kid2']).toContain(pickAvatar(m2, { role: 'child', seed: 3 }).id);
     expect(pickAvatar(m, { role: 'office', seed: 11, sex: 'f' }).id).toBe('abaya');
     expect(pickAvatar(m, { role: 'office', seed: 11, avoid: new Set([a.id]) }).id).not.toBe(a.id);
     expect(pickAvatar(m, { role: 'office', seed: 2, ready: (id) => id === 'office-m' }).id).toBe('office-m');

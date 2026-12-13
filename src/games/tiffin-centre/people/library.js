@@ -14,7 +14,7 @@
 // (`script-src` without 'wasm-unsafe-eval' refuses it): the decoder is imported only when a file asks for it.
 import { Color, DataTexture, DoubleSide, FrontSide, LinearSRGBColorSpace, MeshStandardMaterial, NoColorSpace, RGBAFormat, SRGBColorSpace, Texture, UnsignedByteType, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MANIFEST_PATH, clipMetaFor, avatarUrl, libraryUrls, parseManifest, peopleKnobs, pickAvatar, shiftAvatars, joinUrl } from './manifest.js';
+import { MANIFEST_PATH, SHIFT_ROLES, clipMetaFor, avatarUrl, libraryUrls, parseManifest, peopleKnobs, pickAvatar, shiftAvatars, joinUrl } from './manifest.js';
 import { hipScale, libraryClips, pelvisHeight, scalePelvis } from './clips.js';
 import { B, boneKey } from './bones.js';
 import { createPerson } from './person.js';
@@ -150,9 +150,10 @@ function restHeight(root) {
 /**
  * loadPeople({ tier, cfg, base, preload, fetch }) -> Promise<PeopleLib>. Rejects when the manifest or a core library cannot be had (offline, 404): the scene
  * then keeps the procedural people for the whole session.
- *   preload: 'shift' (default: every avatar a shift can bring, within `budgetBytes`), 'none', or an array of ids.
+ *   preload: 'shift' (default: one avatar per role a shift can bring, + more within `budgetBytes`), 'none', or an array of ids.
+ *   maxResident: how many avatars may be loaded in all (default hi 10, lo 20): loadRest() brings more after the reveal up to it.
  */
-export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBase(), preload = 'shift', budgetBytes = 9e6, fetchImpl = null, onProgress } = {}) {
+export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBase(), preload = 'shift', budgetBytes = 0, maxResident = 0, fetchImpl = null, onProgress } = {}) {
   const t0 = now();
   const knobs = peopleKnobs(tier, cfg);
   const variant = knobs.peopleFiles;
@@ -269,8 +270,8 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
     };
     let total = 0;
     // one per role first (every kind can be served at once), then the rest while the budget lasts
-    const roles = ['office', 'student', 'family', 'child', 'uncle', 'autowala', 'techie', 'delivery', 'inspector'];
-    for (const r of roles) {
+    // one avatar per role (every kind can be served at once), then more while the byte budget lasts (0: none: the rest load after the reveal)
+    for (const r of SHIFT_ROLES) {
       const a = pickAvatar(manifest, { role: r, seed: 0 });
       if (a && !first.includes(a.id)) {
         first.push(a.id);
@@ -303,6 +304,8 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
   const clipMetaF = clipMetaFor(manifest, 'f');
 
   const lazyQueue = [];
+  const residentCap = maxResident > 0 ? maxResident : variant === 'lo' ? 20 : 10;
+  const shiftIds = new Set(shiftAvatars(manifest));
   let extraAsked = false;
   let extraDone = false;
   const lib = {
@@ -368,7 +371,15 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
     },
     /** After the reveal: queue the avatars not loaded yet and the extra libraries (loaded one at a time by tick()). */
     loadRest({ extra = true } = {}) {
-      for (const a of manifest.avatars) if (!avatars.has(a.id) && !failed.has(a.id) && !lazyQueue.includes(a.id)) lazyQueue.push(a.id);
+      // more avatars for variety, up to the resident cap (GPU memory: a hi avatar is ~13 MB of textures with mipmaps, a lo one ~3 MB)
+      let room = residentCap - avatars.size - pending.size - lazyQueue.length;
+      for (const a of manifest.avatars) {
+        if (room <= 0) break;
+        if (!avatars.has(a.id) && !failed.has(a.id) && !lazyQueue.includes(a.id) && shiftIds.has(a.id)) {
+          lazyQueue.push(a.id);
+          room--;
+        }
+      }
       if (extra && !extraAsked && manifest.libs.extra) {
         extraAsked = true;
         loadLib('extra')

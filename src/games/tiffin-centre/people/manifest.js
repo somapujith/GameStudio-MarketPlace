@@ -109,6 +109,12 @@ export const ROLE_OF = {
   cook: 'cook',
 };
 
+/** The assets' role names for ours (the manifest says `rider` and `family-kid`, as the brain does). */
+export const ROLE_ALIAS = { delivery: 'rider', rider: 'delivery', child: 'family-kid', 'family-kid': 'child' };
+
+/** The roles a shift can bring to the counter (what the loading screen holds one avatar of each). */
+export const SHIFT_ROLES = ['office', 'student', 'family', 'child', 'uncle', 'autowala', 'techie', 'delivery', 'inspector', 'cook'];
+
 /** Small deterministic hash (FNV-1a) of anything, as a non-negative integer. */
 export function hashOf(v) {
   const s = String(v);
@@ -129,7 +135,8 @@ export function hashOf(v) {
 export function pickAvatar(manifest, { role = 'office', seed = 0, sex = null, avoid = null, ready = null } = {}) {
   const all = manifest.avatars;
   const child = role === 'child';
-  let pool = all.filter((a) => a.roles.includes(role));
+  const alias = ROLE_ALIAS[role];
+  let pool = all.filter((a) => a.roles.includes(role) || (alias && a.roles.includes(alias)));
   if (!pool.length) pool = all.filter((a) => (child ? a.age === 'child' : a.age !== 'child'));
   if (!pool.length) pool = all.slice();
   if (sex) {
@@ -151,7 +158,7 @@ export function pickAvatar(manifest, { role = 'office', seed = 0, sex = null, av
 export function shiftAvatars(manifest) {
   const ids = new Set();
   for (const a of manifest.avatars) {
-    if (a.roles.some((r) => r in ROLE_OF) || !a.roles.length) ids.add(a.id);
+    if (a.roles.some((r) => r in ROLE_OF || r in ROLE_ALIAS) || !a.roles.length) ids.add(a.id);
   }
   return [...ids];
 }
