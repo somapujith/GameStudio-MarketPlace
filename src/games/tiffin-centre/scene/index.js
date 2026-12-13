@@ -144,6 +144,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   // (tier memory): the NEXT session starts on the better tier
   const builtTiers = new Set();
   const promotions = [];
+  let warmSwitch = false; // true while a switch inside a built program family applies its state (see the warm-up's onChange)
   const aq = createAdaptiveQuality({
     game: GFX_GAME_KEY, tiers: QUALITY_ORDER, pref: prefNow, viewport: { w: vw, h: vh, dpr: vdpr }, gpu: gpu0, calibration,
     callBudgets: DRAW_CALL_BUDGET, scaleMin: SCALE_MIN, ladder: SCALE_LADDER, tierCost: TIER_COST,
@@ -479,7 +480,12 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     // next frame (the canvas re-size waits for that draw: no blank frame). No held picture.
     if (builtTiers.has(programFamily(tier))) {
       mark(`tc:tier-switch-warm:${tier}`);
-      gfx.setQuality(tier, reason, scale, { defer: true });
+      warmSwitch = true;
+      try {
+        gfx.setQuality(tier, reason, scale, { defer: true });
+      } finally {
+        warmSwitch = false;
+      }
       tierSwitches.push({ tier, ms: 0, programs: 0, warm: true });
       gov.hold(GOVERNOR_OPTIONS.tierHoldMs ?? 2500);
       return;
@@ -621,7 +627,9 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     warmer?.cancel();
     warmer = null;
     warmFrames = 0;
-    settledAtLoad = false; // a new tier is a new set of programs
+    // a new tier is a new set of programs; a switch inside a program family this session has built (warmSwitch) is not: no warm-up after it (the warm-up
+    // builds a model of every dish again and keeps the governor blind for up to warmGateMs, which a floor reaction cannot afford)
+    if (!warmSwitch) settledAtLoad = false;
   });
 
   const api = {
