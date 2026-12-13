@@ -17,6 +17,7 @@
 // (window.__tiffin / window.__autowala appears) for `seconds` s. Pass = mean fps >= 30 AND p95 <= 33.3 ms AND no frame over 100 ms.
 // Also printed: the first `settle` seconds (the start must not be a slideshow), the governor's decisions with their time after the reveal, the start /
 // end tier and scale. One JSON line per machine is appended to --out (default $PERF_OUT or <tmp>/jalebi-lowspec.jsonl); a table at the end.
+// --pics dir [--hours 13,19.5] [--scales 1,0.5]: fixed pictures of the running tier (HUD hidden) instead of the window.
 // --profile: a V8 CPU profile of 6 s in the middle of the window (heaviest self-time functions, printed and kept in the JSON line).
 // --ab variants.json [--rounds 3] [--leg 5]: instead of the passive window, an interleaved A/B in the SAME busy page (the machine drifts 20-40 % in a minute):
 //   variants.json = [{ "name": "base" }, { "name": "nohud", "on": "<js>", "off": "<js>" }, ...]; each round runs every variant for `leg` s (after 1 s to settle)
@@ -174,15 +175,33 @@ async function runMachine(M, port) {
       ab = Object.fromEntries(Object.entries(per).map(([k, a]) => [k, { fps: med(a.map((x) => x.fps)), meanMs: med(a.map((x) => x.meanMs)), p95: med(a.map((x) => x.p95)), rounds: a }]));
       ab.__extra = await c.ev('window.__lsExtra || null'); // a variant may leave data there (e.g. scene.debug.profile results)
     }
+    let pics = null;
+    if (args.pics && game === 'tiffin') {
+      // fixed pictures of the running tier for the report: HUD hidden, each hour x render scale, the governor held
+      pics = [];
+      await c.sleep(SETTLE * 1000);
+      await c.ev("(() => { window.__tiffin.scene.debug.gfx.holdAdaptation(1e6); document.querySelectorAll('.tc > *:not(canvas)').forEach((e) => { e.style.visibility = 'hidden'; }); return true; })()");
+      for (const hour of String(args.hours || '13,19.5').split(',').map(Number)) {
+        for (const sc of String(args.scales || '1').split(',').map(Number)) {
+          await c.ev(`(() => { const d = window.__tiffin.scene.debug; d.setHour(${hour}); d.gfx.setScale(${sc}); return true; })()`);
+          await c.sleep(2500);
+          const f = path.join(String(args.pics), `${label}-${M.id}-h${String(hour).replace('.', '_')}-s${String(sc).replace('.', '_')}.jpg`);
+          await c.shot(f);
+          pics.push(f);
+        }
+      }
+    }
     let profile = null;
-    if (args.ab) {
+    if (args.pics) {
+      /* the pictures replaced the window */
+    } else if (args.ab) {
       /* the A/B replaced the window */
     } else if (args.profile) {
       await c.sleep((SETTLE + Math.max(0, SEC / 2 - 3)) * 1000);
       profile = await c.cpuProfile(6000, 30);
       await c.sleep(Math.max(0, (SEC / 2 - 3) * 1000) + 300);
     } else await c.sleep((SETTLE + SEC) * 1000 + 300);
-    const sum = await c.ev(args.ab ? SUMMARY(0, SETTLE) : SUMMARY(SETTLE, SETTLE + SEC));
+    const sum = await c.ev(args.ab || args.pics ? SUMMARY(0, SETTLE) : SUMMARY(SETTLE, SETTLE + SEC));
     const end = await c.ev(game === 'tiffin' ? TF_STATE : AW_STATE);
     let shot = null;
     if (shotDir) shot = await c.shot(path.join(shotDir, `${label}-${M.id}.jpg`));
@@ -192,7 +211,7 @@ async function runMachine(M, port) {
       label, game, machine: M.id, what: M.what, viewport: `${M.w}x${M.h}@${M.dpr}`, soft: M.soft, throttle: M.throttle, tierAsked: tier || 'auto', cap, level: game === 'tiffin' ? level : null, pace, rain, bot,
       loadMs, pass, window: w, first: sum.first, live: sum.live, startTier: startState.tier, startScale: startState.scale, describe: startState.describe, calib: startState.calib,
       endTier: end.tier, endScale: end.scale, budgetMs: end.budgetMs, fpsCap: end.fpsCap, counts: end.counts, history: end.history, calls: end.calls, programs: end.programs,
-      lateProgramsAfterReveal: end.reveal ? end.reveal.count : null, tierSwitches: end.tierSwitches, changes: sum.log, pageErr: sum.err, shot, profile, ab,
+      lateProgramsAfterReveal: end.reveal ? end.reveal.count : null, tierSwitches: end.tierSwitches, changes: sum.log, pageErr: sum.err, shot, profile, ab, pics,
       errors: c.logs.filter((l) => !/GL Driver|GPU stall|ReadPixels|AudioContext|api\/(config|me)|Failed to load resource|swiftshader|SwiftShader/.test(l)).slice(0, 8),
     };
   } finally {
