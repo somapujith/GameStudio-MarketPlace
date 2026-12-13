@@ -89,7 +89,8 @@ sound), the stars / gas / stock bar width transitions (they run only for 0.4 s a
 `performance-optimization` (the loop: a number, the one bottleneck, fix, measure again; per-subsystem budgets; GC / pooling), `game-ui-ux` (an event-driven
 HUD: React re-renders on change only, per-frame values written straight to the DOM), `audio-design` (sample pools against the machine-gun repeat: several
 rendered takes per stroke, one picked at random), `three-best-practices` (render loop: no allocation per frame, no uploads of unchanged buffers, hide what
-draws nothing; raycasting: picking was already proxy-based and throttled).
+draws nothing; `object-pooling`: the particle pools sleep instead of drawing dead points, the projector / bubble / edge-chip records are pooled per
+customer; raycasting: picking was already proxy-based and throttled).
 
 ## Open issues (honest)
 
