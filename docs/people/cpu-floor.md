@@ -8,7 +8,7 @@ sky / weather / effects / highlight / picking / tracker / ops-view files of `sce
 
 <!-- FINAL -->
 
-### Interleaved runs (base, after, after in one lock hold; `lite`, level 12, busy; the "after" build here is commit 4ed9aaf, fixes 1-9)
+### Interleaved runs (base, after, after in one lock hold; `lite`, level 12, busy; the "after" build here is commit 187f4a0: fixes 1-9 and 11, not yet 10 and 12)
 
 At **1x with the game loop capped at 20 fps** both builds draw exactly 20 frames a second, so the main thread's CPU time per second compares directly (the
 HUD's own frame bus still runs at the browser's rAF rate: ~31 times a second in the baseline, ~98 in the after build, i.e. the after build does 3x more
