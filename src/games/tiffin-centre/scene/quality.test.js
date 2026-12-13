@@ -22,9 +22,9 @@ describe('quality tiers', () => {
   it('every tier sets every per-stream cost knob, and they never get dearer going down the ladder', () => {
     expect(STREAM_KNOBS).toEqual(['peopleFiles', 'peopleShadows', 'peopleFace', 'peopleLookAt', 'peopleFarAnimHz', 'peopleMax', 'crowd', 'crowdFrames', 'crowdFar', 'vehicleDetail', 'handsReal', 'brainHz', 'hudHz']);
     for (const q of QUALITY_ORDER) for (const k of [...STREAM_KNOBS, 'vehicles']) expect(QUALITY[q][k], `${q}.${k}`).not.toBeUndefined();
-    const rank = (v) => (typeof v === 'boolean' ? (v ? 1 : 0) : v === 'lo' ? 0 : v === 'hi' ? 1 : v);
+    const rank = (v, k) => (typeof v === 'boolean' ? (v ? 1 : 0) : v === 'lo' ? 0 : v === 'hi' ? 1 : k === 'hudHz' && v === 0 ? Infinity : v); // hudHz 0 = every frame
     for (const k of [...STREAM_KNOBS, 'vehicles']) {
-      for (let i = 1; i < QUALITY_ORDER.length; i++) expect(rank(QUALITY[QUALITY_ORDER[i]][k]), `${k} ${QUALITY_ORDER[i]}`).toBeGreaterThanOrEqual(rank(QUALITY[QUALITY_ORDER[i - 1]][k]));
+      for (let i = 1; i < QUALITY_ORDER.length; i++) expect(rank(QUALITY[QUALITY_ORDER[i]][k], k), `${k} ${QUALITY_ORDER[i]}`).toBeGreaterThanOrEqual(rank(QUALITY[QUALITY_ORDER[i - 1]][k], k));
     }
     expect(['lo', 'hi']).toContain(QUALITY.high.peopleFiles);
     // the floor tier: everything at its cheapest
@@ -33,7 +33,9 @@ describe('quality tiers', () => {
     expect(m.peopleFarAnimHz).toBeLessThanOrEqual(15);
     expect(m.peopleMax).toBeLessThanOrEqual(6);
     expect(m.crowd).toBeLessThanOrEqual(QUALITY.lite.crowd);
-    expect(m.hudHz).toBeLessThanOrEqual(15);
+    expect(m.hudHz).toBe(15);
+    expect([QUALITY.lite.hudHz, QUALITY.low.hudHz, QUALITY.medium.hudHz, QUALITY.high.hudHz]).toEqual([30, 30, 0, 0]); // cpu-floor's hudRate.js: 0 = every frame
+    expect(m.envInterval).toBeGreaterThanOrEqual(24); // no env refresh in a shift on the floor tier
   });
 
   it('program families: min compiles lite\'s programs (a switch between them links nothing); every other tier is its own family', () => {

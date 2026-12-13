@@ -34,8 +34,11 @@
 //   traffic vehicles (live vehicles; also read by today's street.js), vehicleDetail (0 boxes + no lamps, 1 low mesh + lamps, 2 full)
 //   hands   handsReal (the skinned forearms of hands.glb instead of the procedural arms)
 //   brain   brainHz (decision ticks a second of each person's brain)
-//   hud     hudHz (cpu-floor: the HUD's per-frame work, the edge chips, bubbles and projections of ui/hud useFrame, at most this many times a second; measured:
-//           hiding the HUD took the busy frame from 31 to 21 ms on the dev laptop and from 357 to 117 ms with the CPU throttled 4x)
+//   hud     hudHz (cpu-floor: the HUD's per-frame work, the edge chips, bubbles and projections of ui/hud useFrame, at most this many times a second; 0 = every
+//           frame (ui/hud/hudRate.js); measured: hiding the HUD took the busy frame from 31 to 21 ms on the dev laptop and from 357 to 117 ms with the CPU
+//           throttled 4x). min 15, lite / low 30 (cpu-floor's recommendation), medium / high every frame.
+// envInterval on min is 24 (game hours: the env map is rendered once and not refreshed in a shift): a PMREM refresh costs 20-70 ms in ONE frame with the CPU
+// throttled 6x (cpu-floor), and envSize below 256 changes nothing in three r187 (PMREM never renders smaller).
 export const QUALITY_ORDER = ['min', 'lite', 'low', 'medium', 'high'];
 
 export const QUALITY = {
@@ -43,7 +46,7 @@ export const QUALITY = {
     pixelRatio: 1, shadow: 0, bloom: false, particles: 24, vehicles: 0, walkers: 2, lights: false, shelfDetail: 0.15, wires: false,
     post: false, msaa: 0, nativeAA: false, fxaa: false, ao: false, dof: false, grain: false, bloomScale: 0,
     bulbLights: 0, tubeLight: false, lampLights: 0, lightPool: 0, shafts: false, clouds: 0, stars: false, reflect: 'none', heat: false,
-    envSize: 32, envInterval: 12, texSize: 128, birds: 0, decor: 0.1, normalMaps: false, shadowRadius: 1,
+    envSize: 32, envInterval: 24, texSize: 128, birds: 0, decor: 0.1, normalMaps: false, shadowRadius: 1,
     fpsCap: 0, scaleMin: 0.5, characters: 'lite', bakedCustomers: true, flatScenery: true, customerMeshBudget: 6, batchStatics: true, shadowEvery: 1, hdr: 'half',
     peopleFiles: 'lo', peopleShadows: false, peopleFace: 0, peopleLookAt: 1, peopleFarAnimHz: 10, peopleMax: 6,
     crowd: 6, crowdFrames: 8, crowdFar: 30, vehicleDetail: 0, handsReal: false, brainHz: 10, hudHz: 15,
@@ -57,7 +60,7 @@ export const QUALITY = {
     // runtime / model knobs (read by renderer.js, loader.js and the models, not by the stall or the street)
     fpsCap: 0, scaleMin: 0.7, characters: 'lite', bakedCustomers: true, flatScenery: true, customerMeshBudget: 8, batchStatics: true, shadowEvery: 1, hdr: 'half',
     peopleFiles: 'lo', peopleShadows: false, peopleFace: 1, peopleLookAt: 1, peopleFarAnimHz: 15, peopleMax: 8,
-    crowd: 10, crowdFrames: 10, crowdFar: 40, vehicleDetail: 0, handsReal: true, brainHz: 10, hudHz: 20,
+    crowd: 10, crowdFrames: 10, crowdFar: 40, vehicleDetail: 0, handsReal: true, brainHz: 10, hudHz: 30,
     preload: true, programs: 'lite',
   },
   low: {
@@ -79,7 +82,7 @@ export const QUALITY = {
     // (interleaved A/B, 6 pairs by day and night: the scene pass -1.0 ms by day and -1.4 ms at night, the bloom's first pass 0.55 -> 0.26 ms)
     fpsCap: 0, scaleMin: 0.6, characters: 'medium', bakedCustomers: false, flatScenery: false, customerMeshBudget: 64, batchStatics: true, shadowEvery: 3, hdr: 'r11',
     peopleFiles: 'hi', peopleShadows: true, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 30, peopleMax: 14,
-    crowd: 28, crowdFrames: 15, crowdFar: 80, vehicleDetail: 2, handsReal: true, brainHz: 20, hudHz: 60,
+    crowd: 28, crowdFrames: 15, crowdFar: 80, vehicleDetail: 2, handsReal: true, brainHz: 20, hudHz: 0,
     preload: true, programs: 'medium',
   },
   high: {
@@ -89,7 +92,7 @@ export const QUALITY = {
     envSize: 256, envInterval: 0.2, texSize: 512, birds: 8, decor: 1.4, normalMaps: true, shadowRadius: 3,
     fpsCap: 0, scaleMin: 0.6, characters: 'high', bakedCustomers: false, flatScenery: false, customerMeshBudget: 64, batchStatics: true, shadowEvery: 2, hdr: 'half',
     peopleFiles: 'hi', peopleShadows: true, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 60, peopleMax: 18,
-    crowd: 40, crowdFrames: 20, crowdFar: 110, vehicleDetail: 2, handsReal: true, brainHz: 30, hudHz: 60,
+    crowd: 40, crowdFrames: 20, crowdFar: 110, vehicleDetail: 2, handsReal: true, brainHz: 30, hudHz: 0,
     preload: true, programs: 'high',
   },
 };
