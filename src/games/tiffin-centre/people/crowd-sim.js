@@ -151,15 +151,19 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
   let started = false;
 
   const usage = new Array(A.length).fill(0);
-  const pickAvatar = (want) => {
+  // the least used avatar that fits (never `avoid`: two friends are never twins); an elder counts as busier than he is when a grown-up is
+  // wanted, so elders stay a few on the street
+  const pickAvatar = (want, avoid = -1) => {
     let best = -1;
     let bestScore = Infinity;
     for (let i = 0; i < A.length; i++) {
       const a = A[i];
+      if (i === avoid && A.length > 1) continue;
       if (want === 'child' && a.age !== 'child') continue;
       if (want === 'adult' && a.age === 'child') continue;
       if (want === 'elder' && a.age !== 'elder' && a.age !== 'adult') continue;
-      const score = usage[i] + rnd() * 0.9 + (want === 'elder' && a.age !== 'elder' ? 0.5 : 0);
+      const elderTax = want === 'adult' && a.age === 'elder' ? 1 + usage[i] * 2 : 0;
+      const score = usage[i] + rnd() * 0.9 + (want === 'elder' && a.age !== 'elder' ? 0.5 : 0) + elderTax;
       if (score < bestScore) {
         bestScore = score;
         best = i;
@@ -176,12 +180,12 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
     return 0.95 + rnd() * 0.5;
   }
 
-  function setAvatar(a, want) {
+  function setAvatar(a, want, avoid = -1) {
     if (a.avatar >= 0) usage[a.avatar]--;
-    a.avatar = pickAvatar(want);
+    a.avatar = pickAvatar(want, avoid);
     usage[a.avatar]++;
     a.has = A[a.avatar].clips;
-    a.scale = (A[a.avatar].age === 'child' ? 1 : 1) * (0.96 + rnd() * 0.08);
+    a.scale = 0.96 + rnd() * 0.08;
     a.vCruise = cruiseFor(a);
   }
 
@@ -230,6 +234,8 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
     f.vCruise = l.vCruise = Math.min(l.vCruise, 1.25);
     f.x = l.x - l.dir * 0.15;
     f.talker = true;
+    if (f.avatar === l.avatar) setAvatar(f, 'adult', l.avatar);
+    f.vCruise = l.vCruise;
   }
   // a few stand at spots from the start (the street is never a conveyor belt)
   {
@@ -587,7 +593,7 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
       // the leader came back on the street as somebody new (or the pair got split): the friend comes along, at its side
       if (a.seenSpawn !== l.spawns) {
         // the friend of a schoolkid is a schoolkid, the friend of a grown-up a grown-up
-        setAvatar(a, l.kid ? 'child' : 'adult');
+        setAvatar(a, l.kid ? 'child' : 'adult', l.avatar);
         a.kid = l.kid;
       }
       a.seenSpawn = l.spawns;

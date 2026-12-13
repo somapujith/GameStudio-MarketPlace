@@ -127,6 +127,18 @@ describe('the crowd simulation', () => {
     expect(SPOTS.length).toBeGreaterThan(seen.size - 1);
   });
 
+  it('two friends are never twins, and elders stay a few', () => {
+    const av = [...avatars, { sex: 'm', age: 'elder', clips: CLIPS }];
+    const sim = make({ count: 40, avatars: av });
+    for (let k = 0; k < 30 * 90; k++) {
+      sim.update(1 / 30, { hour: 12 });
+      if (k % 30) continue;
+      for (const a of sim.agents) if (a.leader >= 0) expect(a.avatar).not.toBe(sim.agents[a.leader].avatar);
+    }
+    const elders = sim.agents.filter((a) => a.avatar === 3).length;
+    expect(elders).toBeLessThan(40 / 4); // fewer than an even share
+  });
+
   it('a pair walks side by side and stays together', () => {
     const sim = make();
     const f = sim.agents.find((a) => a.leader >= 0);
