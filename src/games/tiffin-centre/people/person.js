@@ -152,6 +152,7 @@ export function createPerson(lib, entry, opts = {}) {
   };
 
   // ---- animation
+  const meta = lib.clipMetaFor ? lib.clipMetaFor(entry.sex) : lib.clipMeta || {};
   const mixer = new AnimationMixer(root);
   const actions = new Map();
   const action = (name) => {
@@ -163,10 +164,10 @@ export function createPerson(lib, entry, opts = {}) {
       const clip = lib.clipFor(entry, n);
       if (!clip) return null;
       a = mixer.clipAction(clip);
-      const loop = clip.userData?.loop !== false && lib.clipMeta?.[n]?.loop !== false;
+      const loop = clip.userData?.loop !== false && meta[n]?.loop !== false;
       a.setLoop(loop ? LoopRepeat : LoopOnce, Infinity);
       a.clampWhenFinished = !loop;
-      a.userData = { name: n, loop, speed: lib.clipMeta?.[n]?.speed || clip.userData?.speed || 0 };
+      a.userData = { name: n, loop, speed: meta[n]?.speed || clip.userData?.speed || 0 };
       actions.set(n, a);
     }
     return a;
@@ -198,7 +199,7 @@ export function createPerson(lib, entry, opts = {}) {
     if (moving) {
       // a shorter avatar strides shorter on the same clip (its pelvis track is scaled): its cadence is the ground speed over the scaled clip speed
       const sc = entry.scale > 0 ? entry.scale : 1;
-      const pick = pickLocomotion(Math.max(st.speed, Math.abs(st.turn) > 0.4 ? 0.45 : 0) / sc, lib.clipMeta, st.loco);
+      const pick = pickLocomotion(Math.max(st.speed, Math.abs(st.turn) > 0.4 ? 0.45 : 0) / sc, meta, st.loco);
       if (pick) {
         act = action(pick.name);
         if (act) {

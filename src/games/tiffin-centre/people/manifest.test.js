@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PEOPLE_KNOBS, avatarUrl, joinUrl, libraryUrls, parseManifest, peopleKnobs, pickAvatar, shiftAvatars } from './manifest.js';
+import { PEOPLE_KNOBS, clipMetaFor, avatarUrl, joinUrl, libraryUrls, parseManifest, peopleKnobs, pickAvatar, shiftAvatars } from './manifest.js';
 
 const M = {
   version: 1,
@@ -10,7 +10,8 @@ const M = {
     { id: 'kid', sex: 'f', age: 'child', height: 1.2, roles: ['child'], files: { hi: 'people/kid.glb', lo: 'people/kid.lo.glb' } },
     { id: 'broken' },
   ],
-  clips: { walk: { lib: 'core', loop: true, speed: 1.01, src: { m: 'm_walk_neutral_01' } }, wave: { lib: 'core', loop: false } },
+  clips: { walk: { lib: 'core', loop: true, speed: 1.01, src: { m: 'm_walk_neutral_01' }, bySex: { m: { speed: 1.0117 }, f: { speed: 1.2138 } } }, wave: { lib: 'core', loop: false }, turn_l90: { lib: 'core', loop: false, turn: 90 } },
+  rig: { hip: { m: 0.895, f: 0.919 } },
   libs: { core: { m: 'anims/m-core.glb', f: 'anims/f-core.glb' }, extra: { m: 'anims/m-extra.glb' } },
 };
 
@@ -47,6 +48,14 @@ describe('manifest', () => {
     expect(pickAvatar(m, { role: 'office', seed: 11, sex: 'f' }).id).toBe('abaya');
     expect(pickAvatar(m, { role: 'office', seed: 11, avoid: new Set([a.id]) }).id).not.toBe(a.id);
     expect(pickAvatar(m, { role: 'office', seed: 2, ready: (id) => id === 'office-m' }).id).toBe('office-m');
+  });
+  it('reads the per-sex clip values and the rig hip', () => {
+    const m = parseManifest(M);
+    expect(clipMetaFor(m, 'f').walk.speed).toBeCloseTo(1.2138, 6);
+    expect(clipMetaFor(m, 'm').walk.speed).toBeCloseTo(1.0117, 6);
+    expect(clipMetaFor(m, 'f').turn_l90.turn).toBe(90);
+    expect(clipMetaFor(m, 'm').wave.loop).toBe(false);
+    expect(m.rig.hip).toEqual({ m: 0.895, f: 0.919 });
   });
   it('lists every avatar a shift can bring', () => {
     expect(shiftAvatars(parseManifest(M)).sort()).toEqual(['abaya', 'kid', 'office-m', 'uncle-kurta']);

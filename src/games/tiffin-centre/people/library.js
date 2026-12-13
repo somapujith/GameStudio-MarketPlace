@@ -14,7 +14,7 @@
 // (`script-src` without 'wasm-unsafe-eval' refuses it): the decoder is imported only when a file asks for it.
 import { Color, DataTexture, DoubleSide, FrontSide, LinearSRGBColorSpace, MeshStandardMaterial, NoColorSpace, RGBAFormat, SRGBColorSpace, Texture, UnsignedByteType, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MANIFEST_PATH, avatarUrl, libraryUrls, parseManifest, peopleKnobs, pickAvatar, shiftAvatars, joinUrl } from './manifest.js';
+import { MANIFEST_PATH, clipMetaFor, avatarUrl, libraryUrls, parseManifest, peopleKnobs, pickAvatar, shiftAvatars, joinUrl } from './manifest.js';
 import { hipScale, libraryClips, pelvisHeight, scalePelvis } from './clips.js';
 import { B, boneKey } from './bones.js';
 import { createPerson } from './person.js';
@@ -202,7 +202,7 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
       const gltf = await parse(await getBuf(url), url);
       const lc = libraryClips(gltf.animations, manifest.clips, sex, lib);
       for (const [k, c] of lc) clips[sex].set(k, c);
-      if (!libHip[sex]) libHip[sex] = restHip(gltf.scene) || pelvisHeight(lc.get('idle') || [...lc.values()][0] || { tracks: [] }) || 0;
+      if (!libHip[sex]) libHip[sex] = manifest.rig.hip[sex] || restHip(gltf.scene) || pelvisHeight(lc.get('idle') || [...lc.values()][0] || { tracks: [] }) || 0;
     }));
     // a library of one sex only: the other borrows it (same skeleton)
     for (const [a, b] of [['m', 'f'], ['f', 'm']]) {
@@ -233,7 +233,7 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
         const template = gltf.scene;
         template.name = `avatar-${id}`;
         const c = canonicalize(template, { variant, shadows: knobs.peopleShadows, flat });
-        const hip = restHip(template) || def.hip;
+        const hip = def.hip || restHip(template);
         const height = restHeight(template) || def.height;
         const sex = def.sex;
         const entry = {
@@ -299,8 +299,8 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
     if (c) entry.clipCache.set(name, c);
     return c;
   };
-  const clipMeta = {};
-  for (const [name, m] of Object.entries(manifest.clips)) clipMeta[name] = { speed: m.speed, loop: m.loop, lib: m.lib };
+  const clipMeta = clipMetaFor(manifest, 'm');
+  const clipMetaF = clipMetaFor(manifest, 'f');
 
   const lazyQueue = [];
   let extraAsked = false;
@@ -310,6 +310,8 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
     knobs,
     stats,
     clipMeta,
+    /** The clip table of a sex (per-sex walk speeds, turn angles). */
+    clipMetaFor: (sex) => (sex === 'f' ? clipMetaF : clipMeta),
     /** Is avatar `id` loaded AND its textures on the GPU (spawning it costs no upload)? */
     isReady: (id) => !!avatars.get(id)?.ready,
     isLoaded: (id) => avatars.has(id),

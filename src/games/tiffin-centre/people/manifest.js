@@ -56,9 +56,26 @@ export function parseManifest(json) {
   const clips = {};
   for (const [name, c] of Object.entries(json.clips || {})) {
     if (!c || typeof c !== 'object') continue;
-    clips[name] = { lib: c.lib || 'core', loop: c.loop !== false, dur: Number(c.dur) || 0, speed: Number(c.speed) || 0, src: c.src || {} };
+    const bySex = {};
+    for (const sx of ['m', 'f']) {
+      const b = c.bySex?.[sx] || {};
+      bySex[sx] = { dur: Number(b.dur) || Number(c.dur) || 0, speed: Number(b.speed) || Number(c.speed) || 0, turn: Number(b.turn ?? c.turn) || 0 };
+    }
+    clips[name] = { lib: c.lib || 'core', loop: c.loop !== false, dur: Number(c.dur) || 0, speed: Number(c.speed) || 0, turn: Number(c.turn) || 0, src: c.src || {}, bySex };
   }
-  return { version: json.version || 1, source: json.source || '', avatars, clips, libs, hands: json.hands || null, hip: json.hip || null };
+  const rig = json.rig || {};
+  const hip = { m: Number(rig.hip?.m) || 0, f: Number(rig.hip?.f) || 0 };
+  return { version: json.version || 1, source: json.source || '', avatars, clips, libs, hands: json.hands || null, rig: { hip } };
+}
+
+/** The clip table of one sex: { name: { speed, loop, turn, dur, lib } } (per-sex values where the manifest has them: the walk is 1.01 m/s for him, 1.21 for her). */
+export function clipMetaFor(manifest, sex) {
+  const out = {};
+  for (const [name, c] of Object.entries(manifest.clips)) {
+    const b = c.bySex?.[sex === 'f' ? 'f' : 'm'] || {};
+    out[name] = { speed: b.speed || c.speed, loop: c.loop, turn: b.turn || c.turn, dur: b.dur || c.dur, lib: c.lib };
+  }
+  return out;
 }
 
 /** The file a tier loads for an avatar ('hi' | 'lo'), resolved against `base` (which ends with '/'). */
