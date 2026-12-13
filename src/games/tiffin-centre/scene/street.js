@@ -513,6 +513,7 @@ export function createStreet({ scene, art, tr, quality }) {
   const traffic = { clearAhead: (x, z0, z1, seconds) => clearAhead(trafficView, x, z0, z1, seconds) };
   const crowd = createCrowd({ root, quality, traffic });
   let crowdShown = false;
+  const handP = [0, 0, 0];
   const nUmb = Math.max(nWalk, crowd.knobs.count);
   const umbrellas = new InstancedMesh(umbGeo, umbMat, nUmb);
   const umbSticks = new InstancedMesh(umbStick, std('#2a2623', { roughness: 0.6 }), nUmb);
@@ -668,12 +669,22 @@ export function createStreet({ scene, art, tr, quality }) {
           setInst(umbSticks, i, 0, -50, 0, 0, 0, 0.0001);
           continue;
         }
-        // held over the head, a little forward and to the right hand's side, tilted into the walk
-        const fx = Math.sin(a.yaw);
-        const fz = Math.cos(a.yaw);
-        const ux = a.x + fx * 0.1 - fz * 0.1;
-        const uz = a.z + fz * 0.1 + fx * 0.1;
-        const uy = (a.path === 'road' ? RD : FP) + 1.93 * a.scale;
+        // in the right hand when the person walks with the umbrella arm (the baked hand track: the stick's foot at the hand), else over the head
+        const ground = a.path === 'road' ? RD : FP;
+        let ux;
+        let uy;
+        let uz;
+        if (crowd.handOf(i, handP)) {
+          ux = handP[0];
+          uy = ground + handP[1] + 0.74 * a.scale;
+          uz = handP[2];
+        } else {
+          const fx = Math.sin(a.yaw);
+          const fz = Math.cos(a.yaw);
+          ux = a.x + fx * 0.1 - fz * 0.1;
+          uz = a.z + fz * 0.1 + fx * 0.1;
+          uy = ground + 1.93 * a.scale;
+        }
         setInst(umbrellas, i, ux, uy, uz, a.yaw + i, 0.06 * Math.sin(a.phaseOff * 6 + t * 0.7), us);
         setInst(umbSticks, i, ux, uy, uz, a.yaw + i, 0.06 * Math.sin(a.phaseOff * 6 + t * 0.7), us);
       }

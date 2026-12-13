@@ -18,16 +18,16 @@ import { createCrowdSim } from './crowd-sim.js';
 
 /**
  * Per-tier defaults. crowd: VAT pedestrians (0 = the old box walkers, nothing downloaded or baked); crowdFrames: baked frames a second of
- * locomotion (idles get ~half); crowdFar: metres from the camera beyond which a person snaps to the nearest baked frame (one texture fetch, no
- * cross-fade) instead of blending two; crowdAvatars: how many different avatars are baked; crowdTex: atlas tile (px) per texture;
+ * locomotion (idles get ~40 %); crowdFar: metres from the camera beyond which a person snaps to the nearest baked frame and skips cross-fades
+ * (one texture fetch a vertex instead of two to four; a planted foot then wobbles by up to half a frame of stride, ~2.5 cm: about a pixel there); crowdAvatars: how many different avatars are baked; crowdTex: atlas tile (px) per texture;
  * crowdFrameBudget: most baked frames per avatar (VAT memory = avatars x frames x vertices x 16 bytes); crowdBakeMs: main-thread ms a frame for the bake.
  */
 export const CROWD_DEFAULTS = {
-  min: { crowd: 0, crowdFrames: 10, crowdFar: 0, crowdAvatars: 0, crowdTex: 128, crowdFrameBudget: 0, crowdBakeMs: 1.5 },
-  lite: { crowd: 6, crowdFrames: 12, crowdFar: 0, crowdAvatars: 2, crowdTex: 128, crowdFrameBudget: 36, crowdBakeMs: 1.5 },
-  low: { crowd: 10, crowdFrames: 15, crowdFar: 10, crowdAvatars: 3, crowdTex: 256, crowdFrameBudget: 80, crowdBakeMs: 2.5 },
-  medium: { crowd: 18, crowdFrames: 20, crowdFar: 14, crowdAvatars: 5, crowdTex: 256, crowdFrameBudget: 160, crowdBakeMs: 3 },
-  high: { crowd: 28, crowdFrames: 30, crowdFar: 22, crowdAvatars: 7, crowdTex: 512, crowdFrameBudget: 200, crowdBakeMs: 4 },
+  min: { crowd: 0, crowdFrames: 10, crowdFar: 10, crowdAvatars: 0, crowdTex: 128, crowdFrameBudget: 0, crowdBakeMs: 1.5 },
+  lite: { crowd: 6, crowdFrames: 12, crowdFar: 12, crowdAvatars: 2, crowdTex: 128, crowdFrameBudget: 36, crowdBakeMs: 1.5 },
+  low: { crowd: 10, crowdFrames: 15, crowdFar: 16, crowdAvatars: 3, crowdTex: 256, crowdFrameBudget: 100, crowdBakeMs: 2.5 },
+  medium: { crowd: 18, crowdFrames: 20, crowdFar: 20, crowdAvatars: 4, crowdTex: 256, crowdFrameBudget: 190, crowdBakeMs: 3 },
+  high: { crowd: 28, crowdFrames: 30, crowdFar: 26, crowdAvatars: 6, crowdTex: 512, crowdFrameBudget: 240, crowdBakeMs: 4 },
 };
 
 /** The knobs for a tier's config: explicit QUALITY keys win, then the defaults of the tier named by `characters` (or by the walker count). */
@@ -50,16 +50,18 @@ export function crowdKnobs(quality = {}) {
 // clips in priority order (each avatar bakes these until its frame budget is spent); `layer` builds a clip from two: the base's whole body, the
 // layer's masked bones (e.g. walking while talking: legs and hips from the walk, arms and head from the talk)
 // `seg`: a long idle or gesture take (Rocketbox talks run 10-40 s) is baked as a loop of at most `seg` seconds, its end cross-faded into its start
+// `layer` may list stand-ins (the first the library has); `still: 'auto'` holds the layer at the moment its right hand is in front of the chest
+// (an umbrella's handle: the `umbrella` take of the extra library, or a moment of `drink` until that ships)
 const CLIP_PLAN = [
   { name: 'walk', loco: true },
-  { name: 'idle', seg: 5 },
+  { name: 'idle', seg: 4 },
   { name: 'walk_talk', base: 'walk', layer: 'talk', mask: 'upper', cycles: 2, fpsK: 0.8 },
+  { name: 'walk_umbrella', base: 'walk', layer: ['umbrella', 'drink'], mask: 'right', still: 'auto' },
   { name: 'talk', seg: 4 },
   { name: 'look_around', seg: 5 },
   { name: 'listen', seg: 4 },
   { name: 'phone_text', seg: 4 },
   { name: 'wait', seg: 5 },
-  { name: 'walk_umbrella', base: 'walk', layer: 'umbrella', mask: 'right', still: 0.6 },
   { name: 'newspaper', elder: true, seg: 4 },
   { name: 'walk_fast', loco: true, child: true },
 ];
@@ -110,14 +112,15 @@ export function planClips({ has, durOf, speedOf, loopOf = () => true, fps, budge
     if (c.elder && age !== 'elder' && age !== 'adult') continue;
     if (c.child && age !== 'child') continue;
     const base = c.base || c.name;
-    if (!has(base) || (c.layer && !has(c.layer))) continue;
+    const layer = c.layer ? [].concat(c.layer).find((n) => has(n)) : null;
+    if (!has(base) || (c.layer && !layer)) continue;
     const loop = c.base ? true : loopOf(base);
     const full = durOf(base) * (c.cycles || 1);
     const dur = loop && c.seg && full > c.seg * 1.25 ? c.seg : full;
     const loco = !!(c.loco || c.base);
     const n = framesFor(dur, loco ? fps * (c.fpsK || 1) : Math.max(7, fps * 0.4), { loop, max: loco ? 48 : 40, min: 6 });
     if (used + n > budget && out.length > 0) continue;
-    out.push({ ...c, frames: n, dur, full, loop, speed: loco ? speedOf(base) : 0 });
+    out.push({ ...c, layer, frames: n, dur, full, loop, speed: loco ? speedOf(base) : 0 });
     used += n;
   }
   return out;
@@ -258,6 +261,12 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
       })(),
     }));
     const data = new Float32Array(layout.width * layout.height * 4);
+    // the VAT texture exists from now on and is uploaded clip by clip as the bake goes (row ranges: no 10-20 MB upload in one frame)
+    const vatTex = vatTexture(layout, data);
+    vatTex.needsUpdate = false;
+    vatTex.version = 0;
+    mat.setVat(vatTex);
+    api.vatTex = vatTex;
     api.stats.vatBytes = layoutBytes(layout);
     api.stats.vertices = entries.reduce((s, e) => s + e.rig.V, 0);
     api.stats.avatars = entries.length;
@@ -290,7 +299,7 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
       }
       api.stats.atlasPx = atlas.width * atlas.height;
       mat.setMap(atlas.texture);
-      mat.setVat(vatTexture(layout, data));
+      // (the VAT is already uploaded, clip by clip)
       const geos = entries.map((e, ai) =>
         avatarGeometry(
           e.rig,
@@ -376,7 +385,7 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
           }
           if (la) {
             if (c.still !== undefined) {
-              la.time = Math.min(layerB.period, c.still);
+              if (k === 0) la.time = c.still === 'auto' ? handPoseTime(e, layerB, local, joints, handNode) : Math.min(layerB.period, c.still);
               lb.weight = 0;
             } else {
               // the layer loops with the clip's period: its own time, cross-faded into (time - period) over the last 40 % so the loop closes
@@ -423,6 +432,7 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
           if (e.speedSrc.walk === 'none' && m && m.speed > 0.5 && m.speed < 2.5) for (const k of Object.keys(L.clips)) if (L.clips[k].speed > 0) L.clips[k].speed = m.speed;
         }
         hands[ai][c.name] = handTab;
+        uploadRows(api.vatTex, L.base + clip.start * L.V, clip.frames * L.V);
       }
     }
   }
@@ -431,6 +441,29 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
    * Proof helper: world position of each foot of agent i as the GPU draws it now (the same frame blend as the shader, from the baked data and the
    * instance texture). -> { left: [x, y, z], right: [x, y, z] }
    */
+  /** World position of agent i's right hand (from the baked hand track of the clip it plays now), or null. */
+  api.handOf = (i, out = [0, 0, 0]) => {
+    if (!api.ready) return null;
+    const a = api.sim.agents[i];
+    const tab = api.hands?.[a.avatar]?.[a.anim.a];
+    if (!tab || a.anim.w < 0.6) return null;
+    const o = state.ids[i] * 8;
+    const inst = mat.inst.data;
+    const start = api.layout.avatars[a.avatar].clips[a.anim.a].start;
+    const f0 = inst[o] - start;
+    const f1 = inst[o + 1] - start;
+    const t = inst[o + 2];
+    const lx = (tab[f0 * 3] + (tab[f1 * 3] - tab[f0 * 3]) * t) * a.scale;
+    const ly = (tab[f0 * 3 + 1] + (tab[f1 * 3 + 1] - tab[f0 * 3 + 1]) * t) * a.scale;
+    const lz = (tab[f0 * 3 + 2] + (tab[f1 * 3 + 2] - tab[f0 * 3 + 2]) * t) * a.scale;
+    const c = Math.cos(a.yaw);
+    const sn = Math.sin(a.yaw);
+    out[0] = a.x + c * lx + sn * lz;
+    out[1] = ly;
+    out[2] = a.z - sn * lx + c * lz;
+    return out;
+  };
+
   api.solesOf = (i) => {
     // proof helper: world position of every sole vertex of agent i as the GPU draws it now (same frame blend as the shader, clip A only)
     if (!api.ready) return null;
@@ -534,6 +567,42 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
   }
 
   return api;
+}
+
+/** The moment of `clip` when the right hand is in front of the chest at about two thirds of the body's height (a handle held up). */
+function handPoseTime(e, clip, local, joints, handNode) {
+  if (handNode < 0) return 0;
+  const H = e.avatar.height || 1.75;
+  let best = 0;
+  let bestScore = Infinity;
+  for (let i = 0; i < 24; i++) {
+    const t = (i / 24) * clip.period;
+    samplePose(e.rig, [{ clip, time: t, mask: null, weight: 1 }], local);
+    jointMatrices(e.rig, local, joints);
+    const W = e.rig.world;
+    const o = handNode * 16;
+    const fwd = Math.cos(e.xf.yaw) * W[o + 14] - Math.sin(e.xf.yaw) * W[o + 12];
+    const score = Math.abs(W[o + 13] - 0.66 * H) + 0.6 * Math.abs(fwd - 0.22);
+    if (score < bestScore) {
+      bestScore = score;
+      best = t;
+    }
+  }
+  return best;
+}
+
+/** Queue the texels [first, first + count) of a VAT DataTexture for upload, one range a row (three uploads a range as one texSubImage2D row). */
+export function uploadRows(tex, first, count) {
+  const W = tex.image.width;
+  let t = first;
+  const end = first + count;
+  while (t < end) {
+    const rowEnd = (Math.floor(t / W) + 1) * W;
+    const n = Math.min(end, rowEnd) - t;
+    tex.addUpdateRange(t * 4, n * 4);
+    t += n;
+  }
+  tex.needsUpdate = true;
 }
 
 function smoothstep(x) {
