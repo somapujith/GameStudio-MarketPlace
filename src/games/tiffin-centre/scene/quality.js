@@ -243,12 +243,14 @@ export const TIER_REF = {
 
 /**
  * How far a calibration may say a machine is slower than the reference. For the 60 fps choice the factors are tight (a reading on a busy machine swings by 30 to 40 %,
- * and a tier chosen from a transient used to poison tier memory for weeks): 1.6x slower at submitting calls, 3x at filling pixels. For the 30 fps FLOOR check they are
- * wide: a CPU four times slower (an old dual-core laptop) or software GL (SwiftShader fills ~20x slower) really is that slow, and believing it is what keeps the first
- * seconds of such a machine from being a slideshow. A wrong "slow" reading costs one session of picture (the governor promotes the tier in memory when it sees headroom).
+ * and a tier chosen from a transient used to poison tier memory for weeks): 1.6x slower at submitting calls, 3x at filling pixels. For the 30 fps FLOOR check the
+ * PIXEL factor is wide: software GL (SwiftShader fills ~20x slower) really is that slow, and believing it is what keeps the first seconds of such a machine from
+ * being a slideshow. The CALL factor is not: on the dev laptop the calibration's draw-call unit read 81 us (the reference is 3) on the real GPU and 96 us with the CPU
+ * throttled 4x (docs/people/perf-floor.md), so it cannot tell a slow CPU from a fast one; a slow CPU is found from real frames (the governor's floor breach / slideshow
+ * rules), not from the benchmark. A wrong "slow" reading costs one session of picture (the governor promotes the tier in memory when it sees headroom).
  */
 export const UNIT_BOUNDS = { pixel: [0.3, 3], call: [0.4, 1.6] };
-export const FLOOR_UNIT_BOUNDS = { pixel: [0.3, 40], call: [0.4, 8] };
+export const FLOOR_UNIT_BOUNDS = { pixel: [0.3, 40], call: [0.4, 2] };
 /** The busy shift (six customers, rain, traffic, the HUD) costs this much more than the calibrated quiet frame; the floor check holds 30 fps with that margin. */
 export const BUSY_FACTOR = 1.35;
 /** The frame-rate floor the governor protects first (docs/people/PLAN.md "HARD REQUIREMENT"). */

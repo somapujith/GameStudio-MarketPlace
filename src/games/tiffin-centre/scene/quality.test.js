@@ -212,12 +212,15 @@ describe('draw-call budgets and the governor tables', () => {
 describe('the 30 fps floor check of the start tier', () => {
   const VP = { w: 1536, h: 864, dpr: 1.25 };
   it('the reference machine holds the floor on every tier up to medium at its scale floor; a busy shift costs BUSY_FACTOR more than the calibrated frame', () => {
+    // the dev laptop's real reading (fill 0.34 ns/px, calls 81 us: a broken unit) still starts on low at full resolution, not on the floor tier
+    const laptop = recommendStart({ units: { fillNsPerPx: 0.338, callUs: 81.2 }, viewport: VP, capTier: 'medium' });
+    expect([laptop.tier, laptop.scale]).toEqual(['low', 1]);
     expect(BUSY_FACTOR).toBeGreaterThan(1);
     for (const q of ['min', 'lite', 'low', 'medium']) expect(floorCheck(REF_UNITS, q, VP).ok, q).toBe(true);
     const f = floorCheck(REF_UNITS, 'low', VP);
     expect(f.ms).toBeCloseTo(estimateTierMs(REF_UNITS, 'low', VP, SCALE_MIN.low) * BUSY_FACTOR, 6);
   });
-  it('believes a CPU four times slower (an old dual-core laptop) where the 60 fps estimate is bounded at 1.6x', () => {
+  it('reads a slow draw-call unit a little more pessimistically than the 60 fps estimate (2x, not 1.6x: the unit is too noisy to believe more)', () => {
     const u = { fillNsPerPx: REF_UNITS.fillNsPerPx, callUs: REF_UNITS.callUs * 4 };
     expect(floorCheck(u, 'medium', VP).ms).toBeGreaterThan(floorCheck({ ...u, callUs: REF_UNITS.callUs * 1.6 }, 'medium', VP).ms);
     const r = recommendStart({ units: u, viewport: VP, capTier: 'medium' });

@@ -172,6 +172,7 @@ async function runMachine(M, port) {
       }
       const med = (a) => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
       ab = Object.fromEntries(Object.entries(per).map(([k, a]) => [k, { fps: med(a.map((x) => x.fps)), meanMs: med(a.map((x) => x.meanMs)), p95: med(a.map((x) => x.p95)), rounds: a }]));
+      ab.__extra = await c.ev('window.__lsExtra || null'); // a variant may leave data there (e.g. scene.debug.profile results)
     }
     let profile = null;
     if (args.ab) {
@@ -212,7 +213,8 @@ for (const [i, id] of wanted.entries()) {
   }
   rows.push(row);
   console.log(JSON.stringify({ ...row, profile: undefined }));
-  if (row.ab) for (const [k, v] of Object.entries(row.ab)) console.log(`  ab ${id} ${k.padEnd(14)} fps ${String(v.fps).padStart(6)}  mean ${String(v.meanMs).padStart(7)} ms  p95 ${String(v.p95).padStart(7)} ms   (${v.rounds.map((x) => x.fps).join(' / ')})`);
+  if (row.ab?.__extra) console.log(`  ab ${id} extra ${JSON.stringify(row.ab.__extra)}`);
+  if (row.ab) for (const [k, v] of Object.entries(row.ab)) if (k !== '__extra') console.log(`  ab ${id} ${k.padEnd(14)} fps ${String(v.fps).padStart(6)}  mean ${String(v.meanMs).padStart(7)} ms  p95 ${String(v.p95).padStart(7)} ms   (${v.rounds.map((x) => x.fps).join(' / ')})`);
   if (row.profile) console.log(`CPU self-time ${id}, heaviest first:\n` + row.profile.map((p) => `  ${String(p.ms).padStart(7)} ms ${String(p.pct).padStart(5)}%  ${p.fn}`).join('\n'));
   fs.appendFileSync(out, JSON.stringify({ at: new Date().toISOString(), ...row }) + '\n');
   await new Promise((r) => setTimeout(r, 1500)); // the last Chrome lets go of its port and the GPU
