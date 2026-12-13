@@ -14,6 +14,9 @@
 //   high    MSAA 4 HDR target + GTAO-lite + bloom + depth of field +      2048 PCF       4 bulbs + tube + 2 sodium   everything above + planar wet road, PMREM refreshed often
 //           grade + vignette + grain + chromatic fringe
 //
+// Every tier PRELOADS (preload: true): one of everything the game builds lazily is built, linked and drawn behind the loading screen (index.js settleFirstFrame),
+// so no shader program is linked in play on any tier (lite / low used to warm their dishes after the reveal: 100 ms frames on the floor machines).
+//
 // No tier caps the frame rate any more (lite used to be capped at 30 fps: a cap at exactly 30 turns every hiccup into a sub-30 frame). The player's own frame
 // cap (Settings: unlimited / 60 / 30) lives in capabilities.js (getFpsCapPref).
 //
@@ -41,6 +44,7 @@ export const QUALITY = {
     fpsCap: 0, scaleMin: 0.5, characters: 'lite', bakedCustomers: true, flatScenery: true, customerMeshBudget: 6, batchStatics: true, shadowEvery: 1, hdr: 'half',
     peopleFiles: 'lo', peopleShadows: false, peopleFace: 0, peopleLookAt: 1, peopleFarAnimHz: 10, peopleMax: 6,
     crowd: 6, crowdFrames: 8, crowdFar: 30, vehicleDetail: 0, handsReal: false, brainHz: 10,
+    preload: true,
   },
   lite: {
     pixelRatio: 1, shadow: 0, bloom: false, particles: 60, vehicles: 0, walkers: 2, lights: false, shelfDetail: 0.25, wires: false,
@@ -51,6 +55,7 @@ export const QUALITY = {
     fpsCap: 0, scaleMin: 0.7, characters: 'lite', bakedCustomers: true, flatScenery: true, customerMeshBudget: 8, batchStatics: true, shadowEvery: 1, hdr: 'half',
     peopleFiles: 'lo', peopleShadows: false, peopleFace: 1, peopleLookAt: 1, peopleFarAnimHz: 15, peopleMax: 8,
     crowd: 10, crowdFrames: 10, crowdFar: 40, vehicleDetail: 0, handsReal: true, brainHz: 10,
+    preload: true,
   },
   low: {
     pixelRatio: 1, shadow: 0, bloom: false, particles: 140, vehicles: 4, walkers: 3, lights: false, shelfDetail: 0.5, wires: false,
@@ -60,6 +65,7 @@ export const QUALITY = {
     fpsCap: 0, scaleMin: 0.8, characters: 'low', bakedCustomers: true, flatScenery: false, customerMeshBudget: 8, batchStatics: true, shadowEvery: 1, hdr: 'half',
     peopleFiles: 'lo', peopleShadows: false, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 20, peopleMax: 10,
     crowd: 16, crowdFrames: 12, crowdFar: 55, vehicleDetail: 1, handsReal: true, brainHz: 15,
+    preload: true,
   },
   medium: {
     pixelRatio: 1.25, shadow: 1024, bloom: true, particles: 320, vehicles: 8, walkers: 6, lights: true, shelfDetail: 1, wires: true,
@@ -71,6 +77,7 @@ export const QUALITY = {
     fpsCap: 0, scaleMin: 0.6, characters: 'medium', bakedCustomers: false, flatScenery: false, customerMeshBudget: 64, batchStatics: true, shadowEvery: 3, hdr: 'r11',
     peopleFiles: 'hi', peopleShadows: true, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 30, peopleMax: 14,
     crowd: 28, crowdFrames: 15, crowdFar: 80, vehicleDetail: 2, handsReal: true, brainHz: 20,
+    preload: true,
   },
   high: {
     pixelRatio: 1.75, shadow: 2048, bloom: true, particles: 640, vehicles: 12, walkers: 10, lights: true, shelfDetail: 1, wires: true,
@@ -80,6 +87,7 @@ export const QUALITY = {
     fpsCap: 0, scaleMin: 0.6, characters: 'high', bakedCustomers: false, flatScenery: false, customerMeshBudget: 64, batchStatics: true, shadowEvery: 2, hdr: 'half',
     peopleFiles: 'hi', peopleShadows: true, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 60, peopleMax: 18,
     crowd: 40, crowdFrames: 20, crowdFar: 110, vehicleDetail: 2, handsReal: true, brainHz: 30,
+    preload: true,
   },
 };
 
@@ -87,7 +95,7 @@ export const QUALITY = {
 export const STREAM_KNOBS = ['peopleFiles', 'peopleShadows', 'peopleFace', 'peopleLookAt', 'peopleFarAnimHz', 'peopleMax', 'crowd', 'crowdFrames', 'crowdFar', 'vehicleDetail', 'handsReal', 'brainHz'];
 
 /** Keys that are runtime knobs rather than a monotone "more is better" quality value (the tier test skips them). */
-export const KNOB_KEYS = ['fpsCap', 'scaleMin', 'characters', 'bakedCustomers', 'flatScenery', 'customerMeshBudget', 'batchStatics', 'shadowEvery', 'hdr', ...STREAM_KNOBS];
+export const KNOB_KEYS = ['fpsCap', 'scaleMin', 'characters', 'bakedCustomers', 'flatScenery', 'customerMeshBudget', 'batchStatics', 'shadowEvery', 'hdr', 'preload', ...STREAM_KNOBS];
 
 /** A knob of a tier with a fallback (for code that may meet a tier table from before the knob existed). */
 export const knob = (tier, key, fallback) => {
