@@ -100,4 +100,31 @@ the 30 vs 144 fps check, no velocity jumps), `input-systems` (direct response to
   on a server refusal, a bad listener does not break the dispatch.
 - Existing `viewmodel.test.js`, `scene.test.js`, `ops.test.js` unchanged and green.
 
+## Phase 2: the real hands (`public/models/tiffin/hands.glb`, merged from `people/assets` at 73f2b71)
+
+- `models/hands-real.js` (new): `preloadRealHands()` fetches the GLB once per session (GLTFLoader imported on demand, so it is not in the
+  main chunk); `createRealHands()` poses the skinned arm from the pose the viewmodel ALREADY computes, so the real hands inherit every motion
+  property of Phase 1 (inertialized transitions, sway, wrist lag, finger springs, prediction):
+  - a two-bone IK with the Rocketbox bone lengths (x 1.12, "a little bigger than life", as before) and the viewmodel's elbow pole;
+  - the hand bone on the viewmodel's hand frame (incl. the wrist lag): bone x/y/z = frame y/z/x on both sides (the bones point along +x,
+    the fingers curl towards +y about +z, the right thumb is on +z, the left mirrored);
+  - the forearm rolled with the hand (its z is the hand's, made perpendicular): the wrist bends but never twists (no candy-wrapper; the
+    file has no twist bones), the upper arm rolled with the forearm (the elbow is cut and below the picture anyway);
+  - each finger joint flexed about its own z from the finger springs (relative to the slight curl of the rest pose), the knuckles spread
+    about y; the thumb flexes less;
+  - GPU skinning only (no vertex is touched on the CPU; a test checks the position attribute never changes); `userData.noPack` keeps the
+    skinned mesh out of the packed (CPU) arms; `frustumCulled = false` (its bounds are the bind pose's).
+- `models/viewmodel.js`: when the asset is loaded it builds the real hands and shows them; the procedural hand and forearm skin are hidden
+  (and that tube is not rebuilt any more), while the rolled sleeve and cuff (now around the real elbow), the steel kada, the red thread,
+  the gamchha and the tools stay: the tools hang in the same hand frame the hand bone sits on. `setRealHands(on)` switches at run time; the
+  procedural hands are the fallback when the file fails to load (offline, a 404) or the tier turns them off. Plates rest 1.6 cm higher on the
+  thicker real palm and the real fingers stay flat under a tray (they poked through the plate in the first pictures).
+- `scene/index.js` (runtime stream's file, isolated commit b48f5dc): the async build starts the fetch as soon as the tier is known and
+  waits for it right before the first state builds the viewmodel and the shader warm-up runs, so the skinned program links behind the
+  loading screen; a tier change calls `setRealHands(handsRealFor(...))`.
+- **Knob `QUALITY[tier].handsReal`** (perf-floor owns `scene/quality.js`; read through `handsRealFor(cfg, tier)` with
+  `HANDS_REAL_DEFAULT` as the fallback): recommended `min: false, lite: true, low: true, medium: true, high: true` (see the numbers below:
+  the real hands cost less main-thread time than the procedural ones, one 2 078-triangle skinned draw and a 126 KB download; `min` keeps
+  the procedural hands only to skip the download and one more program on the weakest devices).
+
 RESULTS_PLACEHOLDER
