@@ -98,8 +98,21 @@ export function laneZ(path, x, zPref, obstacles = OBSTACLES, body = 0.32) {
   return clamp(z, P.z0, P.z1);
 }
 
+const resolved = new WeakMap(); // has -> Map(name -> clip): the fallback search allocates, the crowd asks every frame
+
 /** The first available clip of `name` and its fallbacks for an avatar whose baked clips are `has` (a Set or an object with the names). */
 export function resolveClip(has, name) {
+  if (has && typeof has === 'object') {
+    let m = resolved.get(has);
+    if (!m) resolved.set(has, (m = new Map()));
+    let r = m.get(name);
+    if (r === undefined) m.set(name, (r = resolveClipSlow(has, name)));
+    return r;
+  }
+  return resolveClipSlow(has, name);
+}
+
+function resolveClipSlow(has, name) {
   const ok = (n) => (has instanceof Set ? has.has(n) : !!has?.[n]);
   if (ok(name)) return name;
   const seen = new Set([name]);

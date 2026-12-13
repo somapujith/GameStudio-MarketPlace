@@ -658,7 +658,7 @@ export function createStreet({ scene, art, tr, quality }) {
       crowdShown = true;
       for (const slot of [torso, legL, legR]) for (const id of slot.instanceIds) bodyBatch.mesh.setVisibleAt(id, false);
     }
-    if (crowdShown) {
+    if (crowdShown && (rainNow > 0.05 || umbrellas.visible)) {
       const ag = crowd.sim.agents;
       for (let i = 0; i < nUmb; i++) {
         const a = ag[i];
