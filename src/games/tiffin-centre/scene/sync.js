@@ -2,7 +2,7 @@
 // looking at the cook (the camera) with mood / patience / speech, dishes on the counter in front of them, the OTHER cooks as full avatars
 // on the line, station slots + emitters, the local cook's own walker (the camera follows it) and viewmodel, and the one-shot animations
 // that events trigger. Thin: the maths lives in interp.js / camera.js. Objects and animation outside the view are skipped.
-import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, Frustum, Matrix4, Sphere } from 'three';
+import { BackSide, BufferGeometry, DoubleSide, Float32BufferAttribute, FrontSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, Frustum, Matrix4, Sphere } from 'three';
 import { DISHES, DISH_IDS, LAYOUT, STATIONS } from '../../../../shared/tiffin-centre/catalog.js';
 import { WORK_MS, standX } from '../../../../shared/tiffin-centre/movement.js';
 import { buildDish, buildAvatar } from '../models/index.js';
@@ -1562,6 +1562,17 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       a.update(0.016, 0);
       group.add(a.group);
       owned.push(a);
+      // the shadow pass's position-only variants (the static casters' shadow proxy is drawn like these: models/merge.js createShadowProxy): the procedural
+      // customers this replaces happened to draw them behind the loading screen; without them one depth program was linked ~3 s into play
+      for (const side of [FrontSide, BackSide, DoubleSide]) {
+        const g = new BufferGeometry();
+        g.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], 3));
+        const m = new Mesh(g, new MeshBasicMaterial({ side, colorWrite: false, depthWrite: false }));
+        m.castShadow = true;
+        m.position.set(side * 0.3, 0.5, 2);
+        group.add(m);
+        owned.push({ dispose: () => (g.dispose(), m.material.dispose()) });
+      }
       for (const [k, name] of PROP_NAMES.entries()) {
         const pr = makeProp(name, { seed: k });
         if (!pr) continue;
