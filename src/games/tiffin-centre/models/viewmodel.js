@@ -397,6 +397,8 @@ const SWAY_Z = 0.6;
 // wrist lag: the hand trails the velocity of the wrist (rad per m/s), capped, through an underdamped spring (follow-through on a stop)
 const LAG_K = 0.035;
 const LAG_MAX = 0.08;
+// metres a plate / box held flat is lifted off the palm when the real (thicker) hands show
+const REAL_TRAY_LIFT = 0.016;
 // metres the wrist may wander before the forearm tube is rebuilt (0.25 mm at ~0.45 m from the eye: well under a pixel)
 const LIMB_EPS = 0.00025;
 // seconds the hands hold the last pose of an action before going back to rest (a sequence that follows at once does not dip towards rest)
@@ -772,7 +774,7 @@ export function buildViewmodel(opts = {}) {
         A.hand.group.position.copy(A.oPos);
         A.hand.group.updateMatrix();
         // fingers follow the target's hand preset, one after the other
-        const pr = HAND_PRESETS[tg.hand] || HAND_PRESETS.relaxed;
+        const pr = HAND_PRESETS[realOn && tg.hand === 'tray' ? 'flat' : tg.hand] || HAND_PRESETS.relaxed; // real fingers under a plate stay flat
         let changed = false;
         for (let f = 0; f < 6; f++) {
           const goal = f < 4 ? pr.curl[f] : f === 4 ? pr.thumb : pr.spread;
@@ -829,6 +831,7 @@ export function buildViewmodel(opts = {}) {
             _m.makeBasis(GF.X, GF.Y, GF.Z);
             g.quaternion.setFromRotationMatrix(_m);
             g.position.copy(GF.p).multiplyScalar(K).sub(A.hand.grip.position);
+            if (realOn && tg.mode === 2) g.position.z += REAL_TRAY_LIFT; // the real palm and fingers are thicker: the plate rests on them, not through them
           }
           g.scale.setScalar(K * 0.95 * sstep(0, 1, e.w));
         }
@@ -847,6 +850,7 @@ export function buildViewmodel(opts = {}) {
         }
         h.g.visible = h.w > 0;
         h.g.scale.setScalar(0.62 * K * sstep(0, 1, h.w));
+        h.g.position.z = 0.04 * K + (realOn ? REAL_TRAY_LIFT : 0);
       }
       // the gamchha swings with the left hand: a pendulum (natural period ~0.9 s) pushed by the wrist's velocity
       const vL = arms[1].oVel;
