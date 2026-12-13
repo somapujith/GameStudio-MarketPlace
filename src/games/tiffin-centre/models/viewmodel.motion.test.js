@@ -212,7 +212,7 @@ describe.runIf(!!REPORT)('viewmodel motion report (VM_METRICS=<file.json> [VM_BE
       for (const seed of [1, 2, 3]) {
         const vm = mod.buildViewmodel();
         const fr = runScenario(vm, fullScript(), { seed });
-        runs.push(motionMetrics(fr));
+        runs.push(motionMetrics(fr, { hand: V_HAND, tip: V_TIP }));
         vm.dispose();
       }
       const sway = {};
