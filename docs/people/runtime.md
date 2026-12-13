@@ -78,3 +78,13 @@ tooling) never loads the files and keeps the procedural people. `?tcpeople=0` fo
 | `peopleFarAnimHz` | 10 | 15 | 20 | 30 | 60 | animation rate beyond 12 m (nearer people: every frame, always) |
 | `peopleMax` | 6 | 8 | 10 | 14 | 18 | visible skinned people (read by the crowd stream for pedestrians; the people at the counter are gameplay and are never culled by it) |
 | `brainHz` | 10 | 10 | 15 | 20 | 30 | the brain's decision rate (docs/people/brain.md) |
+
+## Phase B: the other players' cooks
+
+`people/cook.js` replaces `buildAvatar` for the other players when the library loaded (`sync.ensureModel`), with the same API, so
+`updateAvatar` / `startWork` / the POSES are unchanged: an avatar picked by the player's name and colour, an apron in the player's colour
+(a waist panel on `Bip01 Pelvis` and a bib on `Bip01 Spine2`, placed from the bind pose's body surface), the player's name tag, the tool of
+the work pose in the hand grip (`work-tawa` ladle, `work-chai` glass + kettle ...; the far-LOD tools of `models/toolhost.js`), carried
+dishes upright in both hands (arms by IK), walking between stations on the walk clip, and the brain's `cook` role for the idles between
+jobs, the work clip per station (`work_table` / `work_mid`), the cheer and the gaze. Not verified in a real co-op session (the harness
+plays solo): checked on the synthetic rig (tests) and in the staged proof strip `strip-cook.jpg`.
