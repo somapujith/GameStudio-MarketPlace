@@ -168,4 +168,24 @@ MEASURED_NUMBERS_GO_HERE
 
 ## 8. Open issues
 
-OPEN_ISSUES_GO_HERE
+- **The knobs need the table**: until perf-floor adds `vehicles` / `vehicleDetail` to `QUALITY` (values in section 5, and a `min` row), the branch
+  uses the same values through `TRAFFIC_DEFAULTS` by recognising the tier from `decor`. A `min` tier with a `decor` of its own would get the `lite`
+  defaults until then.
+- **Nobody calls `setCrossers` yet**: the pedestrians in `street.js` keep to the footpaths (the crowd stream is replacing them). Until the crowd
+  calls `setCrossers` / `clearAhead`, the visible yielding in the game is to the cow only. The zebra at x = -8 is not special to the model
+  (people crossing anywhere are obstacles; the crowd decides where they cross).
+- **Sounds are not heard yet**: the events are emitted, nothing in `audio/**` listens (another stream's); one line in the runtime or the audio
+  layer: `street.traffic.onSound((e) => ...)`.
+- **Riders are two fixed poses** (riding, foot down): no pedalling, no head turning, hands do not follow the steering. The crowd stream may supply
+  real riders: `riders: false` and `seatMatrix()`.
+- **No turns**: vehicles only run along the street; nothing turns into or out of the side lane at x = 4 (that needs a path and a junction rule).
+- **Headlights light nothing**: the lamps glow (and bloom on medium / high at night) but throw no light on the road: no new light, material or pass was
+  allowed. A pool of light under each headlamp would be a new transparent draw.
+- **The parked scooters** use detail 2 on every tier (6 x 2 500 triangles, near the camera); `bike(false)` could take the tier's detail if the
+  street passed it.
+- **`events-fx.js`**: the cricket crowd keeps the old no-op tint patch (faces tinted by the shirt): `tintMask()` fixes it (cpu-floor's file).
+- **The 30 fps floor harness** (perf-floor's `lowspec*.mjs`) did not exist on this branch: the CPU / frame numbers above are this stream's own runner
+  on machines A and B (and a SwiftShader run like C), before against after, on a laptop shared with the other streams (frame rates move by 20-40 %
+  between runs; the per-call costs are what to compare).
+- **Load time**: building the shapes of one detail level takes 35-160 ms at load (the old shapes ~90 ms); the traffic model's 8 s warm-up adds
+  ~5-10 ms.
