@@ -122,7 +122,7 @@ at 20 m.
 ## Tests
 
 `npx vitest run src/games/tiffin-centre/people src/games/tiffin-centre/scene/street-crossing.test.js` (PowerShell, `$env:CI=1`):
-51 tests in 5 files (+ the street / scene tests that already existed, unchanged and green). Full suite (`$env:CI=1; npx vitest run`, twice): 8,304 of 8,305 pass; each run one different time-dependent test elsewhere failed under machine load (`scene/webgl2.probe.test.js` 10 s timeout, `worker/solo.test.js` elapsed-seconds check), both pass alone, and nothing outside `people/crowd*`, `scene/street*` and `docs/people` changed.
+51 tests in 5 files (+ the street / scene tests that already existed, unchanged and green). Full suite (`$env:CI=1; npx vitest run`, twice): 8,304 of 8,305 pass; each run one different time-dependent test elsewhere failed under machine load (`scene/webgl2.probe.test.js` 10 s timeout, `worker/solo.test.js` elapsed-seconds check), both pass alone; my commits change nothing outside `people/crowd*`, `scene/street*` and `docs/people` (the rest of the branch diff is the merged `people/assets`).
 
 * `crowd-vat.test.js`: octahedral normals round-trip within 0.1 degree and pack to exact float32 integers; the frame layout (blocks,
   clip runs, texels, the shader's index formula); frame pairs (loop wrap, one-shot clamp, far-LOD snapping); speed -> playback
