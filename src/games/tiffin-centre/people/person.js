@@ -38,6 +38,12 @@ const _pq = new Quaternion();
 const _ang = { yaw: 0, pitch: 0 };
 const _ik = makeIkOut();
 const _m4 = new Matrix4();
+const _mA = new Matrix4();
+const _mB = new Matrix4();
+const _mC = new Matrix4();
+const _mL = new Matrix4();
+const _t3 = new Vector3();
+const _s3 = new Vector3();
 
 /** The clip names a person falls back to when the library has not got the one asked for. */
 const FALLBACK = {
@@ -248,7 +254,14 @@ export function createPerson(lib, entry, opts = {}) {
   let disposed = false;
 
   // ---- per-frame procedural passes
-  const worldQ = (o, out) => o.getWorldQuaternion(out);
+
+  // World transforms are composed by hand along the few chains the passes need (parent's matrixWorld x local TRS): getWorldPosition /
+  // getWorldQuaternion / updateMatrixWorld would each recompute a whole ancestor chain or subtree, several times a frame per person.
+  const localM = (b, out) => out.compose(b.position, b.quaternion, b.scale);
+  const quatOf = (m, out) => {
+    m.decompose(_t3, out, _s3);
+    return out;
+  };
 
   function applyReach(side, dt) {
     const r = reach[side];
@@ -258,30 +271,34 @@ export function createPerson(lib, entry, opts = {}) {
     const up = bone(a.upper);
     const fo = bone(a.fore);
     const ha = bone(a.hand);
-    if (!up || !fo || !ha) return;
-    up.getWorldPosition(_v1); // (updates the chain's world matrices)
-    fo.getWorldPosition(_v2);
-    ha.getWorldPosition(_v3);
+    if (!up || !fo || !ha || !up.parent) return;
+    up.parent.updateWorldMatrix(true, false); // the spine chain and the clavicle, once
+    _mA.multiplyMatrices(up.parent.matrixWorld, localM(up, _mL));
+    _mB.multiplyMatrices(_mA, localM(fo, _mL));
+    _mC.multiplyMatrices(_mB, localM(ha, _mL));
+    _v1.setFromMatrixPosition(_mA);
+    _v2.setFromMatrixPosition(_mB);
+    _v3.setFromMatrixPosition(_mC);
     // the pole: out to the side, behind and below the elbow (a natural elbow), in the body's frame
-    group.getWorldQuaternion(_gq);
     _pole.set(side === 'left' ? 0.35 : -0.35, -0.45, -0.3).applyQuaternion(_gq).add(_v2);
     solveTwoBone(_v1, _v2, _v3, r.target, r.pole.lengthSq() > 0 ? r.pole : _pole, _ik);
-    worldQ(up.parent, _pq);
+    quatOf(up.parent.matrixWorld, _pq);
     rotateBoneWorld(up, _ik.q1, _pq, r.w);
-    up.updateMatrixWorld(false);
-    up.getWorldQuaternion(_pq);
-    rotateBoneWorld(fo, _ik.q2, _pq, r.w);
+    _q3.copy(_pq).multiply(up.quaternion); // the upper arm's new world rotation
+    rotateBoneWorld(fo, _ik.q2, _q3, r.w);
   }
 
   function applyLook(dt) {
     const head = bone(B.head);
     const neck = bone(B.neck);
-    if (!head || !neck || lookLevel <= 0) return;
+    if (!head || !neck || !neck.parent || lookLevel <= 0) return;
     look.w = damp(look.w, look.has ? 1 : 0, look.has ? 4 : 2.5, dt);
     if (look.w < 0.003) return;
-    group.getWorldQuaternion(_gq);
-    _gqi.copy(_gq).invert();
-    head.getWorldPosition(_v1);
+    const n2 = neck.parent;
+    n2.updateWorldMatrix(true, false);
+    _mA.multiplyMatrices(n2.matrixWorld, localM(neck, _mL));
+    _mB.multiplyMatrices(_mA, localM(head, _mL));
+    _v1.setFromMatrixPosition(_mB);
     // the target in the body frame, its aim angles, clamped to what a neck does
     _v2.copy(look.target).sub(_v1).applyQuaternion(_gqi);
     aimAngles(_v2.x, _v2.y, _v2.z, _ang);
@@ -294,7 +311,7 @@ export function createPerson(lib, entry, opts = {}) {
     look.yaw = damp(look.yaw, gy * k, 6, dt);
     look.pitch = damp(look.pitch, gp * k, 6, dt);
     // where the animated head looks now (body frame)
-    head.getWorldQuaternion(_q1);
+    quatOf(_mB, _q1);
     _v3.copy(headFwd).applyQuaternion(_q1).applyQuaternion(_gqi);
     aimAngles(_v3.x, _v3.y, _v3.z, _ang);
     const dy = (look.yaw - _ang.yaw) * look.w;
@@ -304,29 +321,29 @@ export function createPerson(lib, entry, opts = {}) {
     _q3.setFromAxisAngle(_v4.copy(X).applyAxisAngle(Y, look.yaw), -dp);
     _q2.premultiply(_q3);
     _q2.premultiply(_gq).multiply(_gqi);
-    worldQ(neck.parent, _pq);
+    quatOf(n2.matrixWorld, _pq);
     rotateBoneWorld(neck, _q2, _pq, 0.4);
-    neck.updateMatrixWorld(false);
-    neck.getWorldQuaternion(_pq);
+    _pq.multiply(neck.quaternion); // the neck's new world rotation
     rotateBoneWorld(head, _q2, _pq, 0.6);
     // the eyes go straight to the target within ~25 degrees of the head (they lead: no damping beyond their own fast one)
     if (lookLevel >= 2) {
-      head.updateMatrixWorld(false);
-      for (const [name, fwd] of [[B.eyeL, eyeFwdL], [B.eyeR, eyeFwdR]]) {
+      _mA.multiplyMatrices(n2.matrixWorld, localM(neck, _mL));
+      _mB.multiplyMatrices(_mA, localM(head, _mL)); // the head after the look
+      _q3.copy(_pq).multiply(head.quaternion);
+      for (let i = 0; i < 2; i++) {
+        const name = i ? B.eyeR : B.eyeL;
         const e = bone(name);
         if (!e) continue;
         e.quaternion.copy(restQ.get(name));
-        e.updateMatrixWorld(false);
-        e.getWorldPosition(_v1);
-        e.getWorldQuaternion(_q1);
-        _v2.copy(fwd).applyQuaternion(_q1);
+        _mC.multiplyMatrices(_mB, localM(e, _mL));
+        _v1.setFromMatrixPosition(_mC);
+        _q1.copy(_q3).multiply(e.quaternion);
+        _v2.copy(i ? eyeFwdR : eyeFwdL).applyQuaternion(_q1);
         _v3.copy(look.target).sub(_v1).normalize();
         const ang = _v2.angleTo(_v3);
         if (ang < 1e-4) continue;
         _q2.setFromUnitVectors(_v2, _v3);
-        const lim = Math.min(1, 0.42 / ang) * look.w;
-        e.parent.getWorldQuaternion(_pq);
-        rotateBoneWorld(e, _q2, _pq, lim);
+        rotateBoneWorld(e, _q2, _q3, Math.min(1, 0.42 / ang) * look.w);
       }
     }
   }
@@ -546,6 +563,9 @@ export function createPerson(lib, entry, opts = {}) {
       }
       mixer.update(d);
       if (full) {
+        group.updateWorldMatrix(true, false);
+        quatOf(group.matrixWorld, _gq);
+        _gqi.copy(_gq).invert();
         if (reach.left.has || reach.left.w > 0.003) applyReach('left', d);
         if (reach.right.has || reach.right.w > 0.003) applyReach('right', d);
         applyLook(d);
