@@ -2,7 +2,7 @@
 // real GPU. The 30 fps floor (docs/people/PLAN.md "HARD REQUIREMENT") on an old laptop is a main-thread budget: this script says where it goes.
 //
 //   node scripts/perf/cpu-floor.mjs --base http://127.0.0.1:5816 --port 9819 --tier lite --cpus 4,6 [--level 12] [--warm 12] [--seconds 12]
-//        [--profile 8] [--alloc 8] [--trace 4] [--cap 0] [--callers getParameters,renderBufferDirect] [--events rain,festival] [--bot 1500] [--full 1] [--refill 3000] [--shot out.jpg] [--label x] [--json out.json] [--no-lock] [--soft]
+//        [--profile 8] [--alloc 8] [--trace 4] [--cap 0] [--probe file.js] [--callers getParameters,renderBufferDirect] [--events rain,festival] [--bot 1500] [--full 1] [--refill 3000] [--shot out.jpg] [--label x] [--json out.json] [--no-lock] [--soft]
 //
 // One page, one shift (practice level 12 by default: six stations, six spots, the whole operations layer), played like a busy player:
 //   * the HUD stays visible (tf-probe hides it; here it is half of what is measured), the audio is unlocked (as a player's first tap does),
@@ -45,6 +45,7 @@ const PROFILE = +(args.profile ?? 8);
 const ALLOC = +(args.alloc ?? 8);
 const CALLERS = String(args.callers || 'getParameters,renderBufferDirect,getBoundingClientRect,updateMatrixWorld').split(',').filter(Boolean);
 const TRACE = +(args.trace ?? 0);
+const PROBE = args.probe && args.probe !== true ? fs.readFileSync(String(args.probe), 'utf8') : ''; // an extra in-page experiment, run at the last rate
 const CAP = +(args.cap ?? 0); // a frame cap while measuring (0 = none): two builds at the same frame rate do the same frames per second, so thread time per frame compares
 const CPUS = String(args.cpus || '4').split(',').map(Number).filter((x) => x >= 1);
 const EVENTS = String(args.events ?? 'rain,festival').split(',').filter(Boolean);
@@ -480,9 +481,14 @@ async function run() {
     }
     let trace = null;
     if (TRACE > 0) trace = await traceStyle(c, TRACE);
+    let probe = null;
+    if (PROBE) {
+      // the body of an async function with `T` (window.__tiffin), `gfx`, `sleep(ms)`, `frame()` (the next rAF) in scope; still throttled
+      probe = await c.ev(`(async () => { const T = window.__tiffin; const gfx = T.scene.debug.gfx; const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const frame = () => new Promise((r) => requestAnimationFrame(() => r(performance.now()))); ${PROBE}\n })()`);
+    }
     await c.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     if (args.shot) await c.shot(String(args.shot));
-    return { label, viewport: `${W}x${H}@${DPR}`, tierAsked: tier, level, events: EVENTS, loadMs, setup, rows, alloc, trace, errors: c.logs.filter((l) => !/GL Driver|GPU stall|ReadPixels|AudioContext|api\/(config|me)|Failed to load resource/.test(l)).slice(0, 8) };
+    return { label, viewport: `${W}x${H}@${DPR}`, tierAsked: tier, level, events: EVENTS, loadMs, setup, rows, alloc, trace, probe, errors: c.logs.filter((l) => !/GL Driver|GPU stall|ReadPixels|AudioContext|api\/(config|me)|Failed to load resource/.test(l)).slice(0, 8) };
   } finally {
     c.close();
   }
@@ -519,6 +525,7 @@ if (res.trace) {
   for (const x of t.byForcer) lines.push(`     ${String(x.msPerFrame).padStart(6)} ms ${String(x.perFrame).padStart(5)}x ${String(x.elementsPerCall).padStart(5)} el  ${x.what}`);
   for (const x of t.invalidations.slice(0, 24)) lines.push(`     inval ${String(x.perFrame).padStart(6)}/frame  ${x.why}`);
 }
+if (res.probe) lines.push('-- probe: ' + JSON.stringify(res.probe));
 if (res.errors.length) lines.push('errors: ' + res.errors.join(' | '));
 console.log(lines.join(NL));
 process.exit(0);
