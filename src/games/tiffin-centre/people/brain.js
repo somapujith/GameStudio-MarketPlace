@@ -62,7 +62,9 @@ export const ROLES = Object.freeze([...CUSTOMER_ROLES, 'customer', 'family-kid',
 export const GAZE = Object.freeze(['cook', 'plate', 'menu', 'street', 'friend', 'phone', 'down', 'up', 'stall', null]);
 
 // ---- tuning (why: docs/people/brain.md "Tuning") ----------------------------------------------------------------------------------
-export const DEFAULT_HZ = 20; // decision ticks per second (brainHz); 10 is plenty for people, 30 only buys a few ms of reaction latency
+export const DEFAULT_HZ = 20;
+export const MAX_DT = 1; // seconds of brain time one update may advance
+const MAX_TICKS = 64; // decision ticks one update may run (60 Hz x 1 s, plus slack) // decision ticks per second (brainHz); 10 is plenty for people, 30 only buys a few ms of reaction latency
 export const DWELL = {
   // minimum..maximum seconds a looping base is held once chosen (never below 3 s: no flip-flop)
   idle: [4, 9], idle2: [3.5, 7], wait: [5, 10], look_around: [3.5, 6], phone_text: [7, 15], phone_talk: [8, 16], newspaper: [10, 20],
@@ -427,7 +429,8 @@ function makeState(role, kind, seed, sex, age, traits, hz) {
 // update: inputs -> fixed-rate decision ticks -> per-frame continuous output
 // ============================================================================================================================
 function update(B, S, I, dt, ctx) {
-  S.dt = dt > 0 && dt < 1e6 ? (dt < 0.25 ? dt : 0.25) : 0;
+  // up to MAX_DT per call: a far person may be updated at a few Hz with the accumulated dt; a longer gap (a hidden tab) is clipped
+  S.dt = dt > 0 && dt < 1e6 ? (dt < MAX_DT ? dt : MAX_DT) : 0;
   S.time += S.dt;
   S.acc += S.dt;
   if (S.mode === 'init') {
@@ -445,7 +448,7 @@ function update(B, S, I, dt, ctx) {
     S.tt = S.tick0 + S.tickN * S.tickDt;
     S.wt = num(ctx.t, S.tt);
     tick(B, S, ctx);
-    if (++n >= 8) {
+    if (++n >= MAX_TICKS) {
       S.acc = 0;
       break;
     }
@@ -1587,7 +1590,8 @@ function tickDepart(S, ctx) {
     S.glanceBack = -1;
     lockGaze(S, 'cook', now, 0.9);
   }
-  if (S.leader && S.leader.pub.mode === 'depart' && now >= S.gazeLock) lockGaze(S, 'friend', now, rnd(S.rX, 0.8, 1.6));
+  const mate = S.leader || S.kidGlance;
+  if (mate && mate.pub.mode === 'depart' && now >= S.gazeLock + 1.5 && nextFloat(S.rX) < 0.05) lockGaze(S, 'friend', now, rnd(S.rX, 0.8, 1.6));
   if (o.done) {
     S.pathOn = false;
     S.mode = 'gone';
@@ -1861,6 +1865,13 @@ function frameBody(S, I, ctx) {
       // standing at the counter: the body turns a share of the way to the cook (and to a chat partner), slowly
       standYawInto(S);
       let goal = S.standYawV;
+      if (S.gaze === 'tv') {
+        // the cricket is on the shop TV across the road, behind them: they turn over the shoulder (the head does the rest)
+        let off = (Math.atan2(TV.x - S.x, TV.z - S.z) - goal + Math.PI) % TAU;
+        if (off < 0) off += TAU;
+        off -= Math.PI;
+        goal += off < -1.1 ? -1.1 : off > 1.1 ? 1.1 : off;
+      }
       const cw = S.chatWith;
       if (cw !== null) {
         let off = (Math.atan2(cw.pub.x - S.x, cw.pub.z - S.z) - goal + Math.PI) % TAU;
@@ -2039,6 +2050,17 @@ function resolveGaze(S, I, ctx) {
       } else gz = 'cook';
       break;
     }
+    case 'phone':
+      // the phone in the right hand, in front of the chest
+      x = S.x + Math.sin(S.yaw) * 0.32 - Math.cos(S.yaw) * 0.08;
+      y = S.headY - 0.42;
+      z = S.z + Math.cos(S.yaw) * 0.32 + Math.sin(S.yaw) * 0.08;
+      break;
+    case 'down':
+      x = S.x + Math.sin(S.yaw) * 0.7;
+      y = S.headY - 0.9;
+      z = S.z + Math.cos(S.yaw) * 0.7;
+      break;
     case 'stall': {
       const st = STATIONS[S.gazeStation || 'tawa1'];
       x = st.x;
