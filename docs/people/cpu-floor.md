@@ -134,6 +134,22 @@ rendered takes per stroke, one picked at random), `three-best-practices` (render
 draws nothing; `object-pooling`: the particle pools sleep instead of drawing dead points, the projector / bubble / edge-chip records are pooled per
 customer; raycasting: picking was already proxy-based and throttled).
 
+## Hotspots for other streams (not edited here)
+
+Measured on the patched build, `lite`, level 12, busy, 4x CPU (V8 profile; ms per frame at 4x; shares of the main thread's JavaScript are steadier than
+the absolute numbers on this machine):
+
+| owner | where | cost at 4x | what to do |
+|---|---|---|---|
+| perf-floor (renderer) + everyone who adds draws | `scene/renderer.js` `render` -> three.js | **20-30 ms/frame, 59-68 % of all JS** (self: `updateMatrixWorld` 3.1-4.5, `setProgram` 1.4, `renderBufferDirect` 1.2, `projectObject` 1.0, `refreshUniformsCommon` 0.9, uniform uploads) | fewer draws on the floor tiers (perf-floor's draw budget), `matrixAutoUpdate = false` / `matrixWorldAutoUpdate = false` on static scenery so `updateMatrixWorld` stops walking it every frame (3.1 ms of the render is that walk) |
+| runtime / hands / stall batcher | materials whose `version` moves every frame (`scripts/perf/cpu-floor-mat.probe.js`): **9.6 a frame**: the customers' `MeshBasicMaterial`s (`customer-*`, about one per customer per frame), the regular's star, a `merged` `MeshPhysicalMaterial`, the cook's `tool-steel-glass` | `getParameters` 0.5-1.6 ms/frame + `getProgramCacheKey`, and 48 kB/frame of allocation (the largest single allocator) | find what sets `needsUpdate = true` (or toggles `alphaTest` / `transmission` / `clearcoat` across 0) per frame on those materials; a version bump makes three.js rebuild the program parameters on every draw |
+| runtime (people) | `scene/sync.js` `update` -> `models/baked.js` `api.update` / `rebake`, `customers.js`, `limbs.js`, `person.js`, `bodies.js` | 3.7-8.7 ms/frame (8-15 % of the JS), plus `limbs.update` 40 kB/frame of allocation | the GPU-skinned people replace this |
+| runtime | `scene/index.js` `project()` calls `camera.updateMatrixWorld()` on every call (the HUD projects each customer once a frame) | 0.35-0.42 ms/frame | `camera.updateWorldMatrix(true, false)` (the camera, not its viewmodel subtree), or once per frame |
+| app shell (Android session: `src/styles/**`) | `:has()` rules whose subject is html / body / `.hub-app`: `cine.css` `html:has(.hub-app), body:has(.hub-app)`; `cine/overlays.css` `:root:is([data-route=...]):not(:has(.adm, .adm-page)) ...`; `cine/shell.css`, `cine/profile.css` `.hub-app:has(.cj-strips > :not(.hub-noticeslot), .cj-strips > .hub-noticeslot:not(:empty))`; `.hub-app:has(.cj-lb / .cj-pro / .cj-shop)` | every DOM insertion or removal anywhere (each React commit of any game) re-matches html / body against the whole document: 9 to 38 ms per style recalc at 4x | set a class on html / body from JS when the hub shell mounts (`html.has-hub-app`) instead of `html:has(.hub-app)`, and scope the route rules to `[data-route]` without a descendant `:has()` on `:root` |
+| dish models / preload (tf-gpu's food shaders, runtime's `sync.preload`) | `tf-census --strict`, level 12, `lite`: 6 programs created mid-shift (`dosa-DOSA_SHEET`, `dosa-DOSA_OBJ`, `food-masala`, `food-fried`, two `onBeforeCompile` variants) the first time the bot cooks them; same in the baseline | one 25-120 ms frame each | build one of each dish variant of the level behind the loading screen (the preload covers fewer variants than level 12 cooks) |
+| not assigned in PLAN.md | `scene/art-signs.js` `label()` (the floating "+₹NN" labels my fx draws): a 256x96 canvas painted (`measureText`, stroke, fill) for every new amount | 0.1-1.8 ms/frame averaged, one paint per new label | pre-paint the common amounts, or draw the label with a single text atlas |
+| perf-floor | `src/lib/mobile.js` `useTouchDevice` appeared once (1.6 ms/frame) in one baseline profile and never again | (a sampling artifact, most likely) | nothing |
+
 ## Open issues (honest)
 
 * **The 33 ms frame at 4x on `lite` is not reached by this stream alone.** After these fixes the main thread's JavaScript at 4x is about two thirds three.js
