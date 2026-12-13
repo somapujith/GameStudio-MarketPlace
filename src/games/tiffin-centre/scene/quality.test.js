@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { QUALITY, QUALITY_ORDER, KNOB_KEYS, STREAM_KNOBS, FLOOR_FPS, BUSY_FACTOR, knob, floorCheck, cpuCeiling, pickQuality, lowerQuality, minTier, DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, REF_UNITS, SCALE_LADDER, SCALE_MIN, TIER_COST, TIER_REF, TIFFIN_TIER_MODELS, estimateTierMs, recommendStart, shadowEveryFor, deviceTweaks, applyDeviceTweaks, createCompileHold } from './quality.js';
+import { QUALITY, QUALITY_ORDER, KNOB_KEYS, STREAM_KNOBS, FLOOR_FPS, BUSY_FACTOR, knob, floorCheck, cpuCeiling, programFamily, pickQuality, lowerQuality, minTier, DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, REF_UNITS, SCALE_LADDER, SCALE_MIN, TIER_COST, TIER_REF, TIFFIN_TIER_MODELS, estimateTierMs, recommendStart, shadowEveryFor, deviceTweaks, applyDeviceTweaks, createCompileHold } from './quality.js';
 
 describe('quality tiers', () => {
   it('has min <= lite <= low <= medium <= high on every numeric knob and a pipeline that grows with the tier', () => {
@@ -36,6 +36,14 @@ describe('quality tiers', () => {
     expect(m.hudHz).toBeLessThanOrEqual(15);
   });
 
+  it('program families: min compiles lite\'s programs (a switch between them links nothing); every other tier is its own family', () => {
+    expect(programFamily('min')).toBe('lite');
+    expect(programFamily('lite')).toBe('lite');
+    for (const q of ['low', 'medium', 'high']) expect(programFamily(q)).toBe(q);
+    expect(programFamily('ultra')).toBe('ultra');
+    // what a family shares: everything three.js puts into a program key
+    for (const k of ['post', 'shadow', 'lights', 'normalMaps', 'flatScenery', 'bakedCustomers', 'characters', 'hdr', 'nativeAA', 'clouds', 'stars', 'texSize']) expect(QUALITY.min[k], k).toEqual(QUALITY.lite[k]);
+  });
   it('knob() reads a tier\'s knob and falls back for an unknown tier or key', () => {
     expect(knob('min', 'peopleFiles', 'hi')).toBe('lo');
     expect(knob('high', 'brainHz', 1)).toBe(30);
