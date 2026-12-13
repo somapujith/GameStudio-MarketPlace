@@ -286,7 +286,7 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
         e.imageKeys[k] = ii >= 0 ? keyOf.get(key) : -1;
       });
     });
-    const atlasP = buildAtlas(imgs, { tile: knobs.tex, cols: 8 });
+    const atlasP = buildAtlas(imgs, { tile: knobs.tex, cols: Math.max(2, Math.floor(2048 / knobs.tex)) }); // at most 2048 px wide
     const hands = entries.map(() => ({}));
     job = bakeJob(entries, layout, data, hands);
     entriesRef = entries;
