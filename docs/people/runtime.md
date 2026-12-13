@@ -88,3 +88,22 @@ the work pose in the hand grip (`work-tawa` ladle, `work-chai` glass + kettle ..
 dishes upright in both hands (arms by IK), walking between stations on the walk clip, and the brain's `cook` role for the idles between
 jobs, the work clip per station (`work_table` / `work_mid`), the cheer and the gaze. Not verified in a real co-op session (the harness
 plays solo): checked on the synthetic rig (tests) and in the staged proof strip `strip-cook.jpg`.
+
+## Loading, caching and the CSP
+
+- One `GLTFLoader` for every file; the manifest and the core libraries first, then the avatars the loading screen holds (all of a shift's
+  roles, within a 9 MB budget: with m1 all three), all fetched and parsed WHILE the stall and the street are built. Parse cost (wall time
+  of `parseAsync`, textures decoded off the main thread by `createImageBitmap`): 16-34 ms a library, 75-110 ms an avatar (lab, dev build).
+  Textures are uploaded behind the loading screen (`uploadAll`); avatars loaded after the reveal (`loadRest()` 5 s into play, one file at
+  a time) upload one texture a frame and cannot be spawned before that (`isReady`).
+- Download (m1): a `medium` / `high` session 1,345 KB of avatars + 674 KB of clips + 7 KB manifest = **2.0 MB**; `lite` / `low` 488 KB +
+  674 KB = **1.2 MB** (budgets 12 MB / 5 MB). JavaScript: +67 KB gzipped (the runtime and the brain +38 KB in `tiffin-scene`,
+  GLTFLoader + SkeletonUtils +29 KB in `tiffin-three`); the procedural people stay in the bundle as the fallback.
+- **CSP** (`public/_headers`: `connect-src 'self'`, `script-src 'self'`): GLTFLoader's default path for embedded textures is
+  `fetch(blob:...)`, which `connect-src 'self'` refuses (untextured people in production). The loader decodes embedded images with
+  `createImageBitmap(Blob)` instead (a GLTFLoader plugin around `parser.loadImageSource`). The meshopt decoder needs WebAssembly
+  (`'wasm-unsafe-eval'` is not in `script-src`): it is imported only when a file uses meshopt (m1 does not); if the assets ever do,
+  the CSP needs `'wasm-unsafe-eval'` or the files must stay uncompressed.
+- **Caching**: `public/sw.js` only caches the offline page (it does not intercept asset requests), and `public/_headers` has no rule for
+  `/models/*`, so the GLBs are revalidated on every load (an ETag round trip each, no re-download). Suggested (owner of `public/`):
+  `/models/tiffin/*  Cache-Control: public, max-age=604800` (or content-hashed file names + `immutable`).
