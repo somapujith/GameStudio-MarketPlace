@@ -33,6 +33,8 @@
 //   traffic vehicles (live vehicles; also read by today's street.js), vehicleDetail (0 boxes + no lamps, 1 low mesh + lamps, 2 full)
 //   hands   handsReal (the skinned forearms of hands.glb instead of the procedural arms)
 //   brain   brainHz (decision ticks a second of each person's brain)
+//   hud     hudHz (cpu-floor: the HUD's per-frame work, the edge chips, bubbles and projections of ui/hud useFrame, at most this many times a second; measured:
+//           hiding the HUD took the busy frame from 31 to 21 ms on the dev laptop and from 357 to 117 ms with the CPU throttled 4x)
 export const QUALITY_ORDER = ['min', 'lite', 'low', 'medium', 'high'];
 
 export const QUALITY = {
@@ -43,7 +45,7 @@ export const QUALITY = {
     envSize: 32, envInterval: 12, texSize: 128, birds: 0, decor: 0.1, normalMaps: false, shadowRadius: 1,
     fpsCap: 0, scaleMin: 0.5, characters: 'lite', bakedCustomers: true, flatScenery: true, customerMeshBudget: 6, batchStatics: true, shadowEvery: 1, hdr: 'half',
     peopleFiles: 'lo', peopleShadows: false, peopleFace: 0, peopleLookAt: 1, peopleFarAnimHz: 10, peopleMax: 6,
-    crowd: 6, crowdFrames: 8, crowdFar: 30, vehicleDetail: 0, handsReal: false, brainHz: 10,
+    crowd: 6, crowdFrames: 8, crowdFar: 30, vehicleDetail: 0, handsReal: false, brainHz: 10, hudHz: 15,
     preload: true,
   },
   lite: {
@@ -54,7 +56,7 @@ export const QUALITY = {
     // runtime / model knobs (read by renderer.js, loader.js and the models, not by the stall or the street)
     fpsCap: 0, scaleMin: 0.7, characters: 'lite', bakedCustomers: true, flatScenery: true, customerMeshBudget: 8, batchStatics: true, shadowEvery: 1, hdr: 'half',
     peopleFiles: 'lo', peopleShadows: false, peopleFace: 1, peopleLookAt: 1, peopleFarAnimHz: 15, peopleMax: 8,
-    crowd: 10, crowdFrames: 10, crowdFar: 40, vehicleDetail: 0, handsReal: true, brainHz: 10,
+    crowd: 10, crowdFrames: 10, crowdFar: 40, vehicleDetail: 0, handsReal: true, brainHz: 10, hudHz: 20,
     preload: true,
   },
   low: {
@@ -64,7 +66,7 @@ export const QUALITY = {
     envSize: 64, envInterval: 2.5, texSize: 128, birds: 0, decor: 0.5, normalMaps: false, shadowRadius: 1,
     fpsCap: 0, scaleMin: 0.8, characters: 'low', bakedCustomers: true, flatScenery: false, customerMeshBudget: 8, batchStatics: true, shadowEvery: 1, hdr: 'half',
     peopleFiles: 'lo', peopleShadows: false, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 20, peopleMax: 10,
-    crowd: 16, crowdFrames: 12, crowdFar: 55, vehicleDetail: 1, handsReal: true, brainHz: 15,
+    crowd: 16, crowdFrames: 12, crowdFar: 55, vehicleDetail: 1, handsReal: true, brainHz: 15, hudHz: 30,
     preload: true,
   },
   medium: {
@@ -76,7 +78,7 @@ export const QUALITY = {
     // (interleaved A/B, 6 pairs by day and night: the scene pass -1.0 ms by day and -1.4 ms at night, the bloom's first pass 0.55 -> 0.26 ms)
     fpsCap: 0, scaleMin: 0.6, characters: 'medium', bakedCustomers: false, flatScenery: false, customerMeshBudget: 64, batchStatics: true, shadowEvery: 3, hdr: 'r11',
     peopleFiles: 'hi', peopleShadows: true, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 30, peopleMax: 14,
-    crowd: 28, crowdFrames: 15, crowdFar: 80, vehicleDetail: 2, handsReal: true, brainHz: 20,
+    crowd: 28, crowdFrames: 15, crowdFar: 80, vehicleDetail: 2, handsReal: true, brainHz: 20, hudHz: 60,
     preload: true,
   },
   high: {
@@ -86,13 +88,13 @@ export const QUALITY = {
     envSize: 256, envInterval: 0.2, texSize: 512, birds: 8, decor: 1.4, normalMaps: true, shadowRadius: 3,
     fpsCap: 0, scaleMin: 0.6, characters: 'high', bakedCustomers: false, flatScenery: false, customerMeshBudget: 64, batchStatics: true, shadowEvery: 2, hdr: 'half',
     peopleFiles: 'hi', peopleShadows: true, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 60, peopleMax: 18,
-    crowd: 40, crowdFrames: 20, crowdFar: 110, vehicleDetail: 2, handsReal: true, brainHz: 30,
+    crowd: 40, crowdFrames: 20, crowdFar: 110, vehicleDetail: 2, handsReal: true, brainHz: 30, hudHz: 60,
     preload: true,
   },
 };
 
 /** The per-stream cost knobs (see the header): every tier sets every one of them. */
-export const STREAM_KNOBS = ['peopleFiles', 'peopleShadows', 'peopleFace', 'peopleLookAt', 'peopleFarAnimHz', 'peopleMax', 'crowd', 'crowdFrames', 'crowdFar', 'vehicleDetail', 'handsReal', 'brainHz'];
+export const STREAM_KNOBS = ['peopleFiles', 'peopleShadows', 'peopleFace', 'peopleLookAt', 'peopleFarAnimHz', 'peopleMax', 'crowd', 'crowdFrames', 'crowdFar', 'vehicleDetail', 'handsReal', 'brainHz', 'hudHz'];
 
 /** Keys that are runtime knobs rather than a monotone "more is better" quality value (the tier test skips them). */
 export const KNOB_KEYS = ['fpsCap', 'scaleMin', 'characters', 'bakedCustomers', 'flatScenery', 'customerMeshBudget', 'batchStatics', 'shadowEvery', 'hdr', 'preload', ...STREAM_KNOBS];
