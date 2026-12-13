@@ -1,0 +1,1857 @@
+{
+ "tier": "hi",
+ "poses": [
+  {
+   "clip": "walk",
+   "t": 0,
+   "view": "front",
+   "file": "output/playwright/people-qa/shots/qa-hi-walk-0-front.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 1.2,
+     "size": [
+      0.581,
+      1.809,
+      0.444
+     ],
+     "minY": 0.003,
+     "faceZ": 0.141,
+     "toesY": [
+      0.006,
+      0.054
+     ],
+     "toesZ": [
+      0.101,
+      0.091
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 1.2,
+     "size": [
+      0.542,
+      1.735,
+      0.513
+     ],
+     "minY": -0.003,
+     "faceZ": 0.122,
+     "toesY": [
+      0.066,
+      0.002
+     ],
+     "toesZ": [
+      -0.08,
+      0.097
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 1.2,
+     "size": [
+      0.582,
+      1.805,
+      0.404
+     ],
+     "minY": 0.003,
+     "faceZ": 0.141,
+     "toesY": [
+      0.006,
+      0.054
+     ],
+     "toesZ": [
+      0.101,
+      0.091
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "walk",
+   "t": 0,
+   "view": "side",
+   "file": "output/playwright/people-qa/shots/qa-hi-walk-0-side.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 1.2,
+     "size": [
+      0.581,
+      1.809,
+      0.444
+     ],
+     "minY": 0.003,
+     "faceZ": 0.141,
+     "toesY": [
+      0.006,
+      0.054
+     ],
+     "toesZ": [
+      0.101,
+      0.091
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 1.2,
+     "size": [
+      0.542,
+      1.735,
+      0.513
+     ],
+     "minY": -0.003,
+     "faceZ": 0.122,
+     "toesY": [
+      0.066,
+      0.002
+     ],
+     "toesZ": [
+      -0.08,
+      0.097
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 1.2,
+     "size": [
+      0.582,
+      1.805,
+      0.404
+     ],
+     "minY": 0.003,
+     "faceZ": 0.141,
+     "toesY": [
+      0.006,
+      0.054
+     ],
+     "toesZ": [
+      0.101,
+      0.091
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "walk",
+   "t": 0.3,
+   "view": "front",
+   "file": "output/playwright/people-qa/shots/qa-hi-walk-0_3-front.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 1.2,
+     "size": [
+      0.559,
+      1.777,
+      0.883
+     ],
+     "minY": 0.004,
+     "faceZ": 0.141,
+     "toesY": [
+      0.007,
+      0.031
+     ],
+     "toesZ": [
+      -0.213,
+      0.404
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 1.2,
+     "size": [
+      0.524,
+      1.691,
+      0.978
+     ],
+     "minY": -0.003,
+     "faceZ": 0.123,
+     "toesY": [
+      0.066,
+      0.011
+     ],
+     "toesZ": [
+      0.476,
+      -0.277
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 1.2,
+     "size": [
+      0.557,
+      1.777,
+      0.88
+     ],
+     "minY": 0,
+     "faceZ": 0.141,
+     "toesY": [
+      0.007,
+      0.031
+     ],
+     "toesZ": [
+      -0.213,
+      0.404
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "walk",
+   "t": 0.3,
+   "view": "side",
+   "file": "output/playwright/people-qa/shots/qa-hi-walk-0_3-side.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 1.2,
+     "size": [
+      0.559,
+      1.777,
+      0.883
+     ],
+     "minY": 0.004,
+     "faceZ": 0.141,
+     "toesY": [
+      0.007,
+      0.031
+     ],
+     "toesZ": [
+      -0.213,
+      0.404
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 1.2,
+     "size": [
+      0.524,
+      1.691,
+      0.978
+     ],
+     "minY": -0.003,
+     "faceZ": 0.123,
+     "toesY": [
+      0.066,
+      0.011
+     ],
+     "toesZ": [
+      0.476,
+      -0.277
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 1.2,
+     "size": [
+      0.557,
+      1.777,
+      0.88
+     ],
+     "minY": 0,
+     "faceZ": 0.141,
+     "toesY": [
+      0.007,
+      0.031
+     ],
+     "toesZ": [
+      -0.213,
+      0.404
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "walk",
+   "t": 0.6,
+   "view": "front",
+   "file": "output/playwright/people-qa/shots/qa-hi-walk-0_6-front.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 1.2,
+     "size": [
+      0.582,
+      1.807,
+      0.477
+     ],
+     "minY": 0.002,
+     "faceZ": 0.142,
+     "toesY": [
+      0.062,
+      0.006
+     ],
+     "toesZ": [
+      0.15,
+      0.079
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 1.2,
+     "size": [
+      0.499,
+      1.741,
+      0.512
+     ],
+     "minY": -0.005,
+     "faceZ": 0.124,
+     "toesY": [
+      0.003,
+      0.065
+     ],
+     "toesZ": [
+      0.105,
+      -0.136
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 1.2,
+     "size": [
+      0.579,
+      1.803,
+      0.471
+     ],
+     "minY": 0.002,
+     "faceZ": 0.142,
+     "toesY": [
+      0.062,
+      0.006
+     ],
+     "toesZ": [
+      0.15,
+      0.079
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "walk",
+   "t": 0.6,
+   "view": "side",
+   "file": "output/playwright/people-qa/shots/qa-hi-walk-0_6-side.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 1.2,
+     "size": [
+      0.582,
+      1.807,
+      0.477
+     ],
+     "minY": 0.002,
+     "faceZ": 0.142,
+     "toesY": [
+      0.062,
+      0.006
+     ],
+     "toesZ": [
+      0.15,
+      0.079
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 1.2,
+     "size": [
+      0.499,
+      1.741,
+      0.512
+     ],
+     "minY": -0.005,
+     "faceZ": 0.124,
+     "toesY": [
+      0.003,
+      0.065
+     ],
+     "toesZ": [
+      0.105,
+      -0.136
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 1.2,
+     "size": [
+      0.579,
+      1.803,
+      0.471
+     ],
+     "minY": 0.002,
+     "faceZ": 0.142,
+     "toesY": [
+      0.062,
+      0.006
+     ],
+     "toesZ": [
+      0.15,
+      0.079
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "idle",
+   "t": 1,
+   "view": "front",
+   "file": "output/playwright/people-qa/shots/qa-hi-idle-1-front.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 5.067,
+     "size": [
+      0.619,
+      1.804,
+      0.419
+     ],
+     "minY": 0.002,
+     "faceZ": 0.143,
+     "toesY": [
+      0.006,
+      0.009
+     ],
+     "toesZ": [
+      0.12,
+      0.169
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 7.367,
+     "size": [
+      0.488,
+      1.734,
+      0.444
+     ],
+     "minY": -0.004,
+     "faceZ": 0.124,
+     "toesY": [
+      0.002,
+      0.006
+     ],
+     "toesZ": [
+      0.094,
+      0.105
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 5.067,
+     "size": [
+      0.622,
+      1.799,
+      0.406
+     ],
+     "minY": 0.003,
+     "faceZ": 0.143,
+     "toesY": [
+      0.006,
+      0.009
+     ],
+     "toesZ": [
+      0.12,
+      0.169
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "idle",
+   "t": 1,
+   "view": "side",
+   "file": "output/playwright/people-qa/shots/qa-hi-idle-1-side.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 5.067,
+     "size": [
+      0.619,
+      1.804,
+      0.419
+     ],
+     "minY": 0.002,
+     "faceZ": 0.143,
+     "toesY": [
+      0.006,
+      0.009
+     ],
+     "toesZ": [
+      0.12,
+      0.169
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 7.367,
+     "size": [
+      0.488,
+      1.734,
+      0.444
+     ],
+     "minY": -0.004,
+     "faceZ": 0.124,
+     "toesY": [
+      0.002,
+      0.006
+     ],
+     "toesZ": [
+      0.094,
+      0.105
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 5.067,
+     "size": [
+      0.622,
+      1.799,
+      0.406
+     ],
+     "minY": 0.003,
+     "faceZ": 0.143,
+     "toesY": [
+      0.006,
+      0.009
+     ],
+     "toesZ": [
+      0.12,
+      0.169
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "talk",
+   "t": 2,
+   "view": "front",
+   "file": "output/playwright/people-qa/shots/qa-hi-talk-2-front.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 7.433,
+     "size": [
+      0.582,
+      1.81,
+      0.829
+     ],
+     "minY": 0,
+     "faceZ": 0.137,
+     "toesY": [
+      0.004,
+      0.011
+     ],
+     "toesZ": [
+      0.114,
+      0.164
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 8.8,
+     "size": [
+      0.634,
+      1.735,
+      0.444
+     ],
+     "minY": -0.005,
+     "faceZ": 0.127,
+     "toesY": [
+      0.001,
+      0.006
+     ],
+     "toesZ": [
+      0.097,
+      0.102
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 7.433,
+     "size": [
+      0.589,
+      1.804,
+      0.802
+     ],
+     "minY": 0.001,
+     "faceZ": 0.137,
+     "toesY": [
+      0.004,
+      0.011
+     ],
+     "toesZ": [
+      0.114,
+      0.164
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "talk",
+   "t": 2,
+   "view": "side",
+   "file": "output/playwright/people-qa/shots/qa-hi-talk-2-side.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 7.433,
+     "size": [
+      0.582,
+      1.81,
+      0.829
+     ],
+     "minY": 0,
+     "faceZ": 0.137,
+     "toesY": [
+      0.004,
+      0.011
+     ],
+     "toesZ": [
+      0.114,
+      0.164
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 8.8,
+     "size": [
+      0.634,
+      1.735,
+      0.444
+     ],
+     "minY": -0.005,
+     "faceZ": 0.127,
+     "toesY": [
+      0.001,
+      0.006
+     ],
+     "toesZ": [
+      0.097,
+      0.102
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 7.433,
+     "size": [
+      0.589,
+      1.804,
+      0.802
+     ],
+     "minY": 0.001,
+     "faceZ": 0.137,
+     "toesY": [
+      0.004,
+      0.011
+     ],
+     "toesZ": [
+      0.114,
+      0.164
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "wave",
+   "t": 1.2,
+   "view": "front",
+   "file": "output/playwright/people-qa/shots/qa-hi-wave-1_2-front.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 2.833,
+     "size": [
+      0.744,
+      1.989,
+      0.69
+     ],
+     "minY": 0.001,
+     "faceZ": 0.125,
+     "toesY": [
+      0.004,
+      0.011
+     ],
+     "toesZ": [
+      0.122,
+      0.171
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 5.533,
+     "size": [
+      0.724,
+      1.715,
+      0.784
+     ],
+     "minY": -0.002,
+     "faceZ": 0.114,
+     "toesY": [
+      0.004,
+      0.004
+     ],
+     "toesZ": [
+      0.103,
+      0.116
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 2.833,
+     "size": [
+      0.745,
+      1.991,
+      0.681
+     ],
+     "minY": 0,
+     "faceZ": 0.125,
+     "toesY": [
+      0.004,
+      0.011
+     ],
+     "toesZ": [
+      0.122,
+      0.171
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "wave",
+   "t": 1.2,
+   "view": "side",
+   "file": "output/playwright/people-qa/shots/qa-hi-wave-1_2-side.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 2.833,
+     "size": [
+      0.744,
+      1.989,
+      0.69
+     ],
+     "minY": 0.001,
+     "faceZ": 0.125,
+     "toesY": [
+      0.004,
+      0.011
+     ],
+     "toesZ": [
+      0.122,
+      0.171
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 5.533,
+     "size": [
+      0.724,
+      1.715,
+      0.784
+     ],
+     "minY": -0.002,
+     "faceZ": 0.114,
+     "toesY": [
+      0.004,
+      0.004
+     ],
+     "toesZ": [
+      0.103,
+      0.116
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 2.833,
+     "size": [
+      0.745,
+      1.991,
+      0.681
+     ],
+     "minY": 0,
+     "faceZ": 0.125,
+     "toesY": [
+      0.004,
+      0.011
+     ],
+     "toesZ": [
+      0.122,
+      0.171
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "nod",
+   "t": 1,
+   "view": "front",
+   "file": "output/playwright/people-qa/shots/qa-hi-nod-1-front.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 3.7,
+     "size": [
+      0.606,
+      1.82,
+      0.407
+     ],
+     "minY": 0.002,
+     "faceZ": 0.127,
+     "toesY": [
+      0.006,
+      0.009
+     ],
+     "toesZ": [
+      0.118,
+      0.167
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 2.033,
+     "size": [
+      0.49,
+      1.736,
+      0.446
+     ],
+     "minY": -0.004,
+     "faceZ": 0.129,
+     "toesY": [
+      0.001,
+      0.006
+     ],
+     "toesZ": [
+      0.097,
+      0.104
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 3.7,
+     "size": [
+      0.607,
+      1.812,
+      0.393
+     ],
+     "minY": 0.003,
+     "faceZ": 0.127,
+     "toesY": [
+      0.006,
+      0.009
+     ],
+     "toesZ": [
+      0.118,
+      0.167
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "nod",
+   "t": 1,
+   "view": "side",
+   "file": "output/playwright/people-qa/shots/qa-hi-nod-1-side.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 3.7,
+     "size": [
+      0.606,
+      1.82,
+      0.407
+     ],
+     "minY": 0.002,
+     "faceZ": 0.127,
+     "toesY": [
+      0.006,
+      0.009
+     ],
+     "toesZ": [
+      0.118,
+      0.167
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 2.033,
+     "size": [
+      0.49,
+      1.736,
+      0.446
+     ],
+     "minY": -0.004,
+     "faceZ": 0.129,
+     "toesY": [
+      0.001,
+      0.006
+     ],
+     "toesZ": [
+      0.097,
+      0.104
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 3.7,
+     "size": [
+      0.607,
+      1.812,
+      0.393
+     ],
+     "minY": 0.003,
+     "faceZ": 0.127,
+     "toesY": [
+      0.006,
+      0.009
+     ],
+     "toesZ": [
+      0.118,
+      0.167
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "drink",
+   "t": 1.5,
+   "view": "front",
+   "file": "output/playwright/people-qa/shots/qa-hi-drink-1_5-front.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 3.2,
+     "size": [
+      0.662,
+      1.817,
+      0.44
+     ],
+     "minY": -0.001,
+     "faceZ": 0.129,
+     "toesY": [
+      0.012,
+      0.002
+     ],
+     "toesZ": [
+      0.117,
+      0.173
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 6.867,
+     "size": [
+      0.482,
+      1.72,
+      0.472
+     ],
+     "minY": -0.006,
+     "faceZ": 0.133,
+     "toesY": [
+      0,
+      0.008
+     ],
+     "toesZ": [
+      0.098,
+      0.103
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 3.2,
+     "size": [
+      0.664,
+      1.81,
+      0.456
+     ],
+     "minY": 0,
+     "faceZ": 0.129,
+     "toesY": [
+      0.012,
+      0.002
+     ],
+     "toesZ": [
+      0.117,
+      0.173
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "drink",
+   "t": 1.5,
+   "view": "side",
+   "file": "output/playwright/people-qa/shots/qa-hi-drink-1_5-side.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 3.2,
+     "size": [
+      0.662,
+      1.817,
+      0.44
+     ],
+     "minY": -0.001,
+     "faceZ": 0.129,
+     "toesY": [
+      0.012,
+      0.002
+     ],
+     "toesZ": [
+      0.117,
+      0.173
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 6.867,
+     "size": [
+      0.482,
+      1.72,
+      0.472
+     ],
+     "minY": -0.006,
+     "faceZ": 0.133,
+     "toesY": [
+      0,
+      0.008
+     ],
+     "toesZ": [
+      0.098,
+      0.103
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 3.2,
+     "size": [
+      0.664,
+      1.81,
+      0.456
+     ],
+     "minY": 0,
+     "faceZ": 0.129,
+     "toesY": [
+      0.012,
+      0.002
+     ],
+     "toesZ": [
+      0.117,
+      0.173
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "turn_l90",
+   "t": 1.2,
+   "view": "front",
+   "file": "output/playwright/people-qa/shots/qa-hi-turn_l90-1_2-front.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 2.333,
+     "size": [
+      0.4,
+      1.789,
+      0.697
+     ],
+     "minY": 0.004,
+     "faceZ": 0.026,
+     "toesY": [
+      0.006,
+      0.023
+     ],
+     "toesZ": [
+      -0.013,
+      0.323
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 2.333,
+     "size": [
+      0.479,
+      1.733,
+      0.525
+     ],
+     "minY": -0.005,
+     "faceZ": 0.004,
+     "toesY": [
+      0.003,
+      0.003
+     ],
+     "toesZ": [
+      -0.082,
+      0.139
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 2.333,
+     "size": [
+      0.391,
+      1.784,
+      0.695
+     ],
+     "minY": 0.004,
+     "faceZ": 0.026,
+     "toesY": [
+      0.006,
+      0.023
+     ],
+     "toesZ": [
+      -0.013,
+      0.323
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "turn_l90",
+   "t": 1.2,
+   "view": "side",
+   "file": "output/playwright/people-qa/shots/qa-hi-turn_l90-1_2-side.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 2.333,
+     "size": [
+      0.4,
+      1.789,
+      0.697
+     ],
+     "minY": 0.004,
+     "faceZ": 0.026,
+     "toesY": [
+      0.006,
+      0.023
+     ],
+     "toesZ": [
+      -0.013,
+      0.323
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 2.333,
+     "size": [
+      0.479,
+      1.733,
+      0.525
+     ],
+     "minY": -0.005,
+     "faceZ": 0.004,
+     "toesY": [
+      0.003,
+      0.003
+     ],
+     "toesZ": [
+      -0.082,
+      0.139
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 2.333,
+     "size": [
+      0.391,
+      1.784,
+      0.695
+     ],
+     "minY": 0.004,
+     "faceZ": 0.026,
+     "toesY": [
+      0.006,
+      0.023
+     ],
+     "toesZ": [
+      -0.013,
+      0.323
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "work_table",
+   "t": 2,
+   "view": "front",
+   "file": "output/playwright/people-qa/shots/qa-hi-work_table-2-front.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 6.633,
+     "size": [
+      0.564,
+      1.737,
+      0.559
+     ],
+     "minY": 0,
+     "faceZ": 0.129,
+     "toesY": [
+      0.013,
+      0.004
+     ],
+     "toesZ": [
+      0.117,
+      0.159
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 5.6,
+     "size": [
+      0.541,
+      1.523,
+      0.821
+     ],
+     "minY": 0.006,
+     "faceZ": 0.114,
+     "toesY": [
+      0.017,
+      0.011
+     ],
+     "toesZ": [
+      0.078,
+      0.073
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 6.633,
+     "size": [
+      0.561,
+      1.715,
+      0.537
+     ],
+     "minY": 0.001,
+     "faceZ": 0.129,
+     "toesY": [
+      0.013,
+      0.004
+     ],
+     "toesZ": [
+      0.117,
+      0.159
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "work_table",
+   "t": 2,
+   "view": "side",
+   "file": "output/playwright/people-qa/shots/qa-hi-work_table-2-side.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 6.633,
+     "size": [
+      0.564,
+      1.737,
+      0.559
+     ],
+     "minY": 0,
+     "faceZ": 0.129,
+     "toesY": [
+      0.013,
+      0.004
+     ],
+     "toesZ": [
+      0.117,
+      0.159
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 5.6,
+     "size": [
+      0.541,
+      1.523,
+      0.821
+     ],
+     "minY": 0.006,
+     "faceZ": 0.114,
+     "toesY": [
+      0.017,
+      0.011
+     ],
+     "toesZ": [
+      0.078,
+      0.073
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 6.633,
+     "size": [
+      0.561,
+      1.715,
+      0.537
+     ],
+     "minY": 0.001,
+     "faceZ": 0.129,
+     "toesY": [
+      0.013,
+      0.004
+     ],
+     "toesZ": [
+      0.117,
+      0.159
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "look_around",
+   "t": 2,
+   "view": "front",
+   "file": "output/playwright/people-qa/shots/qa-hi-look_around-2-front.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 4.633,
+     "size": [
+      0.47,
+      1.808,
+      0.542
+     ],
+     "minY": 0.002,
+     "faceZ": -0.057,
+     "toesY": [
+      0.006,
+      0.008
+     ],
+     "toesZ": [
+      0.126,
+      0.165
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 4.467,
+     "size": [
+      0.471,
+      1.733,
+      0.467
+     ],
+     "minY": -0.004,
+     "faceZ": 0.021,
+     "toesY": [
+      0.002,
+      0.006
+     ],
+     "toesZ": [
+      0.092,
+      0.113
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 4.633,
+     "size": [
+      0.469,
+      1.801,
+      0.547
+     ],
+     "minY": 0.004,
+     "faceZ": -0.057,
+     "toesY": [
+      0.006,
+      0.008
+     ],
+     "toesZ": [
+      0.126,
+      0.165
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "look_around",
+   "t": 2,
+   "view": "side",
+   "file": "output/playwright/people-qa/shots/qa-hi-look_around-2-side.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 4.633,
+     "size": [
+      0.47,
+      1.808,
+      0.542
+     ],
+     "minY": 0.002,
+     "faceZ": -0.057,
+     "toesY": [
+      0.006,
+      0.008
+     ],
+     "toesZ": [
+      0.126,
+      0.165
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 4.467,
+     "size": [
+      0.471,
+      1.733,
+      0.467
+     ],
+     "minY": -0.004,
+     "faceZ": 0.021,
+     "toesY": [
+      0.002,
+      0.006
+     ],
+     "toesZ": [
+      0.092,
+      0.113
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 4.633,
+     "size": [
+      0.469,
+      1.801,
+      0.547
+     ],
+     "minY": 0.004,
+     "faceZ": -0.057,
+     "toesY": [
+      0.006,
+      0.008
+     ],
+     "toesZ": [
+      0.126,
+      0.165
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "wait",
+   "t": 2,
+   "view": "front",
+   "file": "output/playwright/people-qa/shots/qa-hi-wait-2-front.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 5.9,
+     "size": [
+      0.615,
+      1.798,
+      0.41
+     ],
+     "minY": 0.002,
+     "faceZ": 0.146,
+     "toesY": [
+      0.006,
+      0.009
+     ],
+     "toesZ": [
+      0.121,
+      0.169
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 5.1,
+     "size": [
+      0.475,
+      1.732,
+      0.431
+     ],
+     "minY": -0.003,
+     "faceZ": 0.081,
+     "toesY": [
+      0.004,
+      0.003
+     ],
+     "toesZ": [
+      0.096,
+      0.109
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 5.9,
+     "size": [
+      0.618,
+      1.795,
+      0.404
+     ],
+     "minY": 0.003,
+     "faceZ": 0.146,
+     "toesY": [
+      0.006,
+      0.009
+     ],
+     "toesZ": [
+      0.121,
+      0.169
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "wait",
+   "t": 2,
+   "view": "side",
+   "file": "output/playwright/people-qa/shots/qa-hi-wait-2-side.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 5.9,
+     "size": [
+      0.615,
+      1.798,
+      0.41
+     ],
+     "minY": 0.002,
+     "faceZ": 0.146,
+     "toesY": [
+      0.006,
+      0.009
+     ],
+     "toesZ": [
+      0.121,
+      0.169
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 5.1,
+     "size": [
+      0.475,
+      1.732,
+      0.431
+     ],
+     "minY": -0.003,
+     "faceZ": 0.081,
+     "toesY": [
+      0.004,
+      0.003
+     ],
+     "toesZ": [
+      0.096,
+      0.109
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 5.9,
+     "size": [
+      0.618,
+      1.795,
+      0.404
+     ],
+     "minY": 0.003,
+     "faceZ": 0.146,
+     "toesY": [
+      0.006,
+      0.009
+     ],
+     "toesZ": [
+      0.121,
+      0.169
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "turn_r90",
+   "t": 1.2,
+   "view": "front",
+   "file": "output/playwright/people-qa/shots/qa-hi-turn_r90-1_2-front.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 2.167,
+     "size": [
+      0.455,
+      1.811,
+      0.654
+     ],
+     "minY": 0.004,
+     "faceZ": 0.01,
+     "toesY": [
+      0.015,
+      0.007
+     ],
+     "toesZ": [
+      0.23,
+      -0.113
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 2.333,
+     "size": [
+      0.485,
+      1.737,
+      0.546
+     ],
+     "minY": -0.001,
+     "faceZ": 0.004,
+     "toesY": [
+      0.024,
+      0.005
+     ],
+     "toesZ": [
+      0.177,
+      -0.08
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 2.167,
+     "size": [
+      0.448,
+      1.805,
+      0.651
+     ],
+     "minY": 0.005,
+     "faceZ": 0.01,
+     "toesY": [
+      0.015,
+      0.007
+     ],
+     "toesZ": [
+      0.23,
+      -0.113
+     ]
+    }
+   ]
+  },
+  {
+   "clip": "turn_r90",
+   "t": 1.2,
+   "view": "side",
+   "file": "output/playwright/people-qa/shots/qa-hi-turn_r90-1_2-side.jpg",
+   "people": [
+    {
+     "id": "uncle-kurta",
+     "sex": "m",
+     "dur": 2.167,
+     "size": [
+      0.455,
+      1.811,
+      0.654
+     ],
+     "minY": 0.004,
+     "faceZ": 0.01,
+     "toesY": [
+      0.015,
+      0.007
+     ],
+     "toesZ": [
+      0.23,
+      -0.113
+     ]
+    },
+    {
+     "id": "abaya-hijab",
+     "sex": "f",
+     "dur": 2.333,
+     "size": [
+      0.485,
+      1.737,
+      0.546
+     ],
+     "minY": -0.001,
+     "faceZ": 0.004,
+     "toesY": [
+      0.024,
+      0.005
+     ],
+     "toesZ": [
+      0.177,
+      -0.08
+     ]
+    },
+    {
+     "id": "student-cap",
+     "sex": "m",
+     "dur": 2.167,
+     "size": [
+      0.448,
+      1.805,
+      0.651
+     ],
+     "minY": 0.005,
+     "faceZ": 0.01,
+     "toesY": [
+      0.015,
+      0.007
+     ],
+     "toesZ": [
+      0.23,
+      -0.113
+     ]
+    }
+   ]
+  }
+ ],
+ "errors": [],
+ "qa": {
+  "ready": true,
+  "rest": [
+   {
+    "id": "uncle-kurta",
+    "size": [
+     1.348,
+     1.819,
+     0.358
+    ],
+    "minY": -0.001
+   },
+   {
+    "id": "abaya-hijab",
+    "size": [
+     1.217,
+     1.737,
+     0.396
+    ],
+    "minY": -0.003
+   },
+   {
+    "id": "student-cap",
+    "size": [
+     1.348,
+     1.812,
+     0.348
+    ],
+    "minY": 0
+   }
+  ],
+  "unbound": [],
+  "tex": [
+   {
+    "id": "uncle-kurta",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "abaya-hijab",
+    "maps": [
+     true
+    ]
+   },
+   {
+    "id": "student-cap",
+    "maps": [
+     true
+    ]
+   }
+  ],
+  "clips": {
+   "m": [
+    "idle",
+    "wait",
+    "look_around",
+    "walk",
+    "talk",
+    "nod",
+    "wave",
+    "drink",
+    "work_table",
+    "turn_l90",
+    "turn_r90"
+   ],
+   "f": [
+    "idle",
+    "wait",
+    "look_around",
+    "walk",
+    "talk",
+    "nod",
+    "wave",
+    "drink",
+    "work_table",
+    "turn_l90",
+    "turn_r90"
+   ]
+  },
+  "info": 0
+ },
+ "logs": []
+}
