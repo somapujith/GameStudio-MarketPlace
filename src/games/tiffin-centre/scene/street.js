@@ -650,6 +650,7 @@ export function createStreet({ scene, art, tr, quality }) {
       if (crowdShown) {
         for (const a of crowd.sim.agents) setShadow(si++, a.x, a.z, 1.7 * a.scale, 0.4, 0.45, a.on ? 1 : 0);
       } else for (const w of walkers) setShadow(si++, w.x, w.z, 1.7, 0.4, 0.45, 1);
+      shadows.count = si; // the box walkers are fewer than the crowd the mesh is sized for: never draw an unwritten (identity) blob
       shadows.instanceMatrix.needsUpdate = true;
     }
     // the real crowd: bakes a slice while it loads, then walks; the box walkers step aside for good once it is on the street
