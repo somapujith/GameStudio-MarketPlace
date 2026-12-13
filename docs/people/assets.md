@@ -223,7 +223,8 @@ A full rebuild takes ~2 min for the avatars and ~10 min for the four libraries (
 - Screenshots in `docs/people/assets/`: `avatars-hi-lineup.jpg` and `avatars-lo-lineup.jpg` (every avatar, front + 3/4),
   `avatars-hi-heads-lineup.jpg`, `avatars-lo-heads-jaw-lineup.jpg` (face bones driven on lo), `clips-core-{m,f}-strip-*.jpg` and
   `clips-extra-{m,f}-strip-*.jpg` (every clip on `uncle-kurta`, `student-tee-f`, `autowala-young`, `abaya-hijab`),
-  `hands-hands.jpg` (hands posed by `phone_text`, first-person / front / with the body), `m1-*.jpg` (milestone 1 proof).
+  `hands-hands.jpg` (hands posed by `phone_text`, first-person / front / with the body), `lo-hands-strip-cook-tee.jpg` (lo
+  fingers and wrists deform: clap, phone_text, wave, drink), `m1-*.jpg` (milestone 1 proof).
 - Not wired into vitest: `vite.config.js` `test.include` collects only `shared/`, `worker/` and `src/` tests, and those paths
   belong to other streams; `node scripts/people/check.mjs` exits 1 on any failure (the coordinator can add it to CI or ask the
   runtime stream to call `checkAll()` from a test under `src/games/tiffin-centre/people/`).
