@@ -109,12 +109,15 @@ const ACTIONS = { cook: 26, flip: 22, serve: 20 }; // frames of 1/30 s to show (
 
 async function strip(c) {
   const tmp = fs.mkdtempSync(path.join(process.env.TEMP || '/tmp', 'tf-hands-'));
-  await c.ev('window.__hk.scene.stop(); true');
+  // the shift is paused (a slow software render would otherwise run it out and the results card would cover the stall), the loop stopped
+  await c.ev('(() => { window.__tiffin.session.pause?.(); window.__hk.scene.stop(); return true; })()');
+  const hide = "document.querySelectorAll('.tc > *:not(canvas)').forEach((e) => { e.style.visibility = 'hidden'; }); true";
   const clip = { x: 0, y: Math.round(H * 0.3), width: W, height: Math.round(H * 0.7), scale: 0.25 };
   const files = {};
-  for (const variant of ['before', 'after']) {
-    await c.ev(`window.__hk.use('${variant}').then(() => true)`);
-    for (const [act, n] of Object.entries(ACTIONS)) {
+  for (const [act, n] of Object.entries(ACTIONS)) {
+    for (const variant of ['before', 'after']) {
+      await c.ev(`window.__hk.use('${variant}').then(() => true)`);
+      await c.ev(hide);
       await c.ev('(() => { for (let i = 0; i < 45; i++) window.__hk.scene.debug.step(1 / 30); return true; })()');
       await c.ev(`(() => { window.__hk.fire('${act}'); if ('${act}' === 'serve') { window.__hk.scene.debug.step(1 / 30); window.__hk.cur.setHands([]); } return true; })()`);
       for (let i = 0; i < n; i++) {
@@ -126,7 +129,7 @@ async function strip(c) {
       }
     }
   }
-  await c.ev('window.__hk.use("after").then(() => { window.__hk.scene.start(); return true; })');
+  await c.ev('window.__hk.use("after").then(() => { window.__tiffin.session.resume?.(); window.__hk.scene.start(); return true; })');
   // contact sheets: 13 frames a row, before on top, after below; every frame is 1/30 s
   const made = [];
   for (const act of Object.keys(ACTIONS)) {
