@@ -148,7 +148,7 @@ the 30 vs 144 fps check, no velocity jumps), `input-systems` (direct response to
 |---|---|---|
 | peak head speed 30 / 144 fps (rad/s) | 10.9 / 12.5 (the hand-over jump) | 5.65 / 5.6 (capped) |
 | peak head acceleration 30 / 144 fps (rad/s^2) | 158 / 993 | 34 / 34 |
-| share of a drag applied after 33 ms | 26 % (30 fps), ~25 % (144 fps) | 63 % at both |
+| share of a drag applied after 33 ms | 26 % (30 fps), 27 % (144 fps) | 63 % at both |
 
 ### Viewmodel CPU (node, same process, old and new interleaved, 8 rounds of every sequence, 12 829 frames each)
 
@@ -195,7 +195,7 @@ With the real hands loaded: 114 programs at the reveal, 0 created after it (`lat
   (offset ~7 cm halfway through a 0.22 s oil wipe); later segments land exactly (< 1 cm).
 - 30 vs 144 fps: identical smoothing, but a segment boundary is seen on the frame it lands in, so at 30 fps a segment can start up to 33 ms
   later (< 2 cm of path difference for a frame or two).
-- Real hands: the elbow end of the mesh is cut (it stays below the picture; the procedural sleeve and cuff cover it when it shows); the
+- Real hands: the Rocketbox texture has a dark wrist band (a watch) on the left wrist, next to the red thread; the elbow end of the mesh is cut (it stays below the picture; the procedural sleeve and cuff cover it when it shows); the
   finger flexion gains, the 1.6 cm tray lift and the thumb are tuned by eye on the frame strips, not measured against reference poses;
   `--strict` census verified on medium only (lite / low keep their post-reveal warm-up flow by design, see `scene/index.js`).
 - The station props (dosa, lid, kettle) play predicted beats online too; on a server refusal they lapse after 0.9 s (`stations.js`).
