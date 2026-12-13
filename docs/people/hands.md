@@ -184,6 +184,20 @@ With the real hands loaded: 114 programs at the reveal, 0 created after it (`lat
   and stepped at exactly 1/30 s, the shift paused.
 - `speed-harness.svg`, `motion.json`: the node harness; `speed.svg`, `speed.md`, `trace*.json`: the real game loop (below).
 
+## How to reproduce
+```powershell
+# tests (PowerShell)
+npx vitest run src/games/tiffin-centre/models/viewmodel.motion.test.js src/games/tiffin-centre/models/hands-real.test.js src/games/tiffin-centre/scene/rig.motion.test.js src/games/tiffin-centre/scene/sync.predict.test.js src/games/tiffin-centre/session/roomCore.predict.test.js
+# the old viewmodel next to the new one (tf-hands' "before", and VM_BEFORE for the node report); not committed
+git show d37fc69:src/games/tiffin-centre/models/viewmodel.js > src/games/tiffin-centre/models/viewmodel.before.js
+$env:VM_METRICS="docs/people/hands/motion.json"; $env:VM_BEFORE="<abs path>/viewmodel.before.js"; npx vitest run src/games/tiffin-centre/models/viewmodel.motion.test.js
+npx vite --port 5812 --strictPort --host 127.0.0.1
+node scripts/perf/tf-hands.mjs --base http://127.0.0.1:5812 --port 9812 --cmd strip --soft --no-lock --tier low   # pictures: SwiftShader is fine
+node scripts/perf/tf-hands.mjs --base http://127.0.0.1:5812 --port 9812 --cmd trace --tier medium [--throttle 4]    # timing: real GPU, bench lock
+node scripts/perf/tf-hands.mjs --cmd plot
+node scripts/perf/tf-census.mjs --base http://127.0.0.1:5812 --port 9812 --tier medium --level 1 --seconds 45 --soft --no-lock --strict
+```
+
 ## Edits outside this stream's files (each in its own commit, for the coordinator)
 - `9fee488` `scene/sync.js` (+21 / -1: `createHandPredictor`, `predictEvents`, the echo skip in `handleEvents`), `scene/index.js` (+2:
   `predictEvents` passed on), new `scene/sync.predict.test.js`.
