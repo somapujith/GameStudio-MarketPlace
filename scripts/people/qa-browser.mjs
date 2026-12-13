@@ -43,7 +43,7 @@ renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.setSize(i
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9aabbb);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x665544, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(2, 5, 4); sun.castShadow = true;
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(...(P.get('rake') ? [6, 2, 1] : [2, 5, 4])); sun.castShadow = true;
 sun.shadow.camera.left = -7; sun.shadow.camera.right = 7; sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -1; scene.add(sun);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 10), new THREE.MeshStandardMaterial({ color: 0xb8a88a }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
@@ -64,6 +64,8 @@ for (const av of avs) {
   const g = await loader.loadAsync(base + av.files[tier]);
   const root = clone(g.scene); root.position.x = x; x += 1.2;
   root.traverse((o) => { if (o.isMesh) { o.castShadow = P.get('shadow') !== '0'; o.frustumCulled = false;
+    if (P.get('nflip')) [].concat(o.material).forEach((m) => m.normalScale && (m.normalScale.y = -1));
+    if (P.get('nflat')) [].concat(o.material).forEach((m) => { m.normalMap = null; m.needsUpdate = true; });
     if (P.get('normals')) o.material = new THREE.MeshNormalMaterial(); if (P.get('uv')) o.material = new THREE.MeshBasicMaterial({ map: o.material.map }); } });
   scene.add(root);
   people.push({ av, root, home: root.position.x, mixer: new THREE.AnimationMixer(root), mesh: root.getObjectByProperty('isSkinnedMesh', true),
@@ -174,13 +176,18 @@ window.__qa = { ready: true, unbound, tex: people.map((p) => ({ id: p.av.id, map
   clips: Object.fromEntries(Object.entries(libs).map(([s, l]) => [s, Object.keys(l)])) };
 `);
 
+// a previous run's Chrome may still be shutting down: wait (up to 15 s) for the debug port to be free
+for (let i = 0; i < 60; i++) {
+  try { await fetch(`http://127.0.0.1:${CDP}/json/version`, { signal: AbortSignal.timeout(500) }); } catch { break; }
+  await new Promise((r) => setTimeout(r, 250));
+}
 const W = MODE === 'rows' ? 1200 : 2000, H = MODE === 'rows' ? 700 : 1400;
 const c = await launch({ port: CDP, w: W, h: H, gl: GPU_FLAGS });
 const report = { tier: TIER, mode: MODE, poses: [], errors: [] };
 const fail = (m) => report.errors.push(m);
 try {
   await c.viewport(W, H, 1);
-  const q = `tier=${TIER}${arg('--debug', '') ? '&' + arg('--debug') + '=1' : ''}${arg('--shadow', '') ? '&shadow=' + arg('--shadow') : ''}${arg('--jaw', '') ? '&jaw=' + arg('--jaw') : ''}${MODE === 'hands' ? '&hands=1&ids=' + (IDS || 'cook-tee') : IDS ? '&ids=' + IDS : ''}`;
+  const q = `tier=${TIER}${arg('--debug', '') ? arg('--debug').split(',').map((k) => '&' + k + '=1').join('') : ''}${arg('--shadow', '') ? '&shadow=' + arg('--shadow') : ''}${arg('--jaw', '') ? '&jaw=' + arg('--jaw') : ''}${MODE === 'hands' ? '&hands=1&ids=' + (IDS || 'cook-tee') : IDS ? '&ids=' + IDS : ''}`;
   await c.goto(`http://localhost:${PORT}/output/playwright/people-qa/index.html?${q}`);
   await c.waitFor('window.__qa && window.__qa.ready', 120000);
   report.qa = await c.ev('window.__qa');
