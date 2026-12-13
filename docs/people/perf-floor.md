@@ -4,7 +4,24 @@ Branch `people/perf-floor`. Owner's requirement (2026-12-14): "minimum 30 FPS in
 (docs/people/PLAN.md, HARD REQUIREMENT). This stream builds the low-spec harness, the floor tier `min`, the per-tier knob table every stream reads,
 the governor policy that protects 30 fps first, and the Graphics settings the player sees.
 
-RESULTS_PLACEHOLDER
+## 1. The matrix, before and after
+
+`node scripts/perf/lowspec.mjs` (section 9): a BUSY shift (level 9 Sunset Rush at Rush hour pace, the engine's bot playing, the queue kept full, rain forced
+on), the game's RENDERED frames timed from 10 s after the reveal for 60 s, a fresh Chrome profile (no tier memory: the first-visit case), Auto graphics.
+Pass = mean >= 30 fps AND p95 <= 33.3 ms AND no frame over 100 ms. Every row: `docs/people/perf-floor/lowspec.jsonl`.
+
+**Before** (`people/base` == main `2b91fa0`):
+
+| run | M | fps | p50 | p95 | p99 | max ms | >33 | >50 | >100 | start -> end tier@scale | first 10 s fps / p95 | load s | calls | late programs | verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| tf-baseline | A | 36.3 | 29.9 | 47.9 | 86.8 | 288.2 | 719 | 91 | 11 | low@1 -> low@1 (switches: lite 404 ms, low 24 ms) | 33.8 / 75.2 | 5.1 | 253 | 19 | FAIL |
+| tf-baseline | B | 3.4 | 212.8 | 821.5 | 1711.3 | 2061.7 | 191 | 191 | 175 | low@1 -> lite@1 (switches: lite 2311 ms) | 8.7 / 200.1 | 11.1 | 281 | 19 | FAIL |
+| tf-baseline | C | 1 | 879 | 1778.5 | 5873.1 | 5873.1 | 58 | 58 | 58 | lite@1 -> lite@1 | 1.1 / 1306.2 | 102.5 | 219 | 15 | FAIL |
+| tf-baseline | D | 31.5 | 32.7 | 47 | 70.3 | 198.7 | 789 | 70 | 3 | lite@1 -> lite@1 (switches: low 157 ms, lite 192 ms) | 24.2 / 48.5 | 5.4 | 174 | 21 | FAIL |
+
+
+AFTER_TABLES
+
 
 ## 2. The floor tier and the per-tier knobs
 
