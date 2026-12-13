@@ -131,5 +131,6 @@ node scripts/perf/lowspec.mjs --game tiffin --machine A --tier min --pics docs/p
 ```
 Options: `--tier` (a fixed tier through the Graphics pref; default Auto), `--cap 30|60` (the player's frame cap), `--level`, `--pace`, `--no-rain`, `--no-bot`,
 `--settle` / `--seconds`, `--profile` (V8 CPU profile in the window), `--ab file.json` (each variant `{ name, on, off }` of page JS; per leg the frame stats and
-the main thread's ms per second by kind: task, script, style, layout), `--pics dir`, `--shot dir`. The bench lock is taken per machine (a run is 2 to 5 minutes;
-C loads for ~100 s). Ports: vite preview 5815, Chrome debug 9815-9818.
+the main thread's ms per second by kind: task, script, style, layout), `--pics dir`, `--shot dir`, `--nohud` (what-if: the HUD hidden), `--showfps`. The bench
+lock is taken per machine (a run is 2 to 5 minutes; C loads for ~100 s); `--hold` takes it once for all the machines asked for (A,B,D fit in one 8 minute
+hold). Ports: vite preview 5815, Chrome debug 9815-9818 (two alternate per invocation). `lowspec-table.mjs file.jsonl [label ...]` prints the markdown table.
