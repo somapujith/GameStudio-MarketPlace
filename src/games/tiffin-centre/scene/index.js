@@ -556,9 +556,10 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   const revealWatch = createRevealWatch(() => gfx.renderer.info.programs);
   let settledAtLoad = false; // the scene itself was compiled behind the loading screen (settleFirstFrame): only the extras (one of each dish) are left
   let preloadedAtLoad = false; // medium / high: the load also built and drew one of everything (sync.preload, withEverythingDrawn): nothing is left to warm in play
+  let dishesAtLoad = false; // lite / low: one plate of every dish was compiled behind the loading screen (programs only, nothing drawn)
   const warmShaders = () => {
     // the load built, compiled and DREW everything behind the loading screen (settleFirstFrame, sync.preload): nothing is left to warm in play
-    if (!stateSeen || (batcher && !batcher.done) || disposed || (settledAtLoad && preloadedAtLoad)) return;
+    if (!stateSeen || (batcher && !batcher.done) || disposed || (settledAtLoad && (preloadedAtLoad || dishesAtLoad))) return;
     if (!warmer) {
       if (++warmFrames < 30) return;
       warmStartedAt = performance.now();
@@ -624,7 +625,9 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       out.visible = false;
       out.edge.side = null;
       if (!sync.resolve(target, projBase, projTop)) return out;
-      camera.updateMatrixWorld();
+      // the camera's own matrix only: updateMatrixWorld() also walked the viewmodel under it (the hands and their tools) for every customer the HUD
+      // projects, every frame (0.35-0.42 ms a frame at 4x CPU, docs/people/cpu-floor.md)
+      camera.updateWorldMatrix(true, false);
       projector.project(projTop, projOut);
       out.x = projOut.x;
       out.y = projOut.y;
@@ -859,6 +862,15 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     // Only the tiers with heavy programs (medium, high: shadows, lights, 85 KB fragment shaders, 25 to 120 ms a compile in play): lite and low link 14 small programs and
     // upload 800 geometries for nothing they ever stutter on (measured: lite warm load 2.1 -> 3.3 s, one 1.4 to 1.9 s task), so they keep the old flow and its post-reveal warm-up.
     preloadedAtLoad = (gfx.cfg.shadow || 0) > 0;
+    if (!preloadedAtLoad && sync.preloadDishes) {
+      // lite / low: compile the dish programs now (linked in parallel with the rest), draw nothing: a dish served for the first time mid-shift used to link
+      // its program then (a 25-120 ms frame, docs/people/cpu-floor.md); the old post-reveal warm-up built them one a frame after the reveal instead
+      for (const label of sync.preloadDishes()) {
+        void label;
+        yield step('shaders', 0.9);
+      }
+      dishesAtLoad = true;
+    }
     if (preloadedAtLoad && sync.preload) {
       for (const label of sync.preload()) {
         void label;

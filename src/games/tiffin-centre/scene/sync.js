@@ -1616,6 +1616,17 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       }
       yield name;
     }
+    yield* preloadDishes();
+    vm?.warmTools?.();
+    yield 'tools';
+  }
+
+  /**
+   * One plate of every dish (and one 'perfect' plate: the wisp shader), parked out of sight, for the loading screen's compile. The lite / low tiers call
+   * this alone (programs only, nothing drawn: no geometry upload), so no dish program is linked mid-shift there either.
+   */
+  function* preloadDishes() {
+    if (!warmPark.parent) root.add(warmPark);
     for (const id of DISH_IDS) {
       // 'perfect' is the one with the steam wisp (its own shader), 'good' the plain one; ok / burnt / broken differ by uniforms and geometry only (same programs), and
       // a plate of those is built (3 to 8 ms, no compile) when somebody is first served one: preloading all five tripled the geometry count (910) for nothing
@@ -1629,8 +1640,6 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       }
       yield `dish ${id}`;
     }
-    vm?.warmTools?.();
-    yield 'tools';
   }
 
   function dispose() {
@@ -1673,6 +1682,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     buildProxies,
     dispose,
     preload,
+    preloadDishes,
     warmPeople,
     /** The real people's library (null: procedural people). */
     peopleLib: people,
