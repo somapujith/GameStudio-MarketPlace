@@ -148,3 +148,12 @@ weights), `threejs-materials-lighting` (sRGB colour maps / linear data maps, met
 environment), `performance-optimization` (measure first on the real GPU and under CPU throttling, interleaved A/B, find the one
 bottleneck: the procedural people's CPU cost), `game-feel` (gestures that read: the wave goodbye, the nod when served, the stomp and
 steam when angry, eased cross-fades, nothing pops).
+
+## Measurements (real iGPU: AMD Radeon, Chrome / ANGLE D3D11, 1536x864 @ 1.25, production builds)
+
+How: `docs/people/runtime/scripts/` (`ppl.mjs` = `tf-probe.mjs` + `--throttle` (CDP `Emulation.setCPUThrottlingRate`) + `--rain`;
+`busy.probe.js` waits for >= 3 customers at the counter in practice level 1, then measures 20 s of rAF frames, the per-section main-thread
+profile and the people's own cost; `runseq.mjs` runs a list under ONE bench-lock hold). **base** = the game before this work
+(`people/base` + the docs commits, procedural people), served on its own port; **final** = this branch at `e760277` (the full asset set,
+the brain); every A/B pair ran back to back in the same lock hold. The machine was shared with the other streams all along (CPU 70-80 %
+busy at times): absolute numbers move by 20-40 % between minutes, so read the pairs, not single rows.
