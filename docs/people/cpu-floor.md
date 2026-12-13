@@ -90,3 +90,20 @@ sound), the stars / gas / stock bar width transitions (they run only for 0.4 s a
 HUD: React re-renders on change only, per-frame values written straight to the DOM), `audio-design` (sample pools against the machine-gun repeat: several
 rendered takes per stroke, one picked at random), `three-best-practices` (render loop: no allocation per frame, no uploads of unchanged buffers, hide what
 draws nothing; raycasting: picking was already proxy-based and throttled).
+
+## Open issues (honest)
+
+* **The 33 ms frame at 4x on `lite` is not reached by this stream alone.** After these fixes the main thread's JavaScript at 4x is about two thirds three.js
+  rendering (draw calls of the people, the stall and the street, uniform uploads, matrix updates) and 8 to 15 % the procedural people; the HUD is ~9 % and
+  React ~5 %. See "Hotspots for other streams" and the results table: the floor needs the people / render work of the runtime, crowd, traffic and
+  perf-floor streams too.
+* **Wall-clock numbers on this machine are unreliable.** Identical builds varied 2x to 8x between runs a minute apart (10+ agents share the CPU and GPU);
+  thread time and the interleaved comparisons are what this report trusts. A quiet-machine run of `cpu-floor.mjs` (one command, takes the lock) would give
+  clean absolute fps.
+* **React still re-renders the HUD's containers on every session notification** (the top bar, the stall status, the bubbles' list, the dock's stations):
+  ~27 ms per tick at 4x after the fixes, down from 59. The next step would be splitting the state the HUD reads per component (selectors) instead of passing
+  the whole engine state down.
+* **The app shell's `:has()` rules** (not this stream's files) still make every React commit that inserts or removes a node re-match html / body against the
+  whole document. The HUD no longer does it every frame, but each commit still pays it once.
+* Not measured: a phone (touch + a mobile GPU), Safari's style engine (different `:has()` invalidation), a real old laptop. The throttled Chrome is an
+  approximation of a slow CPU (Chrome slows the main thread only; the GPU process and the compositor run at full speed).
