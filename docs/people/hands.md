@@ -100,7 +100,7 @@ the 30 vs 144 fps check, no velocity jumps), `input-systems` (direct response to
   on a server refusal, a bad listener does not break the dispatch.
 - Existing `viewmodel.test.js`, `scene.test.js`, `ops.test.js` unchanged and green.
 
-## Phase 2: the real hands (`public/models/tiffin/hands.glb`, merged from `people/assets` at 73f2b71)
+## Phase 2: the real hands (`public/models/tiffin/hands.glb`, merged from `people/assets`: 73f2b71, then the final b8fd241, 108 KB)
 
 - `models/hands-real.js` (new): `preloadRealHands()` fetches the GLB once per session (GLTFLoader imported on demand, so it is not in the
   main chunk); `createRealHands()` poses the skinned arm from the pose the viewmodel ALREADY computes, so the real hands inherit every motion
@@ -124,7 +124,7 @@ the 30 vs 144 fps check, no velocity jumps), `input-systems` (direct response to
   loading screen; a tier change calls `setRealHands(handsRealFor(...))`.
 - **Knob `QUALITY[tier].handsReal`** (perf-floor owns `scene/quality.js`; read through `handsRealFor(cfg, tier)` with
   `HANDS_REAL_DEFAULT` as the fallback): recommended `min: false, lite: true, low: true, medium: true, high: true` (see the numbers below:
-  the real hands cost less main-thread time than the procedural ones, one 2 078-triangle skinned draw and a 126 KB download; `min` keeps
+  the real hands cost less main-thread time than the procedural ones (-25 % in the game, -27 % in node), one 2 078-triangle skinned draw and a 108 KB download; `min` keeps
   the procedural hands only to skip the download and one more program on the weakest devices).
 
 ## Results (before = commit `d37fc69`, after = this branch)
@@ -159,7 +159,20 @@ the 30 vs 144 fps check, no velocity jumps), `input-systems` (direct response to
 | idle frames, trimmed mean | 0.0916 | 0.0773 |
 | action frames, trimmed mean | 0.0933 | 0.0889 |
 
-CPU_PLACEHOLDER
+After the last perf commit (`1721f04`), node, 16 interleaved rounds (24 062 frames each), ms per `update`, median / trimmed mean / p95:
+old 0.0489 / 0.0487 / 0.0594; **procedural 0.0491 / 0.0428 / 0.0616; real hands 0.0357 / 0.0322 / 0.0424**.
+
+**In the real game** (`tf-hands.mjs --cmd trace`, the real GPU, medium tier, 1280 x 720, the bench lock held; the three variants in ONE page,
+interleaved; `performance.now()` around `vm.update`, which Chrome rounds to 0.1 ms, so the means over ~1 100-1 300 frames are the numbers):
+
+| ms per frame in `vm.update` | old | new, procedural | new, real hands |
+|---|---|---|---|
+| CPU x1: mean (p95) | 0.429 (0.6) | 0.351 (0.6) | 0.265 (0.4) |
+| CPU throttled x4 (`Emulation.setCPUThrottlingRate`): mean (p95) | CPU4_BEFORE | CPU4_AFTER | CPU4_REAL |
+
+Wrist speed in the same real loop ([speed.svg](hands/speed.svg), [speed.md](hands/speed.md), [trace.json](hands/trace.json)): the old hands peak at
+20-25 m/s (p99 12-13 m/s, 12-21 frames over 3.5 m/s per round of cook + flip/take + serve + chai); the new ones at 3.05 m/s (p99 2.6-2.9,
+none over 3.5), the real hands the same (3.03).
 
 ### Programs (`tf-census.mjs --strict`, medium, practice level 1, 45 s, SwiftShader: program counts do not depend on the GPU)
 With the real hands loaded: 114 programs at the reveal, 0 created after it (`late: []`): the skinned program links behind the loading screen.
@@ -195,7 +208,8 @@ With the real hands loaded: 114 programs at the reveal, 0 created after it (`lat
   (offset ~7 cm halfway through a 0.22 s oil wipe); later segments land exactly (< 1 cm).
 - 30 vs 144 fps: identical smoothing, but a segment boundary is seen on the frame it lands in, so at 30 fps a segment can start up to 33 ms
   later (< 2 cm of path difference for a frame or two).
-- Real hands: the Rocketbox texture has a dark wrist band (a watch) on the left wrist, next to the red thread; the elbow end of the mesh is cut (it stays below the picture; the procedural sleeve and cuff cover it when it shows); the
+- Real hands: the source avatar wears a wristwatch on the left wrist. **Kept** (a cheap watch on a street cook reads true, and the left wrist
+  keeps its red thread next to it; the steel kada stays on the right wrist, so nothing covers it). The elbow end of the mesh is cut (it stays below the picture; the procedural sleeve and cuff cover it when it shows); the
   finger flexion gains, the 1.6 cm tray lift and the thumb are tuned by eye on the frame strips, not measured against reference poses;
   `--strict` census verified on medium only (lite / low keep their post-reveal warm-up flow by design, see `scene/index.js`).
 - The station props (dosa, lid, kettle) play predicted beats online too; on a server refusal they lapse after 0.9 s (`stations.js`).
