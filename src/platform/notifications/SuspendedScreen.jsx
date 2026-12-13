@@ -5,6 +5,7 @@ import { BRAND } from '@/platform/brand.js';
 import { paths } from '@/platform/paths.js';
 import { HubLogo } from '@/platform/game/hubArt.jsx';
 import HubIcon from '@/platform/game/HubIcon.jsx';
+import { DOC_FLAGS, useDocFlag } from '@/components/shell/docFlags.js';
 import '@/styles/notifications.css';
 
 /**
@@ -73,6 +74,7 @@ function useSignOut() {
  */
 export default function SuspendedScreen({ reason = '' }) {
   const [busy, signOut] = useSignOut();
+  useDocFlag(DOC_FLAGS.hubApp); // <html class="has-hub-app">: cine.css paints html / body while a .hub-app is up
   return (
     <div className="hub-app nt-susp">
       <header className="nt-susp__top">

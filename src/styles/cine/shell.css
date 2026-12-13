@@ -102,8 +102,12 @@
 .cj-strips > .hub-noticeslot:empty {
   display: none;
 }
-/* a strip already cleared the nav band: the page title below it does not clear it a second time */
-.hub-app:has(.cj-strips > :not(.hub-noticeslot), .cj-strips > .hub-noticeslot:not(:empty)) .cj-pagehead {
+/* a strip already cleared the nav band: the page title below it does not clear it a second time. `has-cj-strips` is on
+   <html> while the slot shows a strip (AppShell's `stripsFlagRef`, components/shell/docFlags.js, the JS form of the rule
+   above); it replaces `.hub-app:has(.cj-strips > ...)`, whose argument (`:not()`, `:empty`) re-matched .hub-app against every
+   hub page after any DOM insertion. Specificity (0,3,0), down from (0,5,0): the only other padding-top rules on these heads
+   are (0,1,0) / (0,2,0) (`.cj-pagehead`, `.cj-lb-head.cj-pagehead`), so this one still wins. */
+.has-cj-strips .hub-app .cj-pagehead {
   padding-top: 28px;
 }
 

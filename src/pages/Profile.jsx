@@ -16,6 +16,7 @@ import HandleField from '@/platform/social/HandleField.jsx';
 import ProfileTour from '@/components/tour/ProfileTour.jsx';
 import { useAccountProgress } from '@/platform/home/accountProgress.js';
 import { useAccount, useReducedMotion } from '@/components/shell/hooks.js';
+import { DOC_FLAGS, useDocFlag } from '@/components/shell/docFlags.js';
 import '@/styles/cine/profile.css';
 
 const JUMPS = [
@@ -50,6 +51,7 @@ function ProfileSkeleton() {
  * card, badges, settings, username, account and about.
  */
 export default function Profile() {
+  useDocFlag(DOC_FLAGS.profile); // <html class="has-cj-pro">: the shell goes full-bleed under the nav (profile.css)
   const { hash } = useLocation();
   const { user, signedIn, loading } = useAccount();
   const { level } = useAccountProgress();

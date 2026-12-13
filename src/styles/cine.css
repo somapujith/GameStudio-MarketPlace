@@ -63,8 +63,11 @@
 }
 
 /* ---------- canvas ---------- */
-html:has(.hub-app),
-body:has(.hub-app) {
+/* `has-hub-app` is set on <html> while a hub shell (`.hub-app`) is mounted (components/shell/docFlags.js). It replaces
+   `html:has(.hub-app), body:has(.hub-app)`: a `:has()` on html / body re-matched the whole document after every DOM insertion
+   anywhere (a game HUD's counters included). Same specificity (0,1,1). */
+html.has-hub-app,
+.has-hub-app body {
   background: var(--cj-bg);
 }
 .hub-app {
