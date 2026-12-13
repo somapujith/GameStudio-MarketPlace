@@ -102,8 +102,9 @@ export function createVehicleKit(k) {
    * A side profile (points [x, y], smoothed into a closed curve) extruded `depth` across z, centred, with rounded edges. `taper(x, y)` scales z
    * (a nose narrower than the dash, a tumblehome); `sharp` keeps the points as corners. Smooth normals.
    */
-  const ext = (l, pts, depth, hex, { pos = [0, 0, 0], rot = [0, 0, 0], bevel = 0.04, taper = null, sharp = false, n = sg(2, 3, 3) } = {}) => {
+  const ext = (l, pts, depth, hex, { pos = [0, 0, 0], rot = [0, 0, 0], bevel = 0.04, taper = null, sharp = false, n = sg(2, 3, 3), straight = 0 } = {}) => {
     let outline;
+    if (straight > 0) pts = densify(pts, straight);
     if (sharp) outline = pts.map((p) => new Vector2(p[0], p[1]));
     else {
       const c = new CatmullRomCurve3(pts.map((p) => new Vector3(p[0], p[1], 0)), true, 'centripetal');
@@ -127,6 +128,19 @@ export function createVehicleKit(k) {
     g0.dispose();
     m.dispose();
     return place(l, g, hex, pos, rot);
+  };
+  /** extra points on long straight edges, so the smoothing curve keeps them straight (a bus' sill must not sag between its wheels) */
+  const densify = (pts, maxLen) => {
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      out.push(a);
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const m = Math.floor(len / maxLen);
+      for (let j = 1; j < m; j++) out.push([a[0] + ((b[0] - a[0]) * j) / m, a[1] + ((b[1] - a[1]) * j) / m]);
+    }
+    return out;
   };
   const ss = (t) => {
     const x = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -459,16 +473,25 @@ export function createVehicleKit(k) {
   /** A small hatchback (Alto / WagonR / i10 class): body and roof take the tint. Wheels at x = +-1.18, z = +-0.64. */
   function buildCar(L, b) {
     const C = '#ffffff';
-    const arch = (x) => [[x + 0.33, 0.32], [x + 0.31, 0.46], [x + 0.18, 0.6], [x, 0.64], [x - 0.18, 0.6], [x - 0.31, 0.46], [x - 0.33, 0.32]];
-    const lower = [[-1.78, 0.32], [-1.84, 0.62], [-1.79, 0.96], [-1.6, 1.0], [0.9, 1.0], [1.56, 0.87], [1.81, 0.74], [1.84, 0.5], [1.78, 0.32], ...arch(1.18), ...arch(-1.18)];
-    ext(b, lower, 1.54, C, { bevel: 0.09, taper: (x, y) => (1 - 0.07 * ss((Math.abs(x) - 1.35) / 0.5)) * (1 - 0.05 * ss((y - 0.8) / 0.2)) });
+    const arch = (x) => {
+      const o = [];
+      for (let i = 0; i <= 6; i++) {
+        const a = (i / 6) * PI;
+        o.push([x + Math.cos(a) * 0.34, 0.3 + Math.sin(a) * 0.33]);
+      }
+      return o;
+    };
+    const lower = [[-1.78, 0.3], [-1.84, 0.62], [-1.79, 0.96], [-1.6, 1.0], [0.9, 1.0], [1.56, 0.87], [1.81, 0.74], [1.84, 0.5], [1.78, 0.3], ...arch(1.18), ...arch(-1.18)];
+    ext(b, lower, 1.54, C, { bevel: 0.09, straight: 0.45, n: sg(1, 2, 2), taper: (x, y) => (1 - 0.07 * ss((Math.abs(x) - 1.35) / 0.5)) * (1 - 0.05 * ss((y - 0.8) / 0.2)) });
     rbox(b, 3.0, 0.2, 1.08, 0.05, BLK, [0, 0.38, 0]);
-    ext(b, [[0.94, 0.98], [0.26, 1.46], [-1.24, 1.5], [-1.63, 1.07], [-1.67, 0.98]], 1.36, GLASS, {
-      bevel: 0.05, taper: (x, y) => 1 - 0.13 * ss((y - 0.98) / 0.52),
+    ext(b, [[0.94, 0.98], [0.3, 1.43], [-1.22, 1.45], [-1.62, 1.06], [-1.67, 0.98]], 1.36, GLASS, {
+      bevel: 0.05, taper: (x, y) => 1 - 0.13 * ss((y - 0.98) / 0.47),
     });
-    rbox(b, 1.44, 0.06, 1.16, 0.03, C, [-0.48, 1.5, 0]);
-    rbox(b, 0.08, 0.48, 1.3, 0.02, C, [-0.3, 1.22, 0]);
-    if (DET > 1) rbox(b, 0.18, 0.4, 1.26, 0.02, C, [-1.36, 1.2, 0], [0, 0, 0.5]);
+    // the roof panel sits ON the glass (body colour), with the pillars that frame the windows
+    rbox(b, 1.62, 0.07, 1.2, 0.035, C, [-0.47, 1.47, 0]);
+    rbox(b, 0.09, 0.46, 1.3, 0.02, C, [-0.3, 1.2, 0]);
+    if (DET > 0) for (const s of [-1, 1]) rod(b, [-1.62, 1.04, s * 0.67], [-1.2, 1.42, s * 0.6], 0.05, C); // C-pillars
+    if (DET > 0) for (const s of [-1, 1]) rod(b, [0.92, 1.0, s * 0.66], [0.3, 1.44, s * 0.58], 0.035, C); // A-pillars
     // bumpers, grille, plates, mirrors
     rbox(b, 0.14, 0.2, 1.48, 0.06, C, [1.79, 0.44, 0]);
     rbox(b, 0.14, 0.22, 1.48, 0.06, C, [-1.79, 0.46, 0]);
@@ -487,7 +510,7 @@ export function createVehicleKit(k) {
       }
     }
     for (const s of [-1, 1]) {
-      box(L.run, 0.05, 0.12, 0.3, HEAD, [1.79, 0.81, s * 0.52], [0, 0, -0.55]);
+      box(L.run, 0.05, 0.11, 0.3, HEAD, [1.76, 0.8, s * 0.52], [0, 0, -0.55]);
       box(L.run, 0.05, 0.22, 0.12, TAIL, [-1.83, 0.86, s * 0.64]);
       box(L.brake, 0.05, 0.24, 0.14, STOP, [-1.845, 0.86, s * 0.64]);
       const ind = s < 0 ? L.indL : L.indR;
@@ -502,8 +525,15 @@ export function createVehicleKit(k) {
   /** TSRTC city bus: RTC red (tinted) below and above a dark window band, a cream belt, doors on the left (kerb) side. Wheels at x = +-2.9. */
   function buildBus(L, b) {
     const C = '#ffffff';
-    const arch = (x) => [[x + 0.62, 0.45], [x + 0.58, 0.72], [x + 0.36, 1.0], [x, 1.1], [x - 0.36, 1.0], [x - 0.58, 0.72], [x - 0.62, 0.45]];
-    ext(b, [[-5.5, 0.45], [-5.54, 1.0], [-5.5, 1.64], [5.5, 1.64], [5.55, 1.0], [5.5, 0.45], ...arch(2.9), ...arch(-2.9)], 2.5, C, { bevel: 0.1 });
+    const arch = (x) => {
+      const o = [];
+      for (let i = 0; i <= 7; i++) {
+        const a = (i / 7) * PI;
+        o.push([x + Math.cos(a) * 0.64, 0.42 + Math.sin(a) * 0.66]);
+      }
+      return o;
+    };
+    ext(b, [[-5.5, 0.42], [-5.54, 1.0], [-5.5, 1.64], [5.5, 1.64], [5.55, 1.0], [5.5, 0.42], ...arch(2.9), ...arch(-2.9)], 2.5, C, { bevel: 0.1, straight: 0.9, n: sg(1, 2, 2) });
     rbox(b, 9.6, 0.3, 1.9, 0.05, BLK, [0, 0.55, 0]);
     rbox(b, 11.04, 0.14, 2.54, 0.04, '#ebe4cf', [0, 1.66, 0]);
     rbox(b, 10.92, 0.95, 2.46, 0.06, GLASS, [0, 2.2, 0]);
