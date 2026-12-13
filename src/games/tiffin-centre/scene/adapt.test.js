@@ -197,4 +197,52 @@ describe('the governor with the Tiffin tables', () => {
     for (let t = 0; t < 2500; t += 100) gov.frame(100, 90, 170);
     expect(events).toEqual([]);
   });
+
+  // the 30 fps floor with Tiffin's own policy (GOVERNOR_OPTIONS.floorFps): the wiring promise of docs/people/perf-floor.md
+  it('the floor: a main-thread-bound 27 fps low (frames the scale cannot shorten) leaves low within 3 s and holds >= 30 fps, never climbing back', () => {
+    const { gov, events } = make({ tier: 'low', maxTier: 'medium' });
+    const cost = { min: 22, lite: 24, low: 37, medium: 60, high: 70 }; // ms: CPU bound, the tiers differ in draw calls and materials
+    let t = 0;
+    const late = [];
+    while (t < 30000) {
+      const dt = cost[gov.tier];
+      gov.frame(dt, dt * 0.95, 200, -1);
+      t += dt;
+      if (t > 3000) late.push(dt);
+    }
+    const tierSteps = events.filter((e) => e[0] === 'tier');
+    expect(tierSteps.length).toBeGreaterThanOrEqual(1);
+    expect(['lite', 'min']).toContain(gov.tier);
+    expect(late.every((dt) => dt <= 1000 / 30)).toBe(true);
+    expect(gov.stats().counts.floorBreaches).toBeGreaterThan(0);
+    expect(gov.stats().tierFailures[QUALITY_ORDER.indexOf('low')]).toBeGreaterThan(0);
+  });
+  it('the floor: lite at a 25 ms mean with one 40 ms frame in six (p95 over 33 ms, but under tierDownRatio) is a breach and leaves lite; a rare spike is not', () => {
+    const a = make({ tier: 'lite', maxTier: 'medium' });
+    let i = 0;
+    for (let t = 0; t < 6000; ) {
+      const dt = a.gov.tier === 'lite' ? (++i % 6 === 0 ? 40 : 22) : 18;
+      a.gov.frame(dt, dt * 0.9, 200, -1);
+      t += dt;
+    }
+    expect(a.gov.stats().counts.floorBreaches).toBeGreaterThan(0);
+    expect(a.gov.tier).toBe('min');
+    // the same load without the floor: tierDownRatio (1.6 x 16.7 ms) keeps lite and a sixth of the frames stay under 30 fps
+    const c = make({ tier: 'lite', maxTier: 'medium', floorFps: 0 });
+    i = 0;
+    for (let t = 0; t < 6000; ) {
+      const dt = c.gov.tier === 'lite' ? (++i % 6 === 0 ? 40 : 22) : 18;
+      c.gov.frame(dt, dt * 0.9, 200, -1);
+      t += dt;
+    }
+    expect(c.gov.tier).toBe('lite');
+    const b = make({ tier: 'lite', maxTier: 'medium' });
+    i = 0;
+    for (let t = 0; t < 6000; ) {
+      const dt = ++i % 200 === 0 ? 45 : 24;
+      b.gov.frame(dt, dt * 0.9, 200, -1);
+      t += dt;
+    }
+    expect(b.gov.stats().counts.floorBreaches).toBe(0);
+  });
 });
