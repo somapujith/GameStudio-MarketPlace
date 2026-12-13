@@ -887,7 +887,9 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     // every dish, every tool of the cook's hands) is built now, hidden: a model build mid-shift is a 10 to 25 ms hitch and its programs a 25 to 120 ms compile (sync.preload)
     // Only the tiers with heavy programs (medium, high: shadows, lights, 85 KB fragment shaders, 25 to 120 ms a compile in play): lite and low link 14 small programs and
     // upload 800 geometries for nothing they ever stutter on (measured: lite warm load 2.1 -> 3.3 s, one 1.4 to 1.9 s task), so they keep the old flow and its post-reveal warm-up.
-    preloadedAtLoad = (gfx.cfg.shadow || 0) > 0;
+    // (the 30 fps floor, docs/people/perf-floor.md: every tier now preloads (QUALITY[t].preload): on a weak machine a program linked in play is a 100 ms to
+    // several-second frame, the dishes' warm-up after the reveal and the first rain were exactly those; a longer loading screen is the better trade)
+    preloadedAtLoad = gfx.cfg.preload ?? (gfx.cfg.shadow || 0) > 0;
     if (preloadedAtLoad && sync.preload) {
       for (const label of sync.preload()) {
         void label;
