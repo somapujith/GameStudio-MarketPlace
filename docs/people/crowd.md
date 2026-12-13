@@ -123,7 +123,28 @@ __PROOF__
   past it, round the wrap of the loop, switched off.
 
 
-__OPEN__
+## What is still open (honestly)
+
+* **The traffic does not yield.** Walkers only cross in gaps (`clearAhead`); they give up after 35 s and walk on. The traffic stream
+  owns the vehicles now: `crowd.sim.crossers()` lists who is on the road for a yield.
+* **The riders are still boxes** (scooters, autos, the bus: part of the vehicle models, now the traffic stream's). The `rider` avatar
+  ships in m2, but there is no seated take in the catalog; a seated frame would have to be synthesised (thigh / calf / arm rotations on
+  an idle frame, one baked frame per avatar, the VAT path takes it as a 1-frame clip). Not done.
+* **Turns in place** use no `turn_*` clip: a person arriving at a spot turns while slowing, the last few degrees on the spot (a small foot
+  slide there).
+* **Cross-fades blend vertex positions**, not bone rotations: fine over 0.35 s between similar poses (walk <-> walk_fast, walk ->
+  idle); an arm in the middle of a fade between very different poses can look a little short for a few frames.
+* **VAT memory**: RGBA32F, 16 bytes per vertex per frame (~12 MB medium with 3-4 avatars, ~26 MB high). Half-float positions + 8-bit
+  normals would save 25-50 %. GPU memory is not frame time on the integrated GPU, but it is memory a weak laptop shares with the CPU.
+* **The bake runs on the main thread** in slices (`crowdBakeMs`); `crowd-glb.js` and `crowd-bake.js` are DOM-free and could move into a
+  Worker (the texture data is a transferable Float32Array) to take even the slices off the main thread.
+* **No shadow-map shadows** for the crowd (the street's blob shadows, as the box walkers had; the crowd mesh is not a shadow caster, so it
+  adds no shadow-pass draw and no depth program).
+* **Customers and the crowd do not avoid each other** (customers come from the near footpath to their spots at z = -2.5; the crowd's near
+  lanes are z = -4.8 .. -5.95, so they rarely meet, but a customer walking in can pass through a walker).
+* Children have no school uniform or bags (the Rocketbox kids as they are); the uncle's newspaper and the real umbrella arm need the
+  extra library (high only, `crowdExtra`).
+
 
 ## Skills used
 
