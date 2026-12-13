@@ -18,6 +18,9 @@
 // Also printed: the first `settle` seconds (the start must not be a slideshow), the governor's decisions with their time after the reveal, the start /
 // end tier and scale. One JSON line per machine is appended to --out (default $PERF_OUT or <tmp>/jalebi-lowspec.jsonl); a table at the end.
 // --profile: a V8 CPU profile of 6 s in the middle of the window (heaviest self-time functions, printed and kept in the JSON line).
+// --ab variants.json [--rounds 3] [--leg 5]: instead of the passive window, an interleaved A/B in the SAME busy page (the machine drifts 20-40 % in a minute):
+//   variants.json = [{ "name": "base" }, { "name": "nohud", "on": "<js>", "off": "<js>" }, ...]; each round runs every variant for `leg` s (after 1 s to settle)
+//   and the median per variant is printed. `on` / `off` are evaluated in the page (window.__tiffin / window.__autowala, window.__ls are there).
 // The machine-wide bench lock (lock.mjs) is taken PER MACHINE (a run is 2-4 minutes; a hold must stay under ~8), so other streams can interleave.
 // Ports: vite preview 5815, Chrome debug 9815-9818 (the perf-floor stream's; pass --port for another base port).
 import fs from 'node:fs';
@@ -87,9 +90,9 @@ const RECORDER = (g, opts) => `(() => {
   poll(); L.pollT = setInterval(poll, 250);
   ${g === 'tiffin' ? `
   const sc = window.__tiffin.scene;
-  if (${opts.rain}) { const o = sc.setState.bind(sc); L.origSetState = o; sc.setState = (st, at) => o(st ? { ...st, events: [...(Array.isArray(st.events) ? st.events.filter((e) => e && e.id !== 'rain') : []), { id: 'rain', until: 1e9 }] } : st, at); }
+  if (${opts.rain}) { const o = sc.setState.bind(sc); L.origSetState = o; sc.setState = (st, at) => o(st && !window.__lsNoRain ? { ...st, events: [...(Array.isArray(st.events) ? st.events.filter((e) => e && e.id !== 'rain') : []), { id: 'rain', until: 1e9 }] } : st, at); }
   if (${opts.bot}) { L.botT = setInterval(() => { try {
-    const se = window.__tiffin.session; const m = window.__tiffin.bot; if (!se || !se.state || se.status !== 'playing') return;
+    const se = window.__tiffin.session; const m = window.__tiffin.bot; if (!se || !se.state || se.status !== 'playing' || window.__lsNoBot) return;
     const st = se.state; const live = st.customers.filter((x) => x.st !== 'left').length;
     if (live < st.cfg.spots && st.schedule && st.schedule.length && st.schedule[0].at > st.tick + 1) st.schedule[0].at = st.tick + 1; // keep the queue full
     if (m) { const a = m(st, se.meId); if (a) se.dispatch(a); }
@@ -147,13 +150,38 @@ async function runMachine(M, port) {
     const loadMs = Date.now() - t0;
     await c.ev(RECORDER(game, { rain, bot }));
     const startState = await c.ev(game === 'tiffin' ? TF_STATE : AW_STATE);
+    let ab = null;
+    if (args.ab) {
+      const variants = JSON.parse(fs.readFileSync(String(args.ab), 'utf8'));
+      const rounds = +(args.rounds || 3);
+      const leg = +(args.leg || 5);
+      await c.sleep(SETTLE * 1000);
+      const per = {};
+      for (let r = 0; r < rounds; r++) {
+        for (const v of variants) {
+          if (v.on) await c.ev(`(() => { ${v.on}; return true; })()`);
+          await c.sleep(1000);
+          const from = await c.ev('performance.now() - window.__ls.t0');
+          await c.sleep(leg * 1000);
+          const st = await c.ev(`(() => { const L = window.__ls; const to = performance.now() - L.t0; const d = []; for (let i = 1; i < L.rt.length; i++) if (L.rt[i] >= ${'${from}'} && L.rt[i] < to) d.push(L.rt[i] - L.rt[i - 1]);
+            const s = d.slice().sort((a, b) => a - b); const mean = d.reduce((a, b) => a + b, 0) / Math.max(1, d.length);
+            return { fps: +(1000 / mean).toFixed(1), meanMs: +mean.toFixed(2), p95: s.length ? +s[Math.floor(s.length * 0.95)].toFixed(1) : null, over33: d.filter((x) => x > 33.4).length, frames: d.length }; })()`.replace('${from}', String(from)));
+          if (v.off) await c.ev(`(() => { ${v.off}; return true; })()`);
+          (per[v.name] ||= []).push(st);
+        }
+      }
+      const med = (a) => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
+      ab = Object.fromEntries(Object.entries(per).map(([k, a]) => [k, { fps: med(a.map((x) => x.fps)), meanMs: med(a.map((x) => x.meanMs)), p95: med(a.map((x) => x.p95)), rounds: a }]));
+    }
     let profile = null;
-    if (args.profile) {
+    if (args.ab) {
+      /* the A/B replaced the window */
+    } else if (args.profile) {
       await c.sleep((SETTLE + Math.max(0, SEC / 2 - 3)) * 1000);
       profile = await c.cpuProfile(6000, 30);
       await c.sleep(Math.max(0, (SEC / 2 - 3) * 1000) + 300);
     } else await c.sleep((SETTLE + SEC) * 1000 + 300);
-    const sum = await c.ev(SUMMARY(SETTLE, SETTLE + SEC));
+    const sum = await c.ev(args.ab ? SUMMARY(0, SETTLE) : SUMMARY(SETTLE, SETTLE + SEC));
     const end = await c.ev(game === 'tiffin' ? TF_STATE : AW_STATE);
     let shot = null;
     if (shotDir) shot = await c.shot(path.join(shotDir, `${label}-${M.id}.jpg`));
@@ -163,7 +191,7 @@ async function runMachine(M, port) {
       label, game, machine: M.id, what: M.what, viewport: `${M.w}x${M.h}@${M.dpr}`, soft: M.soft, throttle: M.throttle, tierAsked: tier || 'auto', cap, level: game === 'tiffin' ? level : null, pace, rain, bot,
       loadMs, pass, window: w, first: sum.first, live: sum.live, startTier: startState.tier, startScale: startState.scale, describe: startState.describe, calib: startState.calib,
       endTier: end.tier, endScale: end.scale, budgetMs: end.budgetMs, fpsCap: end.fpsCap, counts: end.counts, history: end.history, calls: end.calls, programs: end.programs,
-      lateProgramsAfterReveal: end.reveal ? end.reveal.count : null, tierSwitches: end.tierSwitches, changes: sum.log, pageErr: sum.err, shot, profile,
+      lateProgramsAfterReveal: end.reveal ? end.reveal.count : null, tierSwitches: end.tierSwitches, changes: sum.log, pageErr: sum.err, shot, profile, ab,
       errors: c.logs.filter((l) => !/GL Driver|GPU stall|ReadPixels|AudioContext|api\/(config|me)|Failed to load resource|swiftshader|SwiftShader/.test(l)).slice(0, 8),
     };
   } finally {
@@ -184,6 +212,7 @@ for (const [i, id] of wanted.entries()) {
   }
   rows.push(row);
   console.log(JSON.stringify({ ...row, profile: undefined }));
+  if (row.ab) for (const [k, v] of Object.entries(row.ab)) console.log(`  ab ${id} ${k.padEnd(14)} fps ${String(v.fps).padStart(6)}  mean ${String(v.meanMs).padStart(7)} ms  p95 ${String(v.p95).padStart(7)} ms   (${v.rounds.map((x) => x.fps).join(' / ')})`);
   if (row.profile) console.log(`CPU self-time ${id}, heaviest first:\n` + row.profile.map((p) => `  ${String(p.ms).padStart(7)} ms ${String(p.pct).padStart(5)}%  ${p.fn}`).join('\n'));
   fs.appendFileSync(out, JSON.stringify({ at: new Date().toISOString(), ...row }) + '\n');
   await new Promise((r) => setTimeout(r, 1500)); // the last Chrome lets go of its port and the GPU
