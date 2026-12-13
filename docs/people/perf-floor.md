@@ -169,3 +169,90 @@ Settings > Graphics (pause menu and home screen; `ui/menus/GraphicsSetting.jsx`)
 Both are saved on this device (`capabilities.js` `getFpsCapPref` / `getShowFps`, localStorage `jalebi.tiffin.fpscap.v1` / `jalebi.tiffin.showfps.v1`,
 guarded like the Graphics pref) and announced to a running stall through one window event (`DISPLAY_EVENT`).
 
+## 6. What blocked the floor in this stream's files, and the fixes
+
+| found (how) | fix | file |
+|---|---|---|
+| A cold tier switch holds the picture for seconds: medium -> low linked 107 programs and had not finished after 7 s (smoke run, `tierSwitches`), low -> lite 0.4 s (A) / 2.3 s (B) | no tier UP in play to a program family the session has not built (`canTierUp`); the headroom goes to tier memory (`onHeadroom`); a switch to a built family is the state change alone, drawn on the next frame; min and lite are ONE family (`QUALITY[t].programs`) | governor.js, quality.js, index.js |
+| lite's 30 fps cap: every hiccup was a sub-30 frame, and its budget of 33 ms let the governor predict a tier up into low that low (budgeted at 16.7 ms) then failed: the baseline A run went low -> lite -> low (`tier-up lite->low @58.2s: predicted 23.1 ms fits 33.3 ms`) | no tier caps the frame rate; the player's cap is its own setting | quality.js, index.js |
+| a slideshow was invisible to the governor: every frame over 250 ms is a "discontinuity" (baseline B: 73 of them, 3 fps for a minute, no decision) | the slideshow rule (3 in a row outside a hold -> the floor tier) | governor.js |
+| a CPU-bound 25-37 fps frame kept its tier (`tierDownRatio` 1.6) | a floor breach overrides it | governor.js |
+| lite / low linked their dishes' programs AFTER the reveal (19 late programs in every baseline run, frames of 100-1400 ms in the first 10 s), and the first rain compiled its own | every tier preloads (`QUALITY[t].preload`) | quality.js, index.js (one line) |
+| the direct tiers had no resolution range (floor 1: "a canvas re-size is a blank frame"); the blank frame came from re-sizing the buffer after the draw | the re-size is held back to the start of the next draw; the direct tiers follow the governor's exact rungs (the old rounding to tenths made the governor's "did it help?" check misread a step) and get floors (min 0.5, lite 0.7, low 0.8) | renderer.js, quality.js |
+| a window re-size (ResizeObserver, after the draw) blanked a frame per step | the same deferral | renderer.js |
+| the start: the calibration cannot see a slow CPU, and believed a broken draw-call unit would have put the laptop on min | floorCheck with a wide pixel bound, a narrow call bound, the CPU probe's factor (acted on only when >= 2x) | quality.js, cpuprobe.js, index.js |
+| `min` fell back to medium food and texture quality | two map keys | loader.js (runtime's file: isolated commit `644ea73`) |
+
+## 7. What still blocks the floor, and who must do what
+
+Measured on the `min` tier in the busy shift (`lowspec.mjs --ab`, interleaved variants in one page, medians of three rounds; the laptop was shared with
+other streams' builds and benchmarks, so a round swings by 2x: read the ratios, not the absolute numbers):
+
+| variant (min tier, busy shift) | A: real iGPU | B: CPU 4x slower |
+|---|---|---|
+| base | 32.3 fps, 31.0 ms | 2.8 fps, 357 ms |
+| HUD hidden (`.tc > *:not(canvas)` display none) | **48.4 fps, 20.7 ms** | **8.6 fps, 117 ms** |
+| render scale 0.5 | 24.8 fps (no gain: not pixel bound) | 2.7 fps (no gain) |
+| no bot / no rain / no sky / no street | within the noise | within the noise |
+
+Main-thread sections of a frame on A at min (`scene.debug.profile`, three windows): `render` (three.js renderer.render: draw submission of ~208 calls
+and the driver's waits) 8.2 / 23.4 / 28.4 ms, `sync` (the people) 1.4 / 4.4 / 2.2 ms, `stall` 0.1-1.2 ms, everything else < 0.3 ms each.
+
+So on the floor tier the frame is MAIN-THREAD bound (resolution buys nothing), and two things fill it: the DOM HUD (a third of the frame on A, two thirds
+on B) and the draw submission. Neither is in this stream's files:
+
+* **cpu-floor (ui/hud)**: the HUD is the biggest single item. Read `QUALITY[tier].hudHz` (min 15, lite 20, low 30, medium / high 60) and run the per-frame
+  HUD work (`useFrame` consumers: `EdgeIndicators` (its `freeBounds` reads six `getBoundingClientRect`s), the bubbles, the projector) at that rate on
+  the low tiers; avoid layout reads after DOM writes in the same frame (the B profile shows `getBoundingClientRect` and `measureText` in the top 15 of
+  the main thread); keep React re-renders off the session tick where a ref write does. Re-measure with `lowspec.mjs --ab` (`nohud` vs `base`) on B.
+* **every stream that adds draws**: `min` is drawn in ~208 calls in the busy shift (`DRAW_CALL_BUDGET.min` 220); every draw costs main-thread time on a
+  slow CPU. New people, crowd and traffic must stay inside the tier's budget: people `peopleMax` x (1 body + 1 head draw), the crowd ONE BatchedMesh, the
+  traffic its existing two BatchedMeshes.
+* **runtime (people)**: `sync` is 1.4-4.4 ms of the min frame today with the procedural people; the GPU-skinned people must stay under ~2 ms on min
+  (`peopleMax` 6, `peopleFarAnimHz` 10, `peopleFace` 0, `peopleLookAt` 1, no shadow pass) and build their programs behind the loading screen
+  (`tf-census --strict`).
+* **crowd / traffic / hands / brain**: read your knobs from `QUALITY[tier]` with a fallback (section 2); on `min`: crowd 6 people, 8 VAT frames a second,
+  not drawn beyond 30 m; no vehicles; the procedural arms (`handsReal` false); brains at 10 Hz.
+* **everyone**: run `node scripts/perf/lowspec.mjs --game tiffin --machine A,B,C,D` before your final report (README: "The 30 fps floor").
+
+## 8. Autowala
+
+AUTOWALA
+
+## 9. Tests and commands
+
+* `$env:CI=1; npx vitest run` (PowerShell): FULL_SUITE.
+* New / changed tests: `src/platform/gfx/governor.floor.test.js` (17 closed-loop floor tests, section 3), `src/platform/gfx/cpuprobe.test.js`,
+  `src/games/tiffin-centre/scene/fps-meter.test.js`, `scene/quality.test.js` (the five-tier ladder, the per-stream knobs, program families, the floor check,
+  recommendStart on the laptop's real broken units / a 4x slower CPU / software GL, cpuCeiling), `scene/adapt.test.js` (the floor with Tiffin's own
+  GOVERNOR_OPTIONS, memoryResponse with the direct tiers' scale ranges and min as the critical floor), `scene/capabilities.test.js` (min pref, software /
+  1 GB -> min, frame cap and Show FPS prefs), `ui/menus/graphics.test.js` (the six options, Auto's 30 fps note, the frame cap, Show FPS, DISPLAY_EVENT),
+  `scene/scene.test.js` (lowerQuality('lite') is min). The existing governor anti-pumping tests and every Autowala test are unchanged and green.
+* `node scripts/perf/lowspec.mjs --game tiffin --base <preview> --machine A,B,C,D` (the matrix); `--ab`, `--nohud`, `--pics`, `--profile`
+  (scripts/perf/README.md, "The 30 fps floor"); `node scripts/perf/lowspec-table.mjs docs/people/perf-floor/lowspec.jsonl <label>` (the tables above).
+* `node scripts/perf/tf-census.mjs --base <preview> --level 1 --seconds 60 --strict`: CENSUS.
+
+## 10. Files touched
+
+Mine: `src/platform/gfx/governor.js`, `cpuprobe.js` (new), `index.js`, the tests; `src/games/tiffin-centre/scene/quality.js`, `capabilities.js`,
+`renderer.js`, `fps-meter.js` (new), the tests; `ui/menus/GraphicsSetting.jsx` + `graphics.test.js`; `scripts/perf/lowspec.mjs`, `lowspec-table.mjs` (new),
+`scripts/perf/README.md` (a section), `docs/GFX_ENGINE.md` (the governor options, the min model row, the memory key), `docs/people/perf-floor.md`,
+`docs/people/perf-floor/`.
+
+`scene/index.js` (shared with the runtime stream), each in its own commit:
+  - `29a2ddd` the governor / loop lines: canTierUp + onHeadroom (tier memory promotion), the warm switch to a built tier, the player's frame cap replacing
+    lite's, DISPLAY_EVENT, the fps meter;
+  - `b2ddbb9` one line in settleFirstFrame: `preloadedAtLoad = gfx.cfg.preload ?? shadow > 0`;
+  - `ad99b17`, `1e4bda2` the start tier: the CPU probe and cpuCeiling on a first visit (acted on only when clearly slow);
+  - `ec64180` program families in the warm-switch / canTierUp checks.
+
+Outside my list (small, isolated): `scene/loader.js` (`644ea73`: `min` in the food / texture maps), `scene/scene.test.js` (one expectation:
+`lowerQuality('lite')` is now `min`), `scene/adapt.test.js` (memoryResponse expectations for the new ladder; the floor tests).
+
+## 11. Screenshots
+
+PICS
+
+## 12. Open issues (honest)
+
+OPEN
