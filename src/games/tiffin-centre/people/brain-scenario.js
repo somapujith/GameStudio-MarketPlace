@@ -17,6 +17,15 @@ const QUALITIES = ['perfect', 'perfect', 'good', 'good', 'good', 'ok', 'ok', 'br
 const DISHES_FOOD = ['dosa', 'masala_dosa', 'idly', 'vada', 'poori'];
 const DISHES_DRINK = ['irani_chai', 'filter_coffee'];
 
+/** The ctx every person gets (the runtime should build its ctx objects the same way: one factory, every key present). */
+export function makeCtx(events = { rain: 0, power: 0, cricket: 0, festival: 0 }, extra = true) {
+  return {
+    phase: 'wait', mood: 'waiting', patience: 1, served: 0, quality: 'good', speaking: 0, events, companions: [], neighbours: [],
+    cook: { x: 0, z: LAYOUT.cookZ }, self: { x: 0, z: 0, yaw: 0 }, spot: { x: NaN, z: NaN }, exit: { x: NaN, z: NaN }, hasExit: false, t: 0,
+    got: [], extra, regular: false, parcel: false, outcome: null, verdict: null, speed: 0, work: null, cheer: 0,
+  };
+}
+
 /**
  * Run a shift. Options:
  *   seed, seconds (600), dt: a number (fixed step) or [min, max] (seeded random steps), hz (decision rate), spots (6),
@@ -42,11 +51,14 @@ export function simulateShift(opts = {}) {
   function addPerson(role, kind, extraOpts, ctxInit) {
     const id = nextId++;
     const brain = createBrain({ role, kind, seed: `${seed}:${id}:${role}`, hz, id, ...extraOpts });
-    const ctx = {
-      phase: 'wait', mood: 'waiting', patience: 1, served: 0, quality: 'good', speaking: 0, events: world, companions: [], neighbours: [],
-      cook: { x: 0, z: LAYOUT.cookZ }, self: { x: 0, z: 0, yaw: 0 }, spot: { x: 0, z: 0 }, exit: null, t: 0, got: [], extra,
-      regular: false, parcel: false, outcome: null, verdict: null, speed: 0, work: null, cheer: 0, ...ctxInit,
-    };
+    // one literal for every person (same keys, same order, numbers always numbers): the brain's reads of ctx stay monomorphic
+    const ctx = makeCtx(world, extra);
+    for (const k of Object.keys(ctxInit)) {
+      if (k === 'self' || k === 'spot' || k === 'exit') {
+        if (ctxInit[k]) Object.assign(ctx[k], ctxInit[k]);
+        if (k === 'exit') ctx.hasExit = !!ctxInit[k];
+      } else ctx[k] = ctxInit[k];
+    }
     const p = { id, role, kind: brain.kind, brain, ctx, bases: [], gestures: [], frames: 0, lastBase: null, lastGid: 0, born: t, gone: false, maxSpeed: 0, track: [] };
     people.push(p);
     live.push(p);
@@ -190,10 +202,7 @@ export function simulateShift(opts = {}) {
       c.outcome = outcome;
       sp.cust = null;
       sp.freeAt = t + rnd(gap[0], gap[1]);
-      for (const m of c.members) {
-        const ex = departureEnd(sp.i, LAYOUT.spotX(sp.i));
-        m.ctx.exit = { x: ex.x, z: ex.z };
-      }
+      for (const m of c.members) departureEnd(sp.i, LAYOUT.spotX(sp.i), m.ctx.exit);
       if (speech && outcome === 'angry') say(c.members[0], rnd(1800, 3000), 0);
       changed = true;
     }
@@ -276,7 +285,7 @@ export function simulateShift(opts = {}) {
         }
         if (I.gestureId !== p.lastGid) {
           p.lastGid = I.gestureId;
-          if (I.gesture) p.gestures.push({ t, wt: t, clip: I.gesture, id: I.gestureId });
+          if (I.gesture) p.gestures.push({ t, wt: t, clip: I.gesture, id: I.gestureId, why: I.gestureWhy });
         }
         if (I.speed > p.maxSpeed) p.maxSpeed = I.speed;
         if (p.track.length < 20000 && I.moving) p.track.push(t, I.x, I.z, I.yaw, I.speed);

@@ -112,37 +112,40 @@ export class Path {
     this.sR = new Float64Array(MAXS);
     this.sSg = new Float64Array(MAXS);
     this.seg = 0;
-    this.L = 0;
-    this.yaw0 = 0;
-    this.endYaw = 0;
-    this.h0 = 0;
-    this.h1 = 0;
-    this.delay = 0;
-    this.d0 = 0; // start turn (signed radians) when turning in place, else 0
-    this.t0 = 0;
+    this.L = -0;
+    this.yaw0 = -0;
+    this.endYaw = -0;
+    this.h0 = -0;
+    this.h1 = -0;
+    this.delay = -0;
+    this.d0 = -0; // start turn (signed radians) when turning in place, else 0
+    this.t0 = -0;
     this.clip0 = null;
-    this.r0 = 0; // residual start angle blended while walking
-    this.bl0 = 0;
-    this.d1 = 0;
-    this.t1 = 0;
+    this.r0 = -0; // residual start angle blended while walking
+    this.bl0 = -0;
+    this.d1 = -0;
+    this.t1 = -0;
     this.clip1 = null;
-    this.r1 = 0;
-    this.bl1 = 0;
-    this.v0 = 0;
-    this.V = 0;
-    this.Ta = 0;
-    this.Da = 0;
-    this.Tc = 0;
-    this.Dc = 0;
-    this.Td = 0;
-    this.Dd = 0;
-    this.dec = DECEL;
-    this.tMove = 0;
-    this.duration = 0;
-    this.cruise = 0;
+    this.r1 = -0;
+    this.bl1 = -0;
+    this.v0 = -0;
+    this.V = -0;
+    this.Ta = -0;
+    this.Da = -0;
+    this.Tc = -0;
+    this.Dc = -0;
+    this.Td = -0;
+    this.Dd = -0;
+    this.dec = DECEL - 0;
+    this.tMove = -0;
+    this.duration = -0;
+    this.cruise = -0;
     this.gait = 'walk';
     this.built = false;
-    this.out = { x: 0, z: 0, yaw: 0, speed: 0, turning: 0, clip: null, phase: 'done', done: true, turnT: 0, turnDur: 0 };
+    this.t = -0; // the time sampleCur() reads
+    this.hCur = -0; // the heading geomCur() writes
+    this.sCur = -0; // the distance geomCur() reads
+    this.out = { x: -0, z: -0, yaw: -0, speed: -0, turning: 0, clip: null, phase: 'done', done: true, turnT: -0, turnDur: -0 }; // -0: double fields from birth
   }
 
   /** Start a new route at (x, z). */
@@ -382,40 +385,22 @@ export class Path {
     return 0;
   }
 
-  /** Position and heading at distance s (writes out.x, out.z, returns the heading). */
-  geomAt(s, out) {
-    const ns = this.ns;
-    if (ns === 0) {
-      out.x = this.px[0];
-      out.z = this.pz[0];
-      return this.yaw0;
-    }
-    let k = this.seg < ns ? this.seg : 0;
-    while (k > 0 && s < this.sS0[k]) k--;
-    while (k < ns - 1 && s >= this.sS0[k] + this.sLen[k]) k++;
-    this.seg = k;
-    const ds = clamp(s - this.sS0[k], 0, this.sLen[k]);
-    if (this.sType[k] === 0) {
-      out.x = this.sAx[k] + this.sBx[k] * ds;
-      out.z = this.sAz[k] + this.sBz[k] * ds;
-      return this.sH[k];
-    }
-    const sg = this.sSg[k];
-    const r = this.sR[k];
-    const h = this.sH[k] + (sg * ds) / r;
-    out.x = this.sAx[k] - sg * r * Math.cos(h);
-    out.z = this.sAz[k] + sg * r * Math.sin(h);
-    return h;
-  }
-
   /** Where the person is t seconds after the path started. Writes and returns `out` (this.out by default). */
   sample(t, out = this.out) {
-    const lastX = this.px[this.n - 1];
-    const lastZ = this.pz[this.n - 1];
+    this.t = t;
+    return this.sampleCur(out);
+  }
+
+  /**
+   * sample() at this.t. Everything inline, nothing but fields between steps: a double passed to or returned from a call V8 does not
+   * inline is boxed into a new HeapNumber, and this runs every frame for everyone who is walking.
+   */
+  sampleCur(out = this.out) {
+    const n1 = this.n - 1;
     out.turnT = 0;
     out.turnDur = 0;
     out.turning = 0;
-    let tau = t - this.delay;
+    let tau = this.t - this.delay;
     if (tau < 0) {
       out.x = this.px[0];
       out.z = this.pz[0];
@@ -428,9 +413,12 @@ export class Path {
     }
     if (tau < this.t0) {
       const u = tau / this.t0;
+      let y = this.yaw0 + this.d0 * (u * u * (3 - 2 * u)) + Math.PI;
+      y %= TAU;
+      if (y < 0) y += TAU;
       out.x = this.px[0];
       out.z = this.pz[0];
-      out.yaw = wrapAngle(this.yaw0 + this.d0 * sstep(u));
+      out.yaw = y - Math.PI;
       out.speed = 0;
       out.turning = this.d0 > 0 ? 1 : -1;
       out.clip = this.clip0;
@@ -442,25 +430,56 @@ export class Path {
     }
     tau -= this.t0;
     if (tau < this.tMove) {
-      const s = this.distAt(tau);
-      let yaw = this.geomAt(s, out);
-      if (this.bl0 > 0 && s < this.bl0) yaw += this.r0 * (1 - sstep(s / this.bl0));
-      if (this.bl1 > 0 && s > this.L - this.bl1) yaw += this.r1 * sstep(1 - (this.L - s) / this.bl1);
-      out.yaw = wrapAngle(yaw);
-      out.speed = this.speedAt(tau);
+      // distance and speed on the ramps (smoothstep velocity: the distance is its integral u^3 - u^4 / 2)
+      let s;
+      let v;
+      if (tau < this.Ta) {
+        const u = tau / this.Ta;
+        const sm = u * u * (3 - 2 * u);
+        s = this.v0 * tau + (this.V - this.v0) * this.Ta * (u * u * u - (u * u * u * u) / 2);
+        v = this.v0 + (this.V - this.v0) * sm;
+      } else if (tau < this.Ta + this.Tc) {
+        s = this.Da + this.V * (tau - this.Ta);
+        v = this.V;
+      } else {
+        const td = tau - this.Ta - this.Tc;
+        const u = td < this.Td ? td / this.Td : 1;
+        s = this.Da + this.Dc + this.V * td - this.V * this.Td * (u * u * u - (u * u * u * u) / 2);
+        if (s > this.L) s = this.L;
+        v = this.V * (1 - u * u * (3 - 2 * u));
+      }
+      // where that is on the lines and arcs
+      this.sCur = s;
+      this.geomCur(out);
+      let yaw = this.hCur;
+      if (this.bl0 > 0 && s < this.bl0) {
+        const u = s / this.bl0;
+        yaw += this.r0 * (1 - u * u * (3 - 2 * u));
+      }
+      if (this.bl1 > 0 && s > this.L - this.bl1) {
+        let u = 1 - (this.L - s) / this.bl1;
+        u = u < 0 ? 0 : u > 1 ? 1 : u;
+        yaw += this.r1 * (u * u * (3 - 2 * u));
+      }
+      yaw = (yaw + Math.PI) % TAU;
+      if (yaw < 0) yaw += TAU;
+      out.yaw = yaw - Math.PI;
+      out.speed = v;
       out.clip = this.gait;
       out.phase = 'move';
       out.done = false;
       return out;
     }
     tau -= this.tMove;
-    out.x = lastX;
-    out.z = lastZ;
+    out.x = this.px[n1];
+    out.z = this.pz[n1];
     out.speed = 0;
     if (tau < this.t1) {
       const u = tau / this.t1;
-      const hEnd = wrapAngle(this.endYaw - this.d1);
-      out.yaw = wrapAngle(hEnd + this.d1 * sstep(u));
+      let y = this.endYaw - this.d1 + this.d1 * (u * u * (3 - 2 * u)) + Math.PI;
+      y %= TAU;
+      if (y < 0) y += TAU;
+      out.yaw = y - Math.PI;
       out.turning = this.d1 > 0 ? 1 : -1;
       out.clip = this.clip1;
       out.phase = 'turn-end';
@@ -474,6 +493,37 @@ export class Path {
     out.phase = 'done';
     out.done = true;
     return out;
+  }
+
+  /** Position at distance this.sCur into out.x / out.z, the heading into this.hCur. */
+  geomCur(out) {
+    const s = this.sCur;
+    const ns = this.ns;
+    if (ns === 0) {
+      out.x = this.px[0];
+      out.z = this.pz[0];
+      this.hCur = this.yaw0;
+      return;
+    }
+    let k = this.seg < ns ? this.seg : 0;
+    while (k > 0 && s < this.sS0[k]) k--;
+    while (k < ns - 1 && s >= this.sS0[k] + this.sLen[k]) k++;
+    this.seg = k;
+    let ds = s - this.sS0[k];
+    if (ds < 0) ds = 0;
+    else if (ds > this.sLen[k]) ds = this.sLen[k];
+    if (this.sType[k] === 0) {
+      out.x = this.sAx[k] + this.sBx[k] * ds;
+      out.z = this.sAz[k] + this.sBz[k] * ds;
+      this.hCur = this.sH[k];
+      return;
+    }
+    const sg = this.sSg[k];
+    const r = this.sR[k];
+    const h = this.sH[k] + (sg * ds) / r;
+    out.x = this.sAx[k] - sg * r * Math.cos(h);
+    out.z = this.sAz[k] + sg * r * Math.sin(h);
+    this.hCur = h;
   }
 }
 
