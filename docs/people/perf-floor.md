@@ -125,8 +125,9 @@ post tiers keep 0.6); `DRAW_CALL_BUDGET.min` 220, `TIER_COST.min` 0.85, a `TIFFI
 2. **Reaction in the window it is seen in** (no second window, no `cool` beyond the 0.6 s after a scale step): the scale first while there is any left
    (area model, aimed at the 60 fps budget, so it usually lands in one step); the TIER when the main thread is the limit (`cpuMs`), when the scale
    floor is reached, or when the frame is under half the floor rate. A floor tier step ignores `tierDownRatio` (Tiffin's 1.6: "keep the picture of a
-   40 fps medium") and the futile-scale pause, and JUMPS as many tiers as the measured frame needs (cost ratios): a machine at 8 fps on medium goes
-   straight to the tier that fits, one switch instead of three.
+   40 fps medium") and JUMPS as many tiers as the measured frame needs (cost ratios): a machine at 8 fps on medium goes straight to the tier that fits,
+   one switch instead of three. The pause after a scale step that bought nothing still holds (and now ends early only for a load 1.3x worse than when it
+   began): the first real-GPU run without that rule pumped the resolution 0.85 -> 0.5 -> 0.85 every two seconds on the floor tier.
 3. **No oscillation**: the tier left because of the floor is marked failed for the session (never re-entered: `tierFailures`), and the game is told
    (`onTierFailed(tier, { floor: true })` -> tier memory marks it failed for 7 days). No tier up for 60 s after any breach; a tier up must also be
    predicted under 75 % of the floor interval (25 ms).
@@ -160,8 +161,14 @@ Tests (`src/platform/gfx/governor.floor.test.js`, closed-loop simulations where 
 | canTierUp false / true | no switch + one onHeadroom per rung / the old tier up |
 | floorFps 0 | no breach, no slideshow, the old behaviour |
 | a breach with resolution to give | the scale steps, not the tier |
+| the floor tier, CPU bound under 30 fps / spiky | at most one scale step and its restore in 60 s (no pumping) |
 
-The existing anti-pumping tests (`governor.test.js`, 46 tests) are unchanged and green.
+Tiffin's own tables (`scene/adapt.test.js`, with `GOVERNOR_OPTIONS`): a CPU-bound 27 fps low leaves low and holds; a spiky 40 fps lite (p95 over 33 ms
+but under `tierDownRatio`) is a breach with the floor and is kept without it.
+
+The existing anti-pumping tests (`governor.test.js`) are green; one was changed: `a locked tier only ever moves the scale` used a load the resolution
+cannot help and expected the scale to end below 1, which only happened because a steady severe load ended the futile pause (pumping). It now uses a load
+the resolution helps (its intent), and a new test pins the other case (one try, restored, left alone).
 
 ## 4. The start tier
 
@@ -170,9 +177,10 @@ Order of authority as before (the player's choice, a remembered tier, the calibr
   factor believed up to 40x, so software GL is seen as what it is; and, when a CPU reading exists, the busy main-thread ms of the tier x the CPU factor).
   The start scale is never above the one at which the floor holds.
 * `chooseTier` (capabilities.js): software GL and 1 GB devices are capped at `min`.
-* `cpuprobe.js` (new, src/platform/gfx): 5 x 25 ms of JavaScript on the loading screen; a first visit on a slow main thread starts no higher than
-  `cpuCeiling(factor)`. Reason: the GPU calibration's draw-call unit read 81 us on this laptop and 96 us with the CPU throttled 4x (the reference is 3):
-  it cannot see a slow CPU.
+* `cpuprobe.js` (new, src/platform/gfx): 8 x 15 ms of JavaScript on the loading screen, the BEST block counts (contention only slows a block; a slow or
+  throttled CPU is slow in every block); a factor of 2 or more (and only then: single blocks swung 20x on the busy laptop) caps a first visit at
+  `cpuCeiling(factor)` and feeds the floor check. Reason: the GPU calibration's draw-call unit read 81 us on this laptop and 96 us with the CPU throttled
+  4x (the reference is 3): it cannot see a slow CPU.
 
 ## 5. Settings the player sees
 
@@ -197,6 +205,7 @@ guarded like the Graphics pref) and announced to a running stall through one win
 | lite / low linked their dishes' programs AFTER the reveal (19 late programs in every baseline run, frames of 100-1400 ms in the first 10 s), and the first rain compiled its own | every tier preloads (`QUALITY[t].preload`) | quality.js, index.js (one line) |
 | the direct tiers had no resolution range (floor 1: "a canvas re-size is a blank frame"); the blank frame came from re-sizing the buffer after the draw | the re-size is held back to the start of the next draw; the direct tiers follow the governor's exact rungs (the old rounding to tenths made the governor's "did it help?" check misread a step) and get floors (min 0.5, lite 0.7, low 0.8) | renderer.js, quality.js |
 | a window re-size (ResizeObserver, after the draw) blanked a frame per step | the same deferral | renderer.js |
+| the first after-run on A pumped the resolution on the floor tier every two seconds (each step a canvas re-size, 18 frames over 100 ms) | the futile pause holds for floor breaches and ends only for a 1.3x worse load | governor.js |
 | the start: the calibration cannot see a slow CPU, and believed a broken draw-call unit would have put the laptop on min | floorCheck with a wide pixel bound, a narrow call bound, the CPU probe's factor (acted on only when >= 2x) | quality.js, cpuprobe.js, index.js |
 | `min` fell back to medium food and texture quality | two map keys | loader.js (runtime's file: isolated commit `644ea73`) |
 
