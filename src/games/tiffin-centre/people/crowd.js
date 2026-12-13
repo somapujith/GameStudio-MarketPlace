@@ -241,6 +241,7 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
         budget: knobs.frameBudget,
         age: a.age || 'adult',
       });
+      if (!plan.some((c) => c.name === 'walk')) throw new Error(`no walk clip for ${a.id} (${sex})`);
       const walk = bind('walk');
       // the person faces +Z by contract; a raw export that still walks along another axis is turned (its root motion says which way)
       const yaw = walk && walk.speed > 0.1 ? -Math.atan2(walk.dir[0], walk.dir[2]) : 0;
