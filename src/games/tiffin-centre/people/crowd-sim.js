@@ -175,7 +175,7 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
     const a = {
       id: i, avatar: -1, has: null, on: true, path: 'near', dir: 1, x: 0, z: 0, yaw: 0, v: 0, vCruise: 1.2, zPref: 0, scale: 1,
       state: 'walk', timer: 0, spot: null, group: -1, leader: -1, slot: 0, crossStage: 0, waited: 0,
-      want: 'walk', crossTo: null, dodge: 0, follow: Infinity, anim: { a: 'walk', pa: 0, b: 'walk', pb: 0, w: 1 }, umbrella: 0, umbrellaIdx: 0, phaseOff: rnd(), talker: false, kid: false,
+      want: 'walk', spawns: 0, seenSpawn: 0, onceClip: null, onceCool: 0, crossTo: null, dodge: 0, follow: Infinity, anim: { a: 'walk', pa: 0, b: 'walk', pb: 0, w: 1 }, umbrella: 0, umbrellaIdx: 0, phaseOff: rnd(), talker: false, kid: false,
     };
     return a;
   }
@@ -262,6 +262,7 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
     a.kid = kid;
     const dir = rnd() < 0.5 ? -1 : 1;
     placeWalker(a, { x: -dir * (WRAP_X - rnd() * 2), dir, path: a.path === 'road' ? (rnd() < 0.6 ? 'near' : 'far') : a.path });
+    a.spawns++;
     a.on = rnd() < densityNow;
     a.crossStage = 0;
   }
@@ -307,16 +308,23 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
   }
 
   // ---- per frame ---------------------------------------------------------------------------------------------------------------------------------------
+  // Everybody moves the way they face, at a.v: the walk cycle is timed from a.v, so the planted foot stays put (a person who slid sideways to
+  // change lane would skate). Steering only turns: towards the lane (at most ~20 degrees off the footpath), towards a spot.
+  function drive(a, dt, yawWant, vWant, turnRate = 3) {
+    const err = turnTo(a, yawWant, dt, turnRate);
+    // a big turn is made slowly (a person turns on the spot rather than walking a wide arc)
+    const vCap = vWant * Math.max(0.25, Math.cos(Math.min(err, Math.PI / 2)));
+    const acc = vCap > a.v ? 1.0 : 1.8;
+    a.v += clamp(vCap - a.v, -acc * dt, acc * dt);
+    if (a.v < 0) a.v = 0;
+    a.x += Math.sin(a.yaw) * a.v * dt;
+    a.z += Math.cos(a.yaw) * a.v * dt;
+  }
+
   function steerAlong(a, dt, vWant) {
-    // speed: accelerate / brake at ~1 m/s^2 (brisker to stop: 1.6)
-    const acc = vWant > a.v ? 1.0 : 1.6;
-    a.v += clamp(vWant - a.v, -acc * dt, acc * dt);
-    const nx = a.x + a.dir * a.v * dt;
-    const zt = laneZ(a.path, nx + a.dir * 0.6, a.zPref + a.dodge);
-    const vz = clamp((zt - a.z) * 2.2, -0.55, 0.55);
-    a.x = nx;
-    a.z += vz * dt;
-    if (a.v > 0.05) turnTo(a, Math.atan2(a.dir * a.v, vz), dt, 4);
+    const zt = laneZ(a.path, a.x + a.dir * 0.8, a.zPref + a.dodge);
+    const slope = clamp((zt - a.z) * 1.4, -0.36, 0.36); // dz per metre along the footpath
+    drive(a, dt, Math.atan2(a.dir, slope), vWant, 2.5);
   }
 
   function turnTo(a, yaw, dt, rate = 2.5) {
@@ -329,15 +337,16 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
     const dx = tx - a.x;
     const dz = tz - a.z;
     const d = Math.hypot(dx, dz);
-    const vWant = Math.min(vMax, Math.sqrt(2 * 1.2 * Math.max(0, d - 0.03)));
-    const acc = vWant > a.v ? 1.0 : 2.0;
-    a.v += clamp(vWant - a.v, -acc * dt, acc * dt);
-    if (d > 1e-4) {
-      const step = Math.min(d, a.v * dt);
-      a.x += (dx / d) * step;
-      a.z += (dz / d) * step;
-      if (d > 0.15) turnTo(a, Math.atan2(dx, dz), dt, 3);
+    if (d < 0.05) {
+      // the last few centimetres: settle (no turning on a point)
+      a.v = Math.max(0, a.v - 2 * dt);
+      const k = Math.min(1, dt * 3);
+      a.x += dx * k;
+      a.z += dz * k;
+      return d;
     }
+    const vWant = Math.min(vMax, Math.sqrt(2 * 1.1 * Math.max(0, d - 0.03)));
+    drive(a, dt, Math.atan2(dx, dz), vWant, 3);
     return d;
   }
 
@@ -530,7 +539,7 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
       const tx = l.x + Math.cos(l.yaw) * 0.62 * side;
       const tz = l.z - Math.sin(l.yaw) * 0.62 * side;
       const d = moveTo(a, dt, tx, tz, 0.8);
-      if (d < 0.1) {
+      if (d < 0.1 && a.v < 0.05) {
         a.v = 0;
         turnTo(a, Math.atan2(l.x - a.x, l.z - a.z) * 0.6 + l.yaw * 0.4, dt, 2);
       }
@@ -540,21 +549,23 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
     if (l.path === 'road' || l.state === 'kerb' || l.state === 'toKerb' || l.state === 'cross') {
       a.on = false; // (pairs never cross: the leader's state machine skips crossing for groups)
     }
-    // walk at the leader's side: same x (a little behind), 0.55 m towards the shops
+    // walk at the leader's side: same x (a little behind), 0.55 m towards the shops; matched speed, steering only by turning (see drive)
     const P = PATHS[l.path] || PATHS.near;
     const tz = clamp(l.z + (l.path === 'near' ? 0.55 : -0.55), P.z0, P.z1);
     const tx = l.x - l.dir * 0.1;
     const ex = (tx - a.x) * l.dir;
-    const vWant = clamp(l.v + ex * 1.2, 0, l.v + 0.5);
-    a.v += clamp(vWant - a.v, -1.6 * dt, 1.2 * dt);
-    const vz = clamp((tz - a.z) * 2.5, -0.6, 0.6);
-    a.x += l.dir * a.v * dt;
-    a.z += vz * dt;
-    if (Math.abs(a.x - l.x) > 4) {
+    if (a.seenSpawn !== l.spawns || Math.abs(a.x - l.x) > 4 || Math.abs(a.z - tz) > 1.5) {
+      // the leader came back on the street as somebody new (or the pair got split): the friend comes along, at its side
+      a.seenSpawn = l.spawns;
       a.x = tx;
       a.z = tz;
+      a.yaw = l.yaw;
+      a.v = l.v;
+      a.spawns++;
     }
-    if (a.v > 0.05) turnTo(a, Math.atan2(l.dir * a.v, vz), dt, 4);
+    const vWant = clamp(l.v + ex * 0.8, 0, l.v + 0.4);
+    const slope = clamp((tz - a.z) * 1.4, -0.36, 0.36);
+    drive(a, dt, Math.atan2(l.dir, slope), vWant, 2.5);
     a.want = rainNow > 0.3 ? 'walk_umbrella' : 'walk_talk';
   }
 
@@ -572,7 +583,14 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
 
   function animate(a, dt) {
     const an = a.anim;
-    const want = resolveClip(a.has, a.want) || an.a;
+    let want = resolveClip(a.has, a.want) || an.a;
+    // a one-shot (look_around) plays once, then its fallback holds for a while before it may play again
+    if (a.onceCool > 0) a.onceCool -= dt;
+    if (want === an.a && info(a.avatar, want)?.loop === false && an.pa >= 1) {
+      a.onceClip = want;
+      a.onceCool = 5 + rnd() * 5;
+    }
+    if (a.onceCool > 0 && want === a.onceClip) want = resolveClip(a.has, FALLBACK[want]?.[0] || 'idle') || want;
     if (want !== an.a) {
       // start a cross-fade: the current clip becomes B and keeps playing under the fade
       an.b = an.a;
@@ -581,7 +599,7 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
       const c = info(a.avatar, want);
       const loco = c && c.speed > 0;
       // a new locomotion clip starts in step with the old one (both are cycles from the same contact), a gesture or idle from a random place
-      an.pa = loco && info(a.avatar, an.b)?.speed > 0 ? an.pb : a.phaseOff + rnd() * 0.5;
+      an.pa = loco && info(a.avatar, an.b)?.speed > 0 ? an.pb : c && c.loop === false ? 0 : a.phaseOff + rnd() * 0.5;
       an.w = 0;
     }
     an.pa += dt * rateOf(a, an.a);

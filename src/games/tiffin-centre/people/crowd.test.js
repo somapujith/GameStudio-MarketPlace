@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { Group } from 'three';
+import { chooseAvatars, createCrowd, CROWD_DEFAULTS, crowdKnobs, loopPeriod, planClips } from './crowd.js';
+import { QUALITY } from '../scene/quality.js';
+
+describe('crowd knobs per tier', () => {
+  it('reads the tier defaults through the config the scene passes (QUALITY[tier])', () => {
+    for (const t of Object.keys(QUALITY)) {
+      const k = crowdKnobs(QUALITY[t]);
+      expect(k.tier).toBe(t);
+      expect(k.count).toBe(CROWD_DEFAULTS[t].crowd);
+    }
+    expect(crowdKnobs({ characters: 'min' }).count).toBe(0);
+    expect(crowdKnobs(QUALITY.high).count).toBeGreaterThan(crowdKnobs(QUALITY.medium).count);
+    expect(crowdKnobs(QUALITY.medium).count).toBeGreaterThan(crowdKnobs(QUALITY.low).count);
+  });
+
+  it('explicit QUALITY keys win over the defaults (the perf-floor stream may set them)', () => {
+    const k = crowdKnobs({ ...QUALITY.medium, crowd: 4, crowdFrames: 9, crowdFar: 3 });
+    expect(k).toMatchObject({ count: 4, frames: 9, far: 3, avatars: CROWD_DEFAULTS.medium.crowdAvatars });
+  });
+
+  it('every tier default is cheaper or equal going down', () => {
+    const order = ['min', 'lite', 'low', 'medium', 'high'];
+    for (const key of ['crowd', 'crowdFrames', 'crowdAvatars', 'crowdTex', 'crowdFrameBudget']) {
+      for (let i = 1; i < order.length; i++) expect(CROWD_DEFAULTS[order[i]][key]).toBeGreaterThanOrEqual(CROWD_DEFAULTS[order[i - 1]][key]);
+    }
+  });
+
+  it('builds nothing outside a browser or on a tier without a crowd', () => {
+    const root = new Group();
+    const c = createCrowd({ root, quality: QUALITY.medium });
+    expect(c.state).toBe('off');
+    expect(root.children).toHaveLength(0);
+    c.update(0.016, 1, {});
+    c.dispose();
+    expect(createCrowd({ root, quality: { characters: 'min' } }).state).toBe('off');
+  });
+});
+
+describe('avatars and clips for the crowd', () => {
+  const manifest = {
+    avatars: [
+      { id: 'a', sex: 'm', age: 'adult', roles: ['pedestrian'], files: { lo: 'a.lo.glb' } },
+      { id: 'b', sex: 'f', age: 'adult', roles: ['pedestrian'], files: { lo: 'b.lo.glb' } },
+      { id: 'c', sex: 'm', age: 'child', roles: ['pedestrian'], files: { lo: 'c.lo.glb' } },
+      { id: 'd', sex: 'm', age: 'elder', roles: ['uncle', 'pedestrian'], files: { lo: 'd.lo.glb' } },
+      { id: 'e', sex: 'f', age: 'adult', roles: ['family'], files: { hi: 'e.glb' } },
+      { id: 'x', sex: 'm', age: 'adult', roles: ['pedestrian'], files: {} },
+    ],
+  };
+  it('prefers pedestrians, both sexes, a child and an elder when there is room', () => {
+    const five = chooseAvatars(manifest, 5).map((a) => a.id);
+    expect(five.slice(0, 2)).toEqual(['c', 'd']); // the child and the elder first, then by sex
+    expect(five).toHaveLength(5);
+    expect(five[4]).toBe('e'); // a non-pedestrian only fills the count once the pedestrians are used up
+    expect(five).not.toContain('x'); // no file, never chosen
+    expect(chooseAvatars(manifest, 2).map((a) => a.sex).sort()).toEqual(['f', 'm']);
+    expect(chooseAvatars(manifest, 2).map((a) => a.id)).not.toContain('x');
+  });
+
+  it('plans clips in priority order within the frame budget, only what the library has', () => {
+    const has = (n) => ['walk', 'idle', 'talk', 'look_around'].includes(n);
+    const durOf = (n) => ({ walk: 1.2, idle: 5, talk: 7.4, look_around: 4.6 })[n];
+    const plan = planClips({ has, durOf, speedOf: () => 1.01, loopOf: (n) => n !== 'look_around', fps: 20, budget: 180 });
+    expect(plan.map((c) => c.name)).toEqual(['walk', 'idle', 'walk_talk', 'talk', 'look_around']);
+    expect(planClips({ has, durOf, speedOf: () => 1.01, fps: 20, budget: 150 }).map((c) => c.name)).toEqual(['walk', 'idle', 'walk_talk', 'talk']);
+    expect(plan[0]).toMatchObject({ frames: 24, dur: 1.2, speed: 1.01, loop: true });
+    expect(plan.find((c) => c.name === 'talk').dur).toBe(4); // a 7.4 s take baked as a 4 s loop
+    expect(plan.find((c) => c.name === 'look_around')).toMatchObject({ loop: false, dur: 4.6 });
+    expect(plan.find((c) => c.name === 'walk_talk')).toMatchObject({ dur: 2.4, speed: 1.01, loop: true });
+    expect(plan.reduce((s, c) => s + c.frames, 0)).toBeLessThanOrEqual(180);
+    const tight = planClips({ has, durOf, speedOf: () => 1, fps: 12, budget: 36 });
+    expect(tight[0].name).toBe('walk');
+    expect(tight.reduce((s, c) => s + c.frames, 0)).toBeLessThanOrEqual(36);
+  });
+
+  it('a closed loop repeats every duration, an open one a key step later', () => {
+    const q = [0, 0, 0, 1];
+    const closed = { duration: 1.2, channels: [{ path: 'rotation', times: [0, 0.6, 1.2], values: new Float32Array([...q, 0, 0.1, 0, 0.995, ...q]) }] };
+    const open = { duration: 1.2, channels: [{ path: 'rotation', times: [0, 0.6, 1.2], values: new Float32Array([...q, 0, 0.1, 0, 0.995, 0, 0.2, 0, 0.98]) }] };
+    expect(loopPeriod(closed)).toBeCloseTo(1.2);
+    expect(loopPeriod(open)).toBeCloseTo(1.8);
+  });
+});

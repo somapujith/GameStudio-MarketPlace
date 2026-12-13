@@ -26,8 +26,8 @@ export const CROWD_DEFAULTS = {
   min: { crowd: 0, crowdFrames: 10, crowdFar: 0, crowdAvatars: 0, crowdTex: 128, crowdFrameBudget: 0, crowdBakeMs: 1.5 },
   lite: { crowd: 6, crowdFrames: 12, crowdFar: 0, crowdAvatars: 2, crowdTex: 128, crowdFrameBudget: 36, crowdBakeMs: 1.5 },
   low: { crowd: 10, crowdFrames: 15, crowdFar: 10, crowdAvatars: 3, crowdTex: 256, crowdFrameBudget: 80, crowdBakeMs: 2.5 },
-  medium: { crowd: 18, crowdFrames: 20, crowdFar: 14, crowdAvatars: 5, crowdTex: 256, crowdFrameBudget: 150, crowdBakeMs: 3 },
-  high: { crowd: 28, crowdFrames: 30, crowdFar: 22, crowdAvatars: 8, crowdTex: 512, crowdFrameBudget: 220, crowdBakeMs: 4 },
+  medium: { crowd: 18, crowdFrames: 20, crowdFar: 14, crowdAvatars: 5, crowdTex: 256, crowdFrameBudget: 160, crowdBakeMs: 3 },
+  high: { crowd: 28, crowdFrames: 30, crowdFar: 22, crowdAvatars: 7, crowdTex: 512, crowdFrameBudget: 200, crowdBakeMs: 4 },
 };
 
 /** The knobs for a tier's config: explicit QUALITY keys win, then the defaults of the tier named by `characters` (or by the walker count). */
@@ -53,9 +53,9 @@ export function crowdKnobs(quality = {}) {
 const CLIP_PLAN = [
   { name: 'walk', loco: true },
   { name: 'idle', seg: 5 },
+  { name: 'walk_talk', base: 'walk', layer: 'talk', mask: 'upper', cycles: 2, fpsK: 0.8 },
   { name: 'talk', seg: 4 },
   { name: 'look_around', seg: 5 },
-  { name: 'walk_talk', base: 'walk', layer: 'talk', mask: 'upper', cycles: 2 },
   { name: 'listen', seg: 4 },
   { name: 'phone_text', seg: 4 },
   { name: 'wait', seg: 5 },
@@ -80,8 +80,9 @@ const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Da
 /** Pick `n` avatars for the crowd from the manifest: pedestrians first, both sexes, one child and one elder when there are any. */
 export function chooseAvatars(manifest, n) {
   const all = (manifest.avatars || []).filter((a) => a.files && (a.files.lo || a.files.hi));
-  const peds = all.filter((a) => !a.roles || a.roles.includes('pedestrian'));
-  const pool = (peds.length >= n ? peds : all).slice();
+  const isPed = (a) => !a.roles || a.roles.includes('pedestrian');
+  // pedestrians first; other avatars only to fill the count
+  const pool = [...all.filter(isPed), ...all.filter((a) => !isPed(a))];
   const out = [];
   const take = (f) => {
     const i = pool.findIndex(f);
@@ -102,7 +103,7 @@ export function chooseAvatars(manifest, n) {
  * The clips one avatar bakes and how many frames each: priority order, within `budget` frames, only clips its library has (layered ones need both
  * parts). `has(name)` says whether the library has the clip; `durOf(name)` its loop length (s).
  */
-export function planClips({ has, durOf, speedOf, fps, budget, age = 'adult' }) {
+export function planClips({ has, durOf, speedOf, loopOf = () => true, fps, budget, age = 'adult' }) {
   const out = [];
   let used = 0;
   for (const c of CLIP_PLAN) {
@@ -110,12 +111,13 @@ export function planClips({ has, durOf, speedOf, fps, budget, age = 'adult' }) {
     if (c.child && age !== 'child') continue;
     const base = c.base || c.name;
     if (!has(base) || (c.layer && !has(c.layer))) continue;
+    const loop = c.base ? true : loopOf(base);
     const full = durOf(base) * (c.cycles || 1);
-    const dur = c.seg && full > c.seg * 1.25 ? c.seg : full;
+    const dur = loop && c.seg && full > c.seg * 1.25 ? c.seg : full;
     const loco = !!(c.loco || c.base);
-    const n = framesFor(dur, loco ? fps : Math.max(8, fps * 0.45), { loop: true, max: loco ? 48 : 40, min: 6 });
+    const n = framesFor(dur, loco ? fps * (c.fpsK || 1) : Math.max(7, fps * 0.4), { loop, max: loco ? 48 : 40, min: 6 });
     if (used + n > budget && out.length > 0) continue;
-    out.push({ ...c, frames: n, dur, full, loop: true, speed: loco ? speedOf(base) : 0 });
+    out.push({ ...c, frames: n, dur, full, loop, speed: loco ? speedOf(base) : 0 });
     used += n;
   }
   return out;
@@ -139,6 +141,8 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
   // nothing to do on a tier without a crowd, or outside a browser (node tests build the street too: no canvas for the atlas there)
   if (knobs.count <= 0 || (!fetchImpl && (typeof fetch === 'undefined' || typeof document === 'undefined'))) {
     api.state = 'off';
+    api.update = () => {};
+    api.dispose = () => {};
     return api;
   }
 
@@ -207,7 +211,10 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
         if (bound.has(name)) return bound.get(name);
         const f = findClip(sex, name);
         const loco = name.startsWith('walk') || name === 'run';
-        const b = f ? bindClip(rig, f.lib, f.index, { inPlace: loco }) : null;
+        // the libraries' pelvis height is the reference skeleton's (manifest.rig.hip[sex]): an avatar with another hip height scales it
+        const hipRef = manifest.rig?.hip?.[sex];
+        const rootScale = a.hip > 0 && hipRef > 0 ? a.hip / hipRef : null;
+        const b = f ? bindClip(rig, f.lib, f.index, { inPlace: loco, rootScale }) : null;
         if (b) b.period = loopPeriod(b);
         bound.set(name, b);
         return b;
@@ -216,13 +223,14 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
       // raw export still carries it, bindClip removes it and reports it); measured on the baked soles only when neither exists (see the bake)
       const speedSrc = {};
       const speedOf = (name) => {
-        const m = manifest.clips?.[name]?.speed;
+        const m = manifest.clips?.[name]?.bySex?.[sex]?.speed ?? manifest.clips?.[name]?.speed;
         const r = bind(name)?.speed;
         speedSrc[name] = m > 0.3 ? 'manifest' : r > 0.3 ? 'root' : 'none';
         return m > 0.3 ? m : r > 0.3 ? r : 1.2;
       };
       const plan = planClips({
         has: (n) => !!bind(n),
+        loopOf: (n) => manifest.clips?.[n]?.loop !== false,
         durOf: (n) => bind(n).period,
         speedOf,
         fps: knobs.frames,

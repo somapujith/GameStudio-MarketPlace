@@ -160,7 +160,7 @@ export function restLocal(rig, out = new Float32Array(rig.nodes.length * 10)) {
  * the library's (a child's pelvis is lower than an adult's). `inPlace` removes the linear horizontal drift of a locomotion clip that still carries
  * root motion and reports its ground `speed` (m/s, in the library's world space).
  */
-export function bindClip(rig, lib, clipIndex, { inPlace = false, keepScale = false } = {}) {
+export function bindClip(rig, lib, clipIndex, { inPlace = false, keepScale = false, rootScale = null } = {}) {
   const clip = lib.clips()[clipIndex];
   if (!clip) throw new Error(`crowd-bake: no clip ${clipIndex}`);
   const libNodes = lib.json.nodes;
@@ -181,7 +181,7 @@ export function bindClip(rig, lib, clipIndex, { inPlace = false, keepScale = fal
       if (!isRoot) continue;
       const ll = Math.hypot(lr[0], lr[1], lr[2]);
       const al = Math.hypot(ar[0], ar[1], ar[2]);
-      k = ll > 1e-6 && al > 1e-6 ? al / ll : 1;
+      k = rootScale > 0 ? rootScale : ll > 1e-6 && al > 1e-6 ? al / ll : 1;
       if (!(k > 0.4 && k < 1.6)) k = 1;
     }
     channels.push({ target, path: ch.path, times: ch.times, values: ch.values, interp: ch.interp, k, drift: null, cursor: 0 });
@@ -201,7 +201,11 @@ export function bindClip(rig, lib, clipIndex, { inPlace = false, keepScale = fal
       dir = [w[0] / Math.hypot(w[0], w[2]), 0, w[2] / Math.hypot(w[0], w[2])];
     }
   }
-  return { name: clip.name, duration: clip.duration, channels, speed, dir };
+  // the take may start after 0 (a Blender export starts at frame 1 = 1/30 s): times are relative to the first key from here on
+  let t0 = Infinity;
+  for (const ch of channels) t0 = Math.min(t0, ch.times[0]);
+  if (!Number.isFinite(t0)) t0 = 0;
+  return { name: clip.name, t0, duration: Math.max(0, clip.duration - t0), channels, speed, dir };
 }
 
 function parentWorld(rig, node) {
@@ -286,7 +290,7 @@ export function samplePose(rig, layers, local) {
     for (const ch of L.clip.channels) {
       if (L.mask && !L.mask.has(ch.target)) continue;
       if (L.mask && ch.path !== 'rotation') continue;
-      applyChannel(ch, L.time, local, L.weight ?? 1);
+      applyChannel(ch, L.time + (L.clip.t0 || 0), local, L.weight ?? 1);
     }
   }
   return local;
