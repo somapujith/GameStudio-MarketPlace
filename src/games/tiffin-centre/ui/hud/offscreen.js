@@ -18,7 +18,7 @@ export function isOnScreen(p, vw, vh, slack = 12) {
  * an older scene still works): the side the customer's spot is on relative to where the cook stands.
  * Returns null when the customer is on screen.
  */
-export function edgePlacement(p, vw, vh, fallbackSide = 'right') {
+export function edgePlacement(p, vw, vh, fallbackSide = 'right', out = null) {
   if (isOnScreen(p, vw, vh)) return null;
   const e = p?.edge;
   let side = e && (e.side === 'left' || e.side === 'right' || e.side === 'behind') ? e.side : null;
@@ -39,7 +39,11 @@ export function edgePlacement(p, vw, vh, fallbackSide = 'right') {
     x = p && fin(p.x) ? p.x : vw * 0.5;
     y = vh;
   }
-  return { side, x, y };
+  if (!out) return { side, x, y };
+  out.side = side; // `out` (optional): written and returned (the per-frame projector allocates nothing)
+  out.x = x;
+  out.y = y;
+  return out;
 }
 
 /**
@@ -92,10 +96,15 @@ export function fallbackSideFor(spotX, cookX) {
  * scene rectangle between the panels ({ top, bottom, left, right }, see EdgeIndicators.freeBounds). Returns the clamped { x, y } of that tip.
  * Bounds that are missing or not a rectangle leave the point alone; a bubble wider than the free strip is centred in it.
  */
-export function clampBubble(p, size, bounds, pad = 4) {
+export function clampBubble(p, size, bounds, pad = 4, out = null) {
+  const o = out || { x: 0, y: 0 }; // `out` (optional): written and returned, so the per-frame caller allocates nothing
   const x0 = fin(p?.x) ? p.x : 0;
   const y0 = fin(p?.y) ? p.y : 0;
-  if (!bounds || !(bounds.right > bounds.left) || !(bounds.bottom > bounds.top)) return { x: x0, y: y0 };
+  if (!bounds || !(bounds.right > bounds.left) || !(bounds.bottom > bounds.top)) {
+    o.x = x0;
+    o.y = y0;
+    return o;
+  }
   const hw = Math.max(0, fin(size?.w) ? size.w : 0) / 2;
   const h = Math.max(0, fin(size?.h) ? size.h : 0);
   const minX = bounds.left + hw + pad;
@@ -103,6 +112,7 @@ export function clampBubble(p, size, bounds, pad = 4) {
   const x = minX > maxX ? (bounds.left + bounds.right) / 2 : clamp(x0, minX, maxX);
   const minY = bounds.top + h + pad;
   const maxY = bounds.bottom - pad;
-  const y = minY > maxY ? y0 : clamp(y0, minY, maxY);
-  return { x, y };
+  o.x = x;
+  o.y = minY > maxY ? y0 : clamp(y0, minY, maxY);
+  return o;
 }

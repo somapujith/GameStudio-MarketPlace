@@ -47,7 +47,6 @@ export function freeBounds(root, w, h) {
 
 export default function EdgeIndicators({ scene, state, projector, rootRef, getCookX, spotXOf, onLook, reduced }) {
   const els = useRef(new Map());
-  const bounds = useRef({ top: 0, bottom: 0, left: 0, right: 0, at: 0 });
   const register = (id, el) => {
     if (el) els.current.set(id, { el, last: '' });
     else els.current.delete(id);
@@ -57,10 +56,8 @@ export default function EdgeIndicators({ scene, state, projector, rootRef, getCo
     const map = projector.frame(t, scene, st.customers, { cookX: getCookX?.() ?? 0, spotXOf });
     const w = projector.size.w || (typeof window !== 'undefined' ? window.innerWidth : 0);
     const h = projector.size.h || (typeof window !== 'undefined' ? window.innerHeight : 0);
-    const b = bounds.current;
-    if (t - b.at > 400 || !b.right) {
-      Object.assign(b, freeBounds(rootRef?.current, w, h), { at: t });
-    }
+    // the free rectangle is measured once per 400 ms for both layers (projector.bounds: shared with the head bubbles, read before their writes)
+    const b = projector.bounds(t, freeBounds, rootRef?.current, w, h);
     const items = [];
     for (const [id, rec] of els.current) {
       const hit = map.get(id);

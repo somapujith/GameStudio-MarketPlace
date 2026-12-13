@@ -7,6 +7,7 @@ import { formatINR } from '@shared/format.js';
 import DishIcon from './DishIcon.jsx';
 import HudIcon from './HudIcon.jsx';
 import { useFrame } from './hooks.js';
+import { setText } from './domWrite.js';
 import { activeCustomers, customerTarget, ticketFrame, ticketModel } from './hudLogic.js';
 
 const STATE_WORD = { waiting: 'waiting', eating: 'eating', paying: 'ready to pay' };
@@ -123,9 +124,19 @@ export default function OrderRail({ state, hands, spot, walking, onTarget, onLoo
     lastTap.current = { id, t: now };
     onTarget(customerTarget(id));
   };
+  // the ring's fill `--p` is written on the two elements that draw a ring (the coin, and the rupee note of a paying customer), not on the chit: a custom
+  // property inherits, so a write on the chit restyled its whole subtree (token, dish chips, icons, badges) every frame
   const register = (id, el) => {
-    if (el) els.current.set(id, { el, num: el.querySelector('[data-num]'), secs: null, last: {} });
-    else els.current.delete(id);
+    if (el) {
+      els.current.set(id, {
+        el,
+        num: el.querySelector('[data-num]'),
+        coin: el.querySelector('.tc-hud-coin'),
+        note: el.querySelector('.tc-hud-note'),
+        pay: el.querySelector('[data-paysecs]'),
+        last: {},
+      });
+    } else els.current.delete(id);
   };
   useFrame((_t, frac, st) => {
     if (!st) return;
@@ -136,7 +147,8 @@ export default function OrderRail({ state, hands, spot, walking, onTarget, onLoo
       const { el, last } = rec;
       const p = f.p.toFixed(3);
       if (last.p !== p) {
-        el.style.setProperty('--p', p);
+        (rec.coin || el).style.setProperty('--p', p);
+        if (rec.note) rec.note.style.setProperty('--p', p);
         last.p = p;
       }
       if (last.tone !== f.tone) {
@@ -150,15 +162,12 @@ export default function OrderRail({ state, hands, spot, walking, onTarget, onLoo
       }
       const text = c.st === 'eating' ? '' : String(f.secs);
       if (rec.num && last.text !== text) {
-        rec.num.textContent = text;
+        setText(rec.num, text);
         last.text = text;
       }
-      if (c.st === 'paying') {
-        const ps = el.querySelector('[data-paysecs]');
-        if (ps && last.pay !== f.secs) {
-          ps.textContent = `${f.secs}s`;
-          last.pay = f.secs;
-        }
+      if (c.st === 'paying' && rec.pay && last.pay !== f.secs) {
+        setText(rec.pay, `${f.secs}s`);
+        last.pay = f.secs;
       }
     }
   });

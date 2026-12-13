@@ -17,23 +17,20 @@ import { activeCustomers, customerTarget, needsOf, tokenOf } from './hudLogic.js
 // half behind a panel, was noise). The order bubble under it stays.
 export default function WorldBubbles({ scene, state, onTarget, projector, getCookX, spotXOf, speech = [], bubbleIds = null, subs = 'both', rootRef = null, subId = null }) {
   const els = useRef(new Map());
-  const bounds = useRef({ top: 0, bottom: 0, left: 0, right: 0, at: -1e9 });
   const register = (id, el) => {
-    if (el) els.current.set(id, { el, last: '' });
+    if (el) els.current.set(id, { el, last: '', x: 0, y: 0, w: 0, h: 0, say: '', box: { w: 0, h: 0 }, at: { x: 0, y: 0 } });
     else els.current.delete(id);
   };
   useFrame((t, _frac, st) => {
     if (!projector || !scene?.project) return;
     const map = projector.frame(t, scene, st?.customers, { cookX: getCookX?.() ?? 0, spotXOf });
-    // bubbles never paint over a HUD panel: they are held inside the free scene rectangle (re-measured a few times a second)
-    const b = bounds.current;
+    // bubbles never paint over a HUD panel: they are held inside the free scene rectangle (re-measured a few times a second, shared with the edge arrows)
     const w = projector.size.w || (typeof window !== 'undefined' ? window.innerWidth : 0);
     const h = projector.size.h || (typeof window !== 'undefined' ? window.innerHeight : 0);
-    const remeasure = t - b.at > 400;
-    if (remeasure) Object.assign(b, rootRef?.current ? freeBounds(rootRef.current, w, h) : { top: 0, bottom: h, left: 0, right: w }, { at: t });
-    for (const [id, rec] of els.current) {
-      const hit = map.get(id);
-      const ok = !!hit && hit.on;
+    const b = projector.bounds(t, freeBounds, rootRef?.current, w, h); // (no root: freeBounds is the whole view)
+    const remeasure = b.at === t;
+    // every layout READ of the frame first (the anchors' sizes), then every WRITE (their transforms): a read after a write forces a style + layout pass
+    for (const rec of els.current.values()) {
       // a speech bubble appearing or going makes the anchor taller: measure again then (a stale height let the bubble slide behind the top bar)
       const sayNow = rec.el.dataset.say || '0';
       if (remeasure || !rec.w || rec.say !== sayNow) {
@@ -41,16 +38,29 @@ export default function WorldBubbles({ scene, state, onTarget, projector, getCoo
         rec.h = rec.el.offsetHeight || 0;
         rec.say = sayNow;
       }
-      const at = ok ? clampBubble(hit.p, { w: rec.w, h: rec.h }, b) : null;
-      const key = at ? `${Math.round(at.x)},${Math.round(at.y)},${rec.w},${rec.h},${b.left},${b.right},${b.top},${b.bottom}` : 'off';
-      if (key === rec.last) continue;
-      rec.last = key;
-      if (!at) {
-        rec.el.dataset.hidden = '1';
-      } else {
-        rec.el.dataset.hidden = '0';
-        rec.el.style.transform = `translate3d(${Math.round(at.x)}px, ${Math.round(at.y)}px, 0) translate(-50%, -100%)`;
+    }
+    for (const [id, rec] of els.current) {
+      const hit = map.get(id);
+      const ok = !!hit && hit.on;
+      rec.box.w = rec.w;
+      rec.box.h = rec.h;
+      if (!ok) {
+        if (rec.last !== 'off') {
+          rec.last = 'off';
+          rec.el.dataset.hidden = '1';
+        }
+        continue;
       }
+      const at = clampBubble(hit.p, rec.box, b, 4, rec.at);
+      // the transform depends on the rounded tip only: nothing is written (or allocated) while it stays on the same pixel
+      const x = Math.round(at.x);
+      const y = Math.round(at.y);
+      if (rec.last === 'on' && x === rec.x && y === rec.y) continue;
+      rec.last = 'on';
+      rec.x = x;
+      rec.y = y;
+      rec.el.dataset.hidden = '0';
+      rec.el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
     }
   });
   const list = activeCustomers(state).filter((c) => c.st === 'waiting' || c.st === 'paying');

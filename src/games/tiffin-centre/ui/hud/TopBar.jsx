@@ -1,9 +1,45 @@
 // Top "flex banner": shift name and level, clock + day part, shift and star bars, money (count-up, +rupee pops), hearts, combo, pause, mute.
+import { useEffect, useRef } from 'react';
 import { LEVELS, LIVES } from '@shared/tiffin-centre/catalog.js';
 import { formatINR } from '@shared/format.js';
 import HudIcon from './HudIcon.jsx';
-import { useCountUp } from './hooks.js';
-import { booksView, daypartView, formatClock, formatLeft, heartsLabel, hourFromState, shiftFrac, starBar, starTargets } from './hudLogic.js';
+import { setText } from './domWrite.js';
+import { booksView, daypartView, easeCount, formatClock, formatLeft, heartsLabel, hourFromState, shiftFrac, starBar, starTargets } from './hudLogic.js';
+
+/**
+ * A number that eases toward `value` (snaps with `instant`, i.e. reduced motion), drawn as `format(n)` in a <b>. The easing writes the <b>'s own text node
+ * from requestAnimationFrame (in place, see domWrite.js): the old `useCountUp` set React state on every frame of the ease (about a second after every payment),
+ * which re-rendered the whole top bar (banner, clock, icons, star bar, hearts) each frame. React renders the same number whenever it renders.
+ */
+export function CountUp({ value, instant = false, format = String }) {
+  const ref = useRef(null);
+  const cur = useRef(value);
+  const shown = useRef(Number.isFinite(value) ? Math.round(value) : value);
+  useEffect(() => {
+    if (instant || !Number.isFinite(value)) {
+      cur.current = value;
+      shown.current = value;
+      setText(ref.current, format(value));
+      return undefined;
+    }
+    let raf = 0;
+    let last = performance.now();
+    const step = (t) => {
+      const dt = Math.min(0.1, (t - last) / 1000);
+      last = t;
+      cur.current = easeCount(cur.current, value, dt);
+      const n = Math.round(cur.current);
+      if (n !== shown.current) {
+        shown.current = n;
+        setText(ref.current, format(n));
+      }
+      if (cur.current !== value) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value, instant, format]);
+  return <b ref={ref}>{format(shown.current)}</b>;
+}
 
 export function Hearts({ lives, lostN = 0, lostIdx = -1, reduced }) {
   const n = Math.max(0, Math.min(LIVES, Math.round(Number(lives) || 0)));
@@ -48,11 +84,12 @@ export default function TopBar({ state, reduced, pops = [], lostN = 0, lostIdx =
   const hour = hourFromState(state);
   const clock = formatClock(hour);
   const part = daypartView(hour);
-  const money = useCountUp(state.money || 0, reduced);
   const targets = starTargets(state);
   const books = booksView(state);
   const total = Math.max(1, state.shiftTicks || 1);
-  const lead = reduced ? shiftFrac(state, 0) : shiftFrac(state, 1);
+  // the bar steps once a tick, with no transition (hud.css: a 1 s step of the bar is a pixel or two). It used to set an inline `transitionDuration` with
+  // no property, which means `all`: an endless width transition that laid the top bar out again on every frame of the shift.
+  const lead = shiftFrac(state, 0);
   const tutorial = !!state.cfg?.tutorial;
   return (
     <header className="tc-hud-top">
@@ -79,7 +116,7 @@ export default function TopBar({ state, reduced, pops = [], lostN = 0, lostIdx =
           aria-valuenow={Math.min(total, state.tick || 0)}
           aria-valuetext={`${formatLeft(state)} left`}
         >
-          <span className="tc-hud-shiftbar-fill" style={{ width: `${lead * 100}%`, transitionDuration: reduced ? '0s' : '1s' }} />
+          <span className="tc-hud-shiftbar-fill" style={{ width: `${lead * 100}%` }} />
           <span className="tc-hud-shiftbar-left">{formatLeft(state)}</span>
         </div>
       </div>
@@ -89,7 +126,7 @@ export default function TopBar({ state, reduced, pops = [], lostN = 0, lostIdx =
           <span className="tc-hud-rupee" aria-hidden="true">
             <HudIcon name="rupee" size={18} />
           </span>
-          <b>{formatINR(money)}</b>
+          <CountUp value={state.money || 0} instant={reduced} format={formatINR} />
           {pops.map((p) => (
             <span key={p.id} className="tc-hud-pop" aria-hidden="true">{`+${formatINR(p.amount)}`}</span>
           ))}

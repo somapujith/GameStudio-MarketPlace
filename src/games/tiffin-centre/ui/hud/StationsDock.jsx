@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import DishIcon from './DishIcon.jsx';
 import HudIcon from './HudIcon.jsx';
 import { useFrame } from './hooks.js';
+import { setText } from './domWrite.js';
 import { dishInfo, slotProgress, slotTarget, stationList } from './hudLogic.js';
 import { FLAW_TEXT } from './opsLogic.js';
 
@@ -132,14 +133,16 @@ export function scrollIntoDock(dock, el, margin = 8) {
 export default function StationsDock({ state, spot, walking, onSlot, onFocusTarget, renderExtra, prep = null, onPrep }) {
   const els = useRef(new Map());
   const register = (key, el) => {
-    if (el) els.current.set(key, { el, secs: el.querySelector('[data-secs]'), last: {} });
-    else els.current.delete(key);
+    if (el) {
+      const [id, idx] = key.split(':');
+      els.current.set(key, { el, secs: el.querySelector('[data-secs]'), id, idx: Number(idx), last: {} });
+    } else els.current.delete(key);
   };
   useFrame((_t, frac, st) => {
     if (!st) return;
-    for (const [key, rec] of els.current) {
-      const [id, idx] = key.split(':');
-      const pr = slotProgress(st, id, Number(idx), frac);
+    for (const rec of els.current.values()) {
+      const { id } = rec;
+      const pr = slotProgress(st, id, rec.idx, frac);
       const isPrep = st.stations?.[id]?.kind === 'prep';
       const paused = isPrep && rec.el.dataset.paused === '1';
       const { el, last } = rec;
@@ -156,7 +159,7 @@ export default function StationsDock({ state, spot, walking, onSlot, onFocusTarg
       }
       const text = isPrep ? (pr.st === 'cooking' ? (paused ? '||' : String(pr.secs)) : '') : pr.st === 'cooking' || pr.st === 'ready' ? String(pr.secs) : '';
       if (rec.secs && last.text !== text) {
-        rec.secs.textContent = text;
+        setText(rec.secs, text); // in place: a replaced text node re-matched the page's :has() rules (domWrite.js)
         last.text = text;
       }
     }
