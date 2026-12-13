@@ -21,6 +21,7 @@ sys.path.insert(0, HERE)
 import fetch  # noqa: E402
 
 BLENDER = r'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+LO_ARGS = ''   # extra blender_avatar.py flags for every lo (e.g. "--lo-seam-keep 0.6"); catalog avatars[].loArgs overrides
 LIB_RIG = {'m': 'Male_Adult_15', 'f': 'Female_Adult_10'}   # reference rigs of the libraries (any avatar of the sex works)
 
 
@@ -54,6 +55,7 @@ def build_avatar(av, a):
             '--out-lo', os.path.join(st, 'lo.raw.glb'), '--info', os.path.join(st, 'info.json'), '--lo-tris', str(av.get('loTris', 2500))]
     if av.get('loDropAlpha', True):
         args.append('--lo-drop-alpha')
+    args += (av.get('loArgs') or LO_ARGS).split()
     blender('blender_avatar.py', args, os.path.join(st, 'blender.log'))
     rec = json.dumps(av['recolour']) if av.get('recolour') else ''
     for tier, raw, out in (('hi', 'hi.raw.glb', f'{av["id"]}.glb'), ('lo', 'lo.raw.glb', f'{av["id"]}.lo.glb')):
@@ -200,8 +202,11 @@ def main():
     ap.add_argument('--hands', action='store_true', help='build hands.glb (also implied by --avatars all)')
     ap.add_argument('--blender', default=BLENDER)
     ap.add_argument('--jobs', type=int, default=4)
+    ap.add_argument('--lo-args', default='', help='extra blender_avatar.py flags for the lo meshes')
     a = ap.parse_args()
+    global LO_ARGS
     BLENDER = a.blender
+    LO_ARGS = a.lo_args
     a.cache, a.stage = os.path.abspath(a.cache), os.path.abspath(a.stage)
     os.makedirs(a.stage, exist_ok=True)
     avs = [x for x in CAT['avatars'] if (a.avatars == 'all' or (a.avatars == 'm1' and x.get('m1')) or x['id'] in a.avatars.split(','))]
