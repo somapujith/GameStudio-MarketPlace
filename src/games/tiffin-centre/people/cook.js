@@ -14,6 +14,7 @@ import { B } from './bones.js';
 import { hashOf } from './manifest.js';
 import { damp } from './ik.js';
 import { PEOPLE_STATS } from './person.js';
+import { createBrain } from './brain.js';
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -40,6 +41,7 @@ const _v = new Vector3();
 const _w = new Vector3();
 const _q = new Quaternion();
 const _gq = new Quaternion();
+const _g = new Vector3();
 
 /** A gently curved cloth panel (w x h metres, bent round the body) as a BufferGeometry, top edge at y = 0. */
 function panel(w, h, bend) {
@@ -74,7 +76,7 @@ function frontAt(entry, y, band = 0.06) {
   return best;
 }
 
-export function createCook(lib, { color = '#ff8a1f', name = '' } = {}) {
+export function createCook(lib, { color = '#ff8a1f', name = '', brain = createBrain } = {}) {
   const seed = hashOf(`cook:${name}:${color}`) % 100000;
   const p = lib.spawn({ role: 'cook', seed }, { seed });
   const entry = lib.entry(p.avatar.id);
@@ -152,13 +154,30 @@ export function createCook(lib, { color = '#ff8a1f', name = '' } = {}) {
       else p.hold(side, id ? toolFor(side, id).holder : null);
     });
   };
+  // the brain (docs/people/brain.md, role 'cook'): the runtime moves the cook; the brain picks the idles between jobs (look_around, wait,
+  // wiping the hands ...), the work clip per station, the cheer on a combo, the face and where they look
+  let br = null;
+  try {
+    br = brain ? brain({ role: 'cook', kind: 'cook', seed, sex: p.sex, age: p.avatar.age, hz: lib.knobs?.brainHz || 20 }) : null;
+  } catch {
+    br = null;
+  }
+  const ctx = {
+    phase: 'idle', mood: 'waiting', patience: 1, served: 0, quality: 'good', speaking: 0, events: { rain: 0, power: 0, cricket: 0, festival: 0 }, companions: [], neighbours: [],
+    cook: { x: 0, z: 0 }, self: { x: 0, z: 0, yaw: 0 }, spot: { x: NaN, z: NaN }, exit: { x: NaN, z: NaN }, hasExit: false, t: 0,
+    got: [], extra: false, regular: false, parcel: false, outcome: null, verdict: null, speed: 0, work: null, cheer: 0, covered: false,
+  };
+  let gid = null;
   const applyPose = () => {
     if (walking) {
       p.setMotion({ speed: Math.min(WALK_SPEED, 2.2) });
     } else {
       p.setMotion({ speed: 0 });
       p.setBase(pose.startsWith('work-') ? POSE_CLIP[pose] || 'work_table' : POSE_CLIP[pose] || 'idle', 0.3);
-      if (pose === 'cheer') p.gesture('cheer', 0.3) || p.gesture('wave', 0.3);
+      if (pose === 'cheer') {
+        if (br) ctx.cheer++;
+        else p.gesture('cheer', 0.3) || p.gesture('wave', 0.3);
+      }
     }
     showTools();
   };
@@ -227,8 +246,31 @@ export function createCook(lib, { color = '#ff8a1f', name = '' } = {}) {
           p.reach(side, _v, 0.9);
         } else p.reach(side, null);
       }
+      let gazeOn = false;
+      if (br) {
+        group.getWorldPosition(_w);
+        ctx.phase = walking ? 'walk' : pose.startsWith('work-') ? 'work' : 'idle';
+        ctx.work = pose.startsWith('work-') ? pose.slice(5) : null;
+        ctx.speed = walking ? WALK_SPEED : 0;
+        ctx.self.x = _w.x;
+        ctx.self.z = _w.z;
+        ctx.self.yaw = yaw;
+        ctx.speaking = p.speakingMs;
+        ctx.extra = !!lib.extraLoaded?.();
+        ctx.t = t;
+        const it = br.update(d, ctx);
+        if (!walking && it.base) p.setBase(it.base, it.fade);
+        if (it.gesture && it.gestureId !== gid) {
+          gid = it.gestureId;
+          if (!walking) p.gesture(it.gesture, it.fade);
+        } else if (!it.gesture) gid = it.gestureId;
+        p.setFace(it.face);
+        gazeOn = full && !lookTarget && Number.isFinite(it.gazeX) && Number.isFinite(it.gazeY) && Number.isFinite(it.gazeZ);
+        if (gazeOn) _g.set(it.gazeX, it.gazeY, it.gazeZ);
+      }
       if (full) {
         if (lookTarget) p.lookAt(lookTarget);
+        else if (gazeOn) p.lookAt(_g);
         else {
           p.group.getWorldPosition(_v);
           _v.x += Math.sin(yaw) * 1.2;
