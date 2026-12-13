@@ -26,16 +26,16 @@ cross-fade runs) baked positions + normals with texelFetch, blends them, and the
 * **No program after the reveal.** The material is created with the street and drawn on a one-triangle placeholder mesh before the
   reveal (first render; the medium / high preload draws it too). The real mesh made after the bake uses the same material, same
   attributes, same defines: three.js reuses the linked program. `scene.debug.reveal` and `tf-census --strict` confirm it (below).
-* **No load time.** Nothing waits for the people: the manifest, three lo avatars (150-170 KB each) and the two core libraries (330 KB
-  each) download in the background; the GLBs are read with `crowd-glb.js` (a JSON.parse plus typed-array views, no GLTFLoader scene
-  graph); the frames are skinned in slices of at most `crowdBakeMs` a frame (3 ms on medium) inside `street.update`; the atlas images
+* **No load time.** Nothing waits for the people: the manifest, the lo avatars (6 on medium, 145-190 KB each) and the core libraries
+  (~0.85 MB a sex) download in the background; the GLBs are read with `crowd-glb.js` (a JSON.parse plus typed-array views, no GLTFLoader
+  scene graph), one file / one avatar a task, and only the clips the crowd uses are read (a library holds 25+); the frames are skinned in slices of at most `crowdBakeMs` a frame (3 ms on medium) inside `street.update`; the atlas images
   decode off the main thread (`createImageBitmap`); the VAT texture is uploaded clip by clip in row ranges (no 10-20 MB upload in one
   frame). Until the crowd is ready (and for good when a file is missing or unreadable) the old box walkers walk.
 * **Feet planted.** Locomotion clips are in place; the clip's ground speed (`manifest.clips.walk.bySex[sex].speed`, the take's
   root travel) gives the stride: the cycle advances `v / (speed * dur * scale)` a second for a person walking at `v` m/s with height
   scale `scale`. People always move the way they face (steering only turns them; a sideways lane change would skate the feet).
 * **Variety.** The crowd picks its avatars from the manifest's pedestrians (m2: 20 avatars): both sexes, an elder from 3 avatars up,
-  a child from 4 up (medium: 4, high: 6, low: 3, lite: 2); height +-4 %; cruise 0.95-1.45 m/s (children 1.2-1.5, elders 0.85-1.05,
+  a child from 4 up (medium 6, high 8, low 4, lite 2; two friends never share an avatar; elders stay a few); height +-4 %; cruise 0.95-1.45 m/s (children 1.2-1.5, elders 0.85-1.05,
   +25 % in the rain); `walk_fast` above 1.3x the walk's own speed (back to `walk` below 1.15x); a child's stride is scaled by its hip
   height (`avatar.hip / rig.hip[sex]`: a kid's walk covers 79 % of the ground); every 5th person walks with a friend (side by side,
   `walk_talk`); schoolkids (in pairs too) come round the end of the street at 7:30-9:20 and 15:00-16:40; people stop at the panipuri
@@ -44,8 +44,7 @@ cross-fade runs) baked positions + normals with texelFetch, blends them, and the
   instance changes with `setGeometryIdAt`); at night the street thins out (density by hour, from the first frame).
 * **Synthesised clips.** A clip can be baked from two: the base's whole body and a layer's masked bones (Rocketbox `Bip01` names):
   `walk_talk` (upper body from `talk`, a 2-cycle loop with the layer cross-faded into itself over the last 40 % so the loop closes),
-  `walk_umbrella` (right arm held still at the moment of `umbrella`, or of `drink` until the extra library ships, when the hand is in
-  front of the chest). Long takes (idles, talk: 5-36 s) are baked as 4-5 s loops cross-faded into themselves.
+  `walk_umbrella` (one arm held still from another take: see Umbrellas). Long takes (idles, talk: 5-36 s) are baked as 4-5 s loops cross-faded into themselves.
 * **Umbrellas** are the street's existing instanced umbrellas, now held: `walk_umbrella` takes the LEFT arm of Rocketbox's
   `umbrella` take (that is the hand it holds it in; extra library, high), or, without the extra library, `phone_text`'s right arm held
   at the moment its hand is in front of the chest at ~64 % of the body's height; the bake records that hand's position for every
