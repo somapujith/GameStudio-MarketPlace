@@ -151,7 +151,7 @@ function restHeight(root) {
  * loadPeople({ tier, cfg, base, preload, fetch }) -> Promise<PeopleLib>. Rejects when the manifest or a core library cannot be had (offline, 404): the scene
  * then keeps the procedural people for the whole session.
  *   preload: 'shift' (default: one avatar per role a shift can bring, + more within `budgetBytes`), 'none', or an array of ids.
- *   maxResident: how many avatars may be loaded in all (default hi 10, lo 20): loadRest() brings more after the reveal up to it.
+ *   maxResident: how many avatars may be loaded in all (default 10): loadRest() brings more after the reveal up to it.
  */
 export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBase(), preload = 'shift', budgetBytes = 0, maxResident = 0, fetchImpl = null, onProgress } = {}) {
   const t0 = now();
@@ -304,7 +304,8 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
   const clipMetaF = clipMetaFor(manifest, 'f');
 
   const lazyQueue = [];
-  const residentCap = maxResident > 0 ? maxResident : variant === 'lo' ? 20 : 10;
+  // (10 on every tier: a lite / low session stays under its 5 MB download budget: 10 lo avatars 1.5 MB + core and extra clips 3.3 MB)
+  const residentCap = maxResident > 0 ? maxResident : 10;
   const shiftIds = new Set(shiftAvatars(manifest));
   let extraAsked = false;
   let extraDone = false;
