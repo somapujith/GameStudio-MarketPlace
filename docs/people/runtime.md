@@ -126,3 +126,25 @@ plays solo): checked on the synthetic rig (tests) and in the staged proof strip 
 - **Phase B** is not verified in a real co-op session (solo harness).
 - **Draw calls per person**: 2 (body + head), 3 for an avatar with an alpha-tested lashes / fringe primitive (abaya-hijab hi), + the patience
   ring (1, while waiting / paying; mostly hidden behind the counter in first person, as before) + what is in the hands (1-5).
+
+## Tests
+
+`src/games/tiffin-centre/people/*.test.js` (runtime: 11 files): clip binding by bone name and the channel rules (`clips.test.js`), pelvis
+scale for shorter avatars, cross-fade rules (weights always sum to 1, never shorter than 0.25 s, interrupted fades continue) and the
+walk-clip choice / time scale (`blend.test.js`), the two-bone IK and world-space bone rotation (`ik.test.js`), the walk path
+(`walkpath.test.js`), the manifest, role names and tier knobs (`manifest.test.js`), the GLB peek and the canonical material
+(`library.test.js`), Person on a synthetic Bip01 rig: clips, speed-matched walking, gestures, `play(intent)`, IK reach and release,
+look-at limits, face bones, props, turn-clip cancellation, dispose (`person.test.js`), the actor and the cook: the old API, the family's
+child, the ring, the note and the reach, eating plate <-> mouth, the parcel, the rider's and the inspector's things, any brain, phase B
+cook (`actor.test.js`), and the stand-in brain (`intents.test.js`). The brain stream's own suites (`brain*.test.js`, `locomotion.test.js`)
+come with the merge. Full suite: `$env:CI=1; npx vitest run` from PowerShell.
+
+## Skills used
+
+`threejs-gltf-loading` (one GLTFLoader, decoders only when a file needs them, `SkeletonUtils.clone` per person with one mixer each,
+shared clips, cross-fades, bounds of skinned meshes), `three-best-practices` (no allocation per frame in the people's update, shared
+materials / one program, dispose, `frustumCulled` off on skinned meshes with the scene's own culling, the animation-system rule on
+weights), `threejs-materials-lighting` (sRGB colour maps / linear data maps, metalness 0, the people under the scene's own lights and
+environment), `performance-optimization` (measure first on the real GPU and under CPU throttling, interleaved A/B, find the one
+bottleneck: the procedural people's CPU cost), `game-feel` (gestures that read: the wave goodbye, the nod when served, the stomp and
+steam when angry, eased cross-fades, nothing pops).
