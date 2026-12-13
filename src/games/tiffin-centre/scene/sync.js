@@ -34,6 +34,7 @@ export const nightOf = (h) => {
 };
 export const PLATE_Z = LAYOUT.counterZ + 0.1; // dishes served to a customer stand on the counter just inside its customer-side edge
 const AIM_HOLD = 1.3; // seconds the head stays on the work after the walk / the hands stop
+const PRED_MOVE_S = 3; // online: how long a predicted walk waits for the server's echo before the cook goes back to where the server has it
 const CULL_STEP = 0.25; // an off-screen character still advances this often
 const TEND_S = 0.8; // how long the pad, skimmer or jug of a `tend` beat works
 const INSPECT_LINGER_S = 1.1; // the inspector shows his verdict this long before he leaves
@@ -674,7 +675,12 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     stepLevels(world, evFlags, dt);
     for (const e of avatars.values()) {
       const p = st?.players?.[e.id];
-      const at = p ? (p.at ?? null) : e.at;
+      let at = p ? (p.at ?? null) : e.at;
+      // online: the local cook walks to where the player sent it at once (predictEvents), until the server agrees or 3 s pass without it
+      if (e === meE && e.predT !== undefined) {
+        if (at === e.predAt || clock - e.predT > PRED_MOVE_S) e.predT = undefined;
+        else at = e.predAt;
+      }
       e.at = at;
       const arrived = stepAvatarX(e.w, standX(at), dt);
       if (arrived) for (const fn of arriveListeners) fn({ playerId: e.id, at, x: e.w.x });
@@ -983,9 +989,18 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   /**
    * Online: `{ events }` the local cook's dispatch implies (the session validated it against its own state) start the hands at once, VISUAL
    * only; `{ refused: true }` (the server said no) lets go of hands that still wait for their echo. See createHandPredictor (vm.js).
+   * `{ move: at }`: the local cook walks there at once (the HUD's runner already does; without this the eye followed a round trip later, and
+   * the hands of the work dispatched on the runner's arrival were held back while the eye was still walking).
    */
   function predictEvents(p) {
     if (!p) return;
+    if ('move' in p) {
+      if (meE) {
+        meE.predAt = p.move ?? null;
+        meE.predT = clock;
+      }
+      return;
+    }
     if (p.refused) {
       if (predictor.refuse() && actions.cancel(meId)) vm?.setAction?.(null, 0);
       return;

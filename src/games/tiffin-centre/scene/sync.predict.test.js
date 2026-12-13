@@ -115,6 +115,31 @@ describe('predicted first-person hands (online)', () => {
     expect(vm.action).toBe('tawa-oil');
   });
 
+  it('a predicted walk starts at once; the server catching up keeps it, no echo for 3 s walks the cook back', () => {
+    const { sync, frame } = mk();
+    const x0 = sync.me().x;
+    sync.predictEvents({ move: 'chai1' });
+    frame();
+    expect(sync.me().dir).not.toBe(0); // walking on the first frame, before any state from the server
+    for (let i = 0; i < 90; i++) frame();
+    const xc = sync.me().x;
+    expect(Math.abs(xc - x0)).toBeGreaterThan(0.5);
+    expect(sync.meAt()).toBe('chai1');
+    // the server agrees: it stays
+    const s2 = state();
+    s2.players.p1.at = 'chai1';
+    sync.setState(s2, 2000);
+    for (let i = 0; i < 200; i++) frame();
+    expect(sync.me().x).toBeCloseTo(xc, 6);
+    // a walk the server never confirms: after 3 s the cook goes back to where the server has it
+    sync.predictEvents({ move: 'tawa1' });
+    for (let i = 0; i < 60; i++) frame();
+    expect(sync.meAt()).toBe('tawa1');
+    for (let i = 0; i < 4 * 60; i++) frame();
+    expect(sync.meAt()).toBe('chai1');
+    expect(sync.me().x).toBeCloseTo(xc, 6);
+  });
+
   it('the predictor: one echo per prediction, oldest first, forgotten after its window', () => {
     const pr = createHandPredictor({ windowS: 2 });
     expect(predictKey(cook)).toBe('cook-start|tawa1|0|');

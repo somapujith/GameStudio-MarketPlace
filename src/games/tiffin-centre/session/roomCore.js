@@ -250,11 +250,13 @@ export function createRoomSessionCore({ meId = '', send, leave, engine = realEng
         return false;
       }
       lastError = null;
-      // what the action does, as the local check saw it: the scene starts the cook's hands now instead of a round trip later (visual only)
+      // what the action does, as the local check saw it: the scene starts the cook's hands (and walks the cook) now instead of a round trip
+      // later (visual only)
       if (implied && implied.length) predict({ events: implied });
+      else if (action.type === 'move') predict({ move: action.to === undefined ? null : action.to });
       return true;
     },
-    /** fn({ events }) on every dispatch the local check accepted (the events it implies), fn({ refused: true }) when the server refuses one. */
+    /** fn({ events }) on every dispatch the local check accepted (the events it implies), fn({ move: at }) on a walk, fn({ refused: true }) when the server refuses one. */
     onPredict(fn) {
       if (typeof fn !== 'function') return () => {};
       predictSubs.add(fn);

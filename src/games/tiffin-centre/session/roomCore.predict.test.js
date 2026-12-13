@@ -32,13 +32,16 @@ describe('room session: predicted events for the scene', () => {
     expect(seen).toHaveLength(1);
   });
 
-  it('predicts nothing for a refused, coalesced or unsent action; a server refusal says refused', () => {
+  it('predicts nothing for a refused or coalesced action, a walk for a move; a server refusal says refused', () => {
     const { core } = setup();
     const seen = [];
     core.session.onPredict((p) => seen.push(p));
     expect(core.session.dispatch({ type: 'take', station: 'tawa1', slot: 0 })).toBe(false); // nothing there: the local check refuses
-    core.session.dispatch({ type: 'move', to: 'tawa1' }); // walking is not predicted here (the HUD runner walks the cook itself)
+    expect(core.session.dispatch({ type: 'emote', e: 'wave' })).toBe(true); // coalesced, not a walk: nothing to predict
     expect(seen).toHaveLength(0);
+    core.session.dispatch({ type: 'move', to: 'chai1' }); // a walk: the cook walks there at once
+    core.session.dispatch({ type: 'move' });
+    expect(seen.splice(0)).toEqual([{ move: 'chai1' }, { move: null }]);
     core.setError('Already there.'); // a quiet error is not a refusal of an action
     expect(seen).toHaveLength(0);
     core.setError('Someone else took it.');
