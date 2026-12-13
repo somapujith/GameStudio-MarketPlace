@@ -20,7 +20,33 @@ Pass = mean >= 30 fps AND p95 <= 33.3 ms AND no frame over 100 ms. Every row: `d
 | tf-baseline | D | 31.5 | 32.7 | 47 | 70.3 | 198.7 | 789 | 70 | 3 | lite@1 -> lite@1 (switches: low 157 ms, lite 192 ms) | 24.2 / 48.5 | 5.4 | 174 | 21 | FAIL |
 
 
-AFTER_TABLES
+**After** (`tf-after2`: build `655d79d`; the same command; A, B and D in one bench-lock hold, C alone):
+
+| run | M | fps | p50 | p95 | p99 | max ms | >33 | >50 | >100 | start -> end tier@scale | first 10 s fps / p95 | load s | calls | late programs | verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| tf-after2 | A | 69.3 | 12.6 | 26 | 39.4 | 365.7 | 80 | 21 | 12 | low@1 -> lite@1 (switches: lite 98 ms) | 65.4 / 29.1 | 6.9 | 188 | 1 | FAIL |
+| tf-after2 | B | 21.1 | 23.9 | 116.6 | 162.8 | 226.1 | 475 | 416 | 162 | min@0.5 -> min@0.5 | 15.8 / 118.4 | 13.0 | 172 | 1 | FAIL |
+| tf-after2 | C | 3.2 | 346.8 | 485 | 546.6 | 597.8 | 193 | 193 | 193 | min@1 -> min@0.5 | 1.7 / 773.9 | 12 | 173 | 1 | FAIL |
+| tf-after2 | D | 22.9 | 30.6 | 78.8 | 135 | 8638.2 | 640 | 248 | 44 | medium@1 -> min@0.5 (switches: low 8600 ms, min 161 ms) | 20.3 / 179.7 | 15.7 | 190 | 111 | FAIL |
+
+
+FINAL_ROWS
+
+What changed, machine by machine:
+* **A (the laptop's iGPU)**: 36.3 -> **69.3 fps**, p95 47.9 -> **26.0 ms** (passes), frames over 33 ms 719 -> 80; it fails on **12 frames over 100 ms** (max
+  366 ms), 10 of them over 250 ms (the governor counted them as discontinuities). The start was low (the calibration was usable this time), a floor
+  breach at 33 s took it to lite (a 98 ms switch: lite and low share most programs) and it held there at full resolution. The first after-run (`tf-after`,
+  before the anti-pumping fix) is kept in the jsonl: 53.5 fps, p95 46 ms, the resolution pumped every two seconds.
+* **B (CPU 4x slower)**: 3.4 -> **21.1 fps**, p50 213 -> 24 ms. The CPU probe read 3.7x and started it on min at half resolution: no tier switch, no
+  slideshow; but the frame is the main thread's (the HUD, three.js draw submission, the people), p95 117 ms. Nothing in the governor's reach is left
+  (113 floor breaches, no change: min at its lowest scale, no pumping).
+* **C (SwiftShader + CPU 2x)**: 1.0 -> **3.2 fps** (load 102 -> 12 s): started on min (software GL is capped there), the slideshow rule took it to half
+  resolution at 7 s; a frame is still 310 ms at 0.26 MP (650 ms at full resolution: about half of it does not move with the pixels). Software GL is an
+  order of magnitude slower than an Intel HD 4000 on these PBR materials; the floor there needs unlit / Lambert materials on min (section 12).
+* **D (iGPU at 2560x1440)**: 31.5 -> 22.9 fps in this run, and it shows the worst case of the old start policy: no usable calibration, so the GPU class
+  started it on **medium**; the floor breach switched it to low COLD (107 programs, **8.6 s held picture**) and then to min. Fixed after this run:
+  `UNPROVED_START_CAP` (an unmeasured iGPU starts no higher than low); FINAL_D.
+
 
 
 ## 2. The floor tier and the per-tier knobs
@@ -249,7 +275,26 @@ on B) and the draw submission. Neither is in this stream's files:
 
 ## 8. Autowala
 
-AUTOWALA
+Autowala shares `src/platform/gfx/`. What reaches it from this stream:
+* `floorFps` defaults to 0, so the floor rules (breach, forced tier steps, slideshow, the tier-up guard) are OFF for Autowala: its governor options
+  (`game/gfx-control.js`: `governor: { minRefreshHz: 55 }`) do not ask for them.
+* One generic change does reach it: the futile-scale pause now ends early only when the load is 1.3x WORSE than when it began (before: any frame under
+  37 fps ended it, which pumped the resolution every window on a steady CPU-bound load). Autowala's 1561 unit tests (including `governor-sim.test.js`) are
+  green; the one shared governor test that encoded the pumping (`a locked tier only ever moves the scale`, with a load the resolution cannot help) now
+  uses a load the resolution helps, and a new test pins the no-pumping case.
+* `cpuprobe.js` is new and unused by Autowala.
+
+| run | M | fps | p50 | p95 | p99 | max ms | >33 | >50 | >100 | start -> end tier@scale | first 10 s fps / p95 | load s | calls | late programs | verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| aw-after | A | 61 | 14.9 | 27.8 | 44.7 | 839.9 | 107 | 28 | 13 | medium@1 -> low@1 | 53.8 / 33.2 | 5.8 | 101 | - | FAIL |
+| aw-after | B | 54.2 | 18 | 24 | 27.9 | 44.9 | 5 | 0 | 0 | low@1 -> low@1 | 44.8 / 32.6 | 8.2 | 128 | - | PASS |
+| aw-after | C | 3.8 | 253.1 | 372.7 | 448.7 | 689.6 | 224 | 224 | 224 | low@1 -> low@1 | 2.5 / 1653.4 | 7.2 | 129 | - | FAIL |
+| aw-after | D | 98.2 | 9.6 | 16 | 21 | 36.9 | 2 | 0 | 0 | medium@1 -> medium@1 | 94.5 / 16.7 | 4.9 | 140 | - | PASS |
+
+
+Cheapest fix if Autowala should protect 30 fps the same way: `governor: { minRefreshHz: 55, floorFps: 30 }` in `game/gfx-control.js` (one option; its tier
+switches are already pre-built, see aw-int), then run `lowspec.mjs --game autowala` again. Not done here (not this stream's file, and not without measuring).
+
 
 ## 9. Tests and commands
 
@@ -284,8 +329,32 @@ Outside my list (small, isolated): `scene/loader.js` (`644ea73`: `min` in the fo
 
 ## 11. Screenshots
 
-PICS
+`docs/people/perf-floor/` (JPEG 1280 wide, q70, HUD hidden, the busy shift without rain, the governor held; A = the laptop's iGPU):
+
+| file | what I see |
+|---|---|
+| `pic-min-A-h13-s1.jpg` | min at full resolution, noon: the stall, the menu board (readable), six customers, the street, the bus, the far tower; the picture of lite |
+| `pic-min-A-h13-s0_5.jpg` | min at its last rung (0.5), noon: softer everywhere, the thin wires above the street break into dashes, the menu board's small text blurs but the dish names stay readable, people and the hands stay clear |
+| `pic-min-A-h19_5-s1.jpg` / `pic-min-A-h19_5-s0_5.jpg` | min at dusk: bulbs with their glow sprites, lit windows, purple sky; at 0.5 the same picture, softer, the halos a little blockier |
+| `pic-lite-A-h13-s1.jpg` / `pic-lite-A-h19_5-s1.jpg` | lite at noon / dusk: the same look as min at 1 (min is lite's picture: the differences are particles, the env refresh, the last resolution rung and the other streams' knobs) |
+HUD_SHOT
 
 ## 12. Open issues (honest)
 
-OPEN
+* **The floor is not met on every machine yet** (section 1). The remaining blockers on the floor tier are main-thread work in other streams' files (the DOM HUD,
+  the draw submission of ~208 calls, the people), section 7. The governor cannot give more than the floor tier at its lowest scale.
+* **The laptop was saturated while measuring** (`\Processor(_Total)\% Processor Time` at 100 % from other streams' builds, tests and benchmarks; one A/B
+  round on A read 16 fps, the next 45 fps for the same variant). CPU-bound numbers (A on the low tiers, B) are pessimistic and noisy; compare ratios
+  measured in one page (`--ab`), not absolute numbers between runs.
+* **In-play tier ups are refused** unless the program family was built this session: a machine that started too low (a bad calibration, a busy moment
+  at load) keeps that tier for the first session and starts higher the next (tier memory promotion after 45 s of calm). That is the price of never
+  holding the picture for seconds mid-shift.
+* **A tier switch DOWN to an unbuilt family still holds the picture** while its programs link (low -> lite 0.4 s on A, 2.3 s on B; medium -> low more
+  than 7 s cold). It happens at most once per family per session (the left tier is marked failed), and only when the start was wrong.
+* **The calibration's draw-call unit is broken on this laptop** (81 us a call; the reference is 3): not believed beyond 2x. A real fix belongs in
+  `calibrate.js` (likely the timer query of the calls test catching other work); not done.
+* **The CPU probe is only acted on when it reads 2x or slower**: on a busy machine single blocks swing 20x. A machine 1.5x slower than the laptop is found
+  from real frames (one switch).
+* `cpuMs` in TIER_REF (the busy main thread per tier) is measured for min / lite on this laptop and scaled for the others: a rough model.
+* Mobile was not measured (no device here); the floor rules are the same there.
+
