@@ -32,6 +32,7 @@ import { makeTool } from './toolhost.js';
 import { TOOL_IDS } from './tools.js';
 import { getCharacterDrawMode, getCharacterQuality, tierOf } from './charquality.js';
 import { packPerson } from './pack.js';
+import { createRealHands, realHandsAsset } from './hands-real.js';
 
 export const VIEW_ACTIONS = ['tawa-oil', 'tawa-pour', 'tawa-spread', 'tawa-flip', 'tawa-fill', 'tawa-take', 'steamer', 'kadai', 'chai-pour', 'serve', 'collect', 'discard'];
 export const ACTION_MS = 650;
@@ -486,6 +487,44 @@ export function buildViewmodel(opts = {}) {
     });
   }
 
+  // Phase 2: the real (skinned) forearms and hands of hands.glb, when it was loaded (models/hands-real.js). They follow the same pose as the
+  // procedural ones, which stay as the fallback; the procedural hand and forearm skin are hidden while they show (the sleeves, the kada, the
+  // thread, the gamchha and the tools stay: the tools are held in the hand frame both share).
+  let real = null;
+  let realOn = false;
+  const forearms = arms.map((A) => A.limb.layers.find((L) => L.name === 'forearm') || null);
+  const realAsset = opts.realHands === false ? null : opts.realHands || realHandsAsset();
+  if (realAsset) {
+    try {
+      real = createRealHands(realAsset, { scale: K });
+      real.setVisible(false);
+      rig.add(real.root);
+    } catch (err) {
+      console.warn('[tiffin] real hands unusable, the procedural ones stay', err);
+      real = null;
+    }
+  }
+  const setReal = (on) => {
+    const want = !!on && !!real;
+    if (want === realOn) return realOn;
+    realOn = want;
+    real?.setVisible(want);
+    for (let i = 0; i < 2; i++) {
+      const A = arms[i];
+      A.hand.mesh.visible = !want;
+      const L = forearms[i];
+      if (L) {
+        L.mesh.visible = !want;
+        const at = A.limb.layers.indexOf(L);
+        if (want && at >= 0) A.limb.layers.splice(at, 1); // a hidden tube is not rebuilt either
+        else if (!want && at < 0) A.limb.layers.unshift(L);
+      }
+      A.limbW.set(9, 9, 9);
+      A.curlQ.fill(-1);
+    }
+    return realOn;
+  };
+
   // the gamchha: a checked cotton cloth hanging off the left wrist; it swings with the hand (a pendulum spring driven by the wrist's velocity)
   const gam = fabricMat({ color: '#c0392b', color2: '#f3ede0', pattern: 'gamchha', quality: tier.id });
   const cloth = new Mesh(new PlaneGeometry(0.15, 0.34, 3, 6).translate(0, -0.17, 0), gam);
@@ -751,13 +790,22 @@ export function buildViewmodel(opts = {}) {
             changed = true;
           }
         }
-        if (changed) {
+        if (changed && !realOn) {
           const c = A.fs;
           A.hand.setCurls(clamp(c[0].x, 0, 1.1), clamp(c[1].x, 0, 1.1), clamp(c[2].x, 0, 1.1), clamp(c[3].x, 0, 1.1), clamp(c[4].x, 0, 1.1), clamp(c[5].x, 0, 0.5));
         }
         // arm IK from the shoulder to the wrist. The forearm tube is rebuilt on the CPU (and re-packed) only when the wrist has moved more than
         // LIMB_EPS since the last rebuild: a resting hand that wanders a few millimetres costs a rebuild every few frames, not every frame.
-        if (A.limbW.distanceToSquared(A.oPos) > LIMB_EPS * LIMB_EPS) {
+        if (realOn) {
+          // the skinned arm: bones every frame (cheap, the GPU skins), the sleeve tubes around ITS elbow only when the wrist moved
+          _pole.set(A.side * 0.5, -1, 0.35);
+          real.pose(i === 0 ? 'R' : 'L', A.shoulder, A.oPos, A.hand.group.quaternion, A.fs, _pole);
+          if (A.limbW.distanceToSquared(A.oPos) > LIMB_EPS * LIMB_EPS) {
+            A.limbW.copy(A.oPos);
+            A.limb.setPath(A.shoulder, real.sides[i === 0 ? 'R' : 'L'].elbow, A.oPos, _a.set(A.side * 0.4, 0.2, 1));
+            A.limb.update();
+          }
+        } else if (A.limbW.distanceToSquared(A.oPos) > LIMB_EPS * LIMB_EPS) {
           A.limbW.copy(A.oPos);
           _sh.copy(A.shoulder);
           _w.copy(A.oPos);
@@ -842,19 +890,31 @@ export function buildViewmodel(opts = {}) {
       const c = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
       let n = c(cloth.geometry);
       for (const A of arms) {
-        n += c(A.hand.geometry);
+        if (!realOn) n += c(A.hand.geometry);
         for (const L of A.limb.layers) n += c(L.geometry);
       }
+      if (realOn) n += c(real.mesh.geometry);
       return Math.round(n + 120);
+    },
+    /** Phase 2: show the real (skinned) hands when they were loaded (true) or the procedural ones (false). Returns whether the real ones show. */
+    setRealHands(on) {
+      return setReal(on);
+    },
+    /** Are the real hands loaded / showing? */
+    get realHands() {
+      return { loaded: !!real, on: realOn };
     },
     dispose() {
       if (disposed) return;
       disposed = true;
+      real?.dispose(); // detached first: the asset is cached for the session, not disposed with this viewmodel
       api.pack?.dispose();
       for (const A of arms) for (const e of A.toolList) e.t.dispose?.();
       disposeObject(group);
     },
   };
+  // the real hands show whenever they were loaded (the tier decides whether they are loaded at all, and setRealHands switches them on a tier change)
+  if (real) setReal(opts.realOn !== false);
   // settle into the rest pose
   api.update(0.016, 0);
   // the arms, hands, sleeves and jewellery are a handful of dynamic meshes (models/pack.js); the camera-space group is always in front of the eye: never culled
