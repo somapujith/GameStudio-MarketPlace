@@ -25,6 +25,7 @@ import { createEventsFx, makeLevels, stepLevels } from './events-fx.js';
 import { createWeather } from './weather.js';
 import { createActor } from '../people/actor.js';
 import { createWalk } from '../people/walkpath.js';
+import { createCook } from '../people/cook.js';
 import { PROP_NAMES, makeProp } from '../people/props.js';
 import { PEOPLE_STATS } from '../people/person.js';
 
@@ -50,6 +51,8 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   // inspector) is a real, motion-captured one who walks, eats and pays; without it (the files did not load: offline, a 404) every one is the procedural
   // person, as before. The two are never mixed in one crowd.
   const real = !!people;
+  const FAR_M = 12;
+  const farStep = real ? 1 / Math.max(1, people.knobs?.peopleFarAnimHz || 30) : 1;
   const root = new Group();
   root.name = 'actors';
   scene.add(root);
@@ -823,14 +826,15 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     if (e.model) return;
     let model;
     try {
-      model = buildAvatar({ color: avatarColor(p, e.idx), name: p?.name || 'Cook' });
+      // real people: the cook is a Rocketbox person with an apron in the player's colour (people/cook.js); otherwise the procedural one
+      model = real ? createCook(people, { color: avatarColor(p, e.idx), name: p?.name || 'Cook' }) : buildAvatar({ color: avatarColor(p, e.idx), name: p?.name || 'Cook' });
     } catch (err) {
       console.error('[tiffin] buildAvatar failed', err);
       return;
     }
     const holder = new Group();
     holder.add(model.group);
-    shade(model.group);
+    if (!model.real) shade(model.group);
     addBlob(holder, 1.0);
     root.add(holder);
     holder.position.set(e.w.x, 0, e.z);
@@ -901,8 +905,8 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       e.model.setHands?.(hands);
     }
     e.acc += dt;
-    if (vis || e.acc > CULL_STEP) {
-      e.model.update?.(e.acc, t);
+    if (e.model.real ? drawn || e.acc > CULL_STEP : vis || e.acc > CULL_STEP) {
+      e.model.update?.(e.acc, t, vis);
       e.acc = 0;
     }
   }
@@ -1140,7 +1144,9 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       if (e.real) {
         // a real person is animated EVERY frame while they (or their shadow) can be seen: a reduced rate in view is stutter; off screen 4 times a second.
         // `vis` also runs the look-at, the IK and the face, which nobody sees otherwise.
-        if (drawn || e.acc > CULL_STEP) {
+        // (beyond FAR_M, someone walking off down the street: the tier's peopleFarAnimHz; nearer people every frame, always)
+        const far = drawn && (e.x - camPos.x) ** 2 + (e.z - camPos.z) ** 2 > FAR_M * FAR_M;
+        if ((drawn && (!far || e.acc >= farStep)) || e.acc > CULL_STEP) {
           e.model.lookAt(camPos);
           e.model.update(e.acc, t, vis);
           e.acc = 0;
@@ -1465,6 +1471,12 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
         group.add(p.group);
         owned.push(p);
       }
+      const ck = createCook(people, { color: '#ff8a1f', name: 'Cook' });
+      ck.setPose('work-chai');
+      ck.update(0.016, 0);
+      ck.group.position.set(-3, 0, -1);
+      group.add(ck.group);
+      owned.push(ck);
       const a = createActor(people, { kind: 'office', seed: 1 });
       a.setPatience(0.5);
       a.setMood('angry');
