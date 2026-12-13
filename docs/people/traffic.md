@@ -166,18 +166,19 @@ material's program is replaced by the tint-masked one, same count).
 **CPU per frame** (V8, `node scripts/perf/tf-traffic-bench.mjs`: the real `createTraffic` + `createInstanceBatch` objects, 4 200 frames at 60 fps,
 median of 7 runs; the batch culling is three's `_updateDrawParameters`, what it runs in `onBeforeRender` every frame):
 
-| tier default | traffic.update | batch culling | instances drawn (body + lamp) |
+| tier default | traffic.update, quiet machine (2 runs) / loaded (1 run) | batch culling | instances drawn (body + lamp) |
 |---|---|---|---|
-| min (8, detail 0) | 8 us | 2 us | 3 + 3 |
-| lite (10, detail 0) | 43 us | 3 us | 3 + 3 |
-| low (12, detail 1) | 49 us | 6 us | 10 + 2 |
-| medium (16, detail 1) | 45 us | 9 us | 26 + 11 |
-| high (20, detail 2) | 68 us | 8 us | 36 + 16 |
-| **old loop**, 9 / 14 vehicles | 4 / 5 us | 2 / 3 us | |
+| min (8, detail 0) | 9 / 8 us | 2 us | 3 + 3 |
+| lite (10, detail 0) | 10-14 / 43 us | 1-3 us | 3 + 3 |
+| low (12, detail 1) | 12-14 / 49 us | 3-6 us | 10 + 2 |
+| medium (16, detail 1) | 14-16 / 45 us | 4-9 us | 26 + 11 |
+| high (20, detail 2) | 17-19 / 68 us | 4-8 us | 36 + 16 |
+| **old loop**, 9 / 14 vehicles | 1.6-2.1 / 2.2-2.5 us (loaded: 4 / 5) | 1-3 us | |
 
-The model itself is ~7 us per 30 Hz step at 16 vehicles (profiled: integrate 29 %, the leader search 9 %); the rest is the ~15 matrix writes per
-vehicle (body, 2-4 wheels, riders, lamps). With the CPU throttled 4x that is ~0.2-0.3 ms of a 33 ms frame at medium / high (under 1 %). This laptop
-was shared with five other streams' builds and benchmarks all night: absolute numbers move by 20-40 %, the ratios hold.
+The model itself is ~7 us per 30 Hz step at 16 vehicles (profiled: integrate 29 %, the leader search 9 %), so ~4 us per 60 fps frame; the rest is
+the ~15 matrix writes per vehicle (body, 2-4 wheels, riders, lamps). The traffic now costs ~8x the old constant-speed loop: with the CPU throttled
+4x that is 0.06-0.2 ms of a 33 ms frame at medium (0.2-0.6 %). This laptop was shared with five other streams' builds and benchmarks all night:
+absolute numbers move by 2-3x with the load, the ratios hold.
 
 GPU_FRAME_NUMBERS_GO_HERE
 
