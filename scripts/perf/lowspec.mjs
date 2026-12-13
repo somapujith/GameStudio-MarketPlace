@@ -23,7 +23,8 @@
 // --ab variants.json [--rounds 3] [--leg 5]: instead of the passive window, an interleaved A/B in the SAME busy page (the machine drifts 20-40 % in a minute):
 //   variants.json = [{ "name": "base" }, { "name": "nohud", "on": "<js>", "off": "<js>" }, ...]; each round runs every variant for `leg` s (after 1 s to settle)
 //   and the median per variant is printed. `on` / `off` are evaluated in the page (window.__tiffin / window.__autowala, window.__ls are there).
-// The machine-wide bench lock (lock.mjs) is taken PER MACHINE (a run is 2-4 minutes; a hold must stay under ~8), so other streams can interleave.
+// The machine-wide bench lock (lock.mjs) is taken PER MACHINE (a run is 2-4 minutes; a hold must stay under ~8), so other streams can interleave;
+// --hold takes it once for all the machines asked for (A,B,D fit in one hold; C loads for ~100 s and goes alone).
 // Ports: vite preview 5815, Chrome debug 9815-9818 (the perf-floor stream's; pass --port for another base port).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -242,23 +243,35 @@ async function runMachine(M, port) {
 }
 
 const rows = [];
-for (const [i, id] of wanted.entries()) {
-  const M = MACHINES[id];
-  const port = basePort + (i % 2); // two ports alternate (a Chrome that is still closing holds the previous one)
-  const go = () => runMachine(M, port);
-  let row;
-  try {
-    row = args['no-lock'] ? await go() : await withBenchLock(go, { maxWaitMs: 120 * 60 * 1000 });
-  } catch (e) {
-    row = { label, game, machine: id, what: M.what, error: String(e && e.message ? e.message : e) };
-  }
+const report = (row, id) => {
   rows.push(row);
   console.log(JSON.stringify({ ...row, profile: undefined }));
   if (row.ab?.__extra) console.log(`  ab ${id} extra ${JSON.stringify(row.ab.__extra)}`);
   if (row.ab) for (const [k, v] of Object.entries(row.ab)) if (k !== '__extra') console.log(`  ab ${id} ${k.padEnd(14)} fps ${String(v.fps).padStart(6)}  mean ${String(v.meanMs).padStart(7)} ms  p95 ${String(v.p95).padStart(7)} ms   (${v.rounds.map((x) => x.fps).join(' / ')})${v.main ? `  main ms/s ${JSON.stringify(v.main)}` : ''}`);
   if (row.profile) console.log(`CPU self-time ${id}, heaviest first:\n` + row.profile.map((p) => `  ${String(p.ms).padStart(7)} ms ${String(p.pct).padStart(5)}%  ${p.fn}`).join('\n'));
   fs.appendFileSync(out, JSON.stringify({ at: new Date().toISOString(), ...row }) + '\n');
-  await new Promise((r) => setTimeout(r, 1500)); // the last Chrome lets go of its port and the GPU
+};
+const one = async (id, i) => {
+  const M = MACHINES[id];
+  const port = basePort + (i % 2); // two ports alternate (a Chrome that is still closing holds the previous one)
+  try {
+    return await runMachine(M, port);
+  } catch (e) {
+    return { label, game, machine: id, what: M.what, error: String(e && e.message ? e.message : e) };
+  } finally {
+    await new Promise((r) => setTimeout(r, 1500)); // the last Chrome lets go of its port and the GPU
+  }
+};
+if (args.hold && !args['no-lock']) {
+  // --hold: ONE lock hold for every machine asked for (keep it under ~8 minutes: A, B, D take ~2-3 minutes each, C ~4)
+  await withBenchLock(async () => {
+    for (const [i, id] of wanted.entries()) report(await one(id, i), id);
+  }, { maxWaitMs: 120 * 60 * 1000 });
+} else {
+  for (const [i, id] of wanted.entries()) {
+    const row = args['no-lock'] ? await one(id, i) : await withBenchLock(() => one(id, i), { maxWaitMs: 120 * 60 * 1000 });
+    report(row, id);
+  }
 }
 
 const pad = (s, n) => String(s ?? '-').padEnd(n);
