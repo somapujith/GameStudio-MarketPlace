@@ -568,6 +568,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       sync.setState(state, lastTickAt);
     },
     handleEvents: (events) => sync.handleEvents(events),
+    /** Online: the events the local player's dispatch implies ({ events }) start the first-person hands at once; { refused: true } lets go. */
+    predictEvents: (p) => sync.predictEvents(p),
     setMe: (id) => sync.setMe(id),
     setHighlight: (target) => highlight.set(target),
     /**
