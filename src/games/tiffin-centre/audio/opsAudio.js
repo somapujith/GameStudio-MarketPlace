@@ -23,6 +23,7 @@
 // once (opsMix.pickLoops); at most MAX_ONE_SHOTS scheduler one-shots sound at once; all of them share the one noise buffer of the context.
 
 import { createSynth } from '@/lib/soundscape/synth.js';
+import { createStrokeBank, defaultOffline } from './strokes.js';
 import { buildLayer } from './ambience.js';
 import { OPS_RECIPES, OPS_AMBIENT, dhol } from './opsRecipes.js';
 import { eventIdsOf, opsTargets, pickLoops, LOOP_ORDER, NOISE_COST, GENERATOR_DELAY_MS } from './opsMix.js';
@@ -41,10 +42,6 @@ const FEST_PATTERN = ['dum', null, 'ta', 'ta', 'dum', null, 'ta', null, 'dum', '
 export const FEST_KINDS = [...new Set(FEST_PATTERN.filter(Boolean))];
 export const FEST_TAKES = 3;
 const FEST_HIT_S = 0.42; // the longest stroke (the dum: 3 ms attack, 300 ms decay, 50 ms release) and a little room
-const defaultOffline = () => {
-  const OAC = typeof globalThis !== 'undefined' ? globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext : null;
-  return OAC ? (channels, length, rate) => new OAC(channels, length, rate) : null;
-};
 const TV_FORMANTS = [620, 800, 1050, 700, 900];
 
 /**
@@ -133,8 +130,8 @@ export function createOpsAudio({ ctx, dest, now = () => Date.now(), timers = glo
   let festAt = null;
   let festStep = 0;
   let tickNo = 0;
-  const strokes = {}; // kind -> [AudioBuffer] (rendered takes of the festival drum's strokes)
-  let strokeJobs = 0; // takes asked for so far (one per scheduler tick, so the rendering never lands as one hitch)
+  // the festival drum's strokes, pre-rendered (strokes.js): one take asked for per scheduler tick while the festival plays
+  const drum = createStrokeBank({ ctx, offline, kinds: FEST_KINDS, takes: FEST_TAKES, seconds: FEST_HIT_S, rng, render: (s, kind) => dhol(s, 0, kind, FEST_V, -0.25) });
 
   const flagsNow = () => ({ rain: evSet.has('rain'), power: evSet.has('power') });
   const set = (param, v, tau) => {
@@ -273,56 +270,17 @@ export function createOpsAudio({ ctx, dest, now = () => Date.now(), timers = glo
     if (bq) set(bq.frequency, TV_FORMANTS[Math.floor(rng() * TV_FORMANTS.length) % TV_FORMANTS.length], 0.12);
   }
 
-  /** Renders one more take of a drum stroke (off the main thread); the strokes play live until their takes are in. */
-  function renderStrokeTake() {
-    if (!offline || strokeJobs >= FEST_KINDS.length * FEST_TAKES) return;
-    const kind = FEST_KINDS[strokeJobs % FEST_KINDS.length];
-    strokeJobs++;
-    try {
-      const rate = ctx.sampleRate || 44100;
-      const oc = offline(2, Math.ceil(FEST_HIT_S * rate), rate);
-      if (!oc) return;
-      dhol(createSynth(oc, oc.destination, { sources: 0, loud: 0, end: 0, onIdle: null }), 0, kind, FEST_V, -0.25);
-      Promise.resolve(oc.startRendering())
-        .then((buf) => {
-          if (!disposed && buf) (strokes[kind] ||= []).push(buf);
-        })
-        .catch(() => {});
-    } catch {
-      /* no offline rendering here: the strokes stay live */
-    }
-  }
-
-  /** One stroke from its rendered takes (true), or false when none is ready. */
-  function playStroke(kind, t) {
-    const takes = strokes[kind];
-    if (!takes || !takes.length) return false;
-    const src = ctx.createBufferSource();
-    src.buffer = takes[Math.floor(rng() * takes.length) % takes.length];
-    src.connect(dest);
-    src.onended = () => {
-      try {
-        src.disconnect();
-      } catch {
-        /* already gone */
-      }
-    };
-    src.start(t);
-    src.stop(t + (src.buffer.duration || FEST_HIT_S)); // (a buffer source ends with its buffer anyway; said explicitly so the node is always freed)
-    return true;
-  }
-
   function playFestivalDrum() {
     if (!(targets.festival > 0 && running && enabled)) {
       festAt = null;
       return;
     }
-    renderStrokeTake();
+    drum.ask();
     if (festAt === null || festAt < ctx.currentTime) festAt = ctx.currentTime + 0.05;
     let s = null;
     while (festAt < ctx.currentTime + LOOKAHEAD_S) {
       const kind = FEST_PATTERN[festStep % FEST_PATTERN.length];
-      if (kind && !playStroke(kind, festAt)) dhol((s ||= createSynth(ctx, dest, { sources: 0, loud: 0, end: 0, onIdle: null })), festAt, kind, FEST_V, -0.25);
+      if (kind && !drum.play(kind, festAt, dest)) dhol((s ||= createSynth(ctx, dest, { sources: 0, loud: 0, end: 0, onIdle: null })), festAt, kind, FEST_V, -0.25);
       festStep++;
       festAt += FEST_STEP;
     }
@@ -403,7 +361,7 @@ export function createOpsAudio({ ctx, dest, now = () => Date.now(), timers = glo
     /** Loops that are WANTED right now (not the ones still fading out). */
     activeLoops: () => [...loops.values()].filter((L) => L.want).map((L) => L.id),
     /** How many rendered takes of the festival drum's strokes are ready (by kind). */
-    strokeTakes: () => Object.fromEntries(FEST_KINDS.map((k) => [k, strokes[k]?.length || 0])),
+    strokeTakes: () => drum.ready(),
     stats: () => ({
       loops: loops.size,
       active: [...loops.values()].filter((L) => L.want).length,
@@ -415,6 +373,7 @@ export function createOpsAudio({ ctx, dest, now = () => Date.now(), timers = glo
       this.stop();
       disposed = true;
       for (const L of [...loops.values()]) destroyLoop(L);
+      drum.dispose();
     },
   };
 }
