@@ -175,7 +175,9 @@ export function bindClip(rig, lib, clipIndex, { inPlace = false, keepScale = fal
       // only the root of the motion moves (bone offsets stay the avatar's own: a short avatar keeps short bones)
       const lr = libNodes[ch.node].translation || [0, 0, 0];
       const ar = rig.nodes[target].t;
-      const isRoot = /pelvis|^bip01$/i.test(name.replace(/_/g, ' ').trim());
+      // the root of the motion: the pelvis / Bip01 (the contract's files), or an armature node above the joints (a raw Blender export keeps the
+      // centre-of-mass travel and bob there)
+      const isRoot = /pelvis|^bip01$/i.test(name.replace(/_/g, ' ').trim()) || !rig.joints.includes(target);
       if (!isRoot) continue;
       const ll = Math.hypot(lr[0], lr[1], lr[2]);
       const al = Math.hypot(ar[0], ar[1], ar[2]);
@@ -280,6 +282,7 @@ function applyChannel(ch, time, local, weight = 1) {
 export function samplePose(rig, layers, local) {
   restLocal(rig, local);
   for (const L of layers) {
+    if (!(L.weight > 0) && L.weight !== undefined) continue;
     for (const ch of L.clip.channels) {
       if (L.mask && !L.mask.has(ch.target)) continue;
       if (L.mask && ch.path !== 'rotation') continue;
@@ -359,4 +362,91 @@ export function maskOf(rig, kind) {
     if (re.test(n.name)) set.add(i);
   });
   return set;
+}
+
+/** Which foot a vertex belongs to ('left' / 'right' / null), by its heaviest joint (Bip01 L/R Foot or Toe). */
+export function footSides(rig) {
+  const side = rig.joints.map((j) => {
+    const n = rig.nodes[j].name.replace(/_/g, ' ');
+    return /\bL (Foot|Toe)/i.test(n) ? 'left' : /\bR (Foot|Toe)/i.test(n) ? 'right' : null;
+  });
+  const out = new Array(rig.V).fill(null);
+  for (let v = 0; v < rig.V; v++) {
+    let best = -1;
+    let bw = 0;
+    for (let k = 0; k < 4; k++) {
+      if (rig.jW[v * 4 + k] > bw) {
+        bw = rig.jW[v * 4 + k];
+        best = rig.jIdx[v * 4 + k];
+      }
+    }
+    out[v] = best >= 0 ? side[best] : null;
+  }
+  return out;
+}
+
+/**
+ * The sole of each foot in a baked walk: the foot's vertices whose lowest point over the cycle is within `tol` of that foot's lowest point.
+ * `frame(k)` -> the frame's texels (Float32Array, 4 floats a vertex); `sides[v]` from footSides. -> { left: [vertex], right: [vertex] }
+ */
+export function soleVertices(frame, V, frames, sides, tol = 0.012) {
+  const minY = new Float32Array(V).fill(Infinity);
+  for (let k = 0; k < frames; k++) {
+    const f = frame(k);
+    for (let v = 0; v < V; v++) if (sides[v] && f[v * 4 + 1] < minY[v]) minY[v] = f[v * 4 + 1];
+  }
+  const floor = { left: Infinity, right: Infinity };
+  for (let v = 0; v < V; v++) if (sides[v]) floor[sides[v]] = Math.min(floor[sides[v]], minY[v]);
+  const left = [];
+  const right = [];
+  for (let v = 0; v < V; v++) {
+    const s = sides[v];
+    if (s && minY[v] < floor[s] + tol) (s === 'left' ? left : right).push(v);
+  }
+  return { left, right, floor: Math.min(floor.left, floor.right) };
+}
+
+/** Mean position of a vertex set in a frame. */
+export function centroid(f, verts, out = [0, 0, 0]) {
+  out[0] = out[1] = out[2] = 0;
+  for (const v of verts) {
+    out[0] += f[v * 4];
+    out[1] += f[v * 4 + 1];
+    out[2] += f[v * 4 + 2];
+  }
+  const n = Math.max(1, verts.length);
+  out[0] /= n;
+  out[1] /= n;
+  out[2] /= n;
+  return out;
+}
+
+/**
+ * The ground speed of an in-place walk, measured on its baked frames: a sole vertex touching the ground (within `contact` m of its foot's lowest
+ * point) in two consecutive frames is planted, so in an in-place clip it slides backwards (-z) at exactly the speed the body must move for it to
+ * stay still on the ground. -> { speed (m/s, median over every planted vertex step), steps, spread (m/s between the quartiles) } or null.
+ */
+export function measureStride(frame, frames, dur, soles, contact = 0.01) {
+  const dt = dur / frames;
+  const v = [];
+  for (const side of [soles.left, soles.right]) {
+    if (side.length < 3) continue;
+    let lo = Infinity;
+    for (let k = 0; k < frames; k++) {
+      const f = frame(k);
+      for (const i of side) lo = Math.min(lo, f[i * 4 + 1]);
+    }
+    for (let k = 0; k < frames; k++) {
+      const a = frame(k);
+      const b = frame((k + 1) % frames);
+      for (const i of side) {
+        if (a[i * 4 + 1] > lo + contact || b[i * 4 + 1] > lo + contact) continue;
+        v.push(-(b[i * 4 + 2] - a[i * 4 + 2]) / dt);
+      }
+    }
+  }
+  if (v.length < 4) return null;
+  v.sort((x, y) => x - y);
+  const q = (p) => v[Math.min(v.length - 1, Math.floor(p * v.length))];
+  return { speed: q(0.5), steps: v.length, spread: q(0.75) - q(0.25) };
 }

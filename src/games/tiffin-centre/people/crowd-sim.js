@@ -563,7 +563,8 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
     const c = info(a.avatar, clip);
     if (!c) return 0;
     if (c.speed > 0) {
-      const stride = c.speed * c.dur;
+      // a person scaled by s takes strides s times as long: the cycle advances v / (speed * dur * s) a second (no foot sliding)
+      const stride = c.speed * c.dur * (a.scale || 1);
       return stride > 1e-4 ? a.v / stride : 0;
     }
     return 1 / Math.max(0.2, c.dur);

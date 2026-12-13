@@ -11,7 +11,7 @@
 //
 // Cost knobs per tier (read from QUALITY[tier] when the perf-floor stream adds them, else these defaults): see crowdKnobs.
 import { readGlb } from './crowd-glb.js';
-import { bindClip, createRig, jointMatrices, maskOf, samplePose, skinFrame } from './crowd-bake.js';
+import { bindClip, centroid, createRig, footSides, jointMatrices, maskOf, measureStride, samplePose, skinFrame, soleVertices } from './crowd-bake.js';
 import { framePair, framesFor, frameTime, layoutBytes, planLayout } from './crowd-vat.js';
 import { avatarGeometry, buildAtlas, createCrowdMaterial, createCrowdMesh, placeholderGeometry, setPersonMatrix, vatTexture } from './crowd-render.js';
 import { createCrowdSim } from './crowd-sim.js';
@@ -49,17 +49,18 @@ export function crowdKnobs(quality = {}) {
 
 // clips in priority order (each avatar bakes these until its frame budget is spent); `layer` builds a clip from two: the base's whole body, the
 // layer's masked bones (e.g. walking while talking: legs and hips from the walk, arms and head from the talk)
+// `seg`: a long idle or gesture take (Rocketbox talks run 10-40 s) is baked as a loop of at most `seg` seconds, its end cross-faded into its start
 const CLIP_PLAN = [
   { name: 'walk', loco: true },
-  { name: 'idle' },
-  { name: 'talk' },
-  { name: 'look_around' },
+  { name: 'idle', seg: 5 },
+  { name: 'talk', seg: 4 },
+  { name: 'look_around', seg: 5 },
   { name: 'walk_talk', base: 'walk', layer: 'talk', mask: 'upper', cycles: 2 },
-  { name: 'listen' },
-  { name: 'phone_text' },
-  { name: 'wait' },
+  { name: 'listen', seg: 4 },
+  { name: 'phone_text', seg: 4 },
+  { name: 'wait', seg: 5 },
   { name: 'walk_umbrella', base: 'walk', layer: 'umbrella', mask: 'right', still: 0.6 },
-  { name: 'newspaper', elder: true },
+  { name: 'newspaper', elder: true, seg: 4 },
   { name: 'walk_fast', loco: true, child: true },
 ];
 
@@ -109,11 +110,12 @@ export function planClips({ has, durOf, speedOf, fps, budget, age = 'adult' }) {
     if (c.child && age !== 'child') continue;
     const base = c.base || c.name;
     if (!has(base) || (c.layer && !has(c.layer))) continue;
-    const dur = durOf(base) * (c.cycles || 1);
+    const full = durOf(base) * (c.cycles || 1);
+    const dur = c.seg && full > c.seg * 1.25 ? c.seg : full;
     const loco = !!(c.loco || c.base);
     const n = framesFor(dur, loco ? fps : Math.max(8, fps * 0.45), { loop: true, max: loco ? 48 : 40, min: 6 });
     if (used + n > budget && out.length > 0) continue;
-    out.push({ ...c, frames: n, dur, loop: true, speed: loco ? speedOf(base) : 0 });
+    out.push({ ...c, frames: n, dur, full, loop: true, speed: loco ? speedOf(base) : 0 });
     used += n;
   }
   return out;
@@ -210,7 +212,15 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
         bound.set(name, b);
         return b;
       };
-      const speedOf = (name) => manifest.clips?.[name]?.speed || bind(name)?.speed || 1.2;
+      // the ground speed that keeps the feet planted: the take's average root travel (the manifest measures it from the MotionExtraction helper; a
+      // raw export still carries it, bindClip removes it and reports it); measured on the baked soles only when neither exists (see the bake)
+      const speedSrc = {};
+      const speedOf = (name) => {
+        const m = manifest.clips?.[name]?.speed;
+        const r = bind(name)?.speed;
+        speedSrc[name] = m > 0.3 ? 'manifest' : r > 0.3 ? 'root' : 'none';
+        return m > 0.3 ? m : r > 0.3 ? r : 1.2;
+      };
       const plan = planClips({
         has: (n) => !!bind(n),
         durOf: (n) => bind(n).period,
@@ -222,9 +232,23 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
       const walk = bind('walk');
       // the person faces +Z by contract; a raw export that still walks along another axis is turned (its root motion says which way)
       const yaw = walk && walk.speed > 0.1 ? -Math.atan2(walk.dir[0], walk.dir[2]) : 0;
-      entries.push({ avatar: a, sex, glb, rig, bind, plan, xf: { yaw, dy: 0 }, imageKeys: [] });
+      entries.push({ avatar: a, sex, glb, rig, bind, plan, speedSrc, xf: { yaw, dy: 0 }, imageKeys: [] });
     });
     const layout = planLayout(entries.map((e) => ({ id: e.avatar.id, V: e.rig.V, clips: e.plan })));
+    api.debug = () => entries.map((e) => ({
+      id: e.avatar.id,
+      V: e.rig.V,
+      xf: e.xf,
+      stride: e.stride || null,
+      soles: e.soles ? [e.soles.left.length, e.soles.right.length] : null,
+      walkSpeedUsed: layout.avatars[entries.indexOf(e)].clips.walk?.speed,
+      walkSpeedFrom: e.speedSrc.walk,
+      clips: e.plan.map((c) => `${c.name}:${c.frames}f/${c.dur.toFixed(2)}s@${(c.speed || 0).toFixed(2)}`),
+      walk: (() => {
+        const w = e.bind('walk');
+        return w ? { speed: +w.speed.toFixed(3), dir: w.dir.map((x) => +x.toFixed(2)), period: +w.period.toFixed(3) } : null;
+      })(),
+    }));
     const data = new Float32Array(layout.width * layout.height * 4);
     api.stats.vatBytes = layoutBytes(layout);
     api.stats.vertices = entries.reduce((s, e) => s + e.rig.V, 0);
@@ -248,6 +272,8 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
     const atlasP = buildAtlas(imgs, { tile: knobs.tex, cols: 8 });
     const hands = entries.map(() => ({}));
     job = bakeJob(entries, layout, data, hands);
+    entriesRef = entries;
+    dataRef = data;
     finish = async () => {
       const atlas = await atlasP;
       if (disposed) {
@@ -297,6 +323,8 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
   })().catch((e) => fail(e));
 
   const state = { ids: null, geometryIds: null, avatarOf: null };
+  let entriesRef = null;
+  let dataRef = null;
 
   function fail(e) {
     api.failed = true;
@@ -321,13 +349,23 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
         if (c.mask && !masks[c.mask]) masks[c.mask] = maskOf(e.rig, c.mask);
         const handTab = new Float32Array(clip.frames * 3);
         let minY = Infinity;
+        // a plain clip baked as a shorter loop than its take: the take's time t, cross-faded into t - seg over the last 35 % (the loop closes)
+        const segLoop = !c.layer && c.dur < baseB.period - 1e-3;
+        const segStart = segLoop ? Math.min(baseB.period - c.dur, Math.max(0.35 * c.dur, 0.3 * baseB.period)) : 0;
         const layers = [{ clip: baseB, time: 0, mask: null, weight: 1 }];
+        const segB = segLoop ? { clip: baseB, time: 0, mask: null, weight: 0 } : null;
+        if (segB) layers.push(segB);
         const la = layerB ? { clip: layerB, time: 0, mask: masks[c.mask], weight: 1 } : null;
         const lb = layerB ? { clip: layerB, time: 0, mask: masks[c.mask], weight: 0 } : null;
         if (la) layers.push(la, lb);
         for (let k = 0; k < clip.frames; k++) {
           const t = frameTime(clip, k);
           layers[0].time = baseB.period > 0 ? t % baseB.period : t;
+          if (segB) {
+            layers[0].time = segStart + t;
+            segB.time = Math.max(0, segStart + t - clip.dur);
+            segB.weight = smoothstep((t / clip.dur - 0.65) / 0.35);
+          }
           if (la) {
             if (c.still !== undefined) {
               la.time = Math.min(layerB.period, c.still);
@@ -367,10 +405,47 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
           }
           e.xf.dy = dy;
         }
+        if (c.name === 'walk') {
+          // the no-slide speed: how fast the planted foot moves back in the baked frames (the manifest's figure is the root motion of the take)
+          const frameAt = (k) => data.subarray((L.base + (clip.start + k) * L.V) * 4, (L.base + (clip.start + k + 1) * L.V) * 4);
+          const soles = soleVertices(frameAt, L.V, clip.frames, footSides(e.rig));
+          const m = measureStride(frameAt, clip.frames, clip.dur, soles);
+          e.soles = soles;
+          e.stride = m;
+          if (e.speedSrc.walk === 'none' && m && m.speed > 0.5 && m.speed < 2.5) for (const k of Object.keys(L.clips)) if (L.clips[k].speed > 0) L.clips[k].speed = m.speed;
+        }
         hands[ai][c.name] = handTab;
       }
     }
   }
+
+  /**
+   * Proof helper: world position of each foot of agent i as the GPU draws it now (the same frame blend as the shader, from the baked data and the
+   * instance texture). -> { left: [x, y, z], right: [x, y, z] }
+   */
+  api.solesOf = (i) => {
+    // proof helper: world position of every sole vertex of agent i as the GPU draws it now (same frame blend as the shader, clip A only)
+    if (!api.ready) return null;
+    const a = api.sim.agents[i];
+    const e = entriesRef[a.avatar];
+    if (!e?.soles) return null;
+    const L = api.layout.avatars[a.avatar];
+    const o = state.ids[i] * 8;
+    const inst = mat.inst.data;
+    const f0 = (L.base + inst[o] * L.V) * 4;
+    const f1 = (L.base + inst[o + 1] * L.V) * 4;
+    const t = inst[o + 2];
+    const c = Math.cos(a.yaw);
+    const sn = Math.sin(a.yaw);
+    const out = { left: [], right: [] };
+    for (const side of ['left', 'right']) {
+      for (const v of e.soles[side]) {
+        const p = [0, 1, 2].map((k) => (dataRef[f0 + v * 4 + k] + (dataRef[f1 + v * 4 + k] - dataRef[f0 + v * 4 + k]) * t) * a.scale);
+        out[side].push([v, a.x + c * p[0] + sn * p[2], p[1], a.z - sn * p[0] + c * p[2]]);
+      }
+    }
+    return out;
+  };
 
   // ---- per frame --------------------------------------------------------------------------------------------------------------------------------------
   const pairA = { f0: 0, f1: 0, t: 0 };
