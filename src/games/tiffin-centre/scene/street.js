@@ -533,7 +533,7 @@ export function createStreet({ scene, art, tr, quality }) {
   prop('panipuri-cart', 8.2, FP, -4.2, 0.35);
   prop('thela', -12.5, FP, -4.4, 0.2);
   prop('dog', -5.4, FP, -4.1, 1.2);
-  const cowP = prop('cow', -22, FP, -6.9, Math.PI / 2);
+  const cowP = prop('cow', -22, FP, -6.9, -Math.PI / 2);
   if (cowP) cowP.group.visible = false;
 
   // --- lights: sodium lamps (glow + real light on the tiers that have them) ---------------------------------------------------------------------------------
@@ -590,6 +590,7 @@ export function createStreet({ scene, art, tr, quality }) {
   let hourNow = 12;
   let activeFrac = 1;
   const cowPos = new Vector3();
+  const cowObs = [{ x: 0, z: 0, r: 0.4, len: 2.3 }]; // the traffic goes round the cow
   function update(dt, t) {
     traffic.update(dt, t);
     {
@@ -650,9 +651,15 @@ export function createStreet({ scene, art, tr, quality }) {
       const f = (hourNow - 11.5) / 4.5;
       if (f > 0 && f < 1) {
         cowP.group.visible = true;
-        cowPos.set(-30 + f * 60, FP + Math.abs(Math.sin(t * 2.2)) * 0.012, -6.8 + Math.sin(f * 9) * 0.15);
+        cowPos.set(30 - f * 60, FP + Math.abs(Math.sin(t * 2.2)) * 0.012, -6.8 + Math.sin(f * 9) * 0.15); // with the near-side traffic, not into it
         cowP.group.position.copy(cowPos);
-      } else cowP.group.visible = false;
+        cowObs[0].x = cowPos.x;
+        cowObs[0].z = cowPos.z;
+        traffic.setObstacles(cowObs);
+      } else {
+        cowP.group.visible = false;
+        traffic.setObstacles(null);
+      }
     }
   }
 
