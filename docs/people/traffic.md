@@ -18,8 +18,9 @@ suspension, lean and bumps, nothing that never returns to rest, restraint: a hor
 | `scene/traffic-sim.js` (new, pure JS) | the model: car following, lane changes, the bus stop, people and the cow as obstacles, suspension / lean / wheels / bumps, lamps, sound events, the crowd queries |
 | `scene/traffic.js` (new) | binds the model to instances in the street's two existing BatchedMeshes; tier knobs; the public API |
 | `scene/street-vehicles.js` (rewritten) | the shapes at three detail levels, seated riders, `tintMask()`; the old API (`auto()`, `bike()`, `car()`, `bus()`, `bicycle()`, walker parts) still works |
-| `scene/traffic-sim.test.js`, `scene/traffic.test.js`, `scene/street-vehicles.test.js` | 14 + 7 + 6 tests |
+| `scene/traffic-sim.test.js`, `scene/traffic.test.js`, `scene/street-vehicles.test.js` | 14 + 8 + 6 tests |
 | `scripts/perf/tf-traffic.mjs` (new) | street / traffic CPU per frame on the real GPU, at normal speed and with `Emulation.setCPUThrottlingRate` |
+| `scripts/perf/tf-traffic-bench.mjs` (new) | the same per-call cost in node (V8), per tier, against the old loop |
 | `scripts/perf/tf-traffic-studio.html` + `.mjs` (new) | the garage: every shape drawn the way the street draws them, screenshotted |
 | `scene/street.js` (crowd stream's file, two isolated commits `fae151d`, `6b31fa0`) | see section 7 |
 
@@ -47,7 +48,7 @@ a vehicle's leader is the nearest thing ahead whose lateral extent overlaps its 
 - **People and obstacles**: `setCrossers([{ x, z, vz?, r? }])` (the crowd: people on or stepping onto the road; where they will be in 1.5 s
   counts) and `setObstacles([{ x, z, r, len }])` (the street: the cow). Near a person within 2.2 m of its path a vehicle's desired speed follows a
   braking curve down to a passing pace (2.6 m/s + 1.6 m/s per metre of clearance); a person in its strip is a stationary leader; a vehicle held up
-  by one may decide a lane change from a crawl and edge round it. Nobody honks at people less than at cars.
+  by one may decide a lane change from a crawl and edge round it. Drivers honk at a person in the way as readily as at a slow vehicle.
 - **Density by hour**: the old activeFrac curve (thin at night, peaks at 9:00 and 18:00) plus an early-morning dip. Vehicles enter and leave only
   at the ends of the road (x = +-52 m), never pop.
 - **No overlap, guaranteed**: after every step a vehicle closer than 0.1 m to the one ahead would be put back and slowed (`stats.clamps`). In the
@@ -111,7 +112,8 @@ from extruded side profiles (the auto's nose, the car's body and greenhouse, the
   amber route board, mirrors on arms, interior light through the windows at night.
 - **Bicycle**: the black roadster with a carrier and a brown saddle, spoked wheels.
 - **Seated people**: a two-wheeler rider (helmet, shirt tinted), a woman riding pillion side-saddle (sari tinted, a bun, hand on the rider's
-  shoulder; on 30 % of two-wheelers), the cyclist, the auto passenger. Seat anchors per type (`seats`).
+  shoulder; on 30 % of two-wheelers), the cyclist, the auto passenger. Riders and cyclists have a second pose with the left foot on the road,
+  shown while the vehicle is stopped (it leans 5 degrees onto the foot). Seat anchors per type (`seats`).
 - **Wheels** are separate instances from detail 1 up (axle along z, symmetric), turned by the model's wheel angle; at detail 0 they are baked into
   the body (static). The parked scooters on the footpath use the new scooter, leaning on its side stand, lamps off (a red reflector).
 
