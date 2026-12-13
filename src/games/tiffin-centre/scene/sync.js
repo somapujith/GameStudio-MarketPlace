@@ -1594,7 +1594,10 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       },
       read() {
         PEOPLE_STATS.on = false;
-        return { ms: +PEOPLE_STATS.ms.toFixed(2), calls: PEOPLE_STATS.calls, msPerCall: PEOPLE_STATS.calls ? +(PEOPLE_STATS.ms / PEOPLE_STATS.calls).toFixed(4) : 0 };
+        const n = Math.max(1, PEOPLE_STATS.calls);
+        const parts = {};
+        for (const [k, v] of Object.entries(PEOPLE_STATS.parts)) parts[k] = +(v / n).toFixed(4);
+        return { ms: +PEOPLE_STATS.ms.toFixed(2), calls: PEOPLE_STATS.calls, msPerCall: PEOPLE_STATS.calls ? +(PEOPLE_STATS.ms / PEOPLE_STATS.calls).toFixed(4) : 0, perCall: parts };
       },
     },
     setSun,

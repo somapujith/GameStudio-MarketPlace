@@ -16,7 +16,15 @@ import { MIN_FADE, STAND_SPEED, blendTo, createBlend, matchPhase, pickLocomotion
 import { aimAngles, clamp, damp, makeIkOut, rotateBoneWorld, solveTwoBone } from './ik.js';
 
 /** Per-frame cost of the people (performance.now around an actor's whole update: brain, mixer, IK, look-at, face, props): read by the perf probes. `calls` counts persons. `on` false = no timing at all. */
-export const PEOPLE_STATS = { on: false, ms: 0, calls: 0, reset() { this.ms = 0; this.calls = 0; } };
+export const PEOPLE_STATS = {
+  on: false, ms: 0, calls: 0, parts: { mixer: 0, ik: 0, look: 0, face: 0 },
+  reset() {
+    this.ms = 0;
+    this.calls = 0;
+    for (const k of Object.keys(this.parts)) this.parts[k] = 0;
+  },
+};
+const tnow = () => (PEOPLE_STATS.on ? performance.now() : 0);
 
 const LOCO_SET = new Set(['walk_slow', 'walk', 'walk_fast', 'run']);
 const X = new Vector3(1, 0, 0);
@@ -561,15 +569,25 @@ export function createPerson(lib, entry, opts = {}) {
         } else if (a.isRunning() && a !== st.baseAct) a.stop();
         else if (a === st.baseAct && !e) a.setEffectiveWeight(0);
       }
+      const P = PEOPLE_STATS;
+      const t0 = tnow();
       mixer.update(d);
+      let tA = tnow();
+      if (t0) P.parts.mixer += tA - t0;
       if (full) {
         group.updateWorldMatrix(true, false);
         quatOf(group.matrixWorld, _gq);
         _gqi.copy(_gq).invert();
         if (reach.left.has || reach.left.w > 0.003) applyReach('left', d);
         if (reach.right.has || reach.right.w > 0.003) applyReach('right', d);
+        let tB = tnow();
+        if (tA) P.parts.ik += tB - tA;
         applyLook(d);
+        tA = tnow();
+        if (tB) P.parts.look += tA - tB;
         applyFace(d);
+        tB = tnow();
+        if (tA) P.parts.face += tB - tA;
       }
     },
     dispose() {
