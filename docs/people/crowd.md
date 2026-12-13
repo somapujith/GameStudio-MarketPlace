@@ -72,16 +72,18 @@ picked by the tier's `characters` name; set `crowdTier` to borrow another tier's
 | key | meaning | min | lite | low | medium | high |
 |---|---|---|---|---|---|---|
 | `crowd` | VAT pedestrians; **0 = the old box walkers, nothing downloaded or baked** | **0** | 6 | 12 | 24 | 34 |
-| `crowdFrames` | baked frames a second for locomotion (idles ~40 % of it, >= 7) | 10 | 12 | 15 | 20 | 30 |
+| `crowdFrames` | baked frames a second for locomotion (idles ~40 % of it, >= 7) | 10 | 12 | 15 | 20 | 24 |
 | `crowdFar` | metres beyond which a person snaps to the nearest frame and skips cross-fades (1 texture fetch a vertex instead of 2-4) | 10 | 12 | 16 | 20 | 26 |
-| `crowdAvatars` | different avatars baked | 0 | 2 | 3 | 4 | 6 |
-| `crowdTex` | atlas tile (px) per avatar texture | 128 | 128 | 256 | 256 | 512 |
-| `crowdFrameBudget` | most baked frames per avatar (VAT memory = avatars x frames x vertices x 16 B) | 0 | 36 | 100 | 190 | 240 |
+| `crowdAvatars` | different avatars baked | 0 | 2 | 4 | 6 | 8 |
+| `crowdTex` | atlas tile (px) per avatar texture (the atlas is at most 2048 px wide) | 128 | 128 | 256 | 256 | 512 |
+| `crowdFrameBudget` | most baked frames per avatar (a child: 60 %); VAT memory = avatars x frames x vertices x 16 B | 0 | 36 | 90 | 150 | 180 |
 | `crowdBakeMs` | main-thread ms a frame the bake may use while it runs | 1.5 | 1.5 | 2.5 | 3 | 4 |
+| `crowdExtra` | also download the extra animation library (~0.8 MB a sex: the real umbrella arm, the newspaper) | no | no | no | no | yes |
 
-VAT memory with the m1 avatars (1,690 vertices each): lite ~2 MB (2 x 36 frames), low ~8 MB, medium ~12 MB with 3 avatars (~16 MB with
-4), high ~26 MB with 6. On `min` (and whenever `crowd` is 0) the crowd module builds nothing at all: no material, no download, no bake.
-
+VAT memory with the final avatars (1,584-1,783 vertices each): lite ~2 MB, low ~9 MB, medium **21 MB measured** (6 avatars, 775 frames,
+10,149 vertices), high ~37 MB. Download: medium 2.65 MB measured (6 lo avatars + the two core libraries; the runtime stream's customers
+load the same core libraries, so the browser cache serves one of the two). On `min` (and whenever `crowd` is 0) the crowd module builds
+nothing at all: no material, no download, no bake. If `min` reuses another tier's `characters` name, give it `crowd: 0` explicitly.
 
 ## The traffic interface (the `traffic` stream owns the vehicles now)
 
