@@ -34,17 +34,22 @@ cross-fade runs) baked positions + normals with texelFetch, blends them, and the
 * **Feet planted.** Locomotion clips are in place; the clip's ground speed (`manifest.clips.walk.bySex[sex].speed`, the take's
   root travel) gives the stride: the cycle advances `v / (speed * dur * scale)` a second for a person walking at `v` m/s with height
   scale `scale`. People always move the way they face (steering only turns them; a sideways lane change would skate the feet).
-* **Variety.** 3 avatars today (all m1 has), 4 / 6 on medium / high when the full set ships; height +-4 %; cruise 0.95-1.45 m/s
-  (children 1.2-1.5, elders 0.85-1.05, +25 % in the rain); every 5th person walks with a friend (side by side, `walk_talk`: legs from
-  the walk, arms and head from `talk`); people stop at the panipuri cart, the vegetable cart, the kiranas, the medical shops, the sweet
-  shop and the mobile shop (idle, talk, look around), and leave; a few cross the road at the zebra; who comes back round the end of the
-  street is somebody else (the avatar of a BatchedMesh instance changes with `setGeometryIdAt`).
+* **Variety.** The crowd picks its avatars from the manifest's pedestrians (m2: 20 avatars): both sexes, an elder from 3 avatars up,
+  a child from 4 up (medium: 4, high: 6, low: 3, lite: 2); height +-4 %; cruise 0.95-1.45 m/s (children 1.2-1.5, elders 0.85-1.05,
+  +25 % in the rain); `walk_fast` above 1.3x the walk's own speed (back to `walk` below 1.15x); a child's stride is scaled by its hip
+  height (`avatar.hip / rig.hip[sex]`: a kid's walk covers 79 % of the ground); every 5th person walks with a friend (side by side,
+  `walk_talk`); schoolkids (in pairs too) come round the end of the street at 7:30-9:20 and 15:00-16:40; people stop at the panipuri
+  cart, the vegetable cart, the kiranas, the medical shops, the sweet shop and the mobile shop (idle, talk, look around, wait), and
+  leave; a few cross the road at the zebra; who comes back round the end of the street is somebody else (the avatar of a BatchedMesh
+  instance changes with `setGeometryIdAt`); at night the street thins out (density by hour, from the first frame).
 * **Synthesised clips.** A clip can be baked from two: the base's whole body and a layer's masked bones (Rocketbox `Bip01` names):
   `walk_talk` (upper body from `talk`, a 2-cycle loop with the layer cross-faded into itself over the last 40 % so the loop closes),
   `walk_umbrella` (right arm held still at the moment of `umbrella`, or of `drink` until the extra library ships, when the hand is in
   front of the chest). Long takes (idles, talk: 5-36 s) are baked as 4-5 s loops cross-faded into themselves.
-* **Umbrellas** are the street's existing instanced umbrellas, now held: the bake records the right hand's position for every frame,
-  the stick's foot follows it (people standing under the shop awnings keep theirs closed).
+* **Umbrellas** are the street's existing instanced umbrellas, now held: `walk_umbrella` takes the LEFT arm of Rocketbox's
+  `umbrella` take (that is the hand it holds it in; extra library, high), or, without the extra library, `phone_text`'s right arm held
+  at the moment its hand is in front of the chest at ~64 % of the body's height; the bake records that hand's position for every
+  frame and the stick's foot follows it. People standing under the shop awnings keep theirs closed.
 
 ## Files
 
