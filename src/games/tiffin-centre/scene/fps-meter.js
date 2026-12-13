@@ -5,8 +5,10 @@
 /** "42 fps" from `frames` drawn in `ms`. */
 export const fpsText = (frames, ms) => `${ms > 0 ? Math.round((frames * 1000) / ms) : 0} fps`;
 
-const STYLE = 'position:absolute;top:4px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;padding:1px 6px;border-radius:6px;'
-  + 'font:700 12px/1.4 ui-monospace,Consolas,monospace;color:#fff;background:rgba(0,0,0,.55);font-variant-numeric:tabular-nums;';
+// bottom centre, over everything (the HUD is a later sibling with its own z-index, and its takings plate sits at the top centre: a first version up there was hidden
+// under it); pointer-events off, so it never takes a tap from the dock under it
+const STYLE = 'position:absolute;bottom:2px;left:50%;transform:translateX(-50%);z-index:60;pointer-events:none;padding:1px 6px;border-radius:6px;'
+  + 'font:700 12px/1.4 ui-monospace,Consolas,monospace;color:#fff;background:rgba(0,0,0,.6);font-variant-numeric:tabular-nums;';
 
 /**
  * createFpsMeter(parent, { doc, now, periodMs }) -> { frame(), set(on), on, text, dispose() }. `parent` is the canvas's container (it gets the label as its last

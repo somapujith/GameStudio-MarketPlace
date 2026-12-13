@@ -193,7 +193,7 @@ Settings > Graphics (pause menu and home screen; `ui/menus/GraphicsSetting.jsx`)
   sharpness, then the detail, before the game ever stutters, and shows the best look this device can hold. Start here." Applies the next time the stall
   opens (or "Apply now" in the pause menu, as before).
 * **Frame cap**: Unlimited / 60 / 30, "Frame cap: 30 saves battery and keeps a laptop cooler; Unlimited is the smoothest." Applies at once.
-* **Show FPS**: a switch; a small counter at the top centre of the picture, updated twice a second (`scene/fps-meter.js`: one textContent write per
+* **Show FPS**: a switch; a small counter at the bottom centre of the picture (over the HUD), updated twice a second (`scene/fps-meter.js`: one textContent write per
   0.5 s, no React), red under 30. Applies at once.
 Both are saved on this device (`capabilities.js` `getFpsCapPref` / `getShowFps`, localStorage `jalebi.tiffin.fpscap.v1` / `jalebi.tiffin.showfps.v1`,
 guarded like the Graphics pref) and announced to a running stall through one window event (`DISPLAY_EVENT`).
