@@ -60,13 +60,63 @@ cross-fade runs) baked positions + normals with texelFetch, blends them, and the
 | `scene/street.js` | creates the crowd, mirrors the vehicles for `clearAhead`, hides the box walkers once the crowd is ready, blob shadows and umbrellas for the crowd |
 | `*.test.js` next to each | 63 tests (below) |
 
-__KNOBS__
+## Cost knobs per tier (for `scene/quality.js`, owned by `perf-floor`)
 
-__TRAFFIC__
+`crowdKnobs(QUALITY[tier])` reads these keys when the tier table has them, else the defaults below (`CROWD_DEFAULTS` in `crowd.js`,
+picked by the tier's `characters` name; set `crowdTier` to borrow another tier's row). Nothing else needs to change in `quality.js`.
+
+| key | meaning | min | lite | low | medium | high |
+|---|---|---|---|---|---|---|
+| `crowd` | VAT pedestrians; **0 = the old box walkers, nothing downloaded or baked** | **0** | 6 | 12 | 24 | 34 |
+| `crowdFrames` | baked frames a second for locomotion (idles ~40 % of it, >= 7) | 10 | 12 | 15 | 20 | 30 |
+| `crowdFar` | metres beyond which a person snaps to the nearest frame and skips cross-fades (1 texture fetch a vertex instead of 2-4) | 10 | 12 | 16 | 20 | 26 |
+| `crowdAvatars` | different avatars baked | 0 | 2 | 3 | 4 | 6 |
+| `crowdTex` | atlas tile (px) per avatar texture | 128 | 128 | 256 | 256 | 512 |
+| `crowdFrameBudget` | most baked frames per avatar (VAT memory = avatars x frames x vertices x 16 B) | 0 | 36 | 100 | 190 | 240 |
+| `crowdBakeMs` | main-thread ms a frame the bake may use while it runs | 1.5 | 1.5 | 2.5 | 3 | 4 |
+
+VAT memory with the m1 avatars (1,690 vertices each): lite ~2 MB (2 x 36 frames), low ~8 MB, medium ~12 MB with 3 avatars (~16 MB with
+4), high ~26 MB with 6. On `min` (and whenever `crowd` is 0) the crowd module builds nothing at all: no material, no download, no bake.
+
+
+## The traffic interface (the `traffic` stream owns the vehicles now)
+
+The crowd needs one question answered, and gives one answer back:
+
+* `traffic.clearAhead(x, z0, z1, seconds) -> boolean`: true when no active vehicle in a lane between `z0` and `z1` will be on the
+  crossing strip around `x` (+-1.3 m, widened by half the vehicle's length) at any time in the next `seconds`. A walker asks it at
+  the kerb for the near half of the road (kerb -> centre line, `seconds` = the time to walk it + 1.2 s) and again at the centre line
+  for the far half; it gives up after 35 s and walks on. Today it is `scene/street-crossing.js` over a mirror of `street.js`'s vehicle
+  list (constant speeds on an 84 m loop: an exact prediction, wrap included); any traffic model can replace it, `street.js` passes
+  `{ clearAhead }` to `createCrowd`.
+* `crowd.sim.crossers(out) -> [{ x, z, ... }]`: the people on the road now, for the traffic to yield to (the traffic does not yield
+  yet: the walkers only cross in gaps).
+
 
 __PROOF__
 
-__TESTS__
+## Tests
+
+`npx vitest run src/games/tiffin-centre/people src/games/tiffin-centre/scene/street-crossing.test.js` (PowerShell, `$env:CI=1`):
+64 tests in 5 files (+ the street / scene tests that already existed, unchanged and green).
+
+* `crowd-vat.test.js`: octahedral normals round-trip within 0.1 degree and pack to exact float32 integers; the frame layout (blocks,
+  clip runs, texels, the shader's index formula); frame pairs (loop wrap, one-shot clamp, far-LOD snapping); speed -> playback
+  (a planted foot covers exactly the ground the body covers for 0.9-1.5 m/s); gait choice with hysteresis.
+* `crowd-bake.test.js` (a synthetic two-bone skinned GLB written by `writeGlb`): the reader (accessors, skin, images, clips, refusals);
+  the bind pose skins back onto the mesh; a 90 degree bone turn moves the right vertex and normal; root motion is removed and reported
+  as speed and direction; a shorter avatar's root travel is scaled; layer masks; Rocketbox mask names; soles and the planted-foot speed
+  on a synthetic gait; foot sides by joint.
+* `crowd-sim.test.js`: lanes clear of every footpath obstacle and smooth; clip fallbacks; density by hour; determinism; 80 s of 20
+  people: always on a footpath or the zebra, finite, under 2 m/s, every step taken the way the person faces; the walk phase advances
+  by exactly metres / (stride x scale); spots taken one person each and left again; pairs stay together; nobody steps onto the road
+  while `clearAhead` says no, and crossers reach the other side; umbrellas open and close with the rain; a one-shot plays once; a night
+  street starts thin.
+* `crowd.test.js`: knobs per tier (from the real `QUALITY` table), explicit keys win, cheaper going down, nothing built in node or on
+  `min`; avatar choice; clip plans within the frame budget; loop periods.
+* `scene/street-crossing.test.js`: `clearAhead` with no traffic, other lanes, a vehicle arriving in / after the window, on the strip,
+  past it, round the wrap of the loop, switched off.
+
 
 __OPEN__
 
