@@ -4,7 +4,30 @@ Stream `cpu-floor`, branch `people/cpu-floor`. Owner requirement (PLAN.md "HARD 
 On a slow CPU the frame is limited by main-thread work, not the GPU. This stream owns the HUD (`ui/hud/**`), the audio (`audio/**`), the lighting /
 sky / weather / effects / highlight / picking / tracker / ops-view files of `scene/`, and may optimise pure engine code in `shared/tiffin-centre/**`.
 
-<!-- RESULTS -->
+## Results
+
+<!-- FINAL -->
+
+### Interleaved runs (base, after, after in one lock hold; `lite`, level 12, busy; the "after" build here is commit 4ed9aaf, fixes 1-9)
+
+At **1x with the game loop capped at 20 fps** both builds draw exactly 20 frames a second, so the main thread's CPU time per second compares directly (the
+HUD's own frame bus still runs at the browser's rAF rate: ~31 times a second in the baseline, ~98 in the after build, i.e. the after build does 3x more
+HUD frames and still costs less):
+
+| main thread, thread ms per second (unthrottled CPU) | base | after (run 1) | after (run 2) |
+|---|---|---|---|
+| all tasks | 703 | **423** (-40 %) | 514 (-27 %) |
+| style recalculation | 346 | **106** (-69 %) | 149 (-57 %) |
+| script | 236 | 182 | 195 |
+| layout | 16.8 | 3.4 | 4.8 |
+| per rAF frame: task / style | 22.3 / 11.0 ms | 4.3 / 1.1 ms | 5.3 / 1.5 ms |
+
+At **4x** (uncapped; both runs were heavily contended: `render` read 110 ms a frame in both, against ~20 ms in quiet runs, so wall-clock fps here is not a
+result): main-thread thread time per frame **55.7 ms -> 31.0 / 18.6 ms**, style **22.9 -> 5.6 / 3.4 ms**.
+
+Per session tick at 4x (V8 profile, inclusive): **React 59 ms -> 27 ms** (render 25 -> 22, **commit 30.5 -> 4.6**); the frame bus's forced style / layout in
+long animation frames 688 ms in 32 frames (base) -> 973 ms in 13 frames still there after fixes 1-9 (the 400 ms panel measure) -> fix 10 removed the read.
+
 
 ## How it was measured
 
