@@ -149,6 +149,16 @@ export function createRoomSessionCore({ meId = '', send, leave, engine = realEng
   let cachedMe = '';
   let lastCacheAt = -Infinity;
   const subs = new Set();
+  const predictSubs = new Set();
+  const predict = (p) => {
+    for (const fn of [...predictSubs]) {
+      try {
+        fn(p);
+      } catch {
+        /* a bad listener must not break the dispatch */
+      }
+    }
+  };
 
   const cacheDo = (fn) => {
     try {
@@ -224,6 +234,7 @@ export function createRoomSessionCore({ meId = '', send, leave, engine = realEng
         return false;
       }
       const full = { ...action, playerId: me };
+      let implied = null;
       if (validate && state && !COALESCE.has(action.type)) {
         const r = engine.applyAction(state, full);
         if (r.error) {
@@ -231,6 +242,7 @@ export function createRoomSessionCore({ meId = '', send, leave, engine = realEng
           notify([], { error: r.error });
           return false;
         }
+        implied = r.events;
       }
       if (!limiter.push(full)) {
         lastError = 'Easy, easy! Too many taps at once.';
@@ -238,7 +250,15 @@ export function createRoomSessionCore({ meId = '', send, leave, engine = realEng
         return false;
       }
       lastError = null;
+      // what the action does, as the local check saw it: the scene starts the cook's hands now instead of a round trip later (visual only)
+      if (implied && implied.length) predict({ events: implied });
       return true;
+    },
+    /** fn({ events }) on every dispatch the local check accepted (the events it implies), fn({ refused: true }) when the server refuses one. */
+    onPredict(fn) {
+      if (typeof fn !== 'function') return () => {};
+      predictSubs.add(fn);
+      return () => predictSubs.delete(fn);
     },
     subscribe(fn) {
       if (typeof fn !== 'function') return () => {};
@@ -284,6 +304,7 @@ export function createRoomSessionCore({ meId = '', send, leave, engine = realEng
     setError(message) {
       if (message && QUIET_ERRORS.has(String(message))) return;
       lastError = message ? String(message) : null;
+      if (lastError) predict({ refused: true });
       notify([], { error: lastError });
     },
     /** `onState` of useRoomConnection: `{ state, events, seq, fresh }`. */
@@ -318,6 +339,7 @@ export function createRoomSessionCore({ meId = '', send, leave, engine = realEng
       disposed = true;
       limiter.dispose();
       subs.clear();
+      predictSubs.clear();
     },
     limiter,
   };
