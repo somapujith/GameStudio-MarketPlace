@@ -77,7 +77,9 @@ sound), the stars / gas / stock bar width transitions (they run only for 0.4 s a
 * **HUD**: `docs/people/cpu-floor/hud-before.jpg` and `hud-after.jpg` are the same saved busy state (level 12, tick 35, four waiting customers, rain and the
   festival, a burnt idly) rendered by the baseline and the final build (`cpu-floor-hud.mjs`). Identical content; pixel diff 0.12 % against one baseline shot
   and 0.50 % against another, while two shots of the BASELINE differ by 0.38 % from each other (the pulsing "Hurry!" outline and a 1-2 px rail position move
-  between runs). (The "999999965s" on the event chips is the harness forcing the events with an endless `until`.)
+  between runs). The same check at 1280x720 (0.08 %: the pulsing outline, and the shift bar's end one pixel shorter: it now shows the current tick instead
+  of one tick ahead, fix 3) and on a landscape phone, 844x390 @ 2 (`hud-before-phone.jpg` / `hud-after-phone.jpg`, 0.004 %). (The "999999965s" on the
+  event chips is the harness forcing the events with an endless `until`.)
 * **Shaders**: `tf-census.mjs --strict` (level 12, `lite`, SwiftShader): the final build and the baseline both create the same 6 programs after the reveal
   (the first dosa / masala / fried dishes the bot cooks), so nothing in this stream adds one; the particle pools stay drawable for the loader's warm-up.
 * **Tests**: `$env:CI=1; npx vitest run` from PowerShell: **480 files, 8260 tests, all pass**. New: `audio/strokes.test.js` (the stroke bank), the
