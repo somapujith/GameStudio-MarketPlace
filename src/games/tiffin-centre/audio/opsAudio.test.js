@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeAudioContext } from '@/lib/soundscape/fakeAudio.js';
 import { createSynth } from '@/lib/soundscape/synth.js';
 import { GENERATOR_DELAY_MS } from './opsMix.js';
-import { GAPS, LOOP_SPECS, MAX_ONE_SHOTS, OPS_TICK_MS, createOpsAudio } from './opsAudio.js';
+import { FEST_KINDS, FEST_TAKES, GAPS, LOOP_SPECS, MAX_ONE_SHOTS, OPS_TICK_MS, createOpsAudio } from './opsAudio.js';
 import { OPS_AMBIENT, OPS_RECIPES, dhol } from './opsRecipes.js';
 
 let ctx;
@@ -160,6 +160,49 @@ describe('one-shots, the festival drum and the caps', () => {
     ctx.advance(0.5);
     ops.tick();
     expect(ctx.sources.length).toBeGreaterThan(n0);
+    ops.setState({ events: [] });
+    const n1 = ctx.sources.length;
+    ctx.advance(1);
+    ops.tick();
+    expect(ctx.sources.length).toBe(n1);
+  });
+
+  it('festival strokes: rendered offline with the live recipe, then each stroke is ONE buffer source into the ops bus, at the same times', async () => {
+    const rendered = [];
+    const offline = (channels, length, rate) => {
+      const oc = new FakeAudioContext();
+      oc.startRendering = () => Promise.resolve({ channels, length, rate, duration: length / rate, strokeSources: oc.sources.length });
+      rendered.push(oc);
+      return oc;
+    };
+    ops = createOpsAudio({ ctx, dest, now: () => clock, timers, rng: () => 0.3, offline });
+    ops.start();
+    ops.setState({ events: [{ id: 'festival' }] });
+    ops.tick(); // the first tick: one take asked for, the strokes are still synthesised live
+    expect(ctx.sources.some((s) => s.kind === 'osc')).toBe(true);
+    for (let i = 1; i < FEST_KINDS.length * FEST_TAKES + 2; i++) {
+      ctx.advance(OPS_TICK_MS / 1000);
+      ops.tick();
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    expect(rendered.length).toBe(FEST_KINDS.length * FEST_TAKES); // one take per tick, never more than asked
+    for (const oc of rendered) {
+      expect(oc.sources.length).toBeGreaterThan(0); // the dhol recipe itself, at t = 0
+      expect(oc.sources.every((s) => s.startAt === 0 || s.startAt >= 0)).toBe(true);
+    }
+    expect(ops.strokeTakes()).toEqual(Object.fromEntries(FEST_KINDS.map((k) => [k, FEST_TAKES])));
+    const n0 = ctx.sources.length;
+    ctx.advance(0.5);
+    ops.tick();
+    const added = ctx.sources.slice(n0);
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.every((s) => s.kind === 'buffer' && s.buffer && s.buffer.length > 0 && [...s.outs][0] === dest)).toBe(true);
+    // strokes land on the sixteenth-note grid, ahead of the clock, and every source is stopped (freed) after its take
+    for (const s of added) {
+      expect(s.startAt).toBeGreaterThanOrEqual(ctx.currentTime);
+      expect(s.stopAt).toBeCloseTo(s.startAt + s.buffer.duration, 6);
+    }
+    // the event ends: nothing new is scheduled
     ops.setState({ events: [] });
     const n1 = ctx.sources.length;
     ctx.advance(1);

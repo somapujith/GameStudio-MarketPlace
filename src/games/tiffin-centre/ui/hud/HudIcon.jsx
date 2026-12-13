@@ -1,4 +1,5 @@
 // HUD icons: the hub's stroke Icon set where it has the glyph, a few of our own (day parts, hearts, alarm...) where it does not.
+import { memo } from 'react';
 import { Icon } from '@/components/shell/icons.jsx';
 import { scaled } from './DishIcon.jsx';
 
@@ -39,7 +40,8 @@ const OWN = {
 };
 const FILLED = new Set(['heart', 'heartCrack']);
 
-export default function HudIcon({ name, size = 22, className = '', title }) {
+// memo: a pure drawing of (name, size, className, title); see DishIcon.jsx
+function HudIcon({ name, size = 22, className = '', title }) {
   const d = OWN[name];
   if (!d) return <Icon name={name} size={size} className={className} title={title} style={scaled(size)} />;
   return (
@@ -63,3 +65,5 @@ export default function HudIcon({ name, size = 22, className = '', title }) {
     </svg>
   );
 }
+
+export default memo(HudIcon);
