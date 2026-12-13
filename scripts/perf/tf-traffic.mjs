@@ -52,12 +52,14 @@ const MEASURE = (sec) => `(async () => {
   const benchStreet = bench((dt, t) => street.update(dt, t));
   const benchTraffic = tr ? bench((dt, t) => tr.update(dt, t)) : null;
   const g = scene.debug.gfx; const info = g.renderer.info;
+  // the street's BatchedMeshes: instances owned, and how many the last draw submitted (one multi-draw call each)
+  const batches = []; street.root.traverse((o) => { if (o.isBatchedMesh) batches.push({ instances: o.instanceCount, drawn: o._multiDrawCount, geometries: o._geometryCount ?? null }); });
   return {
     frame: { fps: +(1000 / fm).toFixed(1), meanMs: +fm.toFixed(2), p95: q(dts, 0.95), maxMs: +Math.max(...dts).toFixed(1), frames: dts.length },
     street: { mean: mean(sS), p95: q(sS, 0.95), n: sS.length },
     traffic: tr ? { mean: mean(sT), p95: q(sT, 0.95), n: sT.length } : null,
     bench: { street: benchStreet, traffic: benchTraffic },
-    counts: { active: tr && tr.sim ? tr.sim.vehicles.filter((v) => v.active).length : null, calls: info.render.calls, programs: info.programs ? info.programs.length : null, tier: g.quality, scale: g.scale },
+    counts: { active: tr && tr.sim ? tr.sim.vehicles.filter((v) => v.active).length : null, calls: info.render.calls, programs: info.programs ? info.programs.length : null, tier: g.quality, scale: g.scale, batches },
   };
 })()`;
 
