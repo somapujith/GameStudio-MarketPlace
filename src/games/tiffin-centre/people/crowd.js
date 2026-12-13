@@ -54,7 +54,7 @@ export function crowdKnobs(quality = {}) {
 // (an umbrella's handle: the `umbrella` take of the extra library, or a moment of `drink` until that ships)
 const CLIP_PLAN = [
   { name: 'walk', loco: true },
-  { name: 'idle', seg: 4 },
+  { name: 'idle', seg: 4, required: true }, // somebody standing must never freeze mid-stride: idle shrinks to fit instead of being dropped
   { name: 'walk_talk', base: 'walk', layer: 'talk', mask: 'upper', cycles: 2, fpsK: 0.8 },
   { name: 'walk_umbrella', base: 'walk', layer: ['umbrella', 'drink'], mask: 'right', still: 'auto' },
   { name: 'talk', seg: 4 },
@@ -118,8 +118,9 @@ export function planClips({ has, durOf, speedOf, loopOf = () => true, fps, budge
     const full = durOf(base) * (c.cycles || 1);
     const dur = loop && c.seg && full > c.seg * 1.25 ? c.seg : full;
     const loco = !!(c.loco || c.base);
-    const n = framesFor(dur, loco ? fps * (c.fpsK || 1) : Math.max(7, fps * 0.4), { loop, max: loco ? 48 : 40, min: 6 });
-    if (used + n > budget && out.length > 0) continue;
+    let n = framesFor(dur, loco ? fps * (c.fpsK || 1) : Math.max(7, fps * 0.4), { loop, max: loco ? 48 : 40, min: 6 });
+    if (c.required && used + n > budget) n = Math.max(8, budget - used);
+    if (used + n > budget && out.length > 0 && !c.required) continue;
     out.push({ ...c, layer, frames: n, dur, full, loop, speed: loco ? speedOf(base) : 0 });
     used += n;
   }

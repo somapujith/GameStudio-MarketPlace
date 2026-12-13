@@ -70,9 +70,10 @@ describe('avatars and clips for the crowd', () => {
     expect(plan.find((c) => c.name === 'look_around')).toMatchObject({ loop: false, dur: 4.6 });
     expect(plan.find((c) => c.name === 'walk_talk')).toMatchObject({ dur: 2.4, speed: 1.01, loop: true });
     expect(plan.reduce((s, c) => s + c.frames, 0)).toBeLessThanOrEqual(180);
-    const tight = planClips({ has, durOf, speedOf: () => 1, fps: 12, budget: 36 });
-    expect(tight[0].name).toBe('walk');
+    const tight = planClips({ has: (n) => n !== 'talk', durOf: (n) => durOf(n) || 1.2, speedOf: () => 1, fps: 12, budget: 36 });
+    expect(tight.map((c) => c.name)).toEqual(['walk', 'idle']); // idle is never dropped (a stander would freeze mid-stride): it shrinks
     expect(tight.reduce((s, c) => s + c.frames, 0)).toBeLessThanOrEqual(36);
+    expect(tight[1].frames).toBeGreaterThanOrEqual(8);
   });
 
   it('a closed loop repeats every duration, an open one a key step later', () => {
