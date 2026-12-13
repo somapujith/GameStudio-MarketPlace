@@ -1,10 +1,10 @@
 // The Stations dock: every station of the shift with its slots as real buttons, so the whole game is playable without touching the
 // canvas. Cooking / ready bars are driven per frame from the shared bus (CSS variables only). Levels with stock also get the PREP COUNTER group
 // at the end (two job slots + a button that opens the prep sheet), and `renderExtra(station)` puts a Tend button on each pan.
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import DishIcon from './DishIcon.jsx';
 import HudIcon from './HudIcon.jsx';
-import { useFrame } from './hooks.js';
+import { sameData, useEvent, useFrame } from './hooks.js';
 import { setText } from './domWrite.js';
 import { dishInfo, slotProgress, slotTarget, stationList } from './hudLogic.js';
 import { FLAW_TEXT } from './opsLogic.js';
@@ -18,7 +18,10 @@ function slotLabel(station, s) {
   return `${where}: empty. Press to choose a dish to cook`;
 }
 
-function Slot({ station, s, spotOn, walkOn, onSlot, onFocusTarget, register }) {
+// memo: a slot re-renders only when its own slot model ({ idx, st, dish, by, flaw }), its station's name or its flags change (not when another slot of
+// the dock does); its handlers are stable (useEvent in StationsDock)
+const sameSlot = (a, b) => a.station.id === b.station.id && a.station.name === b.station.name && a.spotOn === b.spotOn && a.walkOn === b.walkOn && sameData(a.s, b.s);
+const Slot = memo(function Slot({ station, s, spotOn, walkOn, onSlot, onFocusTarget, register }) {
   const key = `${station.id}:${s.idx}`;
   const flaw = s.flaw && (s.st === 'ready' || s.st === 'cooking') ? s.flaw : null;
   return (
@@ -53,7 +56,7 @@ function Slot({ station, s, spotOn, walkOn, onSlot, onFocusTarget, register }) {
       <span className="tc-hud-slot-secs" data-secs="" aria-hidden="true" />
     </button>
   );
-}
+}, sameSlot);
 
 function prepSlotLabel(s) {
   if (s.st === 'ready') return `Prep job ${s.idx + 1}: ${s.name} ready. Press to collect it`;
@@ -130,14 +133,16 @@ export function scrollIntoDock(dock, el, margin = 8) {
 
 // `renderExtra(station)` is the room kept after a station's slots for a per-station control (a Tend button on the tawa, kadai and steamer).
 // `prep` is prepView(state) (or null) and `onPrep({ slot?, ready? })` opens the prep sheet / collects a ready job.
-export default function StationsDock({ state, spot, walking, onSlot, onFocusTarget, renderExtra, prep = null, onPrep }) {
+export default function StationsDock({ state, spot, walking, onSlot: onSlotProp, onFocusTarget: onFocusProp, renderExtra, prep = null, onPrep }) {
   const els = useRef(new Map());
-  const register = (key, el) => {
+  const onSlot = useEvent(onSlotProp);
+  const onFocusTarget = useEvent(onFocusProp);
+  const register = useEvent((key, el) => {
     if (el) {
       const [id, idx] = key.split(':');
       els.current.set(key, { el, secs: el.querySelector('[data-secs]'), id, idx: Number(idx), last: {} });
     } else els.current.delete(key);
-  };
+  });
   useFrame((_t, frac, st) => {
     if (!st) return;
     for (const rec of els.current.values()) {
