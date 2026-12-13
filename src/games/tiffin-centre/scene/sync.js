@@ -1586,6 +1586,8 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     warmPeople,
     /** The real people's library (null: procedural people). */
     peopleLib: people,
+    /** Tooling (screenshots, the proof strips): build actors / cooks / walks outside the game state. Null with procedural people. */
+    peopleDebug: real ? { createActor: (o) => createActor(people, o), createCook: (o) => createCook(people, o), createWalk, root, layout: LAYOUT, counterY, PLATE_Z, dish: (id, q = 'good') => dishClone(id, q) } : null,
     /** Main-thread cost of the real people (Person.update: mixer, IK, look-at, face), for the perf probes: reset() starts it, read() -> { ms, calls }. */
     peopleStats: {
       reset() {
