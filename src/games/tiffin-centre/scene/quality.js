@@ -275,6 +275,13 @@ export const TIER_REF = {
  */
 export const UNIT_BOUNDS = { pixel: [0.3, 3], call: [0.4, 1.6] };
 export const FLOOR_UNIT_BOUNDS = { pixel: [0.3, 40], call: [0.4, 2] };
+/**
+ * The highest tier an Auto first visit starts on when NOTHING measured it (no tier memory, no usable calibration) and the GPU is not a discrete one. Measured:
+ * the iGPU at 2560x1440 had no usable calibration, started on medium (the GPU class's cap), breached the floor at once and switched to low COLD: the picture
+ * held for 8.6 s while 107 programs linked. Starting low costs one session of picture at worst (the governor writes the headroom to tier memory).
+ */
+export const UNPROVED_START_CAP = 'low';
+
 /** The busy shift (six customers, rain, traffic, the HUD) costs this much more than the calibrated quiet frame; the floor check holds 30 fps with that margin. */
 export const BUSY_FACTOR = 1.35;
 /** The frame-rate floor the governor protects first (docs/people/PLAN.md "HARD REQUIREMENT"). */

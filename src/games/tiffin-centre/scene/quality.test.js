@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { QUALITY, QUALITY_ORDER, KNOB_KEYS, STREAM_KNOBS, FLOOR_FPS, BUSY_FACTOR, knob, floorCheck, cpuCeiling, programFamily, pickQuality, lowerQuality, minTier, DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, REF_UNITS, SCALE_LADDER, SCALE_MIN, TIER_COST, TIER_REF, TIFFIN_TIER_MODELS, estimateTierMs, recommendStart, shadowEveryFor, deviceTweaks, applyDeviceTweaks, createCompileHold } from './quality.js';
+import { UNPROVED_START_CAP, QUALITY, QUALITY_ORDER, KNOB_KEYS, STREAM_KNOBS, FLOOR_FPS, BUSY_FACTOR, knob, floorCheck, cpuCeiling, programFamily, pickQuality, lowerQuality, minTier, DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, REF_UNITS, SCALE_LADDER, SCALE_MIN, TIER_COST, TIER_REF, TIFFIN_TIER_MODELS, estimateTierMs, recommendStart, shadowEveryFor, deviceTweaks, applyDeviceTweaks, createCompileHold } from './quality.js';
 
 describe('quality tiers', () => {
   it('has min <= lite <= low <= medium <= high on every numeric knob and a pipeline that grows with the tier', () => {
@@ -261,6 +261,11 @@ describe('the 30 fps floor check of the start tier', () => {
     expect(cpuCeiling(0.5)).toBe('high');
     expect(cpuCeiling(1.4)).toBe('lite');
     expect(cpuCeiling(4)).toBe('min');
+  });
+  it('an unmeasured first visit on a non-discrete GPU starts no higher than low (a cold switch down from medium held the picture 8.6 s)', () => {
+    expect(UNPROVED_START_CAP).toBe('low');
+    expect(minTier('medium', UNPROVED_START_CAP)).toBe('low');
+    expect(minTier('lite', UNPROVED_START_CAP)).toBe('lite');
   });
   it('every tier has a reference cost, and min is the cheapest', () => {
     for (const q of QUALITY_ORDER) expect(TIER_REF[q], q).toBeTruthy();
