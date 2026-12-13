@@ -17,6 +17,7 @@
 // (window.__tiffin / window.__autowala appears) for `seconds` s. Pass = mean fps >= 30 AND p95 <= 33.3 ms AND no frame over 100 ms.
 // Also printed: the first `settle` seconds (the start must not be a slideshow), the governor's decisions with their time after the reveal, the start /
 // end tier and scale. One JSON line per machine is appended to --out (default $PERF_OUT or <tmp>/jalebi-lowspec.jsonl); a table at the end.
+// --showfps: the Settings' Show FPS counter on (for a screenshot with --shot).
 // --nohud: the HUD hidden for the whole run (a what-if for the HUD's share of the frame).
 // --pics dir [--hours 13,19.5] [--scales 1,0.5]: fixed pictures of the running tier (HUD hidden) instead of the window.
 // --profile: a V8 CPU profile of 6 s in the middle of the window (heaviest self-time functions, printed and kept in the JSON line).
@@ -72,6 +73,7 @@ const PRE_TIFFIN = (t, fpsCap) => `(() => { try {
   for (const k of Object.keys(localStorage)) if (k.startsWith('jalebi.gfx')) localStorage.removeItem(k);
   ${t ? `localStorage.setItem('jalebi.tiffin.gfx.v1', ${JSON.stringify(t)});` : ''}
   ${fpsCap != null ? `localStorage.setItem('jalebi.tiffin.fpscap.v1', ${JSON.stringify(String(fpsCap))});` : ''}
+  ${args.showfps ? "localStorage.setItem('jalebi.tiffin.showfps.v1', '1');" : ''}
 } catch {} })();`;
 const PRE_AUTOWALA = (t) => (t ? `(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { const v = g.call(this, k); if (String(k).startsWith('jalebi.autowala.v')) { try { const d = JSON.parse(v || '{}'); d.settings = { ...(d.settings || {}), quality: '${t}' }; return JSON.stringify(d); } catch { return v; } } return v; }; })();` : '');
 
