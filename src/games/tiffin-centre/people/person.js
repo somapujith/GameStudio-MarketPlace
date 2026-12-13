@@ -55,8 +55,10 @@ const _s3 = new Vector3();
 
 /** The clip names a person falls back to when the library has not got the one asked for. */
 const FALLBACK = {
-  idle2: 'idle', wait: 'idle', look_around: 'idle', impatient: 'wait', angry_idle: 'impatient', listen: 'idle', drink_idle: 'idle', phone_talk: 'phone_text',
+  idle2: 'idle', wait: 'idle', look_around: 'idle', impatient: 'wait', angry_idle: 'impatient', listen: 'idle', phone_talk: 'phone_text',
   walk_slow: 'walk', walk_fast: 'walk', run: 'walk_fast', talk_excited: 'talk', talk_angry: 'talk', work_mid: 'work_table', work_table: 'idle',
+  // one-shots the library may not have yet (m1): the nearest it has
+  cheer: 'wave', clap: 'wave', laugh: 'nod', drink_idle: 'idle', phone_text: 'idle',
 };
 
 export function createPerson(lib, entry, opts = {}) {
