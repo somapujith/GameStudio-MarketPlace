@@ -10,7 +10,8 @@ import {
 } from 'three';
 import * as models from '../models/index.js';
 import { createKit, shade } from './kit.js';
-import { createVehicleKit } from './street-vehicles.js';
+import { createVehicleKit, tintMask } from './street-vehicles.js';
+import { createTraffic } from './traffic.js';
 import { createInstanceBatch } from './street-batch.js';
 import { mulberry } from './textures.js';
 import { smoothstep, clamp } from './interp.js';
@@ -418,16 +419,12 @@ export function createStreet({ scene, art, tr, quality }) {
   root.add(city);
 
   // --- movers: traffic, pedestrians, birds ---------------------------------------------------------------------------------------------------------------
-  const geos = { auto: V.auto(), bike: V.bike(true), car: V.car(), bus: V.bus(), bicycle: V.bicycle(), bikeParked: V.bike(false), torso: V.walkerTorso(), leg: V.walkerLeg() };
-  const bodyMat = std('#ffffff', { vertexColors: true, roughness: 0.55, metalness: 0.15 });
+  const geos = { bikeParked: V.bike(false), torso: V.walkerTorso(), leg: V.walkerLeg() };
   // the per-instance tint only reaches the parts painted white (uv.x = 1): skin, glass and tyres keep their own colour
-  bodyMat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('vColor.xyz *= instanceColor.xyz;', 'vColor.xyz *= mix(vec3(1.0), instanceColor.xyz, uv.x);');
-  };
-  bodyMat.customProgramCacheKey = () => 'tc-tintmask';
+  const bodyMat = tintMask(std('#ffffff', { vertexColors: true, roughness: 0.55, metalness: 0.15 }));
   const lightMat = T(new MeshBasicMaterial({ vertexColors: true, color: 0x333333 }));
-  const nv = quality.vehicles;
-  const counts = { auto: Math.max(2, Math.round(nv * 0.3)), bike: Math.max(2, Math.round(nv * 0.35)), car: Math.max(1, Math.round(nv * 0.2)), bus: nv >= 12 ? 2 : 1, bicycle: nv >= 8 ? 2 : 1 };
+  // the traffic (scene/traffic.js, traffic-sim.js): its parts join the same two batches
+  const traffic = createTraffic({ V, quality, road: STREET, y: RD });
   const parkedList = [[2.3, -4.7, 1.25], [3.0, -4.5, 1.9], [-3.9, -4.9, 0.4], [-11.2, -4.6, 1.3], [8.8, -5.0, 1.6], [14, -4.9, 0.9]];
   const nWalk = Math.max(2, quality.walkers);
   // Every vehicle kind, the parked scooters and the pedestrians' torsos and legs share ONE body material (and every lamp part one lamp material): a BatchedMesh draws
@@ -439,7 +436,7 @@ export function createStreet({ scene, art, tr, quality }) {
   const addKind = (key, g, n) => {
     where[key] = [g.body ? bodyParts.push({ geometry: g.body, count: n }) - 1 : -1, g.lights ? lightParts.push({ geometry: g.lights, count: n }) - 1 : -1];
   };
-  for (const t of Object.keys(counts)) addKind(t, geos[t], counts[t]);
+  for (const p of traffic.parts) addKind(p.key, p, p.count);
   addKind('parked', geos.bikeParked, parkedList.length);
   const torsoAt = bodyParts.push({ geometry: geos.torso.body, count: nWalk }) - 1;
   const legLAt = bodyParts.push({ geometry: geos.leg.body, count: nWalk }) - 1;
@@ -449,20 +446,7 @@ export function createStreet({ scene, art, tr, quality }) {
   root.add(bodyBatch.mesh);
   if (lightBatch) root.add(lightBatch.mesh);
   const slotsOf = (key) => [where[key][0] >= 0 ? bodyBatch.slots[where[key][0]] : null, where[key][1] >= 0 ? lightBatch.slots[where[key][1]] : null];
-  const inst = {};
-  for (const t of Object.keys(counts)) inst[t] = slotsOf(t);
-  const vcol = { auto: ['#f2c21a', '#2f8a4a', '#f2c21a', '#e8e0d0'], bike: ['#c4402a', '#2a62c4', '#e8e0d0', '#444a52', '#2f8a4a'], car: ['#e8e8e8', '#9aa0a4', '#8a2a2a', '#2a3a5a', '#d8d4c8'], bus: ['#c8402a', '#e8e4d8', '#2a6a9a'], bicycle: ['#e8e0d0', '#c4402a'] };
-  const vehicles = [];
-  const speedMul = { auto: 1, bike: 1.2, car: 1.05, bus: 0.8, bicycle: 0.45 };
-  let ln = 0;
-  for (const t of Object.keys(counts)) {
-    for (let i = 0; i < counts[t]; i++) {
-      const lane = STREET.lanes[(ln++ + (t === 'bus' ? 2 : 0)) % 4];
-      const colour = vcol[t][i % vcol[t].length];
-      vehicles.push({ t, i, lane, x: -38 + rnd() * 76, v: lane.v * speedMul[t] * (0.92 + rnd() * 0.16), bob: rnd() * 6, colour, scale: t === 'bus' ? 1 : 0.97 + rnd() * 0.06, dz: (rnd() - 0.5) * 0.5 });
-      for (const m of inst[t]) if (m) m.setColorAt(i, tmp.set(colour));
-    }
-  }
+  traffic.bind(slotsOf);
   const q = new Quaternion();
   const eu = new Euler();
   const sc = new Vector3();
@@ -578,8 +562,7 @@ export function createStreet({ scene, art, tr, quality }) {
   for (const [x, z] of lamps) statics.push({ x, z, h: 7.4, len: 0.2, wid: 0.25 });
   for (const [x, z] of [[-15.5, STREET.kerbZ + 0.8], [14.2, STREET.kerbZ + 0.9], [-26, STREET.kerbZ + 0.8], [-9.5, STREET.farKerbZ - 0.7], [21, STREET.farKerbZ - 0.8]]) statics.push({ x, z, h: 7, len: 5, wid: 5.2 });
   for (const [x, z] of parkedList) statics.push({ x, z, h: 1.3, len: 1.5, wid: 0.5 });
-  const dims = { auto: [1.9, 2.8, 1.5], bike: [1.7, 1.5, 0.55], car: [1.5, 3.9, 1.8], bus: [3.2, 9.8, 2.6], bicycle: [1.6, 1.3, 0.45] };
-  const maxShadows = statics.length + vehicles.length + walkers.length + 4;
+  const maxShadows = statics.length + traffic.count + walkers.length + 4;
   const shadows = new InstancedMesh(shadowGeo, shadowMat, maxShadows);
   shadows.instanceMatrix.setUsage(DynamicDrawUsage);
   shadows.frustumCulled = false;
@@ -608,25 +591,9 @@ export function createStreet({ scene, art, tr, quality }) {
   let activeFrac = 1;
   const cowPos = new Vector3();
   function update(dt, t) {
-    const nAct = (type) => Math.max(1, Math.round(counts[type] * activeFrac));
-    for (const v of vehicles) {
-      v.x += v.lane.dir * v.v * dt;
-      if (v.x > 42) v.x = -42;
-      if (v.x < -42) v.x = 42;
-      const on = v.i < nAct(v.t);
-      const yaw = v.lane.dir > 0 ? 0 : Math.PI;
-      const s = on ? v.scale : 0.0001;
-      const bob = Math.sin(t * 11 + v.bob) * 0.008;
-      const lean = v.t === 'bike' ? Math.sin(t * 0.7 + v.bob) * 0.03 : 0;
-      for (const m of inst[v.t]) if (m) setInst(m, v.i, v.x, bob + RD + 0.17, v.lane.z + v.dz, yaw, 0, s, lean);
-    }
-    for (const t2 of Object.keys(inst)) for (const m of inst[t2]) if (m) m.instanceMatrix.needsUpdate = true;
+    traffic.update(dt, t);
     {
-      let si = statics.length;
-      for (const v of vehicles) {
-        const d = dims[v.t];
-        setShadow(si++, v.x, v.lane.z + v.dz, d[0], d[1], d[2], v.i < nAct(v.t) ? 1 : 0);
-      }
+      let si = traffic.shadows(setShadow, statics.length);
       for (const w of walkers) setShadow(si++, w.x, w.z, 1.7, 0.4, 0.45, 1);
       shadows.instanceMatrix.needsUpdate = true;
     }
@@ -725,6 +692,7 @@ export function createStreet({ scene, art, tr, quality }) {
     // vehicles' lamps: a faint lens by day, a hot HDR glare at night
     const k2 = 0.25 + (post ? 7 : 2.5) * night;
     lightMat.color.setRGB(k2, k2, k2);
+    traffic.setLight(L, k2);
     cLight.setRGB(1, 1, 1);
     // traffic thins out late, peaks at the morning and evening rush
     const h = L.hour;
@@ -738,7 +706,8 @@ export function createStreet({ scene, art, tr, quality }) {
     scene.remove(root);
     for (const p of props) p.dispose?.();
     for (const m of [city, umbrellas, umbSticks, birds, shadows, bodyBatch.mesh, lightBatch?.mesh]) m?.dispose?.();
+    traffic.dispose();
   }
 
-  return { root, update, setLight, dispose, STREET };
+  return { root, update, setLight, dispose, STREET, traffic };
 }
