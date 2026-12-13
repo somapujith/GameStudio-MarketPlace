@@ -1,0 +1,434 @@
+{
+ "version": 1,
+ "source": "Microsoft Rocketbox (MIT)",
+ "licence": "LICENSE-rocketbox.txt",
+ "avatars": [
+  {
+   "id": "uncle-kurta",
+   "src": "Male_Adult_15",
+   "sex": "m",
+   "age": "adult",
+   "height": 1.819,
+   "hip": 0.895,
+   "roles": [
+    "uncle",
+    "pedestrian"
+   ],
+   "looks": "white kurta, skullcap, beard",
+   "skin": "original",
+   "files": {
+    "hi": "people/uncle-kurta.glb",
+    "lo": "people/uncle-kurta.lo.glb"
+   },
+   "tris": {
+    "hi": 7292,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 472852,
+    "lo": 169220
+   },
+   "alpha": {
+    "hi": false,
+    "lo": false
+   }
+  },
+  {
+   "id": "abaya-hijab",
+   "src": "Female_Adult_10",
+   "sex": "f",
+   "age": "adult",
+   "height": 1.737,
+   "hip": 0.923,
+   "roles": [
+    "family",
+    "pedestrian"
+   ],
+   "looks": "black abaya and hijab",
+   "skin": "original",
+   "files": {
+    "hi": "people/abaya-hijab.glb",
+    "lo": "people/abaya-hijab.lo.glb"
+   },
+   "tris": {
+    "hi": 6460,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 375168,
+    "lo": 149080
+   },
+   "alpha": {
+    "hi": true,
+    "lo": false
+   }
+  },
+  {
+   "id": "student-cap",
+   "src": "Male_Adult_17",
+   "sex": "m",
+   "age": "adult",
+   "height": 1.812,
+   "hip": 0.895,
+   "roles": [
+    "student",
+    "pedestrian"
+   ],
+   "looks": "blue and white track jacket, cap, short beard",
+   "skin": "original",
+   "files": {
+    "hi": "people/student-cap.glb",
+    "lo": "people/student-cap.lo.glb"
+   },
+   "tris": {
+    "hi": 7084,
+    "lo": 2500
+   },
+   "bytes": {
+    "hi": 497992,
+    "lo": 169876
+   },
+   "alpha": {
+    "hi": false,
+    "lo": false
+   }
+  }
+ ],
+ "clips": {
+  "idle": {
+   "lib": "core",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_idle_neutral_01",
+    "f": "f_idle_neutral_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 5.0667,
+     "window": [
+      6.3,
+      11.367
+     ],
+     "srcDur": 11.667
+    },
+    "f": {
+     "dur": 7.3667,
+     "window": [
+      6.833,
+      14.2
+     ],
+     "srcDur": 15.533
+    }
+   },
+   "dur": 5.0667
+  },
+  "wait": {
+   "lib": "core",
+   "loop": true,
+   "fps": 24,
+   "src": {
+    "m": "m_idle_waiting_01",
+    "f": "f_idle_waiting_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 5.9,
+     "window": [
+      1.533,
+      7.433
+     ],
+     "srcDur": 47.0
+    },
+    "f": {
+     "dur": 5.1,
+     "window": [
+      3.0,
+      8.1
+     ],
+     "srcDur": 47.5
+    }
+   },
+   "dur": 5.9
+  },
+  "look_around": {
+   "lib": "core",
+   "loop": false,
+   "fps": 24,
+   "src": {
+    "m": "m_idle_look_around_01",
+    "f": "f_idle_look_around_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 4.6333,
+     "window": [
+      0.0,
+      4.633
+     ],
+     "srcDur": 4.633
+    },
+    "f": {
+     "dur": 4.4667,
+     "window": [
+      0.0,
+      4.467
+     ],
+     "srcDur": 4.467
+    }
+   },
+   "dur": 4.6333
+  },
+  "walk": {
+   "lib": "core",
+   "loop": true,
+   "fps": 30,
+   "src": {
+    "m": "m_walk_neutral_01",
+    "f": "f_walk_neutral_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 1.2,
+     "window": [
+      0.0,
+      1.2
+     ],
+     "srcDur": 1.2,
+     "speed": 1.0117
+    },
+    "f": {
+     "dur": 1.2,
+     "window": [
+      0.0,
+      1.2
+     ],
+     "srcDur": 1.2,
+     "speed": 1.2138
+    }
+   },
+   "dur": 1.2,
+   "speed": 1.0117
+  },
+  "turn_l90": {
+   "lib": "core",
+   "loop": false,
+   "fps": 30,
+   "src": {
+    "m": "m_turn_left_90",
+    "f": "f_turn_left_90"
+   },
+   "bySex": {
+    "m": {
+     "dur": 2.3333,
+     "window": [
+      0.0,
+      2.333
+     ],
+     "srcDur": 2.333,
+     "turn": 90.0
+    },
+    "f": {
+     "dur": 2.3333,
+     "window": [
+      0.0,
+      2.333
+     ],
+     "srcDur": 2.333,
+     "turn": 90.0
+    }
+   },
+   "dur": 2.3333,
+   "turn": 90.0
+  },
+  "turn_r90": {
+   "lib": "core",
+   "loop": false,
+   "fps": 30,
+   "src": {
+    "m": "m_turn_right_90",
+    "f": "f_turn_right_90"
+   },
+   "bySex": {
+    "m": {
+     "dur": 2.1667,
+     "window": [
+      0.0,
+      2.167
+     ],
+     "srcDur": 2.167,
+     "turn": -90.0
+    },
+    "f": {
+     "dur": 2.3333,
+     "window": [
+      0.0,
+      2.333
+     ],
+     "srcDur": 2.333,
+     "turn": -90.0
+    }
+   },
+   "dur": 2.1667,
+   "turn": -90.0
+  },
+  "talk": {
+   "lib": "core",
+   "loop": true,
+   "fps": 30,
+   "src": {
+    "m": "m_gestic_talk_neutral_01",
+    "f": "f_gestic_talk_neutral_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 7.4333,
+     "window": [
+      10.933,
+      18.367
+     ],
+     "srcDur": 35.567
+    },
+    "f": {
+     "dur": 8.8,
+     "window": [
+      10.2,
+      19.0
+     ],
+     "srcDur": 27.333
+    }
+   },
+   "dur": 7.4333
+  },
+  "nod": {
+   "lib": "core",
+   "loop": false,
+   "fps": 30,
+   "src": {
+    "m": "m_gestic_listen_accept_01",
+    "f": "f_gestic_listen_accept_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 3.7,
+     "window": [
+      0.0,
+      3.7
+     ],
+     "srcDur": 3.7
+    },
+    "f": {
+     "dur": 2.0333,
+     "window": [
+      0.0,
+      2.033
+     ],
+     "srcDur": 2.033
+    }
+   },
+   "dur": 3.7
+  },
+  "wave": {
+   "lib": "core",
+   "loop": false,
+   "fps": 30,
+   "src": {
+    "m": "m_wave_01",
+    "f": "f_wave_01"
+   },
+   "bySex": {
+    "m": {
+     "dur": 2.8333,
+     "window": [
+      0.0,
+      2.833
+     ],
+     "srcDur": 2.833
+    },
+    "f": {
+     "dur": 5.5333,
+     "window": [
+      0.0,
+      5.533
+     ],
+     "srcDur": 5.533
+    }
+   },
+   "dur": 2.8333
+  },
+  "drink": {
+   "lib": "core",
+   "loop": false,
+   "fps": 30,
+   "src": {
+    "m": "m_drink_drinking",
+    "f": "f_drink_drinking"
+   },
+   "bySex": {
+    "m": {
+     "dur": 3.2,
+     "window": [
+      20.0,
+      23.2
+     ],
+     "srcDur": 35.0
+    },
+    "f": {
+     "dur": 6.8667,
+     "window": [
+      1.6,
+      8.467
+     ],
+     "srcDur": 11.9
+    }
+   },
+   "dur": 3.2
+  },
+  "work_table": {
+   "lib": "core",
+   "loop": true,
+   "fps": 30,
+   "src": {
+    "m": "m_work_table",
+    "f": "f_work_table"
+   },
+   "bySex": {
+    "m": {
+     "dur": 6.6333,
+     "window": [
+      3.2,
+      9.833
+     ],
+     "srcDur": 11.3
+    },
+    "f": {
+     "dur": 5.6,
+     "window": [
+      4.267,
+      9.867
+     ],
+     "srcDur": 28.3
+    }
+   },
+   "dur": 6.6333
+  }
+ },
+ "libs": {
+  "core": {
+   "m": "anims/m-core.glb",
+   "f": "anims/f-core.glb"
+  }
+ },
+ "rig": {
+  "root": "Bip01",
+  "pelvis": "Bip01 Pelvis",
+  "bones": 80,
+  "facing": "+Z",
+  "units": "m",
+  "hip": {
+   "m": 0.895,
+   "f": 0.919
+  },
+  "note": "Pelvis translation in the libraries is absolute (metres, rig space of the library reference skeleton whose standing hip height is rig.hip[sex]). For an avatar whose hip differs, scale the pelvis position by avatar.hip / rig.hip[sex] after the mixer update (children!). three.js GLTFLoader sanitises node names: \"Bip01 Head\" -> \"Bip01_Head\"."
+ }
+}
