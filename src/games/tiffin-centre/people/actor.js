@@ -319,7 +319,7 @@ export function createActor(lib, { kind = 'office', seed = 0, role = null, brain
         if (it.base) p.setBase(it.base, it.fade);
         if (it.gesture && it.gestureId !== q.gid) {
           q.gid = it.gestureId;
-          if (p.state.speed < 0.12) p.gesture(it.gesture, it.fade, it.gestureId);
+          if (p.speed < 0.12) p.gesture(it.gesture, it.fade, it.gestureId);
         } else if (!it.gesture) q.gid = it.gestureId;
         // the face: the brain's, or an expression the dialogue asked for
         if (expr) p.setFace({ smile: 0, frown: 0, brow: 0, ...EXPR[expr] });
@@ -342,7 +342,7 @@ export function createActor(lib, { kind = 'office', seed = 0, role = null, brain
         const arm = it.arm;
         const eating = arm ? arm.mode === 'eat' : !q.kid && phase === 'eat';
         const paying = arm ? arm.mode === 'pay' : !q.kid && phase === 'pay';
-        if (eating && pts.hasPlate && p.state.speed < 0.12) {
+        if (eating && pts.hasPlate && p.speed < 0.12) {
           let s = 0;
           if (arm) s = arm.t;
           else {

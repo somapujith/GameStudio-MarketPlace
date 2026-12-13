@@ -607,6 +607,10 @@ export function createPerson(lib, entry, opts = {}) {
       group.getWorldQuaternion(_gq);
       return out.add(_v4.set(0, -0.07, 0.1).applyQuaternion(_gq));
     },
+    /** Ground speed now (m/s): what setMotion was given. */
+    get speed() {
+      return st.speed;
+    },
     get state() {
       return { base: st.base, playing: st.baseAct?.userData.name || null, loco: st.loco, gesture: st.gesture?.act.userData.name || null, speed: st.speed, weights: blend.list.map((e) => [e.key.userData.name, +e.w.toFixed(3)]) };
     },
