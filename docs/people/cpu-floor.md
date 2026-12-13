@@ -167,7 +167,7 @@ the absolute numbers on this machine):
 
 | owner | where | cost at 4x | what to do |
 |---|---|---|---|
-| perf-floor (renderer) + everyone who adds draws | `scene/renderer.js` `render` -> three.js | **20-30 ms/frame, 59-68 % of all JS** (self: `updateMatrixWorld` 3.1-4.5, `setProgram` 1.4, `renderBufferDirect` 1.2, `projectObject` 1.0, `refreshUniformsCommon` 0.9, uniform uploads) | fewer draws on the floor tiers (perf-floor's draw budget), `matrixAutoUpdate = false` / `matrixWorldAutoUpdate = false` on static scenery so `updateMatrixWorld` stops walking it every frame (3.1 ms of the render is that walk) |
+| perf-floor (renderer) + everyone who adds draws | `scene/renderer.js` `render` -> three.js | **27-29 ms/frame, 75 % of the JS left after this stream's fixes** (self: `updateMatrixWorld` 3.1-4.5, `setProgram` 1.4, `renderBufferDirect` 1.2, `projectObject` 1.0, `refreshUniformsCommon` 0.9, uniform uploads) | fewer draws on the floor tiers (perf-floor's draw budget), `matrixAutoUpdate = false` / `matrixWorldAutoUpdate = false` on static scenery so `updateMatrixWorld` stops walking it every frame (3.1 ms of the render is that walk) |
 | runtime / hands / stall batcher | materials whose `version` moves every frame (`scripts/perf/cpu-floor-mat.probe.js`): **9.6 a frame**: the customers' `MeshBasicMaterial`s (`customer-*`, about one per customer per frame), the regular's star, a `merged` `MeshPhysicalMaterial`, the cook's `tool-steel-glass` | `getParameters` 0.5-1.6 ms/frame + `getProgramCacheKey`, and 48 kB/frame of allocation (the largest single allocator) | find what sets `needsUpdate = true` (or toggles `alphaTest` / `transmission` / `clearcoat` across 0) per frame on those materials; a version bump makes three.js rebuild the program parameters on every draw |
 | runtime (people) | `scene/sync.js` `update` -> `models/baked.js` `api.update` / `rebake`, `customers.js`, `limbs.js`, `person.js`, `bodies.js` | 3.7-8.7 ms/frame (8-15 % of the JS), plus `limbs.update` 40 kB/frame of allocation | the GPU-skinned people replace this |
 | runtime | `scene/index.js` `project()` calls `camera.updateMatrixWorld()` on every call (the HUD projects each customer once a frame) | 0.35-0.42 ms/frame | `camera.updateWorldMatrix(true, false)` (the camera, not its viewmodel subtree), or once per frame |
@@ -177,9 +177,9 @@ the absolute numbers on this machine):
 
 ## Open issues (honest)
 
-* **The 33 ms frame at 4x on `lite` is not reached by this stream alone.** After these fixes the main thread's JavaScript at 4x is about two thirds three.js
-  rendering (draw calls of the people, the stall and the street, uniform uploads, matrix updates) and 8 to 15 % the procedural people; the HUD is ~9 % and
-  React ~5 %. See "Hotspots for other streams" and the results table: the floor needs the people / render work of the runtime, crowd, traffic and
+* **The 33 ms frame at 4x on `lite` is not reached by this stream alone.** After these fixes the frame at 4x is 46 ms; its JavaScript is 75 % three.js
+  rendering (draw calls of the people, the stall and the street, uniform uploads, matrix updates) and ~11 % the procedural people; the HUD is 5 % and
+  React 4 %. See "Hotspots for other streams" and the results table: the floor needs the people / render work of the runtime, crowd, traffic and
   perf-floor streams too.
 * **Wall-clock numbers on this machine are unreliable.** Identical builds varied 2x to 8x between runs a minute apart (10+ agents share the CPU and GPU);
   thread time and the interleaved comparisons are what this report trusts. A quiet-machine run of `cpu-floor.mjs` (one command, takes the lock) would give
