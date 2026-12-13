@@ -5,7 +5,7 @@
 import { Vector3 } from 'three';
 import { HOME_X } from '../../../../shared/tiffin-centre/movement.js';
 import {
-  CHANGE_NONE, classifyGpu, cpuFactor, createAdaptiveQuality, measureCpu, createGpuTimer, createLoop, createTierMemory, formatCensus, probeGpu, programCensus, runStandaloneCalibration, shouldCalibrate, viewportClass,
+  CHANGE_NONE, CLEARLY_SLOW, classifyGpu, cpuFactor, createAdaptiveQuality, measureCpu, createGpuTimer, createLoop, createTierMemory, formatCensus, probeGpu, programCensus, runStandaloneCalibration, shouldCalibrate, viewportClass,
   watchDeviceHints,
 } from '../../../platform/gfx/index.js';
 import { createRenderer } from './renderer.js';
@@ -110,8 +110,9 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     }
     if (!mem) {
       try {
-        cpu = measureCpu({ blocks: 5, blockMs: 25 });
-        cpuF = cpuFactor(cpu.high);
+        cpu = measureCpu({ blocks: 8, blockMs: 15 });
+        const f = cpuFactor(cpu.high);
+        cpuF = f >= CLEARLY_SLOW ? f : null; // only a clearly slow main thread is acted on (a reading on a busy machine swings 1x to 4x)
       } catch {
         cpu = null;
       }
@@ -819,7 +820,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       /** The start-up calibration result (null when none ran: a remembered tier, an explicit choice, the synchronous build): { units, recommended: { estimates } ... }. */
       get calibration() { return calibration; },
       /** The main-thread probe of the start (null when a tier was remembered or chosen): { opsPerMs, high, runs, factor, cap }. */
-      get cpu() { return cpu ? { ...cpu, factor: cpuF, cap: cpuCap } : null; },
+      get cpu() { return cpu ? { ...cpu, factor: cpuFactor(cpu.high), used: cpuF, cap: cpuCap } : null; },
       /** The program census of the renderer (gfx warmup.js): which tokens split the programs. `census(true)` returns the formatted text. */
       census: (text = false) => {
         const c = programCensus(gfx.renderer);
