@@ -168,7 +168,11 @@ interleaved; `performance.now()` around `vm.update`, which Chrome rounds to 0.1 
 | ms per frame in `vm.update` | old | new, procedural | new, real hands |
 |---|---|---|---|
 | CPU x1: mean (p95) | 0.429 (0.6) | 0.351 (0.6) | 0.265 (0.4) |
-| CPU throttled x4 (`Emulation.setCPUThrottlingRate`): mean (p95) | CPU4_BEFORE | CPU4_AFTER | CPU4_REAL |
+| CPU throttled x4 (`Emulation.setCPUThrottlingRate`): mean (p95) | 1.194 (1.5) | 1.114 (1.6) | 0.873 (1.2) |
+
+The x4 row is from after `aa4ff3b` ([trace-cpu4.json](hands/trace-cpu4.json)). The first x4 run (before that commit: old 1.153, procedural 1.240,
+real 0.985 ms) showed the procedural variant 8 % DEARER: with the real hands loaded but switched off, their 36 hidden bones were still walked by
+`pack.update()`'s `updateMatrixWorld` every frame. They are now detached from the rig while off.
 
 Wrist speed in the same real loop ([speed.svg](hands/speed.svg), [speed.md](hands/speed.md), [trace.json](hands/trace.json)): the old hands peak at
 20-25 m/s (p99 12-13 m/s, 12-21 frames over 3.5 m/s per round of cook + flip/take + serve + chai); the new ones at 3.05 m/s (p99 2.6-2.9,
