@@ -171,6 +171,18 @@ describe('the crowd simulation', () => {
     expect(sim.crossers()).toEqual(sim.agents.filter((a) => a.on && a.path === 'road'));
   });
 
+  it('a night street starts thin (density applies from the first frame, not as people wrap round)', () => {
+    const night = make({ count: 40 });
+    night.update(1 / 30, { hour: 2 });
+    const day = make({ count: 40 });
+    day.update(1 / 30, { hour: 9.5 });
+    const on = (sim) => sim.agents.filter((a) => a.on).length;
+    expect(on(night)).toBeLessThan(20);
+    expect(on(day)).toBeGreaterThan(34);
+    // a friend is out when the leader is
+    for (const a of night.agents) if (a.leader >= 0) expect(a.on).toBe(night.agents[a.leader].on);
+  });
+
   it('opens umbrellas in the rain and closes them after', () => {
     const sim = make();
     run(sim, 3, { rain: 1 });

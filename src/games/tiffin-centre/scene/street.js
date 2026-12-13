@@ -674,7 +674,7 @@ export function createStreet({ scene, art, tr, quality }) {
         let ux;
         let uy;
         let uz;
-        if (crowd.handOf(i, handP)) {
+        if (a.anim.a === 'walk_umbrella' && crowd.handOf(i, handP)) {
           ux = handP[0];
           uy = ground + handP[1] + 0.74 * a.scale;
           uz = handP[2];

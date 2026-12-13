@@ -148,6 +148,7 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
   let rainNow = 0;
   let densityNow = 1;
   let crossCount = 0;
+  let started = false;
 
   const usage = new Array(A.length).fill(0);
   const pickAvatar = (want) => {
@@ -399,6 +400,11 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
     if (env.hour !== undefined) hourNow = env.hour;
     rainNow = env.rain || 0;
     densityNow = env.density ?? densityAt(hourNow);
+    if (!started) {
+      // the hour is known now: thin the street to its density (a night street does not start full and empty out as people wrap round)
+      started = true;
+      for (const a of agents) if (a.leader < 0) a.on = a.state === 'stand' ? rnd() < Math.max(0.4, densityNow) : rnd() < densityNow;
+    }
     for (let i = 0; i < N; i++) agents[i].follow = Infinity;
     separate(dt);
     for (let i = 0; i < N; i++) {

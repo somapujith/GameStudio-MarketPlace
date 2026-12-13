@@ -4,7 +4,7 @@
 // textures it reads are uniform values, the geometry has the same attributes, nothing that keys a program changes.
 import {
   BatchedMesh, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4,
-  MeshStandardMaterial, NearestFilter, Quaternion, RGBAFormat, SRGBColorSpace, Vector3,
+  MeshStandardMaterial, NearestFilter, Quaternion, RGBAFormat, Sphere, SRGBColorSpace, Vector3,
 } from 'three';
 import { VAT_BEGIN, VAT_BEGIN_NORMAL, VAT_PARS } from './crowd-vat.js';
 
@@ -93,6 +93,12 @@ export function createCrowdMesh(material, geometries, maxInstances) {
   mesh.castShadow = false;
   mesh.receiveShadow = false;
   const ids = geometries.map((g) => mesh.addGeometry(g));
+  // the batch culls each person by the sphere of its geometry's stored (first-frame) pose: a little margin for the swinging arms
+  for (const id of ids) {
+    mesh.getBoundingSphereAt?.(id, new Sphere());
+    const s = mesh._geometryInfo?.[id]?.boundingSphere;
+    if (s && s.radius > 0) s.radius *= 1.2;
+  }
   return { mesh, geometryIds: ids };
 }
 
