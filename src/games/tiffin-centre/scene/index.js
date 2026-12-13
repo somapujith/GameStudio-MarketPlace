@@ -21,7 +21,7 @@ import { createSync } from './sync.js';
 import { makeArt } from './art.js';
 import { createTracker } from './tracker.js';
 import { whenFontsReady } from './textures.js';
-import { DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, QUALITY, QUALITY_ORDER, SCALE_LADDER, SCALE_MIN, TIER_COST, TIFFIN_TIER_MODELS, cpuCeiling, minTier, pickQuality, recommendStart } from './quality.js';
+import { DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, QUALITY, QUALITY_ORDER, SCALE_LADDER, SCALE_MIN, TIER_COST, TIFFIN_TIER_MODELS, cpuCeiling, minTier, pickQuality, programFamily, recommendStart } from './quality.js';
 import { MEMORY_EVENT, combineFpsCap, createGovernorFeed, memoryResponse, startTier, usableCalibration } from './adapt.js';
 import { DISPLAY_EVENT, describeCaps, getFpsCapPref, getGfxPref, getShowFps, probeBrowser, resolveTier, setGfxPref } from './capabilities.js';
 import { createFpsMeter } from './fps-meter.js';
@@ -150,7 +150,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     governor: {
       ...GOVERNOR_OPTIONS,
       headroomHoldMs: GOVERNOR_OPTIONS.promoteMs,
-      canTierUp: (tier) => builtTiers.has(tier),
+      canTierUp: (tier) => builtTiers.has(programFamily(tier)),
       onHeadroom: (tier, info) => {
         if (!auto) return;
         try {
@@ -175,7 +175,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     gov.setMaxTier(verdict.tier);
   }
   applyModelTier(q0);
-  builtTiers.add(q0);
+  builtTiers.add(programFamily(q0));
   // an aborted or failed build gives back what it already made (generator return() runs this finally)
   const undo = [];
   let built = false;
@@ -470,13 +470,14 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     if (disposed || !gfx || tier === gfx.quality || sw) return; // (a request while one is in flight is dropped: the governor asks again if the problem is still there)
     if (!loop.running || gfx.lost || !(typeof gfx.renderer.compile === 'function')) {
       gfx.setQuality(tier, reason, scale);
-      builtTiers.add(tier);
+      builtTiers.add(programFamily(tier));
       gov.hold(GOVERNOR_OPTIONS.tierHoldMs ?? 2500);
       return;
     }
-    // a tier this session has already built (and drawn): every program it needs is linked and primed, so the switch is the state change alone, drawn on the
+    // a tier whose program family this session has already built (and drawn; min and lite are one family): every program it needs is linked and primed, so
+    // the switch is the state change alone, drawn on the
     // next frame (the canvas re-size waits for that draw: no blank frame). No held picture.
-    if (builtTiers.has(tier)) {
+    if (builtTiers.has(programFamily(tier))) {
       mark(`tc:tier-switch-warm:${tier}`);
       gfx.setQuality(tier, reason, scale, { defer: true });
       tierSwitches.push({ tier, ms: 0, programs: 0, warm: true });
@@ -529,7 +530,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     gfx.commitCanvas();
     mark(`tc:tier-switch-done:${s.tier}:${Math.round(now - s.t0)}ms:${s.progs.length}programs`);
     tierSwitches.push({ tier: s.tier, ms: Math.round(now - s.t0), programs: s.progs.length });
-    builtTiers.add(s.tier);
+    builtTiers.add(programFamily(s.tier));
     sw = null;
     gov.hold(GOVERNOR_OPTIONS.tierHoldMs ?? 2500);
     return true;
