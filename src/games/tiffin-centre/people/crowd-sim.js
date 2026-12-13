@@ -189,7 +189,7 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
     const a = {
       id: i, avatar: -1, has: null, on: true, path: 'near', dir: 1, x: 0, z: 0, yaw: 0, v: 0, vCruise: 1.2, zPref: 0, scale: 1,
       state: 'walk', timer: 0, spot: null, group: -1, leader: -1, slot: 0, crossStage: 0, waited: 0,
-      want: 'walk', spawns: 0, seenSpawn: 0, onceClip: null, onceCool: 0, crossTo: null, dodge: 0, follow: Infinity, anim: { a: 'walk', pa: 0, b: 'walk', pb: 0, w: 1 }, umbrella: 0, umbrellaIdx: 0, phaseOff: rnd(), talker: false, kid: false,
+      want: 'walk', gait: 'walk', spawns: 0, seenSpawn: 0, onceClip: null, onceCool: 0, crossTo: null, dodge: 0, follow: Infinity, anim: { a: 'walk', pa: 0, b: 'walk', pb: 0, w: 1 }, umbrella: 0, umbrellaIdx: 0, phaseOff: rnd(), talker: false, kid: false,
     };
     return a;
   }
@@ -271,7 +271,7 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
     // off the end of the street: come back as somebody else, from either end
     leaveSpot(a);
     const hourKids = (hourNow > 7.5 && hourNow < 9.3) || (hourNow > 15 && hourNow < 16.6);
-    const kid = a.leader < 0 && a.group < 0 && hourKids && rnd() < 0.45 && A.some((x) => x.age === 'child');
+    const kid = a.leader < 0 && hourKids && rnd() < 0.45 && A.some((x) => x.age === 'child');
     setAvatar(a, kid ? 'child' : rnd() < 0.15 ? 'elder' : 'adult');
     a.kid = kid;
     const dir = rnd() < 0.5 ? -1 : 1;
@@ -319,6 +319,16 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
       }
     }
     a.timer = 6 + rnd() * 18;
+  }
+
+  /** walk or walk_fast by the ground speed (hysteresis: up past 1.3x the walk's own speed, down below 1.15x). */
+  function gait(a) {
+    const w = info(a.avatar, 'walk');
+    const f = info(a.avatar, 'walk_fast');
+    if (!w || !f || !(w.speed > 0)) return 'walk';
+    const r = a.v / w.speed;
+    a.gait = a.gait === 'walk_fast' ? (r < 1.15 ? 'walk' : 'walk_fast') : r > 1.3 ? 'walk_fast' : 'walk';
+    return a.gait;
   }
 
   // ---- per frame ---------------------------------------------------------------------------------------------------------------------------------------
@@ -427,7 +437,7 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
         a.timer -= dt;
         if (a.timer <= 0) decide(a);
         if (a.x > WRAP_X || a.x < -WRAP_X) respawn(a);
-        a.want = rainNow > 0.3 ? 'walk_umbrella' : a.talker || a.group >= 0 ? 'walk_talk' : a.kid ? 'walk_fast' : 'walk';
+        a.want = rainNow > 0.3 ? 'walk_umbrella' : a.talker || a.group >= 0 ? 'walk_talk' : gait(a);
         break;
       }
       case 'approach': {
@@ -575,6 +585,11 @@ export function createCrowdSim({ count, avatars, seed = 2026, traffic = null, fa
     const ex = (tx - a.x) * l.dir;
     if (a.seenSpawn !== l.spawns || Math.abs(a.x - l.x) > 4 || Math.abs(a.z - tz) > 1.5) {
       // the leader came back on the street as somebody new (or the pair got split): the friend comes along, at its side
+      if (a.seenSpawn !== l.spawns) {
+        // the friend of a schoolkid is a schoolkid, the friend of a grown-up a grown-up
+        setAvatar(a, l.kid ? 'child' : 'adult');
+        a.kid = l.kid;
+      }
       a.seenSpawn = l.spawns;
       a.x = tx;
       a.z = tz;

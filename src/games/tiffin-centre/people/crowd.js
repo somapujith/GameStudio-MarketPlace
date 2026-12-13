@@ -20,14 +20,15 @@ import { createCrowdSim } from './crowd-sim.js';
  * Per-tier defaults. crowd: VAT pedestrians (0 = the old box walkers, nothing downloaded or baked); crowdFrames: baked frames a second of
  * locomotion (idles get ~40 %); crowdFar: metres from the camera beyond which a person snaps to the nearest baked frame and skips cross-fades
  * (one texture fetch a vertex instead of two to four; a planted foot then wobbles by up to half a frame of stride, ~2.5 cm: about a pixel there); crowdAvatars: how many different avatars are baked; crowdTex: atlas tile (px) per texture;
- * crowdFrameBudget: most baked frames per avatar (VAT memory = avatars x frames x vertices x 16 bytes); crowdBakeMs: main-thread ms a frame for the bake.
+ * crowdFrameBudget: most baked frames per avatar (VAT memory = avatars x frames x vertices x 16 bytes); crowdBakeMs: main-thread ms a frame for the bake;
+ * crowdExtra: also download the extra animation library (the real umbrella arm, the uncle's newspaper; `drink` stands in otherwise).
  */
 export const CROWD_DEFAULTS = {
-  min: { crowd: 0, crowdFrames: 10, crowdFar: 10, crowdAvatars: 0, crowdTex: 128, crowdFrameBudget: 0, crowdBakeMs: 1.5 },
-  lite: { crowd: 6, crowdFrames: 12, crowdFar: 12, crowdAvatars: 2, crowdTex: 128, crowdFrameBudget: 36, crowdBakeMs: 1.5 },
-  low: { crowd: 12, crowdFrames: 15, crowdFar: 16, crowdAvatars: 3, crowdTex: 256, crowdFrameBudget: 100, crowdBakeMs: 2.5 },
-  medium: { crowd: 24, crowdFrames: 20, crowdFar: 20, crowdAvatars: 4, crowdTex: 256, crowdFrameBudget: 190, crowdBakeMs: 3 },
-  high: { crowd: 34, crowdFrames: 30, crowdFar: 26, crowdAvatars: 6, crowdTex: 512, crowdFrameBudget: 240, crowdBakeMs: 4 },
+  min: { crowd: 0, crowdFrames: 10, crowdFar: 10, crowdAvatars: 0, crowdTex: 128, crowdFrameBudget: 0, crowdBakeMs: 1.5, crowdExtra: false },
+  lite: { crowd: 6, crowdFrames: 12, crowdFar: 12, crowdAvatars: 2, crowdTex: 128, crowdFrameBudget: 36, crowdBakeMs: 1.5, crowdExtra: false },
+  low: { crowd: 12, crowdFrames: 15, crowdFar: 16, crowdAvatars: 3, crowdTex: 256, crowdFrameBudget: 100, crowdBakeMs: 2.5, crowdExtra: false },
+  medium: { crowd: 24, crowdFrames: 20, crowdFar: 20, crowdAvatars: 4, crowdTex: 256, crowdFrameBudget: 190, crowdBakeMs: 3, crowdExtra: false },
+  high: { crowd: 34, crowdFrames: 30, crowdFar: 26, crowdAvatars: 6, crowdTex: 512, crowdFrameBudget: 240, crowdBakeMs: 4, crowdExtra: true },
 };
 
 /** The knobs for a tier's config: explicit QUALITY keys win, then the defaults of the tier named by `characters` (or by the walker count). */
@@ -44,6 +45,7 @@ export function crowdKnobs(quality = {}) {
     tex: pick('crowdTex') || 256,
     frameBudget: pick('crowdFrameBudget') || 60,
     bakeMs: pick('crowdBakeMs') || 2,
+    extra: !!pick('crowdExtra'),
   };
 }
 
@@ -57,13 +59,13 @@ const CLIP_PLAN = [
   { name: 'idle', seg: 4, required: true }, // somebody standing must never freeze mid-stride: idle shrinks to fit instead of being dropped
   { name: 'walk_talk', base: 'walk', layer: 'talk', mask: 'upper', cycles: 2, fpsK: 0.8 },
   { name: 'walk_umbrella', base: 'walk', layer: ['umbrella', 'drink'], mask: 'right', still: 'auto' },
+  { name: 'walk_fast', loco: true }, // a brisk walker (and every child: a kid's walk is slow at its scaled stride) does not hurry the cadence
   { name: 'talk', seg: 4 },
   { name: 'look_around', seg: 5 },
   { name: 'listen', seg: 4 },
   { name: 'phone_text', seg: 4 },
   { name: 'wait', seg: 5 },
   { name: 'newspaper', elder: true, seg: 4 },
-  { name: 'walk_fast', loco: true, child: true },
 ];
 
 const ASSET_BASE = () => {
@@ -79,6 +81,18 @@ const ASSET_BASE = () => {
 
 const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
+/**
+ * The ground speed (m/s) at which a locomotion clip keeps an avatar's feet planted: the manifest's (per sex) speed of the take's root travel,
+ * scaled by the avatar's hip height over the library's (a child's stride is shorter); else the root travel a raw export still carries
+ * (`rootSpeed`, already scaled); else 1.2 (and the bake measures it on the soles). -> { speed, from: 'manifest' | 'root' | 'none' }
+ */
+export function clipSpeed(manifest, name, sex, rootScale, rootSpeed) {
+  const m = manifest?.clips?.[name]?.bySex?.[sex]?.speed ?? manifest?.clips?.[name]?.speed;
+  if (m > 0.3) return { speed: m * (rootScale > 0 ? rootScale : 1), from: 'manifest' };
+  if (rootSpeed > 0.3) return { speed: rootSpeed, from: 'root' };
+  return { speed: 1.2, from: 'none' };
+}
+
 /** Pick `n` avatars for the crowd from the manifest: pedestrians first, both sexes, one child and one elder when there are any. */
 export function chooseAvatars(manifest, n) {
   const all = (manifest.avatars || []).filter((a) => a.files && (a.files.lo || a.files.hi));
@@ -91,7 +105,7 @@ export function chooseAvatars(manifest, n) {
     if (i >= 0 && out.length < n) out.push(pool.splice(i, 1)[0]);
   };
   if (n >= 4) take((a) => a.age === 'child');
-  if (n >= 5) take((a) => a.age === 'elder');
+  if (n >= 3) take((a) => a.age === 'elder');
   let sex = 'm';
   while (out.length < n && pool.length) {
     const i = pool.findIndex((a) => a.sex === sex);
@@ -181,7 +195,8 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
     const libsWanted = [];
     for (const s of sexes) {
       if (manifest.libs?.core?.[s]) libsWanted.push(['core', s, manifest.libs.core[s]]);
-      if (knobs.tier !== 'lite' && knobs.tier !== 'low' && manifest.libs?.extra?.[s]) libsWanted.push(['extra', s, manifest.libs.extra[s]]);
+      // the extra library (umbrella, newspaper, ...: ~0.8 MB a sex) only where the crowd bakes those clips; `drink` stands in for the umbrella arm
+      if (knobs.extra && manifest.libs?.extra?.[s]) libsWanted.push(['extra', s, manifest.libs.extra[s]]);
     }
     const [avatarBufs, libBufs] = await Promise.all([
       Promise.all(chosen.map((a) => get(a.files.lo || a.files.hi))),
@@ -211,13 +226,14 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
       const glb = readGlb(avatarBufs[i]);
       const rig = createRig(glb);
       const bound = new Map();
+      // the libraries' pelvis height is the reference skeleton's (manifest.rig.hip[sex]): an avatar with another hip height (a child) scales it,
+      // and its stride with it
+      const hipRef = manifest.rig?.hip?.[sex];
+      const rootScale = a.hip > 0 && hipRef > 0 ? a.hip / hipRef : null;
       const bind = (name) => {
         if (bound.has(name)) return bound.get(name);
         const f = findClip(sex, name);
         const loco = name.startsWith('walk') || name === 'run';
-        // the libraries' pelvis height is the reference skeleton's (manifest.rig.hip[sex]): an avatar with another hip height scales it
-        const hipRef = manifest.rig?.hip?.[sex];
-        const rootScale = a.hip > 0 && hipRef > 0 ? a.hip / hipRef : null;
         const b = f ? bindClip(rig, f.lib, f.index, { inPlace: loco, rootScale }) : null;
         if (b) b.period = loopPeriod(b);
         bound.set(name, b);
@@ -227,10 +243,9 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
       // raw export still carries it, bindClip removes it and reports it); measured on the baked soles only when neither exists (see the bake)
       const speedSrc = {};
       const speedOf = (name) => {
-        const m = manifest.clips?.[name]?.bySex?.[sex]?.speed ?? manifest.clips?.[name]?.speed;
-        const r = bind(name)?.speed;
-        speedSrc[name] = m > 0.3 ? 'manifest' : r > 0.3 ? 'root' : 'none';
-        return m > 0.3 ? m : r > 0.3 ? r : 1.2;
+        const c = clipSpeed(manifest, name, sex, rootScale, bind(name)?.speed);
+        speedSrc[name] = c.from;
+        return c.speed;
       };
       const plan = planClips({
         has: (n) => !!bind(n),
@@ -238,7 +253,7 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
         durOf: (n) => bind(n).period,
         speedOf,
         fps: knobs.frames,
-        budget: knobs.frameBudget,
+        budget: a.age === 'child' ? Math.round(knobs.frameBudget * 0.6) : knobs.frameBudget, // kids only walk by (school hours)
         age: a.age || 'adult',
       });
       if (!plan.some((c) => c.name === 'walk')) throw new Error(`no walk clip for ${a.id} (${sex})`);

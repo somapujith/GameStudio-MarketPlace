@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Group } from 'three';
-import { chooseAvatars, createCrowd, CROWD_DEFAULTS, crowdKnobs, loopPeriod, planClips } from './crowd.js';
+import { chooseAvatars, clipSpeed, createCrowd, CROWD_DEFAULTS, crowdKnobs, loopPeriod, planClips } from './crowd.js';
 import { QUALITY } from '../scene/quality.js';
 
 describe('crowd knobs per tier', () => {
@@ -74,6 +74,15 @@ describe('avatars and clips for the crowd', () => {
     expect(tight.map((c) => c.name)).toEqual(['walk', 'idle']); // idle is never dropped (a stander would freeze mid-stride): it shrinks
     expect(tight.reduce((s, c) => s + c.frames, 0)).toBeLessThanOrEqual(36);
     expect(tight[1].frames).toBeGreaterThanOrEqual(8);
+  });
+
+  it('the no-slide speed: per sex from the manifest, scaled for a child, else the root travel', () => {
+    const manifest = { clips: { walk: { speed: 1.0117, bySex: { m: { speed: 1.0117 }, f: { speed: 1.2138 } } } } };
+    expect(clipSpeed(manifest, 'walk', 'f', 1, 0)).toEqual({ speed: 1.2138, from: 'manifest' });
+    // kid-boy: hip 0.707 against the library's 0.895: the same take covers 79 % of the ground
+    expect(clipSpeed(manifest, 'walk', 'm', 0.707 / 0.895, 0).speed).toBeCloseTo(1.0117 * 0.79, 3);
+    expect(clipSpeed({}, 'walk', 'm', 1, 0.98)).toEqual({ speed: 0.98, from: 'root' });
+    expect(clipSpeed({}, 'walk', 'm', 1, 0)).toEqual({ speed: 1.2, from: 'none' });
   });
 
   it('a closed loop repeats every duration, an open one a key step later', () => {
