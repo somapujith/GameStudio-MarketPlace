@@ -86,7 +86,9 @@ RESOLUTION as its last rung (SCALE_MIN 0.5). Every tier sets every per-stream co
 | `vehicleDetail` | 0 | 0 | 1 | 2 | 2 |
 | `handsReal` | false | true | true | true | true |
 | `brainHz` | 10 | 10 | 15 | 20 | 30 |
+| `hudHz` | 15 | 20 | 30 | 60 | 60 |
 | `preload` | true | true | true | true | true |
+| `programs` | lite | lite | low | medium | high |
 | SCALE_MIN (governor floor) | 0.5 | 0.7 | 0.8 | 0.6 | 0.6 |
 | TIER_COST | 0.85 | 1 | 1.6 | 3.3 | 3.9 |
 | DRAW_CALL_BUDGET | 220 | 250 | 350 | 700 | 1000 |
@@ -109,7 +111,9 @@ Meaning of the new knobs (read by the stream named; today's code reads none of t
 | `vehicleDetail` | traffic | 0 boxes, no lamps; 1 low mesh + lamps; 2 full |
 | `handsReal` | hands | the skinned forearms of hands.glb (false: the procedural arms) |
 | `brainHz` | brain | decision ticks a second per person |
+| `hudHz` | cpu-floor | the HUD's per-frame work (ui/hud frameBus consumers) at most this many times a second |
 | `preload` | perf-floor (index.js) | build, link and draw one of everything behind the loading screen (now every tier) |
+| `programs` | perf-floor (index.js) | the shader-program family (min = lite): a switch inside a built family links nothing and holds no frame |
 
 Other changes to the table: lite lost its 30 fps cap (`fpsCap` 0 everywhere); the direct tiers got a resolution range (lite 0.7, low 0.8, min 0.5; the
 post tiers keep 0.6); `DRAW_CALL_BUDGET.min` 220, `TIER_COST.min` 0.85, a `TIFFIN_TIER_MODELS.min` / `TIER_REF.min` row; tier memory key
