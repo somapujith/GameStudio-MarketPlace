@@ -23,6 +23,10 @@ ap.add_argument('--out-lo')
 ap.add_argument('--info', required=True)
 ap.add_argument('--lo-tris', type=int, default=2500)
 ap.add_argument('--lo-drop-alpha', action='store_true', help='drop the alpha-tested (lashes / fringe) primitive in lo')
+ap.add_argument('--lo-face-keep', type=float, default=0.7, help='collapse protection of face / hand vertices (0..0.95)')
+ap.add_argument('--lo-mouth-keep', type=float, default=0.9, help='collapse protection of mouth vertices (jaw / lip / mouth bones)')
+ap.add_argument('--lo-seam-keep', type=float, default=0.0, help='collapse protection of UV-seam vertices (island borders; off: it starves the face of triangles), so no '
+                'face ends up spanning two islands and sampling the texture gutter')
 ap.add_argument('--blend', help='optional: save the normalised hi scene as .blend (QA renders)')
 ap.add_argument('--hands', action='store_true', help='first-person hands: keep both forearms + hands (cut at the elbow), only the '
                 'UpperArm / Forearm / Hand / Finger bones, UVs cropped to the kept islands (info.uvCrop)')
@@ -227,6 +231,18 @@ if a.out_lo:
     cur = len(me.loop_triangles)
     # collapse priority: face + finger vertices are kept longer
     keep = mesh.vertex_groups.new(name='keep')
+    uvl = me.uv_layers.active.data
+    vuv = {}
+    for lp in me.loops:
+        vuv.setdefault(lp.vertex_index, set()).add((round(uvl[lp.index].uv.x, 5), round(uvl[lp.index].uv.y, 5)))
+    seam = {vi for vi, uvs in vuv.items() if len(uvs) > 1}
+    # island borders that are also open mesh borders (hems, sleeves, collars) count too
+    edge_faces = {}
+    for poly in me.polygons:
+        for ek in poly.edge_keys:
+            edge_faces[ek] = edge_faces.get(ek, 0) + 1
+    seam |= {v for ek, n in edge_faces.items() if n == 1 for v in ek}
+    log('lo: uv-seam / border vertices', len(seam), 'of', len(me.vertices))
     gidx = {g.index: g.name for g in mesh.vertex_groups}
     for v in me.vertices:
         w = 0.0
@@ -234,7 +250,16 @@ if a.out_lo:
             n = gidx.get(g.group, '')
             if any(k in n for k in FACE_KEYS) or 'Finger' in n or 'Hand' in n:
                 w = max(w, g.weight)
-        keep.add([v.index], 0.7 * min(1.0, w), "REPLACE")
+        mouth = any(any(k in gidx.get(g.group, '') for k in ('Jaw', 'Lip', 'lip', 'Mouth', 'Tongue')) and g.weight > 0.05 for g in v.groups)
+        kw = a.lo_mouth_keep if mouth else a.lo_face_keep * min(1.0, w)
+        if v.index in seam:
+            kw = max(kw, a.lo_seam_keep)
+        keep.add([v.index], kw, "REPLACE")
+    hi_copy = mesh.copy()
+    hi_copy.data = mesh.data.copy()
+    hi_copy.modifiers.clear()
+    bpy.context.scene.collection.objects.link(hi_copy)
+    hi_copy.hide_render = True
     arm_mod = [(md.name, md.object) for md in mesh.modifiers if md.type == 'ARMATURE']
     for md in list(mesh.modifiers):
         mesh.modifiers.remove(md)
@@ -262,6 +287,25 @@ if a.out_lo:
     bpy.context.view_layer.objects.active = mesh
     with bpy.context.temp_override(object=mesh, active_object=mesh):
         bpy.ops.object.modifier_apply(modifier='dec')
+    # normals: smooth normals of the decimated surface go wrong where the collapse merged two layers (kurta hems, collars:
+    # they tilt down and shade dark), so the lo mesh takes the hi mesh's normals (nearest corner, best-matching face normal)
+    # ... but not on the head: near the lips the nearest hi corners belong to the mouth cavity, and the face's own smooth normals
+    # are fine (no layered cloth there)
+    nrm = mesh.vertex_groups.new(name='nrm')
+    gname = {g.index: g.name for g in mesh.vertex_groups}
+    for v in mesh.data.vertices:
+        wf = sum(g.weight for g in v.groups if any(k in gname.get(g.group, '') for k in FACE_KEYS))
+        nrm.add([v.index], max(0.0, 1.0 - min(1.0, 2.0 * wf)), 'REPLACE')
+    dt = mesh.modifiers.new('nrm', 'DATA_TRANSFER')
+    dt.vertex_group = 'nrm'
+    dt.object = hi_copy
+    dt.use_loop_data = True
+    dt.data_types_loops = {'CUSTOM_NORMAL'}
+    dt.loop_mapping = 'NEAREST_POLYNOR'
+    with bpy.context.temp_override(object=mesh, active_object=mesh):
+        bpy.ops.object.modifier_apply(modifier='nrm')
+    bpy.data.objects.remove(hi_copy, do_unlink=True)
+    mesh.vertex_groups.remove(mesh.vertex_groups['nrm'])
     mesh.vertex_groups.remove(mesh.vertex_groups['keep'])
     for name, obj in arm_mod:
         md = mesh.modifiers.new(name, 'ARMATURE'); md.object = obj
