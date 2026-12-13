@@ -201,6 +201,7 @@ export function createGovernor(rawOpts = {}) {
   let calmMs = 0;
   let futileUntil = -1e9; // scale steps are pointless until then (see futileMs)
   let futileCount = 0;
+  let futileM = 0; // the frame time when the pause began: only a clearly WORSE load (x1.3) ends it early
   const probeFail = new Uint8Array(ladder.length);
   const tierFail = new Uint8Array(tiers.length);
   if (opts.failedTiers) for (const f of opts.failedTiers) if (tiers.indexOf(f) >= 0) tierFail[tiers.indexOf(f)] = cfg.maxTierFailures;
@@ -346,8 +347,11 @@ export function createGovernor(rawOpts = {}) {
       const r = tierDown(`floor: ${m.toFixed(1)} ms is under half the floor rate`, ratio, -1, true, m);
       if (r) return r;
     }
-    // the resolution was just shown not to help and nothing else can be given: stay put (only a severe overload or the floor tries again before the pause is over)
-    if (!force && t < futileUntil && ratio < cfg.severeRatio) return CHANGE_NONE;
+    // the resolution was just shown not to help and nothing else can be given: stay put (only a severe overload that is clearly WORSE than the one the pause
+    // began with tries again before it is over: a steady severe load retried every window and pumped). The
+    // floor does NOT skip this pause: at the lowest tier a scale step that bought nothing, retried every window, pumped the resolution 0.85 -> 0.5 -> 0.85
+    // every two seconds on the real GPU (and on a direct tier every step is a canvas re-size); the tier steps above it are taken before this check
+    if (t < futileUntil && (ratio < cfg.severeRatio || m < futileM * 1.3)) return CHANGE_NONE;
     if (ladder[scaleI] > floor + 1e-6) {
       const wanted = ladder[scaleI] * Math.sqrt(Math.min(1, (budget * 0.9) / m));
       let to = nearestIndex(ladder, wanted);
@@ -522,6 +526,7 @@ export function createGovernor(rawOpts = {}) {
             const r = tierDown(`${floorBreach ? 'floor: ' : ''}resolution did not help (${p.preMean.toFixed(1)} -> ${m.toFixed(1)} ms): cpu / draw-call bound`, ratio, restore, floorBreach, m);
             if (r) return r;
             futileUntil = t + cfg.futileMs * 2 ** Math.min(3, futileCount++);
+            futileM = m;
             if (restore !== scaleI) return setScaleIndex(restore, 'up', 'scale restored: lowering it bought nothing and no lower tier exists', ratio);
             return CHANGE_NONE;
           }

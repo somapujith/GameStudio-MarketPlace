@@ -10,8 +10,9 @@
 // wall time. The verdict is the BEST block: another program competing for the CPU only ever slows a block down (on the dev laptop, shared with other builds,
 // single blocks read 20 to 1980 ops / ms within a second), while a CPU-throttled thread (DevTools' setCPUThrottlingRate, an old CPU) is slow in every block.
 
-/** ops / ms of the dev laptop's best block (AMD Ryzen, V8 of Chrome / Node 24): ~1750-1980 measured, quiet moments. */
-export const REF_OPS_PER_MS = 1900;
+/** ops / ms of the dev laptop's best block in the production page (AMD Ryzen 9 5900HX, headless Chrome): 3842 measured with the machine at 100 % load (Node 24
+ * read ~1980 at the same time: the page's JIT does better on this loop). 3600: a little under it, so the reference machine reads ~1x. */
+export const REF_OPS_PER_MS = 3600;
 /** A factor at or above this is a clearly slow main thread (acted on); below it the reading is noise on a busy machine (ignored). */
 export const CLEARLY_SLOW = 2;
 

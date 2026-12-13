@@ -174,6 +174,24 @@ describe('the floor: no oscillation', () => {
   });
 });
 
+describe('the floor: nothing left to give', () => {
+  it('on the floor tier, CPU bound under 30 fps: one scale step is tried and restored, then the resolution is left alone (no pumping; 60 s)', () => {
+    const gov = mk({ tier: 'min', scale: 0.85 });
+    const r = simulate(gov, { seconds: 60, work: () => 40, cpu: () => 38 });
+    expect(gov.tier).toBe('min');
+    const scaleSteps = r.changes.filter((c) => c.code === CHANGE_SCALE);
+    expect(scaleSteps.length).toBeLessThanOrEqual(2); // down once, restored once
+    expect(gov.scale).toBe(0.85);
+    expect(gov.stats().counts.floorBreaches).toBeGreaterThan(10); // it keeps seeing the breach ...
+  });
+  it('... and a spiky, mostly-fine floor tier (p50 14 ms, every 4th frame 45 ms) is not pumped either', () => {
+    const gov = mk({ tier: 'min', scale: 0.85 });
+    let i = 0;
+    const r = simulate(gov, { seconds: 60, work: () => (++i % 4 === 0 ? 45 : 14), cpu: () => 12 });
+    expect(r.changes.filter((c) => c.code === CHANGE_SCALE).length).toBeLessThanOrEqual(2);
+  });
+});
+
 describe('the floor: a capped frame rate and a fast machine', () => {
   it('a player cap of 30 fps: frames sit AT 33.3 ms (+- jitter) and that is not a breach', () => {
     const gov = mk({ tier: 'low' });
