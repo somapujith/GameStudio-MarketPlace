@@ -46,7 +46,8 @@ const PALETTE = {
 const SHIRTS = ['#9a4a3a', '#3a5a82', '#e2ddd0', '#4a6a4a', '#c0a050', '#6a4a7a', '#b86a3a', '#4a4a52', '#2f5f8f', '#d8d2c0', '#7b2d3a', '#26496b'];
 const SAREES = ['#c2186b', '#e2711d', '#138a8a', '#e6b800', '#b3261e', '#6a1b9a', '#2e7d32', '#d81b60'];
 const HEIGHT = { auto: 1.75, scooter: 1.55, moto: 1.55, car: 1.52, bus: 3.0, bicycle: 1.7 };
-const PIVOT = { auto: 0.5, car: 0.45, bus: 0.9 }; // where the body pitches and rolls about (above the axles); two-wheelers lean about the ground
+const PIVOT = { auto: 0.5, car: 0.45, bus: 0.9 };
+const SIGNALS = ['brake', 'indL', 'indR']; // where the body pitches and rolls about (above the axles); two-wheelers lean about the ground
 
 export function createTraffic({ V, quality = {}, road, y = -0.17, seed = 2026, onSound = null, riders = true, xEnd = 52, sim: simOpts = {} } = {}) {
   const knobs = trafficKnobs(quality);
@@ -146,7 +147,8 @@ export function createTraffic({ V, quality = {}, road, y = -0.17, seed = 2026, o
     for (const w of r.wheels) setVisible(w, on);
     if (r.lamps.run) setVisible(r.lamps.run, on);
     for (const st of r.seats) if (st.slot) setVisible(st, on && st.when(r.v));
-    if (!on) for (const k of ['brake', 'indL', 'indR']) if (r.lamps[k] && r.lit[k]) {
+    for (const st of r.seats) st.on = on && st.when(r.v);
+    if (!on) for (const k of SIGNALS) if (r.lamps[k] && r.lit[k]) {
       setVisible(r.lamps[k], false);
       r.lit[k] = false;
     }
@@ -204,7 +206,10 @@ export function createTraffic({ V, quality = {}, road, y = -0.17, seed = 2026, o
         const st = r.seats[s];
         if (!st.slot) continue;
         const on = st.when(v);
-        setVisible(st, on);
+        if (on !== st.on) {
+          st.on = on;
+          setVisible(st, on);
+        }
         if (!on) continue;
         loc.makeTranslation(st.p[0], st.p[1], st.p[2] + (st.dz || 0));
         out.multiplyMatrices(bodyM, loc);
@@ -215,7 +220,10 @@ export function createTraffic({ V, quality = {}, road, y = -0.17, seed = 2026, o
       lamp(r, 'brake', v.brake);
       lamp(r, 'indL', v.blink && v.ind < 0);
       lamp(r, 'indR', v.blink && v.ind > 0);
-      for (const key of ['brake', 'indL', 'indR']) if (r.lit[key]) r.lamps[key].slot.setMatrixAt(r.lamps[key].i, bodyM);
+      for (let s = 0; s < 3; s++) {
+        const key = SIGNALS[s];
+        if (r.lit[key]) r.lamps[key].slot.setMatrixAt(r.lamps[key].i, bodyM);
+      }
     }
   }
 
@@ -234,7 +242,7 @@ export function createTraffic({ V, quality = {}, road, y = -0.17, seed = 2026, o
     last.aho = aho;
     for (const r of recs) {
       if (r.lamps.brake) r.lamps.brake.slot.setColorAt(r.lamps.brake.i, tmpC.setRGB(brake, brake, brake));
-      for (const k of ['indL', 'indR']) if (r.lamps[k]) r.lamps[k].slot.setColorAt(r.lamps[k].i, tmpC.setRGB(ind, ind, ind));
+      for (const k2 of ['indL', 'indR']) if (r.lamps[k2]) r.lamps[k2].slot.setColorAt(r.lamps[k2].i, tmpC.setRGB(ind, ind, ind));
       if (r.lamps.run) {
         const a = two(r.type) ? aho : 1;
         r.lamps.run.slot.setColorAt(r.lamps.run.i, tmpC.setRGB(a, a, a));
