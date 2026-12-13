@@ -26,9 +26,12 @@ export const roofY = (z) => ROOF.frontY + clamp((z - (ROOF.frontZ + 0.3)) / (ROO
 export const underRoof = (x, y, z) => Math.abs(x) < ROOF.halfW + 0.05 && z > ROOF.frontZ && z < ROOF.rearZ && y < roofY(z) + 0.05;
 
 /** Height of a drop `tau` seconds after it let go at `y0` (free fall), floored at `yEnd`; `landed` once it has reached it. Pure. */
-export function dropY(tau, y0, yEnd, g = 9.8) {
+export function dropY(tau, y0, yEnd, g = 9.8, out = null) {
   const y = y0 - 0.5 * g * tau * tau;
-  return y <= yEnd ? { y: yEnd, landed: true } : { y, landed: false };
+  const o = out || {}; // `out` (optional): written and returned, so the per-frame drips allocate nothing
+  o.y = y <= yEnd ? yEnd : y;
+  o.landed = y <= yEnd;
+  return o;
 }
 /** Seconds for a drop to fall from y0 to yEnd. */
 export const fallTime = (y0, yEnd, g = 9.8) => Math.sqrt((2 * Math.max(0, y0 - yEnd)) / g);
@@ -171,6 +174,7 @@ export function createWeather({ scene, camera = null, art = null, tr, quality, r
   };
   let puddleAcc = 0;
   let clock = 0;
+  const dropOut = { y: 0, landed: false };
   const stats = { streaks: N, drippers: ND, rings: NR, film: !!film, visible: false };
 
   function update(dt, t, lvl) {
@@ -249,7 +253,7 @@ export function createWeather({ scene, camera = null, art = null, tr, quality, r
         dr.landed = false;
       } else {
         const tau = (c - hang) * dr.period;
-        const f = dropY(tau, dr.y0, dr.yEnd);
+        const f = dropY(tau, dr.y0, dr.yEnd, 9.8, dropOut);
         dpos[o] = dr.x;
         dpos[o + 1] = f.y;
         dpos[o + 2] = dr.z;
