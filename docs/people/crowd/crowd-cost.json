@@ -1,0 +1,274 @@
+{
+ "medium": {
+  "tier": "medium",
+  "people": 19,
+  "on": {
+   "meanMs": 32.78,
+   "p95": 55.8,
+   "gpuMs": 24.91,
+   "streetMs": 0.2,
+   "renderMs": 28.69
+  },
+  "off": {
+   "meanMs": 31.17,
+   "p95": 54.5,
+   "gpuMs": 22.22,
+   "streetMs": 0.12,
+   "renderMs": 26.95
+  },
+  "rounds": {
+   "on": [
+    {
+     "meanMs": 43.38,
+     "p95": 101.6,
+     "gpuMs": 33.16,
+     "streetMs": 0.177,
+     "renderMs": 37.21
+    },
+    {
+     "meanMs": 27.72,
+     "p95": 49.9,
+     "gpuMs": 16.02,
+     "streetMs": 0.217,
+     "renderMs": 24.792
+    },
+    {
+     "meanMs": 29.45,
+     "p95": 55.8,
+     "gpuMs": 27.09,
+     "streetMs": 0.208,
+     "renderMs": 27.092
+    },
+    {
+     "meanMs": 33.61,
+     "p95": 53.9,
+     "gpuMs": 20.13,
+     "streetMs": 0.191,
+     "renderMs": 30.396
+    },
+    {
+     "meanMs": 32.78,
+     "p95": 67.5,
+     "gpuMs": 24.91,
+     "streetMs": 0.275,
+     "renderMs": 28.751
+    },
+    {
+     "meanMs": 32.8,
+     "p95": 83.5,
+     "gpuMs": 23.22,
+     "streetMs": 0.17,
+     "renderMs": 28.689
+    },
+    {
+     "meanMs": 30.2,
+     "p95": 50.6,
+     "gpuMs": 20.77,
+     "streetMs": 0.195,
+     "renderMs": 27.508
+    },
+    {
+     "meanMs": 21.73,
+     "p95": 40.1,
+     "gpuMs": 31.37,
+     "streetMs": 0.196,
+     "renderMs": 19.74
+    }
+   ],
+   "off": [
+    {
+     "meanMs": 40.69,
+     "p95": 98.3,
+     "gpuMs": 20.95,
+     "streetMs": 0.113,
+     "renderMs": 37.117
+    },
+    {
+     "meanMs": 30.95,
+     "p95": 76.1,
+     "gpuMs": 22.8,
+     "streetMs": 0.219,
+     "renderMs": 25.225
+    },
+    {
+     "meanMs": 28.2,
+     "p95": 42,
+     "gpuMs": 21.22,
+     "streetMs": 0.104,
+     "renderMs": 26.355
+    },
+    {
+     "meanMs": 28.28,
+     "p95": 48,
+     "gpuMs": 14.93,
+     "streetMs": 0.096,
+     "renderMs": 26.34
+    },
+    {
+     "meanMs": 31.17,
+     "p95": 54.5,
+     "gpuMs": 14.21,
+     "streetMs": 0.145,
+     "renderMs": 26.947
+    },
+    {
+     "meanMs": 29.29,
+     "p95": 50.2,
+     "gpuMs": 22.22,
+     "streetMs": 0.115,
+     "renderMs": 26.93
+    },
+    {
+     "meanMs": 33.2,
+     "p95": 51.1,
+     "gpuMs": 28.08,
+     "streetMs": 0.132,
+     "renderMs": 30.513
+    },
+    {
+     "meanMs": 33.03,
+     "p95": 70.8,
+     "gpuMs": 23.49,
+     "streetMs": 0.098,
+     "renderMs": 28.936
+    }
+   ]
+  }
+ },
+ "lite": {
+  "tier": "lite",
+  "people": 7,
+  "on": {
+   "meanMs": 14.19,
+   "p95": 34.8,
+   "gpuMs": 11.94,
+   "streetMs": 0.18,
+   "renderMs": 11.46
+  },
+  "off": {
+   "meanMs": 15.11,
+   "p95": 33.5,
+   "gpuMs": 10.75,
+   "streetMs": 0.1,
+   "renderMs": 10.72
+  },
+  "rounds": {
+   "on": [
+    {
+     "meanMs": 13.78,
+     "p95": 31.5,
+     "gpuMs": 11.21,
+     "streetMs": 0.141,
+     "renderMs": 9.934
+    },
+    {
+     "meanMs": 17.82,
+     "p95": 45.1,
+     "gpuMs": 11.82,
+     "streetMs": 0.215,
+     "renderMs": 13.218
+    },
+    {
+     "meanMs": 13.82,
+     "p95": 25.5,
+     "gpuMs": 12.22,
+     "streetMs": 0.101,
+     "renderMs": 11.455
+    },
+    {
+     "meanMs": 11.33,
+     "p95": 30,
+     "gpuMs": 12.18,
+     "streetMs": 0.124,
+     "renderMs": 8.891
+    },
+    {
+     "meanMs": 14.19,
+     "p95": 34.8,
+     "gpuMs": 11.94,
+     "streetMs": 0.178,
+     "renderMs": 10.457
+    },
+    {
+     "meanMs": 16.64,
+     "p95": 50.1,
+     "gpuMs": 11.96,
+     "streetMs": 0.26,
+     "renderMs": 11.573
+    },
+    {
+     "meanMs": 18.89,
+     "p95": 73.1,
+     "gpuMs": 9.36,
+     "streetMs": 0.451,
+     "renderMs": 11.9
+    },
+    {
+     "meanMs": 12.63,
+     "p95": 30.8,
+     "gpuMs": 8.26,
+     "streetMs": 0.079,
+     "renderMs": 10.213
+    }
+   ],
+   "off": [
+    {
+     "meanMs": 15.48,
+     "p95": 40.5,
+     "gpuMs": 10.32,
+     "streetMs": 0.252,
+     "renderMs": 10.369
+    },
+    {
+     "meanMs": 13.66,
+     "p95": 31.3,
+     "gpuMs": 10.75,
+     "streetMs": 0.066,
+     "renderMs": 11.493
+    },
+    {
+     "meanMs": 14.35,
+     "p95": 33.5,
+     "gpuMs": 9.87,
+     "streetMs": 0.052,
+     "renderMs": 12.308
+    },
+    {
+     "meanMs": 11.8,
+     "p95": 32.9,
+     "gpuMs": 7.95,
+     "streetMs": 0.05,
+     "renderMs": 9.503
+    },
+    {
+     "meanMs": 15.11,
+     "p95": 33,
+     "gpuMs": 11.33,
+     "streetMs": 0.16,
+     "renderMs": 10.725
+    },
+    {
+     "meanMs": 16.61,
+     "p95": 54.9,
+     "gpuMs": 11.56,
+     "streetMs": 0.057,
+     "renderMs": 12.099
+    },
+    {
+     "meanMs": 17.77,
+     "p95": 55.7,
+     "gpuMs": 11.62,
+     "streetMs": 0.099,
+     "renderMs": 10.652
+    },
+    {
+     "meanMs": 12.38,
+     "p95": 29.6,
+     "gpuMs": 10.46,
+     "streetMs": 0.117,
+     "renderMs": 9.625
+    }
+   ]
+  }
+ }
+}

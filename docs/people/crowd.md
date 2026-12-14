@@ -21,7 +21,18 @@ What the crowd itself costs (the solid part):
 | VAT texture / atlas | 0 | medium 21 MB (RGBA32F) + 2048 x 512 atlas; lite 2 MB + 512 x 128 | `crowd.stats` |
 | largest single main-thread step of the loader | - | ~6 ms (a core library's JSON), 3-7 ms (an avatar's rig + clip binding) | node timing of the same code (`parse-time2`) |
 
-__AB__
+The crowd's frame cost, measured in ONE page with the crowd drawn and simulated ("on") against hidden with its update skipped ("off"),
+alternating 8 rounds of 6 s, render scale pinned to 1, the tutorial (no bot, no customers: the calmest page this shared laptop allows;
+`docs/people/crowd/tools/crowd-cost.probe.js`, rows in `crowd-cost.json`). Medians of the rounds; one round to the next moves by +-5 ms:
+
+| tier | people in view | frame ms on / off | GPU ms on / off (timer queries) | street CPU ms on / off |
+|---|---|---|---|---|
+| medium | 19 | 32.78 / 31.17 (**+1.6**) | 24.91 / 22.22 (**+2.7**) | 0.2 / 0.12 |
+| lite | 7 | 14.19 / 15.11 (no difference beyond the noise) | 11.94 / 10.75 (+1.2) | 0.18 / 0.1 |
+
+So: about 1.5 ms of frame and 1-3 ms of GPU on medium for ~20 lit, fully animated people in view (the box walkers it replaces were 6 on
+medium), nothing measurable on lite; 0.08 ms of main thread. An earlier in-page run in level 1 (before the crowd was drawn after the opaque
+scene without alphaTest) gave +2.7 ms frame / +2.3 ms GPU for 9 people.
 
 The whole branch against the base, on perf-floor's harness (`scripts/perf/lowspec.mjs`, level 9 Sunset Rush at rush pace, the bot playing,
 rain, Auto graphics): this branch also carries the merged traffic, perf-floor and assets work, so these rows are the game as it will ship,
@@ -173,11 +184,12 @@ at 20 m.
 
 ## What is still open (honestly)
 
-* **The traffic does not yield.** Walkers only cross in gaps (`clearAhead`); they give up after 35 s and walk on. The traffic stream
-  owns the vehicles now: `crowd.sim.crossers()` lists who is on the road for a yield.
-* **The riders are still boxes** (scooters, autos, the bus: part of the vehicle models, now the traffic stream's). The `rider` avatar
-  ships in m2, but there is no seated take in the catalog; a seated frame would have to be synthesised (thigh / calf / arm rotations on
-  an idle frame, one baked frame per avatar, the VAT path takes it as a 1-frame clip). Not done.
+* **The 30 fps floor is not met on machines A and B in a busy rush shift**, with or without the crowd (perf-floor's own runs fail the same
+  way); the crowd adds ~1.5 ms of frame / 1-3 ms of GPU on medium with ~20 people in view and nothing measurable on lite. If the floor needs
+  it, `crowd` in the quality table is the knob (perf-floor's table gives medium 28 people; 16-20 would halve the GPU share). Machines C and
+  D were not run for this branch (the lock queue).
+* **The traffic stream's own riders** are still its seated block people: VAT riders would use `seatMatrix()` + `riders: false` and a
+  synthesised seated frame (no seated take in the library).
 * **Turns in place** use no `turn_*` clip: a person arriving at a spot turns while slowing, the last few degrees on the spot (a small foot
   slide there).
 * **Cross-fades blend vertex positions**, not bone rotations: fine over 0.35 s between similar poses (walk <-> walk_fast, walk ->
@@ -190,9 +202,6 @@ at 20 m.
   adds no shadow-pass draw and no depth program).
 * **Customers and the crowd do not avoid each other** (customers come from the near footpath to their spots at z = -2.5; the crowd's near
   lanes are z = -4.8 .. -5.95, so they rarely meet, but a customer walking in can pass through a walker).
-* **The material keeps `alphaTest: 0.5`** (decided before the manifest is read, so a lo avatar with hair cards would still cut out); the
-  final lo files have no alpha primitive (`avatars[].alpha.lo` is false for all 20), so `alphaTest: 0` would give the crowd's pixels
-  early depth rejection back. Not changed after the measurement.
 * Children have no school uniform or bags (the Rocketbox kids as they are); the uncle's newspaper and the real umbrella arm need the
   extra library (high only, `crowdExtra`).
 
