@@ -120,7 +120,11 @@ run, base and after interleaved in one lock hold):
 
 Cost: at scale 1 nothing; below 1 one copy of the scaled rectangle and one full-canvas textured triangle: COST_PLACEHOLDER
 
-Picture check (`tf-upscale-check.probe.js`, the real iGPU, level 1, 13:00, HUD hidden; `docs/people/floor-hitch/upscale-*.jpg`): UPCHECK_PLACEHOLDER
+The multisampled canvas of `low` (`nativeAA`): a copy from an antialiased default framebuffer is valid in WebGL (the implementation resolves it
+before the read; the GLES 3 rule against multisampled read framebuffers applies to the page's own framebuffers). Checked on a bare WebGL2 page in
+Chrome (SwiftShader, `antialias: true`, 4 samples): `copyTexSubImage2D` into an RGB8 texture raised no error and copied the cleared colour exactly
+(51, 153, 230). Picture check in the game (`tf-upscale-check.probe.js`, the real iGPU, level 1, 13:00, HUD hidden; `docs/people/floor-hitch/upscale-*.jpg`):
+UPCHECK_PLACEHOLDER
 
 ### 3.2 The floating label's program is built behind the loading screen (`scene/sync.js`)
 
