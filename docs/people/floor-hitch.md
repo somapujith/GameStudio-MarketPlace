@@ -65,7 +65,11 @@ frame, the HUD and the page's other tasks (the "gap": 55-125 ms in the frames ov
 | a station slot changing what it shows (`updateStations` -> the stall's `setSlot` building the food model) | up to 27 | stall / models (`models/stations.js`) | `sync.profile` `stations` |
 | GC (MajorGC "finalize incremental marking") | 20-22, two a minute | everyone (allocation) | trace |
 
-SPAWN_PLACEHOLDER
+A real customer's cost on A at 1x (`tf-spawn.probe.js`, 21 spawns in the live page): `createActor` median **2.0 ms** (1.6-6.3; a family, two
+people, 3.6-6.1), the first update 0.3 ms (3.7 the first time a clip is bound), `dispose` 0.3 ms. On the test rig (37 bones) the person (the
+skeleton clone and its rest data) is 0.6 of the actor's 0.83 ms; the brain 0.06. At 4x that is the 4-11 ms `builds` spike of B's spawn frames: one
+build-queue step cannot be sliced (a family spawns both people in it). Next step (not done: the review-fix stream is changing that queue): a small
+pool of pre-built people per loaded avatar, made behind the loading screen, so a spawn takes one and resets it.
 
 ## 3. Fixes (this stream's files)
 
@@ -101,7 +105,15 @@ the one the load builds (suggested to its owner, section 5).
 on B, plus five geometry uploads on its first draw. The glass is built once (the load's `warmPeople` builds it) and every customer holds a clone
 sharing its geometry and materials; freed with the model cache. (`props.test.js`.)
 
-### 3.4 Tooling in the game (off in play)
+### 3.4 A same-family tier switch leaves the materials alone (`scene/renderer.js setQuality`)
+
+Every tier switch marked every material of the scene `needsUpdate`, so the next frame re-evaluated every material's program parameters and cache key
+(no compile when the family is built, but hundreds of `getParameters` / key strings in one frame: the floor's usual step, lite -> min, did that
+mid-shift in two of the proof runs). The forced update is now done only when the renderer-level state a lit program's key carries and three does not
+watch by itself changes (shadow map on / off and type, tone mapping, output colour space); a changed light set is still noticed by three through the
+lights' state version. min <-> lite change none of them.
+
+### 3.5 Tooling in the game (off in play)
 
 `sync.profile` (`start()` / `stop()`): the main-thread ms of each part of `sync.update` (builds, lib, stations, ops, people, remove,
 cooks+hands), one null check per part when off. `gfx.upscaler` exposes the upscaler (its program, its copy target's size) to the probes.
@@ -158,9 +170,8 @@ functions the review-fix stream is changing (`library.js` `loadPeople` / `reques
   On a pixel-bound machine (D: 2560 x 1440) or software GL (C) that pass is a few ms more than the old re-sized canvas; machines C and D were not run
   by this stream (the brief's proof is A and B).
 * **The governor still pumps the scale on A** (6-15 steps a minute): free now, but the picture's sharpness changes every few seconds (GOV-FIX).
-* **A warm tier switch (min <-> lite: one program family) still marks every material `needsUpdate`** (`renderer.js setQuality`): the frame after it
-  re-evaluates every material's program parameters (no compile). Not measured as a long frame in these runs; cheap to skip for a same-family switch
-  if it shows up.
+* **The same-family tier switch fix (3.4) is not measured on its own** (it is in the final build's runs); its cost before was never isolated as a
+  long frame.
 * **`scene/fx.js`'s label sprites** keep `map: null` until the first label (3.2 works around it from the load; the root fix belongs to fx.js's owner).
 * The hands' `vm.update` spikes (15-44 ms at 4x on an action start), the stall's `setSlot` food builds (up to 27 ms at 4x) and GC (two 20-22 ms major
   GCs a minute at 4x) are other streams' (section 5).
