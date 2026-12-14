@@ -320,7 +320,7 @@ switches are already pre-built, see aw-int), then run `lowspec.mjs --game autowa
 
 ## 9. Tests and commands
 
-* `$env:CI=1; npx vitest run` (PowerShell): 482 files, 8298 tests, all green (commit `37fa692` + docs). Two timing tests elsewhere
+* `$env:CI=1; npx vitest run` (PowerShell): 482 files, 8299 tests, all green (final commit `f3f38ea`). Two timing tests elsewhere
   (`worker/room.test.js` decision timer, `scene/loader.test.js` runAsync slice) failed once each while the machine was at 100 % CPU and pass when re-run.
 * New / changed tests: `src/platform/gfx/governor.floor.test.js` (17 closed-loop floor tests, section 3), `src/platform/gfx/cpuprobe.test.js`,
   `src/games/tiffin-centre/scene/fps-meter.test.js`, `scene/quality.test.js` (the five-tier ladder, the per-stream knobs, program families, the floor check,
