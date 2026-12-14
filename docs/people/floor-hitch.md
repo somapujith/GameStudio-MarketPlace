@@ -15,9 +15,10 @@ whole criterion); and so did the **fixed** build, with the copy in place (`fixed
 `fh-final-1` was plainly disturbed: p95 46.8 ms, 357 frames over 33 ms, two other streams' Chromes and a SwiftShader run beside it). Those runs
 carry no attribution, so what their long frames were is NOT known; that is the honest gap in the proof on A (section 7).
 
-**Machine B: not at zero.** Its frames over 100 ms are main-thread composites at 4x where the HUD (frame bus, a ResizeObserver forced layout,
-React, style: 50-120 ms) is the largest part; this stream's parts are the people update (4-8 ms) and a spawn (4-11 ms). Named with numbers and fixes
-for their owners in section 5.
+**Machine B: not at zero, and not changed by this stream.** Its frames over 100 ms (7-30 a minute in every build: base 7, final 8, fixed 10 in the
+attributed minutes) are main-thread composites at 4x where the HUD (frame bus, a ResizeObserver forced layout, React, style: 50-120 ms) is the
+largest part (the dominant cause of all 10 in `fixed-attrib` B); this stream's parts are the people update (4-8 ms) and a spawn (4-11 ms). Named with
+numbers and fixes for their owners in section 5; the people / crowd items the coordinator relayed from FLOOR-CPU are analysed in section 7.
 
 `lowspec.mjs` (level 9 Rush, the bot, rain, 60 s from 10 s after the reveal, Auto; pass = mean >= 30 fps AND p95 <= 33.3 ms AND no frame over
 100 ms). Base = `people/integration` 017b3dc; after = `fh-dist2` (fixes 3.1 + 3.2); final = `89b9eb7` (3.1-3.4); fixed = `77dd982` (the same + the
