@@ -290,6 +290,21 @@ functions the review-fix stream is changing (`library.js` `loadPeople` / `reques
 * **The upscale path costs GPU time below scale 1** (one copy of the scaled rectangle + one full-canvas textured triangle): measured in section 3.1.
   On a pixel-bound machine (D: 2560 x 1440) or software GL (C) that pass is a few ms more than the old re-sized canvas; machines C and D were not run
   by this stream (the brief's proof is A and B).
+* **B's people cost (FLOOR-CPU's measurement at 4x on min, 5-6 customers: ~7 ms of render, ~4.5 ms of update, ~1.9 ms of animation and ~25 kB a
+  frame of allocation inside three's `AnimationAction._update`; the crowd's asset loading in the first ~30 s: 37-62 ms of main thread a frame in
+  their A/B) was looked at, not changed, in this stream:**
+  - faded-out actions are already stopped (`person.js update`: only the blend's 1-3 clips run per person, the base at weight 0 at most), so
+    "fewer active actions" has nothing left to cut; the allocation inside `_update` is three's own interpolant / accumulate path (no fades of the
+    mixer are used: the weights are set directly), most likely boxed numbers in an unoptimised hot loop at 4x;
+  - skipping the skeleton update for people not animated in a frame only helps people who are neither updated nor moving that frame (off screen,
+    standing); the customers at the counter are updated every frame (near people are never thinned, rightly: the owner's complaint was stutter),
+    and a walker beyond 12 m moves every frame while its pose updates at 10 Hz, so its bones must still follow the holder: no measurable gain on B;
+  - the crowd's loading is the real B item: on min it downloads two lo avatars and both core clip libraries, parses each library's ~450 KB JSON in
+    one task (5-30 ms at 1x: 20-120 ms at 4x), builds rigs (3-7 ms each at 1x) and bakes in 1.5 ms slices that overshoot by one frame's skinning at 4x.
+    The fix that removes it: let the crowd bake from the people library's already-parsed core clips (`loadPeople` parses the same files behind the
+    loading screen) instead of downloading and parsing them again, or move `crowd-glb` + `crowd-bake` (DOM-free) into a module Worker (a same-origin
+    file: the CSP allows it; a blob: worker it would refuse). Not done: a refactor of the bake's clip binding that could not be made and proved in
+    this session; the REVIEW-FIX stream's move of the `extra` library to idle time after the reveal is compatible with either.
 * **The governor still pumps the scale on A** (6-15 steps a minute): free now, but the picture's sharpness changes every few seconds (GOV-FIX).
 * **The same-family tier switch fix (3.4) is not measured on its own** (it is in the final build's runs); its cost before was never isolated as a
   long frame.
