@@ -33,7 +33,8 @@
 // first while there is any left, the tier when the main thread is the limit, when the scale floor is reached or when the frame is under half the floor rate; such a
 // tier step ignores `tierDownRatio` and the pause after a futile scale step, jumps as many tiers as the measured frame needs (cost ratios), and marks the tier it
 // left as failed (no climbing back into it this session: no oscillation; `onTierFailed(tier, { floor: true })` lets the game remember it, except while a frame cap
-// at or under the floor rate is in force: a capped frame says little about what the tier costs, so nothing is written for the next sessions). No tier up for
+// at or under the floor rate is in force, a capped frame says little about what the tier costs, and within `floorSettleMs` of the first frame, the load's own
+// last work: nothing is written for the next sessions then). No tier up for
 // `floorQuietMs` after a breach, and a tier up must be predicted under `floorUpRatio` of the floor interval too. `slideshowFrames` frames over `maxDtMs` in a row
 // outside any hold are not a tab switch: the floor tier at its lowest scale at once. A game can refuse a tier up (`canTierUp(tier)`, e.g. its programs are not
 // built and the switch would freeze the picture): it is told through `onHeadroom(tier, info)` instead, once per rung after `headroomHoldMs` of calm.
@@ -147,6 +148,10 @@ export function createGovernor(rawOpts = {}) {
     floorQuietMs: 60000, // no tier up within this long after a breach
     floorUpRatio: 0.75, // a tier up must be predicted under this share of the floor interval too
     slideshowFrames: 3, // this many frames over maxDtMs in a row is not a tab switch: it is a machine far too slow for the tier (floor on only)
+    // a floor tier drop within this much governor time from the first frame (the load's last work: post-load batching, the first customers, the first
+    // rain) still protects the floor, but is not written to tier memory: measured with vsync on the real GPU, every busy-shift start on the dev laptop
+    // breached for a few seconds after the reveal (17-33 fps windows) and banned the start tier for 7 days, although it held 60 fps on it later
+    floorSettleMs: 12000,
     // ---- a frame bound by the MAIN THREAD (floor on only): when no tier step is taken for it, the resolution it lost is given back rung by rung (a slow CPU
     // started at a low scale, or walked there, never climbed: the frame never got faster, so no up-step ever looked possible), and a rung that holds for
     // stableSaveMs is reported through onStable even over the budget (`settled`): a CPU-bound session is remembered, the next one starts there
@@ -287,6 +292,8 @@ export function createGovernor(rawOpts = {}) {
   };
   /** A frame cap at (or under) the floor rate is in force (the player's 30, or a battery / data-saver hint). */
   const cappedAtFloor = () => cfg.floorFps > 0 && cap > 0 && cap <= cfg.floorFps * 1.1;
+  /** A floor failure is evidence for the next sessions (tier memory) only outside a cap at the floor rate and after the start has settled (floorSettleMs). */
+  const floorFailPersists = () => !cappedAtFloor() && t >= cfg.floorSettleMs;
   /** The refresh interval the floor test quantises with: the loop's measurement, else the governor's own detection (not under a cap: it sees capped frames only). */
   const refreshMsNow = () => (vsyncMs > 0 ? vsyncMs : refreshHz > 0 && !(cap > 0) ? 1000 / refreshHz : 0);
   /**
@@ -374,8 +381,9 @@ export function createGovernor(rawOpts = {}) {
     if (force) {
       const left = tierI;
       tierFail[left] = Math.max(tierFail[left], cfg.maxTierFailures); // this session: no climbing back (no ping-pong)
-      // the next sessions (tier memory, 7 days): not from frames paced by a cap at the floor rate (they say little about what the tier costs uncapped)
-      if (!cappedAtFloor()) opts.onTierFailed?.(tiers[left], { ratio, floor: true });
+      // the next sessions (tier memory, 7 days): not from frames paced by a cap at the floor rate (they say little about what the tier costs uncapped), nor from
+      // the first seconds after the load (floorSettleMs)
+      if (floorFailPersists()) opts.onTierFailed?.(tiers[left], { ratio, floor: true });
     }
     pending = { kind: 'tier', from: tierI };
     counts.tierDown++;
@@ -737,7 +745,7 @@ export function createGovernor(rawOpts = {}) {
           if (!locked && tierI > minI) {
             const left = tierI;
             tierFail[left] = Math.max(tierFail[left], cfg.maxTierFailures);
-            if (!cappedAtFloor()) opts.onTierFailed?.(tiers[left], { ratio: dtMs / budget, floor: true });
+            if (floorFailPersists()) opts.onTierFailed?.(tiers[left], { ratio: dtMs / budget, floor: true });
             pending = null;
             counts.tierDown++;
             const r = setTierIndex(minI, nearestIndex(ladder, floorFor(minI)), 'down', `floor: slideshow (${cfg.slideshowFrames} frames over ${cfg.maxDtMs} ms in a row)`, dtMs / budget);

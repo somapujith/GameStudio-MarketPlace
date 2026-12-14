@@ -170,7 +170,7 @@ describe('a tier the player locked (Graphics: Medium) under the 30 cap', () => {
 describe('a machine truly under 30 fps still drops fast and then holds the floor', () => {
   for (const hz of RATES) {
     for (const cap of [0, 30]) {
-      it(`${hz} Hz, ${cap ? 'capped at 30' : 'uncapped'}: a tier step within 3 s, then >= 30 fps${cap ? ', and no tier memory failure under the cap' : ''}`, () => {
+      it(`${hz} Hz, ${cap ? 'capped at 30' : 'uncapped'}: a tier step within 3 s, then >= 30 fps (a drop in the first seconds is not written to tier memory)`, () => {
         const failed = [];
         const gov = mkGov({ onTierFailed: (t, info) => failed.push([t, info]) });
         const r = runDisplay({ hz, seconds: 30, cap, gov, work: sub30, seed: Math.round(hz * 7) + cap });
@@ -178,8 +178,9 @@ describe('a machine truly under 30 fps still drops fast and then holds the floor
         expect(r.tierChanges[0].t).toBeLessThan(3);
         expect(TIERS.indexOf(gov.tier)).toBeLessThan(TIERS.indexOf('medium'));
         expect(holds(r.frames, 6)).toBe(true);
-        if (cap) expect(failed.filter(([, info]) => info?.floor)).toEqual([]);
-        else expect(failed.some(([t, info]) => t === 'medium' && info?.floor)).toBe(true);
+        // the session never re-enters medium; the next sessions are not told (floorSettleMs: the start's own work; under the cap: capped frames)
+        expect(gov.stats().tierFailures[TIERS.indexOf('medium')]).toBeGreaterThan(0);
+        expect(failed.filter(([, info]) => info?.floor)).toEqual([]);
       });
     }
   }
@@ -229,5 +230,32 @@ describe('the floor test on its own (the governor without the loop)', () => {
     }
     expect(gov.stats().counts.floorBreaches).toBe(0);
     expect(failed).toEqual([]); // (the 60 fps target may still trade tiers for a 30 fps frame of a main-thread-bound load: that is not the floor's doing)
+  });
+});
+
+describe('which floor failures reach tier memory (the 7-day bans)', () => {
+  // fine on medium (12 ms of main thread) until `at` s, then 42 ms (a heavier scene, a hot laptop): a real, lasting breach
+  const late = (at) => (tier, s, ts, r) => {
+    const w = (ts < at ? 12 : 42) * (COST[tier] / COST.medium) * (0.95 + 0.1 * r());
+    return { w, cpu: w * 0.9 };
+  };
+  it('a breach after the start has settled (floorSettleMs) is written; uncapped 60 Hz', () => {
+    const failed = [];
+    const gov = mkGov({ onTierFailed: (t, info) => failed.push([t, info]) });
+    runDisplay({ hz: 60, seconds: 40, gov, work: late(20), seed: 11 });
+    expect(TIERS.indexOf(gov.tier)).toBeLessThan(TIERS.indexOf('medium'));
+    expect(failed.some(([t, info]) => t === 'medium' && info?.floor)).toBe(true);
+  });
+  it('the same breach under the 30 cap is not written (capped frames), nor one in the first seconds (the load\'s own work)', () => {
+    const capped = [];
+    const g1 = mkGov({ onTierFailed: (t, info) => capped.push([t, info]) });
+    runDisplay({ hz: 60, seconds: 40, cap: 30, gov: g1, work: late(20), seed: 12 });
+    expect(TIERS.indexOf(g1.tier)).toBeLessThan(TIERS.indexOf('medium'));
+    expect(capped).toEqual([]);
+    const early = [];
+    const g2 = mkGov({ onTierFailed: (t, info) => early.push([t, info]) });
+    runDisplay({ hz: 60, seconds: 40, gov: g2, work: late(0), seed: 13 });
+    expect(TIERS.indexOf(g2.tier)).toBeLessThan(TIERS.indexOf('medium'));
+    expect(early).toEqual([]);
   });
 });
