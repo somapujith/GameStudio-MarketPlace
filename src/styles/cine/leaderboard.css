@@ -5,26 +5,28 @@
    ========================================================================== */
 
 /* ---------- the route owns the viewport: full-bleed, no footer, the page fills what is left under the bars ---------- */
-.hub-app:has(.cj-lb) {
+/* `has-cj-lb` is on <html> while the leaderboard page is mounted (Leaderboard.jsx, components/shell/docFlags.js); it
+   replaces `.hub-app:has(.cj-lb)`, which re-matched the whole hub after every DOM insertion. Same specificity. */
+.has-cj-lb .hub-app {
   height: 100svh;
   min-height: 0;
 }
-.hub-app:has(.cj-lb) :is(.xl-footer, .hub-footslot) {
+.has-cj-lb .hub-app :is(.xl-footer, .hub-footslot) {
   display: none;
 }
-.hub-app:has(.cj-lb) .hub-body {
+.has-cj-lb .hub-app .hub-body {
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
-.hub-app:has(.cj-lb) .hub-main {
+.has-cj-lb .hub-app .hub-main {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
   padding: 0;
 }
-.hub-app:has(.cj-lb) .hub-container {
+.has-cj-lb .hub-app .hub-container {
   display: flex;
   flex: 1;
   flex-direction: column;

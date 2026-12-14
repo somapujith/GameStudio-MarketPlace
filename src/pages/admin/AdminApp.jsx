@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { useAuth } from '@/lib/auth.jsx';
+import { DOC_FLAGS, useDocFlag } from '@/components/shell/docFlags.js';
 import { getAdminMe, isStaff } from '@/lib/adminApi.js';
 import { paths } from '@/platform/paths.js';
 import NotFound from '@/pages/NotFound.jsx';
@@ -36,7 +37,9 @@ function ConsoleNotFound() {
 export function AdminSession({ initialMe, children }) {
   const { data: me, error, reload } = useLoad(({ signal }) => getAdminMe({ signal }), [], { initial: initialMe });
   const value = useMemo(() => adminValue(me ?? null, { meError: error, reloadMe: reload }), [me, error, reload]);
-  if (error && !me && (error.status === 401 || error.status === 403)) {
+  const forbidden = !!(error && !me && (error.status === 401 || error.status === 403));
+  useDocFlag(DOC_FLAGS.admin, forbidden); // <html class="has-adm"> while this `.adm` frame shows (AdminLayout holds it otherwise)
+  if (forbidden) {
     return (
       <div className="adm adm--solo">
         <main className="adm-main" id="adm-main">
@@ -76,6 +79,7 @@ export function AdminRoutes() {
  */
 export default function AdminApp({ notFound, initialMe, children }) {
   const { user, loading } = useAuth();
+  useDocFlag(DOC_FLAGS.admin, loading); // <html class="has-adm"> while this `.adm` frame shows
   if (loading) {
     return (
       <div className="adm adm--solo">

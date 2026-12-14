@@ -1,0 +1,156 @@
+{
+ "label": "ab-after",
+ "base": "http://127.0.0.1:5849",
+ "cpu": 4,
+ "rounds": 6,
+ "window": 4,
+ "micro": 200,
+ "rule": "html:has(.hub-app), body:has(.hub-app) { background: var(--cj-bg); }",
+ "setup": {
+  "tier": "lite",
+  "elements": 720
+ },
+ "elements": 1252,
+ "old": {
+  "recalcPerS": 10.678,
+  "styleThreadMsPerS": 57.789,
+  "threadMsPerRecalc": 6.518,
+  "taskThreadMsPerS": 167.74,
+  "fps": 6.046,
+  "microStyleMsPerMutation": 0.33
+ },
+ "new": {
+  "recalcPerS": 6.104,
+  "styleThreadMsPerS": 42.263,
+  "threadMsPerRecalc": 7.428,
+  "taskThreadMsPerS": 98.203,
+  "fps": 3.106,
+  "microStyleMsPerMutation": 0.301
+ },
+ "rows": {
+  "old": [
+   {
+    "recalcPerS": 7.466401194624191,
+    "styleMsPerS": 45.394225983076154,
+    "msPerRecalc": 6.0798000000000005,
+    "taskMsPerS": 99.05408992865439,
+    "fps": 3.484320557491289,
+    "microMsPerMutation": 0.5642250000000001,
+    "microRecalcs": 202,
+    "html": ""
+   },
+   {
+    "recalcPerS": 13.970588235294118,
+    "styleMsPerS": 91.0620098039216,
+    "msPerRecalc": 6.518122807017546,
+    "taskMsPerS": 196.54901960784312,
+    "fps": 6.617647058823529,
+    "microMsPerMutation": 0.2759149999999999,
+    "microRecalcs": 201,
+    "html": ""
+   },
+   {
+    "recalcPerS": 9.404388714733543,
+    "styleMsPerS": 74.55038065382894,
+    "msPerRecalc": 7.927190476190478,
+    "taskMsPerS": 167.73958799820872,
+    "fps": 6.045678459471563,
+    "microMsPerMutation": 0.3297450000000013,
+    "microRecalcs": 203,
+    "html": ""
+   },
+   {
+    "recalcPerS": 10.677808727948005,
+    "styleMsPerS": 57.78853296193134,
+    "msPerRecalc": 5.412021739130439,
+    "taskMsPerS": 143.78319405756744,
+    "fps": 4.642525533890437,
+    "microMsPerMutation": 0.3122500000000006,
+    "microRecalcs": 204,
+    "html": ""
+   },
+   {
+    "recalcPerS": 5.480905233380481,
+    "styleMsPerS": 43.38543140028291,
+    "msPerRecalc": 7.915741935483876,
+    "taskMsPerS": 87.55869872701551,
+    "fps": 3.1824611032531824,
+    "microMsPerMutation": 0.302450000000003,
+    "microRecalcs": 203,
+    "html": ""
+   },
+   {
+    "recalcPerS": 18.76038945618618,
+    "styleMsPerS": 30.012586084065468,
+    "msPerRecalc": 1.5997848101265784,
+    "taskMsPerS": 206.77273806696755,
+    "fps": 14.485870339586796,
+    "microMsPerMutation": 0.33238499999999943,
+    "microRecalcs": 201,
+    "html": ""
+   }
+  ],
+  "new": [
+   {
+    "recalcPerS": 18.134096874254354,
+    "styleMsPerS": 73.40849439274638,
+    "msPerRecalc": 4.048092105263159,
+    "taskMsPerS": 183.5344786447149,
+    "fps": 5.72655690765927,
+    "microMsPerMutation": 0.2910449999999998,
+    "microRecalcs": 203,
+    "html": ""
+   },
+   {
+    "recalcPerS": 5.7224606580829755,
+    "styleMsPerS": 57.21091354996935,
+    "msPerRecalc": 9.997607142857143,
+    "taskMsPerS": 124.67218475372977,
+    "fps": 3.6787247087676276,
+    "microMsPerMutation": 0.45745499999999995,
+    "microRecalcs": 202,
+    "html": ""
+   },
+   {
+    "recalcPerS": 5.528586839266451,
+    "styleMsPerS": 41.0639158576052,
+    "msPerRecalc": 7.427560975609761,
+    "taskMsPerS": 86.11407766990288,
+    "fps": 2.831715210355987,
+    "microMsPerMutation": 0.2775850000000002,
+    "microRecalcs": 203,
+    "html": ""
+   },
+   {
+    "recalcPerS": 7.697501688048615,
+    "styleMsPerS": 42.26306549628624,
+    "msPerRecalc": 5.4904912280701685,
+    "taskMsPerS": 98.20310600945305,
+    "fps": 3.1060094530722484,
+    "microMsPerMutation": 0.30075000000000074,
+    "microRecalcs": 205,
+    "html": ""
+   },
+   {
+    "recalcPerS": 5.36097212294496,
+    "styleMsPerS": 41.10257326661902,
+    "msPerRecalc": 7.667000000000002,
+    "taskMsPerS": 88.19442458899225,
+    "fps": 2.8591851322373123,
+    "microMsPerMutation": 0.5791799999999991,
+    "microRecalcs": 204,
+    "html": ""
+   },
+   {
+    "recalcPerS": 6.103978109871606,
+    "styleMsPerS": 31.550410439907388,
+    "msPerRecalc": 5.168827586206897,
+    "taskMsPerS": 78.89244369606386,
+    "fps": 1.6838560303094083,
+    "microMsPerMutation": 0.2867799999999976,
+    "microRecalcs": 203,
+    "html": ""
+   }
+  ]
+ }
+}

@@ -4,6 +4,7 @@ import { HubMark } from '@/platform/game/hubArt.jsx';
 import { Icon } from './icons.jsx';
 import { dismissInstall, installState, promptInstall, shouldOfferInstall, subscribeInstall } from './install.js';
 import { useToast } from './Toast.jsx';
+import { DOC_FLAGS, useDocFlag } from './docFlags.js';
 import '@/styles/cine/overlays.css';
 
 const SHOW_DELAY_MS = 3500;
@@ -35,7 +36,9 @@ export default function InstallPrompt() {
     return () => clearTimeout(t);
   }, []);
 
-  if (!ready || !shouldOfferInstall(state)) return null;
+  const up = ready && shouldOfferInstall(state);
+  useDocFlag(DOC_FLAGS.install, up); // <html class="has-cj-ov-install">: hub toasts rise above the card (cine/overlays.css)
+  if (!up) return null;
   const ios = state.platform === 'ios';
 
   const install = async () => {

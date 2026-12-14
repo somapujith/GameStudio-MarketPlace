@@ -21,6 +21,7 @@ import TopBar from './nav/TopBar.jsx';
 import { pushRecent } from './nav/recent.js';
 import { useNavBadges } from './nav/useNavBadges.js';
 import { useGlobalClickSfx } from './hooks.js';
+import { DOC_FLAGS, stripsFlagRef, useDocFlag } from './docFlags.js';
 import '@/styles/x-shell.css';
 
 // The daily-reward popup: its own chunk (it pulls the Home card's styles), and a failed load just means no popup.
@@ -117,6 +118,8 @@ export default function AppShell() {
   const badges = useMemo(() => withSocialBadge(navBadges, social), [navBadges, social]);
   useTitleCount(social.total); // "(2) Friends · Jalebi Games" while requests / invites wait
   useGlobalClickSfx();
+  // <html class="has-hub-app"> (cine.css paints html / body): either branch below renders a .hub-app
+  useDocFlag(DOC_FLAGS.hubApp);
   useBaseTitle(pathname);
   useRecentGame(pathname);
   const announce = useRouteFocus(pathname, mainRef);
@@ -137,8 +140,9 @@ export default function AppShell() {
 
         <TopBar badges={badges} />
         <OfflineBanner />
-        {/* slim strips (invites, announcements, live events) in the page flow just under the floating nav band */}
-        <div className="cj-strips">
+        {/* slim strips (invites, announcements, live events) in the page flow just under the floating nav band;
+            `stripsFlagRef` keeps <html class="has-cj-strips"> while one shows (the page heads tighten up) */}
+        <div className="cj-strips" ref={stripsFlagRef}>
           <NoticeSlot />
           {suspended ? (
             <SuspendedStrip />

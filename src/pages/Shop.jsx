@@ -16,6 +16,7 @@ import { CoinIcon } from '@/components/shell/icons.jsx';
 import { fmtNum } from '@/components/shell/ui.jsx';
 import { useToast } from '@/components/shell/Toast.jsx';
 import { useAccount, useDaily, useProgress } from '@/components/shell/hooks.js';
+import { DOC_FLAGS, useDocFlag } from '@/components/shell/docFlags.js';
 import { useProfile } from '@/components/shell/stores.js';
 import { celebrate } from '@/components/shell/celebrate.js';
 import { VoiceArt, useVoicePreview } from '@/components/voice/VoiceShop.jsx';
@@ -411,6 +412,7 @@ function ItemSkeletons({ n = 10 }) {
 
 /** `/shop`: spend coins on cosmetics (avatar frames, dice skins, titles). Visual only, never a gameplay edge. */
 export default function Shop() {
+  useDocFlag(DOC_FLAGS.shop); // <html class="has-cj-shop">: the shell goes full-bleed under the nav (shop.css)
   const toast = useToast();
   const preview = useVoicePreview();
   const [params, setParams] = useSearchParams();

@@ -6,11 +6,13 @@
    ========================================================================== */
 
 /* ---------- route: full-bleed under the floating nav ---------- */
-.hub-app:has(.cj-pro) .hub-container {
+/* `has-cj-pro` is on <html> while the profile page is mounted (Profile.jsx, components/shell/docFlags.js); it replaces
+   `.hub-app:has(.cj-pro)`, which re-matched the whole hub after every DOM insertion. Same specificity. */
+.has-cj-pro .hub-app .hub-container {
   max-width: none;
   padding: 0;
 }
-.hub-app:has(.cj-pro) .hub-main {
+.has-cj-pro .hub-app .hub-main {
   padding-top: 0;
 }
 
@@ -83,8 +85,9 @@
 .cj-pro-hero {
   padding-top: max(clamp(92px, 8.4vw, 120px), calc(var(--cj-safe-top, 88px) + 16px));
 }
-/* a strip (live event, announcement, invite) already clears the nav band: no doubled gap */
-.hub-app:has(.cj-strips > :not(.hub-noticeslot), .cj-strips > .hub-noticeslot:not(:empty)) .cj-pro-hero {
+/* a strip (live event, announcement, invite) already clears the nav band: no doubled gap (`has-cj-strips`: see shell.css;
+   (0,3,0) still beats the other `.cj-pro-hero` padding rules, (0,1,0)) */
+.has-cj-strips .hub-app .cj-pro-hero {
   padding-top: 32px;
 }
 .cj-pro-hero__main {

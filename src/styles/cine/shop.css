@@ -5,11 +5,13 @@
    and equip. Limited items wear a glass "Limited" badge and a countdown; reward items a lock and their hint.
    ========================================================================== */
 
-.hub-app:has(.cj-shop) .hub-container {
+/* `has-cj-shop` is on <html> while the shop page is mounted (Shop.jsx, components/shell/docFlags.js); it replaces
+   `.hub-app:has(.cj-shop)`, which re-matched the whole hub after every DOM insertion. Same specificity. */
+.has-cj-shop .hub-app .hub-container {
   max-width: none;
   padding: 0;
 }
-.hub-app:has(.cj-shop) .hub-main {
+.has-cj-shop .hub-app .hub-main {
   padding-top: 0;
 }
 
