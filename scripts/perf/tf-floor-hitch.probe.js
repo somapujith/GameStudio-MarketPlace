@@ -154,6 +154,10 @@
     return c;
   };
   const CROWD = { off: 0, loading: 1, baking: 2, ready: 3, failed: 4 };
+  // every program created after the install: when, and (at report time) which objects / materials draw with it
+  const knownProgs = new Set((R.info.programs || []).map((p) => p.id));
+  const newProgs = []; // { t, prog }
+  let progCount = knownProgs.size;
   const mem = performance.memory;
   d.profile.start();
   const orig = G.render;
@@ -195,6 +199,14 @@
       return orig.apply(this, a);
     } finally {
       inRender = false;
+      const pl = R.info.programs ? R.info.programs.length : 0;
+      if (pl !== progCount) {
+        progCount = pl;
+        for (const p of R.info.programs) if (!knownProgs.has(p.id)) {
+          knownProgs.add(p.id);
+          newProgs.push({ t: +((s - t0) / 1000).toFixed(2), prog: p });
+        }
+      }
       if (n < N) {
         F.re[n] = performance.now();
         F.glIn[n] = accIn;
@@ -264,7 +276,23 @@
       }
       for (const k of Object.keys(totals)) if (k !== 'frames') totals[k] = r1(totals[k] / Math.max(1, totals.frames));
       totals.sections = Object.fromEntries(SECT.map((s, i) => [s, +(secTot[i] / Math.max(1, totals.frames)).toFixed(2)]));
-      return { t0, frames: n, long, totals, misc: misc.filter((x) => x[2] > 2 || x[1] !== 'setItem').slice(0, 80), bigGl: big.slice(0, 200), loafCount: loaf.length, ltCount: lt.length, syncPerf: window.__fhSync };
+      // who draws with each new program: the objects whose material's current program it is (scene traversal, report time only)
+      const users = new Map();
+      G.scene.traverse((o) => {
+        const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+        for (const m of ms) {
+          const pr = R.properties.get(m);
+          const progs = pr && pr.programs ? [...pr.programs.values()] : pr && pr.currentProgram ? [pr.currentProgram] : [];
+          for (const p of progs) {
+            if (!newProgs.some((x) => x.prog === p)) continue;
+            const a = users.get(p) || [];
+            if (a.length < 4) a.push(`${o.type}:${o.name || '?'} <${(o.parent && o.parent.name) || '?'}> mat ${m.type}:${m.name || '?'}${o.visible ? '' : ' (hidden)'}`);
+            users.set(p, a);
+          }
+        }
+      });
+      const programs = newProgs.map((x) => ({ t: x.t, name: x.prog.name, key: String(x.prog.cacheKey || ''), users: users.get(x.prog) || [] }));
+      return { t0, programs, frames: n, long, totals, misc: misc.filter((x) => x[2] > 2 || x[1] !== 'setItem').slice(0, 80), bigGl: big.slice(0, 200), loafCount: loaf.length, ltCount: lt.length, syncPerf: window.__fhSync };
     },
   };
   return true;

@@ -341,6 +341,7 @@ const report = (row, id) => {
     const A = row.attrib;
     console.log(`  frames over 33 ms in the window (${A.long.length}); per frame on average: render ${A.totals.renderMs} ms, update ${A.totals.preMs}, gap ${A.totals.gapMs}, GL in render ${A.totals.glInMs} / outside ${A.totals.glOutMs}; sections ${JSON.stringify(A.totals.sections)}`);
     if (row.traceInfo) console.log(`  trace: ${JSON.stringify(row.traceInfo)}`);
+    for (const p of A.programs || []) console.log(`  program after the reveal @${p.t}s "${p.name}" used by ${JSON.stringify(p.users)}\n    key ${p.key.slice(0, 220)} ... ${p.key.slice(-160)}`);
     for (const L of A.long) {
       const parts = [`t ${L.t}s`, `dt ${L.dt}`, `render ${L.prevRender}`, `gap ${L.gap}`, `upd ${L.pre}`];
       if (Object.keys(L.secs).length) parts.push(`secs ${JSON.stringify(L.secs)}`);
