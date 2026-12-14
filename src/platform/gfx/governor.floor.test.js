@@ -218,7 +218,11 @@ describe('the floor: a capped frame rate and a fast machine', () => {
     const r = simulate(gov, { seconds: 30, work: () => 12, cap: 30, cpu: () => 3 });
     expect(gov.stats().counts.floorBreaches).toBe(0);
     expect(r.changes).toEqual([]);
-    expect(gov.floorMs).toBeGreaterThan(FLOOR_MS);
+    // the floor itself stays 30 fps under a 30 cap (no slack on the interval: the jitter allowance and the loop's whole-interval pacing do that job,
+    // governor.vsync.test.js); a cap BELOW the floor rate makes the cap's interval the floor
+    expect(gov.floorMs).toBeCloseTo(FLOOR_MS, 9);
+    gov.setHints({ capFps: 24 });
+    expect(gov.floorMs).toBeCloseTo(1000 / 24, 9);
   });
   it('a fast machine still aims at 60 fps and the best picture: a load that fits changes nothing, the floor never fires', () => {
     const gov = mk({ tier: 'high' });

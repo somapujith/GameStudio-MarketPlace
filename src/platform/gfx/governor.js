@@ -21,12 +21,19 @@
 //   * Hysteresis band: [up threshold .. down threshold] does nothing, so a steady load settles on one rung and stays.
 //
 // The floor (`floorFps`, 0 = off; Tiffin passes 30: docs/people/perf-floor.md). The budget is what the governor AIMS for (60 fps); the floor is what it PROTECTS
-// first. Every window adds its frames over the floor interval (1000 / floorFps; a little over the cap's interval when the player capped the frame rate at the floor)
-// to a ~2 s record. A BREACH is the window's mean under the floor rate, or more than `floorSlowFrac` (5 %) of the recent frames over the interval while the mean is at
+// first. Every window adds its frames over the floor interval (1000 / floorFps, or the cap's interval when a cap below the floor rate is in force) to a ~2 s record.
+// "Over" allows for the display: with vsync a frame lasts a whole number of refresh intervals and its rAF timestamp jitters, so a frame that took exactly two 60 Hz
+// intervals (33.33 ms, read 33.4; a 59.94 Hz panel always 33.37) is AT the floor, not under it. A frame is over only beyond the interval plus `floorTolMs()`: at least
+// `floorJitterMs` (1 ms), at most a quarter of a refresh interval and never past the middle of the gap to the first whole-interval frame that really is over (a
+// 144 Hz frame of five intervals, 34.7 ms = 28.8 fps, still counts). The refresh interval comes from the loop (`vsync(ms)`: it sees every rAF tick, also the ones a
+// frame cap skips), else from the governor's own detection. Under a cap at the floor rate the loop paces whole refresh intervals (loop.js); when it cannot (no
+// refresh known) the frames may alternate around the cap's interval, so only the mean of the last ~2 s is judged then.
+// A BREACH is the window's mean under the floor rate, or more than `floorSlowFrac` (5 %) of the recent frames over the interval while the mean is at
 // least `floorHeavyRatio` of it (a light frame with a few spikes is not a load the scale or the tier can fix). A breach acts in the window it is seen in: the scale
 // first while there is any left, the tier when the main thread is the limit, when the scale floor is reached or when the frame is under half the floor rate; such a
 // tier step ignores `tierDownRatio` and the pause after a futile scale step, jumps as many tiers as the measured frame needs (cost ratios), and marks the tier it
-// left as failed (no climbing back into it this session: no oscillation; `onTierFailed(tier, { floor: true })` lets the game remember it). No tier up for
+// left as failed (no climbing back into it this session: no oscillation; `onTierFailed(tier, { floor: true })` lets the game remember it, except while a frame cap
+// at or under the floor rate is in force: a capped frame says little about what the tier costs, so nothing is written for the next sessions). No tier up for
 // `floorQuietMs` after a breach, and a tier up must be predicted under `floorUpRatio` of the floor interval too. `slideshowFrames` frames over `maxDtMs` in a row
 // outside any hold are not a tab switch: the floor tier at its lowest scale at once. A game can refuse a tier up (`canTierUp(tier)`, e.g. its programs are not
 // built and the switch would freeze the picture): it is told through `onHeadroom(tier, info)` instead, once per rung after `headroomHoldMs` of calm.
@@ -39,7 +46,8 @@ export const CHANGE_SCALE = 1;
 export const CHANGE_TIER = 2;
 
 export const DEFAULT_LADDER = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
-export const STANDARD_REFRESH = [50, 60, 72, 75, 90, 100, 120, 144, 165, 240];
+// (48: film-rate panels and some laptop power modes; below the default `min` of 50, so the governor's own detection never picks it: loop.js asks for it)
+export const STANDARD_REFRESH = [48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240];
 const WIN_MAX = 192; // frames per window at most (a 480 fps loop would otherwise overflow it)
 const RING = 128;
 
@@ -125,14 +133,17 @@ export function createGovernor(rawOpts = {}) {
     gpuTimerBias: 1.25, // EXT_disjoint_timer_query reads ~20 % low against the frame (measured on the dev laptop): the headroom estimate inflates it
     forgiveRatio: 0.75, // failed up-steps are forgiven when the frame time at the SAME rung falls below this fraction of what it was
     scaleMin: 0.5,
-    tierDownRatio: 0, // a tier step is only taken when the window's ratio reaches this (0 = whenever a down step is due): a game may prefer a slow-ish frame to a lower tier
+    tierDownRatio: 0, // a tier step is only taken when the ratio reaches this in the window AND the one before it (0 = whenever a down step is due): a game may prefer a
+    // slow-ish frame to a lower tier, and one 400 ms window of a vsync display mixing one- and two-interval frames (a 45 fps machine on 60 Hz) reads anything from 1.0 to 1.8
     futileMs: 60000, // after a scale step bought nothing and no tier step was possible, scale steps are not tried again for this long (doubling each time, up to 8x)
     // ---- the FLOOR (0 = off, the old behaviour): the frame rate protected before anything else (see "The floor" in the header)
     floorFps: 0,
     floorSlowFrac: 0.05, // more than this share of the frames over the floor interval ...
     floorHeavyRatio: 0.6, // ... while the mean is at least this share of it (a light frame with spikes is not a load the scale or the tier can fix) = a breach
     floorWindowMs: 2000, // the slow-frame share is taken over this much of the recent past
-    floorCapSlack: 1.12, // under a frame cap at (or below) the floor rate the frames sit AT the interval: the floor test allows this much jitter
+    floorJitterMs: 1, // a frame is over the floor interval only beyond this much (rAF timestamp jitter); more on a vsync display, see floorTolMs()
+    floorMeanSlack: 1.005, // the mean breaches the floor beyond this ratio of the interval (a 59.94 Hz panel at two intervals a frame is 1.001 x 33.33 ms: AT 30 fps)
+    floorCapMeanSlack: 1.06, // ... a 400 ms window under a cap the loop could not pace on whole intervals (see evaluate)
     floorQuietMs: 60000, // no tier up within this long after a breach
     floorUpRatio: 0.75, // a tier up must be predicted under this share of the floor interval too
     slideshowFrames: 3, // this many frames over maxDtMs in a row is not a tab switch: it is a machine far too slow for the tier (floor on only)
@@ -211,6 +222,8 @@ export function createGovernor(rawOpts = {}) {
   const flSpan = new Float32Array(FL);
   const flKept = new Uint16Array(FL);
   const flOver = new Uint16Array(FL);
+  const flSum = new Float32Array(FL); // the kept frames' ms (the ~2 s mean, judged alone under a cap the loop could not pace on whole refresh intervals)
+  let vsyncMs = 0; // the display's refresh interval as the loop measured it from every rAF tick (0 = unknown): see vsync()
   let flPos = 0;
   let lastBreachAt = -1e9;
   let slideRun = 0;
@@ -222,6 +235,8 @@ export function createGovernor(rawOpts = {}) {
   };
   const history = [];
   let last = { ratio: 0, mean: 0, cpu: -1, gpu: -1, calls: -1, slowFrac: 0 };
+  let prevRatio = 0; // the previous window's ratio at this rung (0 after any change): tierDownRatio needs two windows in a row
+  let steadyRatio = 0; // min(this window's ratio, the previous one's): what tierDownRatio judges
   let lastReason = 'start';
 
   const log = (kind, from, to, reason, ratio) => {
@@ -242,6 +257,7 @@ export function createGovernor(rawOpts = {}) {
     badWindows = 0;
     okMs = 0;
     pending = null;
+    prevRatio = 0;
   };
   /**
    * The game / the loop says the next frames are not evidence (a tab shown again, a resize, a rebuild): skip them like a hold, and the slideshow rule starts
@@ -253,12 +269,28 @@ export function createGovernor(rawOpts = {}) {
     holdLeft = Math.max(holdLeft, ms);
     slideRun = 0;
   };
-  /** The floor interval in ms (0 = no floor): 1000 / floorFps, or a little over the cap's interval when the frame rate is capped at (or below) the floor. */
+  /** The floor interval in ms (0 = no floor): 1000 / floorFps, or the cap's own interval when a cap BELOW the floor rate is in force (the player asked for it). */
   const floorMsNow = () => {
     if (!(cfg.floorFps > 0)) return 0;
     const base = 1000 / cfg.floorFps;
-    if (cap > 0 && cap <= cfg.floorFps * 1.1) return Math.max(base, 1000 / cap) * cfg.floorCapSlack;
-    return base;
+    return cap > 0 ? Math.max(base, 1000 / cap) : base;
+  };
+  /** A frame cap at (or under) the floor rate is in force (the player's 30, or a battery / data-saver hint). */
+  const cappedAtFloor = () => cfg.floorFps > 0 && cap > 0 && cap <= cfg.floorFps * 1.1;
+  /** The refresh interval the floor test quantises with: the loop's measurement, else the governor's own detection (not under a cap: it sees capped frames only). */
+  const refreshMsNow = () => (vsyncMs > 0 ? vsyncMs : refreshHz > 0 && !(cap > 0) ? 1000 / refreshHz : 0);
+  /**
+   * How far over the floor interval `fl` a frame may last and still count as AT the floor: the rAF timestamp jitter (`floorJitterMs`), and on a known refresh
+   * interval R up to a quarter of R, but never past the middle of the gap to the first whole-interval frame that is really over (60 Hz: 33.33 ms is at the floor,
+   * 50 ms is over: allows 4.2 ms; 144 Hz: 34.7 ms (5 intervals, 28.8 fps) is over: allows 1 ms; a 59.94 Hz panel's 33.37 ms is at the floor).
+   */
+  const floorTolMs = (fl, R) => {
+    let tol = cfg.floorJitterMs;
+    if (R > 0) {
+      const fit = Math.floor(fl / R + 0.02); // whole refresh intervals that fit in the floor interval (+2 %: a 59.94 Hz panel)
+      tol = Math.max(tol, Math.min(0.25 * R, ((fit + 1) * R - fl) / 2));
+    }
+    return tol;
   };
 
   const fire = {
@@ -278,6 +310,7 @@ export function createGovernor(rawOpts = {}) {
     stableMs = 0;
     stableSaved = false;
     callOver = 0;
+    prevRatio = 0;
     log(kind === 'up' ? 'scale-up' : 'scale-down', from, ladder[i], reason, ratio);
     fire.scale({ reason, from, ratio, kind });
     return CHANGE_SCALE;
@@ -303,6 +336,7 @@ export function createGovernor(rawOpts = {}) {
     failRef = 0;
     failScaleI = -1;
     baseScaleI = scaleI;
+    prevRatio = 0;
     log(kind === 'up' ? 'tier-up' : 'tier-down', from, tiers[i], reason, ratio);
     fire.tier({ reason, from, ratio, kind, scale: ladder[scaleI] });
     return CHANGE_TIER;
@@ -315,7 +349,7 @@ export function createGovernor(rawOpts = {}) {
    */
   function tierDown(reason, ratio, restoreScaleI = -1, force = false, m = 0) {
     if (locked || tierI <= minI) return CHANGE_NONE;
-    if (!force && ratio < cfg.tierDownRatio) return CHANGE_NONE;
+    if (!force && Math.min(ratio, steadyRatio) < cfg.tierDownRatio) return CHANGE_NONE;
     let next = tierI - 1;
     const floorMs = floorMsNow();
     if (force && floorMs > 0 && m > 0) {
@@ -327,8 +361,9 @@ export function createGovernor(rawOpts = {}) {
     if (ladder[to] < floorFor(next)) to = nearestIndex(ladder, floorFor(next));
     if (force) {
       const left = tierI;
-      tierFail[left] = Math.max(tierFail[left], cfg.maxTierFailures);
-      opts.onTierFailed?.(tiers[left], { ratio, floor: true });
+      tierFail[left] = Math.max(tierFail[left], cfg.maxTierFailures); // this session: no climbing back (no ping-pong)
+      // the next sessions (tier memory, 7 days): not from frames paced by a cap at the floor rate (they say little about what the tier costs uncapped)
+      if (!cappedAtFloor()) opts.onTierFailed?.(tiers[left], { ratio, floor: true });
     }
     pending = { kind: 'tier', from: tierI };
     counts.tierDown++;
@@ -449,6 +484,11 @@ export function createGovernor(rawOpts = {}) {
     const median = sorted[n >> 1];
     const hitchAt = Math.max(cfg.hitchFactor * median, cfg.hitchMinMs);
     const floorMs = floorMsNow();
+    // a frame counts as over the floor beyond this (see floorTolMs); under a cap at the floor rate with no refresh interval known the loop may alternate whole
+    // intervals around the cap's (75 Hz, cap 30: 40 / 26.7 ms, mean 33.3): only the ~2 s mean is judged then
+    const capFloor = floorMs > 0 && cappedAtFloor();
+    const meanOnly = capFloor && !(vsyncMs > 0);
+    const overAt = floorMs > 0 && !meanOnly ? floorMs + floorTolMs(floorMs, refreshMsNow()) : Infinity;
     let sum = 0;
     let k = 0;
     let slow = 0;
@@ -459,7 +499,7 @@ export function createGovernor(rawOpts = {}) {
       sum += v;
       k++;
       if (v > budget * 1.3) slow++;
-      if (floorMs > 0 && v > floorMs) overFloor++;
+      if (v > overAt) overFloor++;
     }
     counts.hitches += n - k;
     const span = wSpan;
@@ -472,6 +512,8 @@ export function createGovernor(rawOpts = {}) {
     counts.windows++;
     const m = sum / k;
     const ratio = m / budget;
+    steadyRatio = Math.min(ratio, prevRatio);
+    prevRatio = ratio;
     const slowFrac = slow / k;
     // ---- 0. the floor: the mean under the floor rate, or too many frames over its interval while the frame is generally heavy
     let floorBreach = false;
@@ -479,19 +521,28 @@ export function createGovernor(rawOpts = {}) {
       flSpan[flPos] = span;
       flKept[flPos] = k;
       flOver[flPos] = overFloor;
+      flSum[flPos] = sum;
       flPos = (flPos + 1) % FL;
       let sp = 0;
       let kk = 0;
       let oo = 0;
+      let ss = 0;
       for (let i = 0, p = flPos; i < FL; i++) {
         p = (p - 1 + FL) % FL;
         if (!flKept[p]) break;
         sp += flSpan[p];
         kk += flKept[p];
         oo += flOver[p];
+        ss += flSum[p];
         if (sp >= cfg.floorWindowMs) break;
       }
-      floorBreach = m > floorMs * 0.97 || (kk >= 15 && oo / kk > cfg.floorSlowFrac && m > floorMs * cfg.floorHeavyRatio);
+      // the mean under the floor rate (beyond floorMeanSlack: a frame of exactly the interval IS 30 fps). When only the mean is judged (a capped pace the loop
+      // could not put on whole intervals), a 400 ms window may hold one refresh interval more than its share (<= 21 ms over >= 12 frames: under 6 % of the
+      // interval): the window is judged with `floorCapMeanSlack`, the ~2 s mean with the plain slack
+      const meanBreach = meanOnly
+        ? m > floorMs * cfg.floorCapMeanSlack || (sp >= cfg.floorWindowMs * 0.75 && kk > 0 && ss / kk > floorMs * cfg.floorMeanSlack)
+        : m > floorMs * cfg.floorMeanSlack;
+      floorBreach = meanBreach || (kk >= 15 && oo / kk > cfg.floorSlowFrac && m > floorMs * cfg.floorHeavyRatio);
       if (floorBreach) {
         counts.floorBreaches++;
         lastBreachAt = t;
@@ -632,7 +683,7 @@ export function createGovernor(rawOpts = {}) {
           if (!locked && tierI > minI) {
             const left = tierI;
             tierFail[left] = Math.max(tierFail[left], cfg.maxTierFailures);
-            opts.onTierFailed?.(tiers[left], { ratio: dtMs / budget, floor: true });
+            if (!cappedAtFloor()) opts.onTierFailed?.(tiers[left], { ratio: dtMs / budget, floor: true });
             pending = null;
             counts.tierDown++;
             const r = setTierIndex(minI, nearestIndex(ladder, floorFor(minI)), 'down', `floor: slideshow (${cfg.slideshowFrames} frames over ${cfg.maxDtMs} ms in a row)`, dtMs / budget);
@@ -686,6 +737,20 @@ export function createGovernor(rawOpts = {}) {
     get stableMs() { return stableMs; },
     /** The floor interval in force (ms; 0 = no floor) and the governor time (ms of frames seen) of the last breach. */
     get floorMs() { return floorMsNow(); },
+    /** The display's refresh interval as the loop measured it (ms, 0 = unknown). Only the floor test uses it: the budget and the refresh detection do not. */
+    vsync(ms) {
+      const v = ms > 0 && ms < 100 ? ms : 0;
+      if (v === vsyncMs) return;
+      vsyncMs = v;
+      // the frames recorded so far were paced (a capped loop) or judged on another interval: the floor record starts again, and the frame in flight (the
+      // last one of the old pace) is not judged
+      if (cfg.floorFps > 0) {
+        ignoreMs = Math.max(ignoreMs, 100);
+        resetWindow();
+        clearFloor();
+      }
+    },
+    get vsyncMs() { return vsyncMs; },
     get lastFloorBreachAt() { return lastBreachAt; },
     get elapsedMs() { return t; },
     get lastReason() { return lastReason; },
@@ -765,6 +830,7 @@ export function createGovernor(rawOpts = {}) {
       const pct = (p) => (n ? a[Math.min(n - 1, Math.floor(n * p))] : 0);
       return {
         tier: tiers[tierI], scale: ladder[scaleI], budgetMs: budget, refreshHz: refreshHz || 60, refreshKnown: refreshHz > 0, fpsCap: cap, locked, floorMs: floorMsNow(),
+        vsyncMs, floorOverMs: floorMsNow() > 0 ? (cappedAtFloor() && !(vsyncMs > 0) ? null : floorMsNow() + floorTolMs(floorMsNow(), refreshMsNow())) : 0,
         mean: n ? a.reduce((s, v) => s + v, 0) / n : 0, p50: pct(0.5), p95: pct(0.95), p99: pct(0.99),
         lastWindow: { ...last }, counts: { ...counts }, stableMs, lastReason, probeFailures: Array.from(probeFail), tierFailures: Array.from(tierFail),
         elapsedMs: t, history: history.slice(),

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createFrameRing, createLoop } from './loop.js';
+import { createFrameRing, createLoop, vsyncHzFrom } from './loop.js';
 
 // ---- fakes
 function makeEnv() {
@@ -161,6 +161,70 @@ describe('createLoop: frame cap', () => {
     expect(n).toBeGreaterThanOrEqual(29);
     expect(n).toBeLessThanOrEqual(31);
     expect(loop.maxFps).toBe(30);
+  });
+});
+
+describe('createLoop: the refresh interval and a capped pace on whole intervals (a governor with a floor)', () => {
+  const jittered = (hz, n, seed = 3, j = 0.4) => {
+    let x = seed;
+    const r = () => ((x = (x * 16807) % 2147483647) / 2147483647);
+    const out = [];
+    let prev = 0;
+    for (let i = 1; i <= n; i++) {
+      const ts = (i * 1000) / hz + (r() * 2 - 1) * j;
+      out.push(ts - prev);
+      prev = ts;
+    }
+    return out;
+  };
+  it('vsyncHzFrom reads the shortest cluster of tick intervals, averaged (144 Hz with +-0.4 ms of jitter is 144, not 165), and needs a real cluster', () => {
+    for (const hz of [48, 50, 60, 75, 100, 120, 144, 165, 240]) expect(vsyncHzFrom(jittered(hz, 64), 64), `${hz} Hz`).toBe(hz);
+    // a capped loop's ticks: mostly one interval, some two or three (a rendered frame)
+    const capped = jittered(75, 64).map((v, i) => (i % 3 === 0 ? v * 2 : v));
+    expect(vsyncHzFrom(capped, 64)).toBe(75);
+    // every tick renders and takes two intervals: no cluster of one interval: no answer (not 37.5 Hz)
+    expect(vsyncHzFrom(jittered(75, 64).map((v) => v * 2), 64)).toBe(0);
+    expect(vsyncHzFrom(jittered(60, 20), 20)).toBe(0); // too few
+  });
+  const drive = (env, hz, seconds, ts0 = 1000) => {
+    const iv = 1000 / hz;
+    let ts = ts0;
+    for (let i = 0; i < hz * seconds && env.pending(); i++) {
+      env.frame(ts);
+      ts += iv;
+    }
+    return ts;
+  };
+  it('a 30 cap on a 75 Hz display: with a floor governor every 2nd vsync (37.5 fps, every frame 26.7 ms); without one the carried average of 30 as before', () => {
+    const run = (governor) => {
+      const env = makeEnv();
+      const dts = [];
+      const loop = mkLoop(env, { maxFps: 30, governor, render: (a, dt) => dts.push(dt * 1000) });
+      loop.start();
+      drive(env, 75, 10);
+      return { loop, dts: dts.slice(-200) };
+    };
+    const seen = [];
+    const floor = run({ frame() {}, discontinuity() {}, floorMs: 1000 / 30, vsync: (ms) => seen.push(ms) });
+    expect(floor.loop.vsyncMs).toBeCloseTo(1000 / 75, 6);
+    expect(seen.map((v) => Math.round(v * 100) / 100)).toEqual([13.33]); // told once
+    expect(floor.loop.pace).toBe(2);
+    for (const d of floor.dts) expect(d).toBeCloseTo(26.67, 1);
+    const none = run({ frame() {}, discontinuity() {} }); // Autowala's governor: no floor
+    expect(none.loop.pace).toBe(0);
+    const mean = none.dts.reduce((a, b) => a + b, 0) / none.dts.length;
+    expect(mean).toBeCloseTo(33.3, 0);
+    expect(Math.max(...none.dts)).toBeCloseTo(40, 0); // the old alternating pace, untouched
+  });
+  it('a 60 cap keeps the exact average even with a floor (its longer frames are two intervals of a >= 60 Hz display, never under 30 fps)', () => {
+    const env = makeEnv();
+    let n = 0;
+    const loop = mkLoop(env, { maxFps: 60, governor: { frame() {}, discontinuity() {}, floorMs: 1000 / 30 }, render: () => n++ });
+    loop.start();
+    drive(env, 144, 10);
+    expect(loop.pace).toBe(0);
+    expect(n / 10).toBeGreaterThan(55);
+    expect(n / 10).toBeLessThan(62);
   });
 });
 
