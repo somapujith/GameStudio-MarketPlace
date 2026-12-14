@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PEOPLE_KNOBS, clipMetaFor, avatarUrl, joinUrl, libraryUrls, parseManifest, peopleKnobs, pickAvatar, shiftAvatars } from './manifest.js';
+import { PEOPLE_KNOBS, assetBaseParam, clipMetaFor, avatarUrl, joinUrl, libraryUrls, parseManifest, peopleKnobs, pickAvatar, shiftAvatars } from './manifest.js';
 
 const M = {
   version: 1,
@@ -82,5 +82,21 @@ describe('people knobs per tier', () => {
     expect(k.peopleShadows).toBe(false);
     expect(k.peopleFiles).toBe('hi');
     expect(peopleKnobs('nope').peopleFiles).toBe('hi');
+  });
+});
+
+describe('asset base overrides (?tcpeoplebase / ?tccrowdbase)', () => {
+  it('a production build takes only a same-origin absolute path', () => {
+    expect(assetBaseParam('?tcpeoplebase=/alt/people', 'tcpeoplebase')).toBe('/alt/people/');
+    expect(assetBaseParam('?tcpeoplebase=/alt/', 'tcpeoplebase')).toBe('/alt/');
+    expect(assetBaseParam('?x=1&tccrowdbase=/a-b/c.d/', 'tccrowdbase')).toBe('/a-b/c.d/');
+    for (const bad of ['//evil.example/', '%2F%2Fevil.example%2F', 'https://evil.example/', 'http:/evil', '/\\evil.example/', '%2F%5Cevil.example', 'evil/', '/a b/', 'javascript:alert(1)']) {
+      expect(assetBaseParam(`?tcpeoplebase=${bad}`, 'tcpeoplebase')).toBe(null);
+    }
+    expect(assetBaseParam('', 'tcpeoplebase')).toBe(null);
+    expect(assetBaseParam('?tcpeoplebase=', 'tcpeoplebase')).toBe(null);
+  });
+  it('a dev build takes any URL (another stream\'s dev server)', () => {
+    expect(assetBaseParam('?tccrowdbase=http%3A%2F%2F127.0.0.1%3A5811%2Fmodels%2Ftiffin', 'tccrowdbase', { dev: true })).toBe('http://127.0.0.1:5811/models/tiffin/');
   });
 });

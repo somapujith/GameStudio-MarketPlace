@@ -170,3 +170,30 @@ describe('dispose after the crowd is ready (the quit crash)', () => {
     expect(() => c.dispose()).not.toThrow();
   });
 });
+
+describe('the crowd files come from this site (?tccrowdbase)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+  const firstUrl = async (search) => {
+    vi.stubEnv('DEV', false); // a production build
+    vi.stubGlobal('location', { search });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
+    const urls = [];
+    const c = createCrowd({ root: new Group(), quality: { characters: 'lite', crowd: 2, crowdAvatars: 1 }, fetchImpl: async (u) => {
+      urls.push(u);
+      return { ok: false, status: 404 };
+    } });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (let i = 0; i < 5 && !urls.length; i++) await new Promise((r) => setTimeout(r, 0));
+    c.dispose();
+    warn.mockRestore();
+    return urls[0];
+  };
+  it('a production build ignores another host (protocol-relative or absolute) and keeps a same-origin folder', async () => {
+    expect(await firstUrl('?tccrowdbase=//evil.example/x/')).toMatch(/^\/models\/tiffin\/people\/manifest\.json$/);
+    expect(await firstUrl('?tccrowdbase=https%3A%2F%2Fevil.example%2F')).toMatch(/^\/models\/tiffin\//);
+    expect(await firstUrl('?tccrowdbase=/alt/files')).toBe('/alt/files/people/manifest.json');
+  });
+});

@@ -36,6 +36,7 @@ import { SHADOW_LAYER, createShadowProxy, disposeFlatMaterials, disposeUberMater
 import { disposeBakedMaterials } from '../models/baked.js';
 import { disposeAll } from './teardown.js';
 import { loadPeople } from '../people/library.js';
+import { assetBaseParam } from '../people/manifest.js';
 import { handsRealFor, preloadRealHands } from '../models/hands-real.js';
 import { HANDS_GRACE_MS, PEOPLE_DEADLINE_MS, startLoad, waitLoad } from './load-deadline.js';
 
@@ -191,8 +192,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   // (the async build only; the synchronous one, for tests and tooling, keeps the procedural people). A failure (offline, a 404) is not an error: the
   // procedural people stay for the whole session. `?tcpeople=0` forces the procedural ones (A/B and screenshots).
   const peopleOff = typeof location !== 'undefined' && /[?&]tcpeople=0\b/.test(location.search);
-  // `?tcpeoplebase=/some/dir/` (dev tooling) loads the people files from another folder of the same origin
-  const peopleBase = typeof location !== 'undefined' ? /[?&]tcpeoplebase=(\/[\w\-./]*)/.exec(location.search)?.[1] : null;
+  // `?tcpeoplebase=/some/dir/` (tooling) loads the people files from another folder of the same origin (never another host in a production build)
+  const peopleBase = typeof location !== 'undefined' ? assetBaseParam(location.search, 'tcpeoplebase', { dev: !!import.meta.env?.DEV }) : null;
   // (load-deadline.js: abortable; the loading screen waits for it at most PEOPLE_DEADLINE_MS after the street is built, then the session keeps the
   // procedural people and a library that still arrives is freed)
   const peopleLoad = isAsync && !peopleOff

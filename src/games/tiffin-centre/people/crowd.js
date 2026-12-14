@@ -15,6 +15,7 @@ import { bindClip, centroid, createRig, footSides, jointMatrices, maskOf, measur
 import { framePair, framesFor, frameTime, layoutBytes, planLayout } from './crowd-vat.js';
 import { avatarGeometry, buildAtlas, createCrowdMaterial, createCrowdMesh, placeholderGeometry, setPersonMatrix, vatTexture } from './crowd-render.js';
 import { createCrowdSim } from './crowd-sim.js';
+import { assetBaseParam } from './manifest.js';
 
 /**
  * Per-tier defaults. crowd: VAT pedestrians (0 = the old box walkers, nothing downloaded or baked); crowdFrames: baked frames a second of
@@ -73,8 +74,9 @@ const CLIP_PLAN = [
 
 const ASSET_BASE = () => {
   try {
-    const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('tccrowdbase') : null;
-    if (q) return q.endsWith('/') ? q : q + '/';
+    // tooling: another folder of the same origin (any URL only in a dev build: never another host in production)
+    const q = typeof location !== 'undefined' ? assetBaseParam(location.search, 'tccrowdbase', { dev: !!import.meta.env?.DEV }) : null;
+    if (q) return q;
   } catch {
     /* no location */
   }

@@ -86,6 +86,23 @@ export function avatarUrl(avatar, variant, base) {
 }
 export const joinUrl = (base, file) => `${String(base || '/').replace(/\/?$/, '/')}${String(file || '').replace(/^\/+/, '')}`;
 
+/**
+ * A `?name=/dir/` override of the folder asset files load from (tooling: `tcpeoplebase`, `tccrowdbase`). Only a same-origin absolute path (`/dir/`: not
+ * `//host/`, not a scheme, no `\\`) is honoured in a production build; a dev build (`dev`) takes any URL (another stream's dev server). -> base with a
+ * trailing slash, or null.
+ */
+export function assetBaseParam(search, name, { dev = false } = {}) {
+  let v = null;
+  try {
+    v = new URLSearchParams(search || '').get(name);
+  } catch {
+    return null;
+  }
+  if (!v) return null;
+  if (!dev && !/^\/(?![/\\])[\w\-./]*$/.test(v)) return null;
+  return v.endsWith('/') ? v : `${v}/`;
+}
+
 /** The library files ({ m, f } urls) of a library name ('core' | 'extra'). */
 export function libraryUrls(manifest, lib, base) {
   const l = manifest.libs[lib] || {};
