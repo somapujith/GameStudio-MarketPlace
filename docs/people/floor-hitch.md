@@ -45,7 +45,7 @@ PROOF_TABLE_PLACEHOLDER
 
 | cause | before | after |
 |---|---|---|
-| **render-scale step on a direct tier (min / lite / low)**: `gfx.setScale` re-sized the canvas's drawing buffer (deferred to the start of the next render), and THAT render took 180-449 ms, every step (the GPU process re-allocating the canvas's buffers; no JS, no GL call of ours over 4 ms: the main thread waited inside the first draw). The governor steps the scale 6-14 times a minute in the busy shift on A (it aims at 60 fps; Tiffin's `downRatio` 1.04) | `base-attrib2`: **11 of the 12 frames over 100 ms** (180-449 ms); the brief's quiet integration run: 12 scale changes, 13 frames over 100 ms, 9 "discontinuities" (frames over 250 ms). `tf-scale-step` on `lite`, level 1: **12 of 12 steps cost one 680-742 ms frame** | **0**: the canvas is never re-sized (section 3.1). `after1-attrib`: 14 steps, the worst frame next to one 76 ms; `after2-attrib`: 6 steps, none over 50 ms. `tf-scale-step`: worst frame after a step 35 ms (median 11.9 ms) |
+| **render-scale step on a direct tier (min / lite / low)**: `gfx.setScale` re-sized the canvas's drawing buffer (deferred to the start of the next render), and THAT render took 180-449 ms, every step (the GPU process re-allocating the canvas's buffers; no JS, no GL call of ours over 4 ms: the main thread waited inside the first draw). The governor steps the scale 6-14 times a minute in the busy shift on A (it aims at 60 fps; Tiffin's `downRatio` 1.04) | `base-attrib2`: **11 of the 12 frames over 100 ms** (180-449 ms); the brief's quiet integration run: 12 scale changes, 13 frames over 100 ms, 9 "discontinuities" (frames over 250 ms). `tf-scale-step` on `lite`, level 1: **24 of 24 steps (two runs) cost one 210-742 ms frame** | **0**: the canvas is never re-sized (section 3.1). `after1-attrib`: 14 steps, the worst frame next to one 76 ms; `after2-attrib`: 6 steps, none over 50 ms. `tf-scale-step`: worst frame after a step 35 ms (median 11.9 ms) |
 | **one shader program linked in play**: the fx floating label ("+₹40", "No pay!"): its `SpriteMaterial` gets a `map` only when the first label shows (the first payment, 8-12 s into play): another program than the map-less one the load drew. `getProgramParameter` (the link) 209-293 ms, then the first draw of it ~116-122 ms one second later (ANGLE / D3D11 builds the executable on first use) | 1 program after the reveal in every run; frames of 226-329 ms + 122 ms | **0 programs after the reveal** (`after2-attrib`, `tf-census --strict`): the variant is linked and drawn behind the loading screen (section 3.2) |
 | render (draw submission waiting on the GPU / driver) | 1-7 frames of 50-88 ms, one of 122 ms (the first draw above) | 4-8 frames of 49-77 ms (GPU waits at scale 1, not the upscale path) |
 | GC, autosave (`localStorage`), speech, audio decoding, the session tick | none over 50 ms in any A run (no storage write, speak or decode over 2 ms; no GC over 0.3 ms in a long frame) | same |
@@ -60,7 +60,9 @@ audio decoding (no call over 2 ms), rain / events (forced on from the reveal; th
 ### Machine B (CPU 4x slower: `min` at half resolution from the start; every number below is at 4x)
 
 B's frames over 100 ms are main-thread composites: the scene's own rAF callback (render 20-36 ms + update 5-10 ms) PLUS, in the same animation
-frame, the HUD and the page's other tasks (the "gap": 55-125 ms in the frames over 100 ms against 10-22 ms on average):
+frame, the HUD and the page's other tasks (the "gap": 55-125 ms in the frames over 100 ms against 10-22 ms on average). By dominant cause
+(`lowspec-hitch.mjs --over 100`): `base-attrib2` 6 of 7 "other tasks between frames" (1 GC); `after1-attrib` 14 of 16 (2 mixed); `after2-attrib` 20
+of 30 (7 mixed, 2 render, 1 scene update; its 32-41 s stretch was a machine-wide slowdown: every part of the frame 4-5x slower at once).
 
 | part of a B frame over 100 ms | ms at 4x | whose file | measured how |
 |---|---|---|---|
