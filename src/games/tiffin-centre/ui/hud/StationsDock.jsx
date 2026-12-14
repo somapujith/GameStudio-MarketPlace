@@ -140,7 +140,9 @@ export default function StationsDock({ state, spot, walking, onSlot: onSlotProp,
   const register = useEvent((key, el) => {
     if (el) {
       const [id, idx] = key.split(':');
-      els.current.set(key, { el, secs: el.querySelector('[data-secs]'), id, idx: Number(idx), last: {} });
+      // the ring's fill `--p` goes on the ring element (no children), not on the slot: a custom property inherits, and a write on the slot restyled its icon's
+      // whole SVG subtree on every HUD frame of a cooking slot (floor-cpu)
+      els.current.set(key, { el, ring: el.querySelector('.tc-hud-slot-ring'), secs: el.querySelector('[data-secs]'), id, idx: Number(idx), last: {} });
     } else els.current.delete(key);
   });
   useFrame((_t, frac, st) => {
@@ -154,7 +156,7 @@ export default function StationsDock({ state, spot, walking, onSlot: onSlotProp,
       const p = isPrep ? (pr.st === 'ready' ? 1 : pr.progress) : pr.st === 'ready' ? 1 - pr.burn : pr.st === 'cooking' ? pr.progress : 0;
       const ps = ringValue(p); // at the precision the ring shows (domWrite.js)
       if (last.p !== ps) {
-        el.style.setProperty('--p', ps);
+        (rec.ring || el).style.setProperty('--p', ps);
         last.p = ps;
       }
       const tone = isPrep ? 'ok' : pr.st === 'ready' ? (pr.burn > 0.8 ? 'crit' : pr.burn > 0.5 ? 'warn' : 'ok') : 'ok';
