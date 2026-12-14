@@ -18,7 +18,14 @@ React, style: 50-120 ms) is the largest part; this stream's parts are the people
 for their owners in section 5.
 
 `lowspec.mjs` (level 9 Rush, the bot, rain, 60 s from 10 s after the reveal, Auto; pass = mean >= 30 fps AND p95 <= 33.3 ms AND no frame over
-100 ms). Base = `people/integration` 017b3dc; after = `fh-dist2` (fixes 3.1 + 3.2); final = `89b9eb7` (3.1-3.4).
+100 ms). Base = `people/integration` 017b3dc; after = `fh-dist2` (fixes 3.1 + 3.2); final = `89b9eb7` (3.1-3.4); fixed = `77dd982` (the same + the
+copy target's sized format, 3.1).
+
+**A bug of this stream's, found and fixed during the proof:** in the `after` and `final` builds the upscale copy target had no storage (three r187
+maps RGB + unsigned byte to an unsized format that `texStorage2D` refuses), so every copy failed and a direct tier BELOW SCALE 1 drew a black
+picture (`tf-upscale-check.probe.js` caught it: GL error 1281 every frame and a black screenshot). Fixed in `77dd982` (an explicit `RGB8`; a unit test
+pins it; checked on SwiftShader: no GL error, the full picture at 0.7). The rows of those builds still did the same work per frame except the copy
+of the scaled rectangle, so their frame-time attribution stands; the `fixed` rows are the ones that count for the picture and the cost.
 
 **Attributed runs** (`--inject tf-floor-hitch.probe.js`; slim rows with every long frame's anatomy in `docs/people/floor-hitch/attributed.jsonl`,
 `node scripts/perf/lowspec-hitch.mjs docs/people/floor-hitch/attributed.jsonl <label> <machine>`; `after1` = 3.1 only):
