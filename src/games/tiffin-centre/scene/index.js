@@ -71,7 +71,7 @@ export function createTiffinSceneAsync(canvas, opts = {}) {
   return runAsync(buildScene(canvas, opts, true), { onProgress: opts.onProgress, budgetMs: opts.budgetMs ?? 12, shouldAbort: opts.shouldAbort });
 }
 
-function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContextLost, onContextRestored, onQuality, initialState = null, initialTickAt, meId = null, size: initialSize = null } = {}, isAsync = false) {
+function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContextLost, onContextRestored, onQuality, initialState = null, initialTickAt, meId = null, size: initialSize = null, loseContextOnAbort = null } = {}, isAsync = false) {
   const step = (key, p) => {
     mark(`tc:step:${key}:${p}`);
     return { label: LOAD_STEPS[key] || key, p };
@@ -1110,6 +1110,12 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
         } catch {
           /* best effort */
         }
+      }
+      // a quit while loading (not a rebuild onto the same canvas, which needs the context): the WebGL context goes now, not when the canvas is collected
+      try {
+        if (gfx && loseContextOnAbort?.()) gfx.renderer.forceContextLoss?.();
+      } catch {
+        /* best effort */
       }
     }
   }

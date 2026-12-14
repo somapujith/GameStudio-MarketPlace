@@ -165,6 +165,7 @@ export default function TiffinGame({ session, onExit, onInvite, onRetry, onNext 
           onContextRestored: () => !dead && setGl(null),
           onProgress: (p, label) => !dead && setProgress({ p, label }),
           shouldAbort: () => dead,
+          loseContextOnAbort: () => unmounting.current, // a quit while loading hands the GPU context back (a rebuild reuses the canvas)
         });
       } catch (err) {
         if (dead) return;
