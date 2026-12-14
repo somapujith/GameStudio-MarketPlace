@@ -90,6 +90,25 @@ describe('recommendTier', () => {
     expect(recommendTier({ units: fast, viewport: VIEW, tiers }).tier).toBe('fancy');
     expect(recommendTier({ units: slow, viewport: VIEW, tiers }).tier).toBe('cheap');
   });
+  it('a game table with a floor tier `min` (not in TIER_ORDER) sorts it FIRST: the walk from the top never recommends min ahead of a tier that fits', () => {
+    // keyed by id in any order, as Tiffin's TIFFIN_TIER_MODELS is: min must rank below lite, not after high
+    const tiers = {
+      high: { pixelRatio: 1.75, layers: 5, calls: 900, mtris: 0.4, post: 7, scaleMin: 0.6 },
+      min: { pixelRatio: 1, layers: 1.3, calls: 175, mtris: 0.08, post: 0, scaleMin: 0.5 },
+      medium: { pixelRatio: 1.25, layers: 3.5, calls: 420, mtris: 0.25, post: 3, scaleMin: 0.6 },
+      lite: { pixelRatio: 1, layers: 1.5, calls: 190, mtris: 0.1, post: 0, scaleMin: 0.7 },
+      low: { pixelRatio: 1, layers: 2.5, calls: 240, mtris: 0.15, post: 0, scaleMin: 0.8 },
+    };
+    const r = recommendTier({ units: fast, viewport: VIEW, tiers });
+    expect(r.tier).toBe('high'); // before the fix: 'min' (listed last, walked first, fits everywhere)
+    expect(recommendTier({ units: fast, viewport: VIEW, tiers, capTier: 'medium' }).tier).toBe('medium');
+    expect(recommendTier({ units: mid, viewport: VIEW, tiers }).tier).not.toBe('min');
+    // nothing fits: the LOWEST tier of the table at its floor is min, not lite
+    const none = recommendTier({ units: { fillNsPerPx: 500, callUs: 900, mtriMs: 200, postNsPerPx: 300 }, viewport: VIEW, tiers });
+    expect([none.tier, none.scale]).toEqual(['min', 0.5]);
+    // a cap at min allows min alone
+    expect(recommendTier({ units: fast, viewport: VIEW, tiers, capTier: 'min' }).tier).toBe('min');
+  });
   it('reports per-tier estimates at scale 1', () => {
     const r = recommendTier({ units: mid, viewport: VIEW });
     expect(Object.keys(r.estimates).sort()).toEqual(['high', 'lite', 'low', 'medium']);
