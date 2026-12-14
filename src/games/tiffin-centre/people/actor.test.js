@@ -152,4 +152,21 @@ describe('real cook (phase B)', () => {
     c.dispose();
     expect(c.group.parent).toBeNull();
   });
+
+  it('dispose frees the name tag texture with its material (one canvas texture per cook)', () => {
+    const { lib } = makeLib();
+    const c = createCook(lib, { color: '#12908e', name: 'Ravi' });
+    let tag = null;
+    c.group.traverse((o) => {
+      if (o.isSprite) tag = o;
+    });
+    expect(tag?.material.map).toBeTruthy();
+    const freed = { map: 0, mat: 0 };
+    tag.material.map.addEventListener('dispose', () => freed.map++);
+    tag.material.addEventListener('dispose', () => freed.mat++);
+    c.dispose();
+    expect(freed).toEqual({ map: 1, mat: 1 });
+    c.dispose(); // twice: nothing more
+    expect(freed).toEqual({ map: 1, mat: 1 });
+  });
 });

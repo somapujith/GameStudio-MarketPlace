@@ -86,18 +86,33 @@ export const predictKey = (ev) => `${ev.type}|${ev.station ?? ''}|${ev.slot ?? '
  */
 export function createHandPredictor({ windowS = 2.5, size = 8 } = {}) {
   const slots = [];
-  for (let i = 0; i < size; i++) slots.push({ key: '', at: 0 });
+  for (let i = 0; i < size; i++) slots.push({ key: '', at: 0, id: 0 });
   let next = 0;
+  let ids = 0;
   const prune = (now) => {
     for (const s of slots) if (s.key && now - s.at > windowS) s.key = '';
   };
+  /** The oldest prediction still waiting for its echo (the first made), or null. */
+  const oldest = () => {
+    let best = null;
+    for (const s of slots) if (s.key && (!best || s.at < best.at || (s.at === best.at && s.id < best.id))) best = s;
+    return best;
+  };
   return {
+    /** Remember a predicted event; returns its token (refuse() names it). */
     add(ev, now) {
       prune(now);
       const s = slots.find((x) => !x.key) || slots[next];
       next = (next + 1) % size;
       s.key = predictKey(ev);
       s.at = now;
+      s.id = ++ids;
+      return s.id;
+    },
+    /** When the oldest prediction still waiting was made (Infinity: none). */
+    oldestAt(now) {
+      if (now !== undefined) prune(now);
+      return oldest()?.at ?? Infinity;
     },
     confirm(ev, now) {
       prune(now);
@@ -108,13 +123,16 @@ export function createHandPredictor({ windowS = 2.5, size = 8 } = {}) {
       best.key = '';
       return true;
     },
-    refuse() {
-      let any = false;
-      for (const s of slots) {
-        if (s.key) any = true;
-        s.key = '';
-      }
-      return any;
+    /**
+     * The server refused an action: it answers in order (an accepted action's echo arrives before a later one's refusal), so the refused one is the
+     * OLDEST prediction still waiting; only that one is let go (the ones made after it are still on their way). Returns its token, or 0.
+     */
+    refuse(now) {
+      if (now !== undefined) prune(now);
+      const s = oldest();
+      if (!s) return 0;
+      s.key = '';
+      return s.id;
     },
     get pending() {
       return slots.filter((s) => s.key).length;

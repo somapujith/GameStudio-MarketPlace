@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Quaternion, Vector3, Matrix4 } from 'three';
-import { createRealHands, handsRealFor, HANDS_REAL_DEFAULT, setRealHandsAsset } from './hands-real.js';
+import { createRealHands, handsRealFor, HANDS_REAL_DEFAULT, preloadRealHands, setRealHandsAsset } from './hands-real.js';
 import { buildViewmodel } from './viewmodel.js';
 import { disposeModelCache } from './util.js';
 import { fullScript, motionMetrics, runScenario } from './viewmodel.motion.harness.js';
@@ -88,6 +88,39 @@ describe('real hands (hands.glb)', () => {
     for (const o of [real.root, real.mesh]) expect(Number.isFinite(o.matrixWorld.elements[0])).toBe(true);
   });
 
+  it('a rebuild on the SAME cached asset poses exactly like the first build (the rest pose is never taken from the last posed fingers)', async () => {
+    const root = await parse(); // one asset, as preloadRealHands caches it for the session
+    const sh = new Vector3(0.224, -0.246, 0.112);
+    const wr = new Vector3(0.15, -0.3, -0.45);
+    const hq = new Quaternion().setFromEuler({ x: -0.4, y: 0.2, z: 0.1, order: 'XYZ', isEuler: true });
+    const pole = new Vector3(0.5, -1, 0.35);
+    const snapshot = (real) => {
+      real.pose('R', sh, wr, hq, springs(0.7), pole);
+      root.updateMatrixWorld(true);
+      return {
+        l: [real.sides.R.l1, real.sides.R.l2],
+        fingers: real.sides.R.fingers.flat().map((j) => j.bone.quaternion.toArray()),
+        tip: world(real.sides.R.fingers[1][2].bone).toArray(),
+      };
+    };
+    const first = createRealHands(root, { scale: 1.12 });
+    const a = snapshot(first);
+    // the first viewmodel keeps playing: a fist, a spread, a wrist out of reach (the hand bone's offset is then longer than the forearm's segment)
+    first.pose('R', sh, new Vector3(0.6, -0.9, -1.4), hq, springs(1), pole);
+    first.pose('L', sh.clone().setX(-sh.x), new Vector3(-0.6, -0.9, -1.4), hq, [1, 1, 1, 1, 1, 0.9].map((x) => ({ x, v: 0 })), pole);
+    first.dispose();
+    for (let k = 0; k < 2; k++) {
+      const again = createRealHands(root, { scale: 1.12 });
+      const b = snapshot(again);
+      expect(b.l[0]).toBeCloseTo(a.l[0], 9);
+      expect(b.l[1]).toBeCloseTo(a.l[1], 9);
+      b.fingers.forEach((q, i) => q.forEach((x, c) => expect(x).toBeCloseTo(a.fingers[i][c], 9)));
+      b.tip.forEach((x, c) => expect(x).toBeCloseTo(a.tip[c], 9));
+      again.pose('R', sh, wr, hq, springs(1), pole); // and leave it posed for the next round
+      again.dispose();
+    }
+  });
+
   it('the viewmodel shows them when they are loaded, falls back to the procedural hands, and keeps every motion guarantee', async () => {
     const root = await parse();
     setRealHandsAsset(root);
@@ -137,5 +170,48 @@ describe('real hands (hands.glb)', () => {
     expect(handsRealFor(null, 'medium')).toBe(true);
     expect(handsRealFor({}, 'unknown')).toBe(true);
     void Matrix4;
+  });
+});
+
+// production CSP (public/_headers: connect-src without blob:): the embedded WebP textures must not go through fetch(blob:...), or the hands draw plain
+// white without their normal map (GLTFLoader swallows the refusal)
+describe('real hands: textures under the site CSP', () => {
+  it('decodes the embedded textures with createImageBitmap(Blob): colour and normal map present, no fetch of a blob: URL', async () => {
+    const buf = fs.readFileSync('public/models/tiffin/hands.glb');
+    const urls = [];
+    const fetchStub = vi.fn(async (input) => {
+      const url = typeof input === 'string' ? input : input.url;
+      urls.push(url);
+      if (url.startsWith('blob:')) throw new TypeError('Refused to connect: Content Security Policy (connect-src)'); // what the browser does
+      return new Response(buf, { status: 200, headers: { 'Content-Type': 'model/gltf-binary' } });
+    });
+    const blobs = [];
+    vi.stubGlobal('fetch', fetchStub);
+    vi.stubGlobal('createImageBitmap', async (blob) => {
+      blobs.push(blob);
+      return { width: 8, height: 8, close() {}, fromBlob: blob instanceof Blob };
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      setRealHandsAsset(null);
+      const root = await preloadRealHands('http://test.local/models/tiffin/hands.glb');
+      expect(root).toBeTruthy();
+      let mesh = null;
+      root.traverse((o) => {
+        if (o.isSkinnedMesh) mesh = o;
+      });
+      const m = mesh.material;
+      expect(m.map?.image?.fromBlob).toBe(true);
+      expect(m.normalMap?.image?.fromBlob).toBe(true);
+      expect(blobs.length).toBeGreaterThanOrEqual(2);
+      expect(urls.filter((u) => u.startsWith('blob:'))).toEqual([]);
+      expect(urls).toEqual(['http://test.local/models/tiffin/hands.glb']);
+    } finally {
+      setRealHandsAsset(null);
+      warn.mockRestore();
+      err.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });

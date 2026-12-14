@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { readFile } from 'node:fs/promises';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Group } from 'three';
 import { chooseAvatars, clipSpeed, createCrowd, CROWD_DEFAULTS, crowdKnobs, loopPeriod, planClips, uploadRows } from './crowd.js';
 import { QUALITY } from '../scene/quality.js';
@@ -116,5 +117,103 @@ describe('VAT upload in row ranges', () => {
     expect(tex.needsUpdate).toBe(true);
     expect(ranges.map((r) => [r.start / 4, r.count / 4])).toEqual([[2000, 48], [2048, 2048], [4096, 2048], [6144, 856]]);
     for (const r of ranges) expect(Math.floor(r.start / 4 / 2048)).toBe(Math.floor((r.start / 4 + r.count / 4 - 1) / 2048));
+  });
+});
+
+// the shipped files from disk, the browser bits (a 2D canvas for the atlas, createImageBitmap) stubbed: the crowd reaches `ready` in node
+describe('dispose after the crowd is ready (the quit crash)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const DIR = new URL('../../../../public/models/tiffin/', import.meta.url);
+  const fetchImpl = async (url) => {
+    const rel = url.replace(/^mem\//, '');
+    try {
+      const buf = await readFile(new URL(rel, DIR));
+      return { ok: true, status: 200, json: async () => JSON.parse(buf.toString('utf8')), arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
+    } catch {
+      return { ok: false, status: 404 };
+    }
+  };
+  const stubBrowser = () => {
+    const ctx = { fillStyle: '', fillRect: () => {}, drawImage: () => {} };
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) });
+    vi.stubGlobal('createImageBitmap', async () => ({ close: () => {} }));
+  };
+
+  it('a ready crowd disposes without throwing (the placeholder is freed once), twice is harmless', async () => {
+    stubBrowser();
+    const root = new Group();
+    const c = createCrowd({ root, quality: { characters: 'lite', crowd: 2, crowdAvatars: 1, crowdFrameBudget: 16, crowdBakeMs: 200 }, base: 'mem/', fetchImpl });
+    expect(root.getObjectByName('street-crowd-warm')).toBeTruthy();
+    for (let i = 0; i < 400 && !c.ready && !c.failed; i++) {
+      c.update(0.016, i * 0.016, {});
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    expect(c.failed).toBe(false);
+    expect(c.ready).toBe(true);
+    expect(root.getObjectByName('street-crowd-warm')).toBeUndefined(); // the ready step freed the placeholder
+    expect(() => c.dispose()).not.toThrow();
+    expect(() => c.dispose()).not.toThrow();
+    expect(root.children).toHaveLength(0);
+  }, 30000);
+
+  it('dispose cuts the downloads still in flight (a stalled request does not outlive the street), quietly', async () => {
+    stubBrowser();
+    const signals = [];
+    const held = (url, opts) => {
+      signals.push(opts?.signal);
+      return new Promise((_, reject) => opts?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))));
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const c = createCrowd({ root: new Group(), quality: { characters: 'lite', crowd: 2, crowdAvatars: 1 }, base: 'mem/', fetchImpl: held });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(signals.length).toBe(1);
+    expect(signals[0].aborted).toBe(false);
+    c.dispose();
+    expect(signals[0].aborted).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(c.failed).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('a crowd disposed while it loads frees the placeholder once and never finishes', async () => {
+    stubBrowser();
+    const root = new Group();
+    const c = createCrowd({ root, quality: { characters: 'lite', crowd: 2, crowdAvatars: 1, crowdFrameBudget: 16 }, base: 'mem/', fetchImpl });
+    expect(() => c.dispose()).not.toThrow();
+    expect(root.children).toHaveLength(0);
+    for (let i = 0; i < 20; i++) {
+      c.update(0.016, i * 0.016, {});
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    expect(c.ready).toBe(false);
+    expect(() => c.dispose()).not.toThrow();
+  });
+});
+
+describe('the crowd files come from this site (?tccrowdbase)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+  const firstUrl = async (search) => {
+    vi.stubEnv('DEV', false); // a production build
+    vi.stubGlobal('location', { search });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
+    const urls = [];
+    const c = createCrowd({ root: new Group(), quality: { characters: 'lite', crowd: 2, crowdAvatars: 1 }, fetchImpl: async (u) => {
+      urls.push(u);
+      return { ok: false, status: 404 };
+    } });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (let i = 0; i < 5 && !urls.length; i++) await new Promise((r) => setTimeout(r, 0));
+    c.dispose();
+    warn.mockRestore();
+    return urls[0];
+  };
+  it('a production build ignores another host (protocol-relative or absolute) and keeps a same-origin folder', async () => {
+    expect(await firstUrl('?tccrowdbase=//evil.example/x/')).toMatch(/^\/models\/tiffin\/people\/manifest\.json$/);
+    expect(await firstUrl('?tccrowdbase=https%3A%2F%2Fevil.example%2F')).toMatch(/^\/models\/tiffin\//);
+    expect(await firstUrl('?tccrowdbase=/alt/files')).toBe('/alt/files/people/manifest.json');
   });
 });

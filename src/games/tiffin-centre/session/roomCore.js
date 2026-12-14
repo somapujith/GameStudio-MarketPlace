@@ -79,6 +79,14 @@ export function createActionLimiter({ send, now = () => Date.now(), setTimer = s
       return doSend(action, t);
     },
     flush,
+    /**
+     * The server has us somewhere else than the last move we sent (a refusal, a resign / reconnect that cleared `at`): forget that move, so a walk back
+     * to the same place is sent instead of dropped as "already standing there". `at` (optional): the server's place now (kept when it is that move's).
+     */
+    forgetMove(at) {
+      if (arguments.length && at === lastTo.value) return;
+      lastTo.value = undefined;
+    },
     pendingCount: () => pending.size,
     sentInWindow: () => {
       prune(now());
@@ -306,7 +314,10 @@ export function createRoomSessionCore({ meId = '', send, leave, engine = realEng
     setError(message) {
       if (message && QUIET_ERRORS.has(String(message))) return;
       lastError = message ? String(message) : null;
-      if (lastError) predict({ refused: true });
+      if (lastError) {
+        limiter.forgetMove(); // (if the refused action was a walk, we are not where we asked to go)
+        predict({ refused: true });
+      }
       notify([], { error: lastError });
     },
     /** `onState` of useRoomConnection: `{ state, events, seq, fresh }`. */
@@ -318,8 +329,12 @@ export function createRoomSessionCore({ meId = '', send, leave, engine = realEng
       const prevTick = state ? num(state.tick, -1) : -1;
       const wasStale = stale;
       const first = state === null || wasStale;
+      const prevAt = state?.players?.[me]?.at ?? null;
       stale = false;
       state = next;
+      // the server moved us itself (resign / reconnect clear `at`) or moved us elsewhere: the limiter must not drop a walk back as a duplicate
+      const at = next.players?.[me]?.at ?? null;
+      if (at !== prevAt) limiter.forgetMove(at);
       // the tick clock only moves on a NEW tick (an action echo arrives mid-tick and must not reset the bars)
       if (first || fresh || num(next.tick, -1) !== prevTick) tickAt = now();
       result = resultOf();

@@ -192,6 +192,16 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   // instead of in one 20 to 50 ms task that is a visible hitch; they appear a handful of frames after the state says so (the walk-in takes 1.5 s anyway). The first
   // state of a scene and customers who are already standing there are built at once (the loading screen, or a late join).
   const building = new Map(); // id -> { id, gen }
+  // a real newcomer whose spot is still being left (the brain's farewell can take several seconds): built, but kept off the street until the leaver has
+  // stepped off the spot, then walks in from the other side (the leaver walks off on the side newcomers come from): two people never stand in one spot
+  const held = new Map(); // id -> { model, t0 }
+  const HOLD_CLEAR_M = 0.6;
+  const HOLD_MAX_S = 8;
+  /** Someone leaving spot `spot` who is still within HOLD_CLEAR_M of it, or null. */
+  const leaverAt = (spot) => {
+    for (const o of customers.values()) if (o.phase === 'out' && o.spot === spot && nearSpot(o, HOLD_CLEAR_M)) return o;
+    return null;
+  };
   const BUILD_SLICE_MS = 5;
   function customerSteps(c, wait = true) {
     const seed = hashSeed(`${c.id}:${c.name}`);
@@ -207,20 +217,17 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   }
   /**
    * A real person for customer `c`: the avatar the role picks (one already on the GPU when there is one), spawned in one step (a clone and a mixer: well
-   * under a millisecond); when the avatar it wants is still downloading it waits for it up to 4 s, then takes anyone loaded. `wait` false (the first state,
-   * a late join): at once, with whoever is loaded.
+   * under a millisecond). Never waits for a download: when the avatar it wants is not on the GPU, whoever is (the same age) plays this customer and the
+   * wanted one is fetched in the background for the next (`fetch`, up to the resident cap; never an avatar whose file failed before). The old wait (up to
+   * 4 s, the build queue spinning 5 ms a frame on it) held every customer queued behind one whose avatar had failed.
    */
-  function* realSteps(c, seed, wait) {
+  function* realSteps(c, seed, fetch) {
     const role = c.delivery ? 'delivery' : KINDS.has(c.kind) ? c.kind : 'office';
-    // nobody looks like a twin of somebody at the counter: avatars in use are avoided when another fits, and one not loaded yet is fetched (up to the cap)
+    // nobody looks like a twin of somebody at the counter: avatars in use are avoided when another fits
     const inUse = new Set();
     for (const e of customers.values()) if (e.real) for (const p of e.model.people) inUse.add(p.avatar.id);
     const want = people.pick({ role, seed, avoid: inUse });
-    if (wait && !people.isReady(want.id) && (people.isLoaded(want.id) || people.canLoad())) {
-      people.request(want.id).catch(() => {});
-      const t0 = clock;
-      while (!people.isReady(want.id) && !people.hasFailed(want.id) && clock - t0 < 4) yield;
-    }
+    if (fetch && !people.isReady(want.id) && !people.hasFailed(want.id) && (people.isLoaded(want.id) || people.canLoad())) people.request(want.id).catch(() => {});
     yield;
     return createActor(people, { kind: c.delivery ? 'delivery' : role, role, seed, ring: !c.delivery, avoid: inUse });
   }
@@ -230,8 +237,24 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     if (c.st === 'left' && e.phase !== 'out') startLeave(e, c);
     else if (e.phase !== 'out') syncPlates(e, c);
   }
+  /** Newcomers held back while their spot is being left: in once it is clear (or after HOLD_MAX_S), gone if they left meanwhile. */
+  function releaseHeld() {
+    for (const [id, h] of held) {
+      const c = (st?.customers || []).find((x) => x.id === id);
+      if (!c || c.st === 'left') {
+        h.model.dispose?.();
+        held.delete(id);
+        continue;
+      }
+      if (leaverAt(c.spot) && clock - h.t0 < HOLD_MAX_S) continue;
+      held.delete(id);
+      const e = makeCustomer(c, false, h.model, true);
+      if (e) applyCustomer(e, c);
+    }
+  }
   /** One slice of the pending customer builds (at most ~BUILD_SLICE_MS of work): called once per frame. */
   function stepBuilds() {
+    if (held.size) releaseHeld();
     if (!building.size) return;
     const t0 = performance.now();
     for (const [id, job] of building) {
@@ -253,6 +276,10 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
             model.dispose?.(); // they were gone before they were ready
             break;
           }
+          if (model.real && leaverAt(c.spot)) {
+            held.set(id, { model, t0: clock });
+            break;
+          }
           const e = makeCustomer(c, false, model);
           if (e) applyCustomer(e, c);
           break;
@@ -263,7 +290,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     }
   }
 
-  function makeCustomer(c, snap, built = null) {
+  function makeCustomer(c, snap, built = null, otherSide = false) {
     let model = built;
     if (!model) {
       try {
@@ -298,15 +325,16 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
         model.setFlags?.({ parcel: !!c.parcel, regular: !!c.regular });
       }
     }
-    if (!snap) arriveStart(e);
+    if (!snap) arriveStart(e, otherSide);
     holder.position.set(e.x, 0, e.z);
     holder.rotation.y = e.yaw;
     customers.set(c.id, e);
     neighboursDirty = true;
     return e;
   }
-  function arriveStart(e) {
+  function arriveStart(e, otherSide = false) {
     arrivalStart(e.spot, tmpA);
+    if (otherSide) tmpA.x = 2 * e.sx - tmpA.x; // (mirrored: the leaver of this spot walks off on the usual side)
     e.phase = 'in';
     e.t0 = clock;
     e.dur = 1.5;
@@ -858,6 +886,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   let vmOn = true;
   const actions = createActionPlayer();
   const predictor = createHandPredictor(); // online: the local cook's hands start on dispatch (predictEvents), the server's echo is not replayed
+  let predPlay = 0; // the predictor's token of the hands now running for the local cook (0: started by the server's echo, not a prediction)
 
   function makeAvatar(p, idx) {
     const e = {
@@ -1077,7 +1106,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       let e = customers.get(c.id);
       if (!e) {
         if (c.st === 'left') continue; // never saw them: nothing to animate
-        if (building.has(c.id)) continue; // being built, a stage per frame (stepBuilds applies the latest state when they are ready)
+        if (building.has(c.id) || held.has(c.id)) continue; // being built, a stage per frame (stepBuilds applies the latest state when they are ready)
         const old = st.tick - (c.arrivedAt ?? st.tick) >= 2;
         if (!snap && !old) {
           building.set(c.id, { id: c.id, gen: customerSteps(c) }); // walks in: build it across the next frames
@@ -1296,7 +1325,19 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       return;
     }
     if (p.refused) {
-      if (predictor.refuse() && actions.cancel(meId)) vm?.setAction?.(null, 0);
+      // only the refused action is let go (the oldest still waiting: see createHandPredictor.refuse): a walk the server never made goes back at once,
+      // hands go to rest only when they are that action's (a later action's hands, still on their way to the server, keep playing)
+      const serverAt = st?.players?.[meId]?.at ?? null;
+      const walkWaits = !!meE && meE.predT !== undefined && serverAt !== meE.predAt;
+      if (walkWaits && meE.predT <= predictor.oldestAt(clock)) {
+        meE.predT = undefined;
+        return;
+      }
+      const tok = predictor.refuse(clock);
+      if (tok && tok === predPlay && actions.cancel(meId)) {
+        vm?.setAction?.(null, 0);
+        predPlay = 0;
+      }
       return;
     }
     for (const ev of p.events || []) {
@@ -1304,8 +1345,8 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       if (!w || w.by !== meId) continue;
       const seq = actionSeqFor(ev);
       if (!seq) continue;
-      predictor.add(ev, clock);
-      actions.start(seq, w.by, w.station ?? null, ev.slot ?? 0);
+      const tok = predictor.add(ev, clock);
+      if (actions.start(seq, w.by, w.station ?? null, ev.slot ?? 0)) predPlay = tok;
       if (meE) meE.aimT = AIM_HOLD;
     }
   }
@@ -1321,7 +1362,10 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
           else startWork(a, w.kind);
         }
         const seq = actionSeqFor(ev);
-        if (seq && !(w.by === meId && predictor.confirm(ev, clock))) actions.start(seq, w.by, w.station ?? null, ev.slot ?? 0);
+        if (seq && !(w.by === meId && predictor.confirm(ev, clock))) {
+          actions.start(seq, w.by, w.station ?? null, ev.slot ?? 0);
+          if (w.by === meId) predPlay = 0; // (the hands now running are the server's, not a prediction)
+        }
       }
       switch (ev.type) {
         case 'cook-start': {
@@ -1525,6 +1569,12 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   // --- picking ---------------------------------------------------------------------------------------------------------------------------------------
   let proxyCache = null;
   let proxyAt = -1e9;
+  const TAP_NEAR_M = 1.5;
+  /** Is customer `e` within `r` metres of where they will stand (the brain's spot: STEP_IN nearer the counter)? */
+  const nearSpot = (e, r) => {
+    const tz = e.real && e.model.drives ? LAYOUT.spotZ + STEP_IN : e.fz1;
+    return (e.x - e.sx) ** 2 + (e.z - tz) ** 2 <= r * r;
+  };
   /** Invisible hit proxies in world metres (see picking.js) + big boxes for the raycast fallback. Cached for a moment: pointer-move picks are frequent. */
   function buildProxies(now = performance.now()) {
     if (proxyCache && now - proxyAt < 120) return proxyCache;
@@ -1545,7 +1595,10 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       boxes.push({ target: { kind: 'station', station: sid }, box: boxAt(g.x, 0.7, g.z, 0.68, 0.7, 0.5) });
     }
     for (const e of customers.values()) {
-      if (e.phase !== 'stand' || !e.c || e.c.st === 'left') continue;
+      if (!e.c || e.c.st === 'left') continue;
+      // a real person's walk-in takes the brain ~5 s (the engine counts them as waiting from the start): tappable for the last TAP_NEAR_M of it, so the
+      // tutorial's "tap the customer" never waits on the walk
+      if (e.phase !== 'stand' && !(e.phase === 'in' && e.real && nearSpot(e, TAP_NEAR_M))) continue;
       out.push({ kind: 'customer', target: { kind: 'customer', id: e.id }, a: { x: e.x, y: 0.95, z: e.z }, b: { x: e.x, y: 1.7, z: e.z }, radius: 0.3 });
       boxes.push({ target: { kind: 'customer', id: e.id }, box: boxAt(e.x, 0.9, e.z, 0.4, 0.9, 0.35) });
     }
@@ -1687,6 +1740,8 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     for (const o of warmParked) o.dispose?.();
     warmParked.length = 0;
     building.clear();
+    for (const h of held.values()) h.model.dispose?.();
+    held.clear();
     if (vm) {
       camera.remove(vm.group);
       vm.dispose?.();

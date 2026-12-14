@@ -140,6 +140,61 @@ describe('predicted first-person hands (online)', () => {
     expect(sync.me().x).toBeCloseTo(xc, 6);
   });
 
+  it('a refusal lets go of the refused action only: the server answers in order, so it is the oldest one still waiting', () => {
+    const { sync, frame } = mk();
+    const vm = sync.viewmodel;
+    const chai = { type: 'cook-start', station: 'chai1', slot: 0, dish: 'chai', by: 'p1' };
+    sync.predictEvents({ events: [cook] }); // tap 1
+    for (let i = 0; i < 4; i++) frame();
+    sync.predictEvents({ events: [chai] }); // tap 2, before tap 1's answer
+    for (let i = 0; i < 6; i++) frame();
+    const kind = vm.action;
+    expect(kind).not.toBe('tawa-oil'); // tap 2's hands are playing
+    const phase = vm.probe().phase;
+    sync.predictEvents({ refused: true }); // the server refused tap 1
+    frame();
+    expect(vm.action).toBe(kind); // tap 2's hands keep playing: no snap to rest
+    expect(vm.probe().phase).toBeGreaterThan(phase);
+    const ph2 = vm.probe().phase;
+    sync.handleEvents([chai]); // tap 2's echo: still predicted, not replayed from the start
+    frame();
+    expect(vm.action).toBe(kind);
+    expect(vm.probe().phase).toBeGreaterThan(ph2);
+  });
+
+  it('the refused one is the running one: its hands go to rest; an older one already echoed is not touched', () => {
+    const { sync, frame } = mk();
+    const vm = sync.viewmodel;
+    const chai = { type: 'cook-start', station: 'chai1', slot: 0, dish: 'chai', by: 'p1' };
+    sync.predictEvents({ events: [cook] });
+    for (let i = 0; i < 4; i++) frame();
+    sync.handleEvents([cook]); // tap 1 accepted (its echo comes first)
+    sync.predictEvents({ events: [chai] });
+    for (let i = 0; i < 4; i++) frame();
+    sync.predictEvents({ refused: true }); // tap 2 refused
+    for (let i = 0; i < 40; i++) frame();
+    expect(vm.action).toBe(null);
+  });
+
+  it('a refused walk goes back to where the server has the cook at once (not after 3 s)', () => {
+    const { sync, frame } = mk();
+    sync.predictEvents({ move: 'chai1' });
+    for (let i = 0; i < 20; i++) frame();
+    expect(sync.meAt()).toBe('chai1');
+    sync.predictEvents({ refused: true });
+    frame();
+    expect(sync.meAt()).toBe('tawa1');
+    // a walk the server already made is not the refused one: an older hands prediction is
+    const { sync: s2, frame: f2 } = mk();
+    s2.predictEvents({ events: [cook] });
+    f2();
+    s2.predictEvents({ move: 'chai1' });
+    for (let i = 0; i < 5; i++) f2();
+    s2.predictEvents({ refused: true }); // the cook (older) was refused, the walk is still on its way
+    f2();
+    expect(s2.meAt()).toBe('chai1');
+  });
+
   it('the predictor: one echo per prediction, oldest first, forgotten after its window', () => {
     const pr = createHandPredictor({ windowS: 2 });
     expect(predictKey(cook)).toBe('cook-start|tawa1|0|');
@@ -153,9 +208,9 @@ describe('predicted first-person hands (online)', () => {
     expect(pr.confirm(cook, 0.7)).toBe(false);
     pr.add(cook, 1);
     expect(pr.confirm(cook, 3.5)).toBe(false); // too late: it was a refusal we never heard of, or a lost echo
-    pr.add({ type: 'serve', customer: 'c1', by: 'p1' }, 4);
-    expect(pr.refuse()).toBe(true);
-    expect(pr.refuse()).toBe(false);
+    const tok = pr.add({ type: 'serve', customer: 'c1', by: 'p1' }, 4);
+    expect(pr.refuse()).toBe(tok);
+    expect(pr.refuse()).toBe(0);
     for (let i = 0; i < 20; i++) pr.add({ type: 'serve', customer: `c${i}` }, 5);
     expect(pr.pending).toBe(8);
   });

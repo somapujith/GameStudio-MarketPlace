@@ -34,8 +34,11 @@ import { hourAt, tickFrac } from './interp.js';
 import * as models from '../models/index.js';
 import { SHADOW_LAYER, createShadowProxy, disposeFlatMaterials, disposeUberMaterials } from '../models/merge.js';
 import { disposeBakedMaterials } from '../models/baked.js';
+import { disposeAll } from './teardown.js';
 import { loadPeople } from '../people/library.js';
+import { assetBaseParam } from '../people/manifest.js';
 import { handsRealFor, preloadRealHands } from '../models/hands-real.js';
+import { HANDS_GRACE_MS, PEOPLE_DEADLINE_MS, PEOPLE_GRACE_MS, startLoad, waitLoad } from './load-deadline.js';
 
 export { QUALITY, QUALITY_ORDER, pickQuality } from './quality.js';
 export { getGfxPref, setGfxPref, GFX_PREFS } from './capabilities.js';
@@ -68,7 +71,7 @@ export function createTiffinSceneAsync(canvas, opts = {}) {
   return runAsync(buildScene(canvas, opts, true), { onProgress: opts.onProgress, budgetMs: opts.budgetMs ?? 12, shouldAbort: opts.shouldAbort });
 }
 
-function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContextLost, onContextRestored, onQuality, initialState = null, initialTickAt, meId = null, size: initialSize = null } = {}, isAsync = false) {
+function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContextLost, onContextRestored, onQuality, initialState = null, initialTickAt, meId = null, size: initialSize = null, loseContextOnAbort = null } = {}, isAsync = false) {
   const step = (key, p) => {
     mark(`tc:step:${key}:${p}`);
     return { label: LOAD_STEPS[key] || key, p };
@@ -189,18 +192,18 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   // (the async build only; the synchronous one, for tests and tooling, keeps the procedural people). A failure (offline, a 404) is not an error: the
   // procedural people stay for the whole session. `?tcpeople=0` forces the procedural ones (A/B and screenshots).
   const peopleOff = typeof location !== 'undefined' && /[?&]tcpeople=0\b/.test(location.search);
-  // `?tcpeoplebase=/some/dir/` (dev tooling) loads the people files from another folder of the same origin
-  const peopleBase = typeof location !== 'undefined' ? /[?&]tcpeoplebase=(\/[\w\-./]*)/.exec(location.search)?.[1] : null;
-  const peopleP = isAsync && !peopleOff
-    ? loadPeople({ tier: q0, cfg: QUALITY[q0], ...(peopleBase ? { base: peopleBase } : {}) }).catch((err) => {
-      console.warn('[tiffin] real people unavailable, procedural people instead:', err?.message || err);
-      return null;
-    })
+  // `?tcpeoplebase=/some/dir/` (tooling) loads the people files from another folder of the same origin (never another host in a production build)
+  const peopleBase = typeof location !== 'undefined' ? assetBaseParam(location.search, 'tcpeoplebase', { dev: !!import.meta.env?.DEV }) : null;
+  // (load-deadline.js: abortable; the loading screen waits for it at most PEOPLE_DEADLINE_MS after the street is built, then the session keeps the
+  // procedural people and a library that still arrives is freed)
+  const peopleLoad = isAsync && !peopleOff
+    ? startLoad((signal, onProgress) => loadPeople({ tier: q0, cfg: QUALITY[q0], signal, onProgress, ...(peopleBase ? { base: peopleBase } : {}) }))
     : null;
   let people = null;
   // an aborted or failed build gives back what it already made (generator return() runs this finally)
   const undo = [];
   let built = false;
+  if (peopleLoad) undo.push(() => peopleLoad.giveUp()); // a quit while it downloads: the fetches are cut, a late library freed
   try {
   const tr = createTracker();
   gfx = createRenderer(canvas, { quality: q0, onContextLost, onContextRestored, onQuality });
@@ -224,7 +227,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   const art = makeArt(tr);
   const cfg = QUALITY[q0];
   // the cook's real hands (hands.glb, ~110 KB): fetched while the stall builds, waited for before the hands are made (their program links with the rest)
-  const handsP = isAsync && handsRealFor(cfg, q0) ? preloadRealHands() : null;
+  const handsLoad = isAsync && handsRealFor(cfg, q0) ? startLoad((signal) => preloadRealHands(undefined, { signal }), { free: () => {} }) : null;
+  if (handsLoad) undo.push(() => handsLoad.giveUp());
   let reduced = !!reducedMotion;
   const rig = createCameraRig(camera, { reducedMotion: reduced });
   // the procedural surface textures bake one by one (each is a slice of its own) instead of all inside the first stall / street build
@@ -248,11 +252,15 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   undo.push(() => fx.dispose());
   const highlight = createHighlight({ scene, art, tr });
   undo.push(() => highlight.dispose());
-  if (peopleP) {
+  // the optional downloads may hold the loading screen this long from now (see PEOPLE_DEADLINE_MS for why)
+  const loadDeadline = performance.now() + PEOPLE_DEADLINE_MS;
+  if (peopleLoad) {
     yield step('people', 0.72);
-    yield peopleP.then((lib) => {
-      people = lib;
-    });
+    people = yield* waitLoad(peopleLoad, { deadline: loadDeadline, grace: PEOPLE_GRACE_MS, now: () => performance.now(), step: (p) => step('people', 0.72 + 0.06 * p) });
+    if (!people) {
+      const why = peopleLoad.error ? peopleLoad.error.message || peopleLoad.error : `not in after ${PEOPLE_DEADLINE_MS / 1000} s`;
+      console.warn('[tiffin] real people unavailable, procedural people for this session:', why);
+    }
     if (people) {
       undo.push(() => people.dispose());
       people.setRenderer(gfx.renderer);
@@ -785,45 +793,48 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     dispose({ loseContext = !import.meta.env?.DEV } = {}) {
       if (disposed) return;
       disposed = true;
-      api.stop();
-      loop.dispose();
-      stopHints?.();
-      timer.dispose();
-      sw?.warmer?.cancel();
-      sw = null;
-      lightPool.dispose();
-      fpsMeter.dispose();
-      clearTimeout(memoryTimer);
-      if (typeof window !== 'undefined') window.removeEventListener(DISPLAY_EVENT, onDisplay);
-      if (typeof window !== 'undefined') window.removeEventListener(MEMORY_EVENT, handleMemory);
-      if (typeof document !== 'undefined') document.removeEventListener(MEMORY_EVENT, handleMemory);
-      fontsDoc?.removeEventListener?.('loadingdone', repaint);
-      warmer?.cancel();
-      shadowProxy?.dispose();
-      batcher?.dispose();
-      for (const a of parked) a.dispose?.();
-      sync.dispose();
-      people?.dispose();
-      scene.remove(camera);
-      highlight.dispose();
-      fx.dispose();
-      street.dispose();
-      stall.dispose();
-      tr.dispose();
-      models.disposeModelCache?.();
-      disposeUberMaterials(); // module-level caches of shared materials: nothing may outlive the scene
-      disposeFlatMaterials();
-      disposeBakedMaterials();
-      lightApply.dispose();
-      gfx.dispose();
-      // hand the GPU memory back now, not whenever the canvas happens to be collected (not in dev: StrictMode re-mounts onto the very same canvas)
-      if (loseContext) {
-        try {
-          gfx.renderer.forceContextLoss?.();
-        } catch {
-          /* best effort */
-        }
-      }
+      // every step runs even when one throws (scene/teardown.js): one bad dispose must never keep the WebGL context, the module caches or the listeners
+      disposeAll([
+        ['loop', () => {
+          api.stop();
+          loop.dispose();
+        }],
+        ['hints', () => stopHints?.()],
+        ['timer', () => timer.dispose()],
+        ['tier switch', () => {
+          sw?.warmer?.cancel();
+          sw = null;
+        }],
+        ['light pool', () => lightPool.dispose()],
+        ['fps meter', () => fpsMeter.dispose()],
+        ['listeners', () => {
+          clearTimeout(memoryTimer);
+          if (typeof window !== 'undefined') window.removeEventListener(DISPLAY_EVENT, onDisplay);
+          if (typeof window !== 'undefined') window.removeEventListener(MEMORY_EVENT, handleMemory);
+          if (typeof document !== 'undefined') document.removeEventListener(MEMORY_EVENT, handleMemory);
+          fontsDoc?.removeEventListener?.('loadingdone', repaint);
+        }],
+        ['warmer', () => warmer?.cancel()],
+        ['shadow proxy', () => shadowProxy?.dispose()],
+        ['batcher', () => batcher?.dispose()],
+        ...parked.map((a, i) => [`parked ${i}`, () => a.dispose?.()]),
+        ['sync', () => sync.dispose()],
+        ['people', () => people?.dispose()],
+        ['camera', () => scene.remove(camera)],
+        ['highlight', () => highlight.dispose()],
+        ['fx', () => fx.dispose()],
+        ['street', () => street.dispose()],
+        ['stall', () => stall.dispose()],
+        ['tracker', () => tr.dispose()],
+        ['model cache', () => models.disposeModelCache?.()],
+        ['uber materials', () => disposeUberMaterials()], // module-level caches of shared materials: nothing may outlive the scene
+        ['flat materials', () => disposeFlatMaterials()],
+        ['baked materials', () => disposeBakedMaterials()],
+        ['lights', () => lightApply.dispose()],
+        ['renderer', () => gfx.dispose()],
+        // hand the GPU memory back now, not whenever the canvas happens to be collected (not in dev: StrictMode re-mounts onto the very same canvas)
+        ['context', () => loseContext && gfx.renderer.forceContextLoss?.()],
+      ]);
     },
     getQuality: () => gfx.quality,
     /** What the device probe saw and why this tier was chosen: { tier, start, pref, auto, reasons, caps, summary, scale }. */
@@ -1052,7 +1063,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     mark(`tc:first-render-new-programs:${added.length}`);
   }
 
-  if (handsP) yield handsP;
+  // the real hands: the procedural ones for this session when they are not in by the deadline (an aborted download caches nothing)
+  if (handsLoad) yield* waitLoad(handsLoad, { deadline: Math.max(loadDeadline, performance.now() + HANDS_GRACE_MS), now: () => performance.now() });
   // compile every shader the first frames will need now (stall, street, a customer, a cook, the post passes), not when the first customer walks up
   try {
     // one of every kind of customer and a cook, parked out of sight: their programs (skin, eyes, hair, cloth variants) compile now, not mid-shift
@@ -1098,6 +1110,12 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
         } catch {
           /* best effort */
         }
+      }
+      // a quit while loading (not a rebuild onto the same canvas, which needs the context): the WebGL context goes now, not when the canvas is collected
+      try {
+        if (gfx && loseContextOnAbort?.()) gfx.renderer.forceContextLoss?.();
+      } catch {
+        /* best effort */
       }
     }
   }

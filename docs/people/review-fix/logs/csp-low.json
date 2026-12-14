@@ -1,0 +1,33 @@
+{
+ "mode": "csp",
+ "tier": "low",
+ "stall": "all",
+ "csp": "default-src 'self'; script-src 'self' https://accounts.googl...",
+ "startMs": 8584,
+ "marks": {
+  "peopleStepToReadyMs": 5034,
+  "peopleWaitMs": 215,
+  "peopleSteps": 3,
+  "waitProgress": {
+   "first": 0.72,
+   "last": 0.7509605866243615,
+   "distinct": 2
+  }
+ },
+ "state": {
+  "realPeople": true,
+  "avatars": 10,
+  "allPeopleTextured": true,
+  "hands": {
+   "visible": true,
+   "map": "1024x336",
+   "normalMap": "512x168",
+   "mapType": "ImageBitmap"
+  },
+  "blobFetch": "refused",
+  "customers": 1,
+  "realCustomers": 1
+ },
+ "shot": "docs/people/review-fix/hands-csp-low.jpg",
+ "logs": []
+}

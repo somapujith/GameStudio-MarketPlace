@@ -1,0 +1,18 @@
+{
+ "mode": "quit-ready",
+ "tier": "medium",
+ "stall": "all",
+ "csp": "default-src 'self'; script-src 'self' https://accounts.googl...",
+ "quitReady": {
+  "crowd": "ready",
+  "after": {
+   "path": "/",
+   "crashScreen": false,
+   "crashText": null,
+   "canvasInDom": false,
+   "glLost": true
+  },
+  "logsAfterQuit": []
+ },
+ "logs": []
+}

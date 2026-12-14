@@ -22,20 +22,32 @@ export const handsRealFor = (cfg, tier) => (cfg && typeof cfg.handsReal === 'boo
 let asset = null;
 let pending = null;
 
-/** Fetch and parse hands.glb once (GLTFLoader is loaded on demand). Resolves to the scene root, or null when it cannot load (offline, a 404). */
-export function preloadRealHands(url = HANDS_URL) {
+/**
+ * Fetch and parse hands.glb once (GLTFLoader is loaded on demand). Resolves to the scene root, or null when it cannot load (offline, a 404) or `signal`
+ * aborted it (the loading screen's deadline, a quit): an aborted load caches nothing, so the session keeps the procedural hands and the next one retries.
+ */
+export function preloadRealHands(url = HANDS_URL, { signal = null } = {}) {
   if (asset) return Promise.resolve(asset);
+  if (signal?.aborted) return Promise.resolve(null);
   if (!pending) {
-    pending = (async () => {
-      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-      const gltf = await new GLTFLoader().loadAsync(url);
+    const mine = (async () => {
+      const [{ GLTFLoader }, { registerBlobImages }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('../people/blob-images.js')]);
+      // the embedded WebP textures through createImageBitmap(Blob): GLTFLoader's own path fetch()es a blob: URL, which the site's CSP refuses (the hands
+      // were drawn plain white, without their normal map, in production)
+      const loader = new GLTFLoader();
+      registerBlobImages(loader);
+      const r = await fetch(url, signal ? { signal } : undefined);
+      if (!r.ok) throw new Error(`hands.glb: HTTP ${r.status}`);
+      const gltf = await loader.parseAsync(await r.arrayBuffer(), url.replace(/[^/]*$/, ''));
+      if (signal?.aborted) throw Object.assign(new Error('hands.glb: aborted'), { name: 'AbortError' });
       asset = gltf.scene;
       return asset;
     })().catch((err) => {
-      console.warn('[tiffin] hands.glb did not load: the procedural hands stay', err);
-      pending = null;
+      if (err?.name !== 'AbortError') console.warn('[tiffin] hands.glb did not load: the procedural hands stay', err);
+      if (pending === mine) pending = null;
       return null;
     });
+    pending = mine;
   }
   return pending;
 }
@@ -44,6 +56,7 @@ export const realHandsAsset = () => asset;
 /** Tests / tools: use an already parsed hands scene. */
 export function setRealHandsAsset(root) {
   asset = root || null;
+  pending = null;
 }
 
 // The Rocketbox hand bone: +x along the fingers, +y the palm side (the fingers curl towards +y about +z), +z the thumb side of the right hand
@@ -91,7 +104,14 @@ export function createRealHands(root, { scale = 1 } = {}) {
   const bones = {};
   let mesh = null;
   root.traverse((o) => {
-    if (o.isBone) bones[o.name.replace(/_/g, ' ')] = o; // GLTFLoader writes 'Bip01_R_Hand' for 'Bip01 R Hand'
+    if (o.isBone) {
+      bones[o.name.replace(/_/g, ' ')] = o; // GLTFLoader writes 'Bip01_R_Hand' for 'Bip01 R Hand'
+      // the asset is cached for the session and posed by every viewmodel built on it: its rest pose is captured ONCE (the first time) and restored
+      // here, so a rebuild (Graphics "Apply now", a new shift) never takes the last posed fingers for the rest pose (the curl compounded)
+      const rest = (o.userData.tcRest ??= { q: o.quaternion.clone(), p: o.position.clone() });
+      o.quaternion.copy(rest.q);
+      o.position.copy(rest.p);
+    }
     if (o.isSkinnedMesh) mesh = o;
   });
   if (!mesh || !bones['Bip01 R Hand'] || !bones['Bip01 L Hand']) throw new Error('hands.glb: no skinned hands with Bip01 bones');
@@ -113,7 +133,7 @@ export function createRealHands(root, { scale = 1 } = {}) {
   const sides = {};
   for (const s of ['R', 'L']) {
     const b = (n) => bones[`Bip01 ${s} ${n}`];
-    const fingers = [1, 2, 3, 4, 0].map((f) => [b(`Finger${f}`), b(`Finger${f}1`), b(`Finger${f}2`)].map((bone) => ({ bone, rest: bone.quaternion.clone() })));
+    const fingers = [1, 2, 3, 4, 0].map((f) => [b(`Finger${f}`), b(`Finger${f}1`), b(`Finger${f}2`)].map((bone) => ({ bone, rest: bone.userData.tcRest.q })));
     sides[s] = {
       upper: b('UpperArm'),
       fore: b('Forearm'),

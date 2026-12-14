@@ -49,6 +49,41 @@ export function runSync(gen) {
   }
 }
 
+/**
+ * Waits for `p`, but gives up when `shouldAbort()` turns true (polled every `pollMs`): resolves true when it gave up, false when `p` resolved; rejects
+ * when `p` rejects first. A promise that never settles (a stalled download) can then never hold a quit.
+ */
+export function settleOrAbort(p, shouldAbort, pollMs = 100) {
+  return new Promise((resolve, reject) => {
+    let timer = null;
+    let over = false;
+    const end = () => {
+      over = true;
+      clearTimeout(timer);
+    };
+    Promise.resolve(p).then(
+      () => {
+        if (over) return;
+        end();
+        resolve(false);
+      },
+      (err) => {
+        if (over) return; // (given up already: a late rejection is nobody's business)
+        end();
+        reject(err);
+      },
+    );
+    const poll = () => {
+      if (over) return;
+      if (shouldAbort()) {
+        end();
+        resolve(true);
+      } else timer = setTimeout(poll, pollMs);
+    };
+    poll();
+  });
+}
+
 export async function runAsync(gen, { onProgress, budgetMs = 12, shouldAbort } = {}) {
   let sliceStart = now();
   for (;;) {
@@ -60,7 +95,11 @@ export async function runAsync(gen, { onProgress, budgetMs = 12, shouldAbort } =
     if (r.done) return r.value;
     const y = r.value;
     if (y && typeof y.then === 'function') {
-      await y;
+      // a quit while the build waits (a download, a compile) ends it now, not when the promise settles (which a stalled request never does)
+      if (shouldAbort ? await settleOrAbort(y, shouldAbort) : (await y, false)) {
+        gen.return?.();
+        return null;
+      }
       sliceStart = now();
       continue;
     }

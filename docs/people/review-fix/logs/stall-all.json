@@ -1,0 +1,39 @@
+{
+ "mode": "stall",
+ "tier": "low",
+ "stall": "all",
+ "csp": "default-src 'self'; script-src 'self' https://accounts.googl...",
+ "startMs": 16370,
+ "marks": {
+  "peopleStepToReadyMs": 14557,
+  "peopleWaitMs": 10074,
+  "peopleSteps": 109,
+  "waitProgress": {
+   "first": 0.72,
+   "last": 0.72,
+   "distinct": 1
+  }
+ },
+ "state": {
+  "realPeople": false,
+  "avatars": 0,
+  "allPeopleTextured": null,
+  "hands": {
+   "visible": true,
+   "map": "1024x336",
+   "normalMap": "512x168",
+   "mapType": "ImageBitmap"
+  },
+  "blobFetch": "refused",
+  "customers": 1,
+  "realCustomers": 0
+ },
+ "stalled": {
+  "count": 2,
+  "canceled": 1
+ },
+ "shot": "docs/people/review-fix/stall-procedural-low.jpg",
+ "logs": [
+  "[warning] [tiffin] real people unavailable, procedural people for this session: not in after 10 s"
+ ]
+}

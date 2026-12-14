@@ -12,8 +12,9 @@
 // Textures embedded in a GLB are decoded with createImageBitmap(Blob) directly instead of GLTFLoader's default fetch() of a blob: URL: the site's CSP
 // (`connect-src 'self'`) refuses fetch() of blob: URLs in production, which would leave every person untextured. Meshopt-compressed files need WebAssembly
 // (`script-src` without 'wasm-unsafe-eval' refuses it): they are refused with a clear error (the files are not compressed).
-import { Color, DataTexture, DoubleSide, FrontSide, LinearSRGBColorSpace, MeshStandardMaterial, NoColorSpace, RGBAFormat, SRGBColorSpace, Texture, UnsignedByteType, Vector3 } from 'three';
+import { Color, DataTexture, DoubleSide, FrontSide, LinearSRGBColorSpace, MeshStandardMaterial, NoColorSpace, RGBAFormat, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { BlobImagePlugin } from './blob-images.js';
 import { MANIFEST_PATH, SHIFT_ROLES, clipMetaFor, avatarUrl, libraryUrls, parseManifest, peopleKnobs, pickAvatar, shiftAvatars, joinUrl } from './manifest.js';
 import { hipScale, libraryClips, pelvisHeight, scalePelvis } from './clips.js';
 import { B, boneKey } from './bones.js';
@@ -47,31 +48,7 @@ export function glbInfo(buffer) {
 }
 const needsMeshopt = (info) => !!info && info.extensionsUsed.some((e) => /meshopt/i.test(e));
 
-/** GLTFLoader plugin: decode embedded images with createImageBitmap(Blob) (CSP-safe, off the main thread), keep GLTFLoader's own path otherwise. */
-class BlobImagePlugin {
-  constructor(parser) {
-    this.parser = parser;
-    this.name = 'TC_blob_images';
-    const orig = parser.loadImageSource.bind(parser);
-    const cache = parser.sourceCache;
-    parser.loadImageSource = (sourceIndex, loader) => {
-      const def = parser.json.images?.[sourceIndex];
-      if (!def || def.bufferView === undefined || typeof createImageBitmap !== 'function' || loader?.isKTX2Loader) return orig(sourceIndex, loader);
-      if (cache[sourceIndex] !== undefined) return cache[sourceIndex].then((t) => t.clone());
-      const p = parser.getDependency('bufferView', def.bufferView).then((view) => {
-        const blob = new Blob([view], { type: def.mimeType || 'image/png' });
-        return createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).then((bmp) => {
-          const t = new Texture(bmp);
-          t.needsUpdate = true;
-          t.userData.mimeType = def.mimeType;
-          return t;
-        });
-      });
-      cache[sourceIndex] = p;
-      return p;
-    };
-  }
-}
+export { BlobImagePlugin }; // (people/blob-images.js: the hands use it too)
 
 const tiny = (rgba, srgb) => {
   const t = new DataTexture(new Uint8Array(rgba), 1, 1, RGBAFormat, UnsignedByteType);
@@ -152,27 +129,75 @@ function restHeight(root) {
  * then keeps the procedural people for the whole session.
  *   preload: 'shift' (default: one avatar per role a shift can bring, + more within `budgetBytes`), 'none', or an array of ids.
  *   maxResident: how many avatars may be loaded in all (default: the ones preloaded, so nothing loads mid-shift); above that loadRest() and spawning bring more.
+ *   signal: an AbortSignal (the loading screen's deadline, a quit): every fetch is cut and the promise rejects (AbortError); lib.dispose() cuts the lazy ones.
+ *   onProgress(p): 0..1 by the bytes received of what the loading screen waits for (the core clips and the preloaded avatars).
+ * The `extra` clip library never holds the promise: its bytes download alongside; it is parsed now when it is already in, else after the reveal in an idle
+ * moment once loadRest() asks for it.
  */
-export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBase(), preload = 'shift', budgetBytes = 0, maxResident = 0, fetchImpl = null, onProgress } = {}) {
+export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBase(), preload = 'shift', budgetBytes = 0, maxResident = 0, fetchImpl = null, onProgress, signal = null } = {}) {
   const t0 = now();
   const knobs = peopleKnobs(tier, cfg);
   const variant = knobs.peopleFiles;
   const fetchFn = fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
   if (!fetchFn) throw new Error('people: no fetch');
   const stats = { bytes: 0, files: 0, fetchMs: 0, parseMs: [], uploads: 0, loadMs: 0, avatars: 0, errors: [] };
-  const getBuf = async (url) => {
+  // one controller for every fetch of this library: the caller's signal (a deadline, a quit) and dispose() cut them all
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const cut = () => ctl?.abort();
+  if (signal?.aborted) cut();
+  else signal?.addEventListener?.('abort', cut, { once: true });
+  const aborted = () => !!(ctl?.signal.aborted || signal?.aborted);
+  const abortError = () => Object.assign(new Error('people: aborted'), { name: 'AbortError' });
+  const fetchOpts = ctl ? { signal: ctl.signal } : undefined;
+  // progress by bytes: what the loading screen waits for (`expected`, known once the manifest is in), counted as the bodies stream in
+  let received = 0;
+  let expected = 0;
+  const progress = () => {
+    if (expected > 0) onProgress?.(Math.min(0.99, received / expected));
+  };
+  const readBody = async (r, counts) => {
+    if (!counts || !onProgress || !r.body?.getReader) {
+      const b = await r.arrayBuffer();
+      if (counts) {
+        received += b.byteLength;
+        progress();
+      }
+      return b;
+    }
+    const reader = r.body.getReader();
+    const parts = [];
+    let n = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      n += value.byteLength;
+      received += value.byteLength;
+      progress();
+    }
+    const out = new Uint8Array(n);
+    let o = 0;
+    for (const part of parts) {
+      out.set(part, o);
+      o += part.byteLength;
+    }
+    return out.buffer;
+  };
+  const getBuf = async (url, counts = false) => {
     const f0 = now();
-    const r = await fetchFn(url);
+    const r = await fetchFn(url, fetchOpts);
     if (!r.ok) throw new Error(`people: ${r.status} for ${url}`);
-    const buf = await r.arrayBuffer();
+    const buf = await readBody(r, counts);
+    if (aborted()) throw abortError();
     stats.bytes += buf.byteLength;
     stats.files++;
     stats.fetchMs += now() - f0;
     return buf;
   };
-  const mr = await fetchFn(joinUrl(base, MANIFEST_PATH));
+  const mr = await fetchFn(joinUrl(base, MANIFEST_PATH), fetchOpts);
   if (!mr.ok) throw new Error(`people: manifest ${mr.status}`);
   const manifest = parseManifest(await mr.json());
+  if (aborted()) throw abortError();
 
   const loader = new GLTFLoader();
   loader.register((parser) => new BlobImagePlugin(parser));
@@ -191,16 +216,20 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
   const clips = { m: new Map(), f: new Map() }; // sex -> logical name -> clip
   const libHip = { m: 0, f: 0 };
   const libsLoaded = new Set();
-  const loadLib = async (lib) => {
+  /** The bytes of a library: [[sex, url, ArrayBuffer]]. */
+  const fetchLib = (lib, counts = false) => Promise.all(Object.entries(libraryUrls(manifest, lib, base)).map(async ([sex, url]) => [sex, url, await getBuf(url, counts)]));
+  /** Parse a library's bytes, one file after the other (`gap()` between them: the extra library after the reveal parses one file per idle moment). */
+  const parseLib = async (lib, bufs, gap = null) => {
     if (libsLoaded.has(lib)) return;
     libsLoaded.add(lib);
-    const urls = libraryUrls(manifest, lib, base);
-    await Promise.all(Object.entries(urls).map(async ([sex, url]) => {
-      const gltf = await parse(await getBuf(url), url);
+    for (const [sex, url, buf] of bufs) {
+      if (gap) await gap();
+      if (disposedLib) return;
+      const gltf = await parse(buf, url);
       const lc = libraryClips(gltf.animations, manifest.clips, sex, lib);
       for (const [k, c] of lc) clips[sex].set(k, c);
       if (!libHip[sex]) libHip[sex] = manifest.rig.hip[sex] || restHip(gltf.scene) || pelvisHeight(lc.get('idle') || [...lc.values()][0] || { tracks: [] }) || 0;
-    }));
+    }
     // a library of one sex only: the other borrows it (same skeleton)
     for (const [a, b] of [['m', 'f'], ['f', 'm']]) {
       if (!clips[a].size && clips[b].size) {
@@ -209,19 +238,36 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
       }
     }
   };
-  await loadLib('core');
-  // the extra clips load with the avatars behind the loading screen too: parsed after the reveal they were a long task on a slow CPU (the 30 fps floor)
+  let disposedLib = false;
+  // what the loading screen waits for, in bytes: the core libraries (their size is not in the manifest: ~0.9 MB a sex) and the preloaded avatars (below)
+  expected = Object.keys(libraryUrls(manifest, 'core', base)).length * 0.9e6;
+  // the extra clips (~0.8 MB a sex) download alongside but never hold the loading screen (a slow connection waited 25-60 s for them); parsed behind the
+  // loading screen when they are in by then, else after the reveal, one file per idle moment, once loadRest() asks (parsing is a long task on a slow CPU)
   let extraDone = false;
-  const extraP = manifest.libs.extra
-    ? loadLib('extra').then(
-      () => {
-        extraDone = true;
+  let extraBufs = null;
+  let extraFetch = null;
+  const fetchExtra = () => {
+    extraFetch ??= fetchLib('extra').then(
+      (b) => {
+        extraBufs = b;
+        return b;
       },
-      (err) => stats.errors.push(`extra: ${err?.message || err}`),
-    )
-    : null;
-  if (!clips.m.size && !clips.f.size) throw new Error('people: the core library has no clips');
-  onProgress?.(0.3);
+      (err) => {
+        if (!aborted()) stats.errors.push(`extra: ${err?.message || err}`);
+        return null;
+      },
+    );
+    return extraFetch;
+  };
+  const parseExtra = (gap) => parseLib('extra', extraBufs, gap).then(
+    () => {
+      extraBufs = null;
+      if (!disposedLib) extraDone = true;
+    },
+    (err) => stats.errors.push(`extra: ${err?.message || err}`),
+  );
+  const coreP = fetchLib('core', true); // (awaited below, once the avatars' bytes are counted in `expected`)
+  if (manifest.libs.extra) fetchExtra();
 
   // --- avatars
   const avatars = new Map(); // id -> { def, template, meshes, tris, hip, height, uploaded, scale, clipCache }
@@ -231,12 +277,25 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
   const loadAvatar = (id) => {
     if (avatars.has(id)) return Promise.resolve(avatars.get(id));
     if (pending.has(id)) return pending.get(id);
+    if (failed.has(id)) return Promise.reject(new Error(`people: ${id} failed to load before`)); // (a 404 is not fetched again for every customer)
     const def = manifest.avatars.find((a) => a.id === id);
     if (!def) return Promise.reject(new Error(`people: no avatar ${id}`));
     const url = avatarUrl(def, variant, base);
-    const p = getBuf(url)
+    const p = getBuf(url, first.includes(id))
       .then((buf) => parse(buf, url))
       .then((gltf) => {
+        if (aborted()) {
+          // parsed after the abort / dispose: nothing may keep it
+          gltf.scene.traverse((o) => {
+            o.geometry?.dispose?.();
+            for (const m of [].concat(o.material || [])) {
+              m.map?.dispose?.();
+              m.normalMap?.dispose?.();
+              m.dispose?.();
+            }
+          });
+          throw abortError();
+        }
         const template = gltf.scene;
         template.name = `avatar-${id}`;
         const c = canonicalize(template, { variant, shadows: knobs.peopleShadows, flat });
@@ -256,6 +315,7 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
       })
       .catch((err) => {
         pending.delete(id);
+        if (aborted()) throw err; // cut, not broken: not a failure of the file
         stats.errors.push(`${id}: ${err?.message || err}`);
         failed.add(id);
         throw err;
@@ -264,6 +324,17 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
     return p;
   };
   const failed = new Set();
+  const freeAvatars = () => {
+    for (const e of avatars.values()) {
+      for (const m of e.materials) m.dispose();
+      for (const t of e.textures) t.dispose();
+      e.template.traverse((o) => o.geometry?.dispose?.());
+    }
+    avatars.clear();
+    uploads.length = 0;
+    flat.white.dispose();
+    flat.normal.dispose();
+  };
 
   // what the loading screen holds
   let first = [];
@@ -291,9 +362,30 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
       total += size(id);
     }
   }
-  let done = 0;
-  await Promise.all([...first.map((id) => loadAvatar(id).catch(() => null).then(() => onProgress?.(0.3 + (0.7 * ++done) / Math.max(1, first.length)))), extraP]);
-  if (!avatars.size) throw new Error(`people: no avatar could be loaded (${stats.errors.join('; ')})`);
+  for (const id of first) {
+    const a = manifest.avatars.find((x) => x.id === id);
+    expected += Number(a?.bytes?.[variant]) || (variant === 'lo' ? 0.3e6 : 0.7e6);
+  }
+  progress();
+  try {
+    await parseLib('core', await coreP);
+    if (aborted()) throw abortError();
+    if (!clips.m.size && !clips.f.size) throw new Error('people: the core library has no clips');
+  } catch (err) {
+    cut(); // the extra download too: this library will not be
+    throw err;
+  }
+  await Promise.all(first.map((id) => loadAvatar(id).catch(() => null)));
+  if (aborted()) {
+    freeAvatars();
+    throw abortError();
+  }
+  if (!avatars.size) {
+    cut();
+    throw new Error(`people: no avatar could be loaded (${stats.errors.join('; ')})`);
+  }
+  // the extra clips already in: parsed now, behind the loading screen (else after the reveal: loadRest)
+  if (extraBufs) await parseExtra();
   stats.loadMs = Math.round(now() - t0);
 
   const clipTable = (sex) => clips[sex] || clips.m;
@@ -315,7 +407,7 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
   // loading screen held are the cast; `maxResident` above that lets loadRest() / spawning bring more
   const residentCap = maxResident > 0 ? maxResident : first.length;
   const shiftIds = new Set(shiftAvatars(manifest));
-  let extraAsked = !!extraP;
+  let extraAsked = false;
   const lib = {
     manifest,
     variant,
@@ -391,13 +483,12 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
           room--;
         }
       }
-      if (extra && !extraAsked && manifest.libs.extra) {
+      if (extra && !extraAsked && !extraDone && manifest.libs.extra) {
         extraAsked = true;
-        loadLib('extra')
-          .then(() => {
-            extraDone = true;
-          })
-          .catch((err) => stats.errors.push(`extra: ${err?.message || err}`));
+        // (the bytes are usually in by now: they downloaded during the load) one file per idle moment, never inside a busy frame
+        fetchExtra().then((b) => {
+          if (b && !disposedLib && !extraDone) parseExtra(idleGap);
+        });
       }
     },
     /** The `extra` clip library is in (the brain may use its clips: ctx.extra). */
@@ -408,21 +499,24 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
     /** Materials of every loaded avatar (the warm-up compiles one of each kind). */
     materials: () => [...avatars.values()].flatMap((e) => e.materials),
     dispose() {
-      for (const e of avatars.values()) {
-        for (const m of e.materials) m.dispose();
-        for (const t of e.textures) t.dispose();
-        e.template.traverse((o) => o.geometry?.dispose?.());
-      }
-      avatars.clear();
-      flat.white.dispose();
-      flat.normal.dispose();
-      uploads.length = 0;
+      disposedLib = true;
+      cut(); // the lazy downloads still in flight
+      signal?.removeEventListener?.('abort', cut);
+      freeAvatars();
       lazyQueue.length = 0;
+      extraBufs = null;
     },
   };
+  if (aborted()) {
+    lib.dispose();
+    throw abortError();
+  }
   onProgress?.(1);
   return lib;
 }
+
+/** Resolves in an idle moment of the main thread (requestIdleCallback; a short timeout where there is none). */
+const idleGap = () => new Promise((resolve) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => resolve(), { timeout: 4000 }) : setTimeout(resolve, 50)));
 
 void LinearSRGBColorSpace;
 void boneKey;

@@ -15,6 +15,7 @@ import { bindClip, centroid, createRig, footSides, jointMatrices, maskOf, measur
 import { framePair, framesFor, frameTime, layoutBytes, planLayout } from './crowd-vat.js';
 import { avatarGeometry, buildAtlas, createCrowdMaterial, createCrowdMesh, placeholderGeometry, setPersonMatrix, vatTexture } from './crowd-render.js';
 import { createCrowdSim } from './crowd-sim.js';
+import { assetBaseParam } from './manifest.js';
 
 /**
  * Per-tier defaults. crowd: VAT pedestrians (0 = the old box walkers, nothing downloaded or baked); crowdFrames: baked frames a second of
@@ -73,8 +74,9 @@ const CLIP_PLAN = [
 
 const ASSET_BASE = () => {
   try {
-    const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('tccrowdbase') : null;
-    if (q) return q.endsWith('/') ? q : q + '/';
+    // tooling: another folder of the same origin (any URL only in a dev build: never another host in production)
+    const q = typeof location !== 'undefined' ? assetBaseParam(location.search, 'tccrowdbase', { dev: !!import.meta.env?.DEV }) : null;
+    if (q) return q;
   } catch {
     /* no location */
   }
@@ -176,12 +178,23 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
   placeholder.mesh.perObjectFrustumCulled = false;
   placeholder.mesh.name = 'street-crowd-warm';
   root.add(placeholder.mesh);
+  // the placeholder is freed once: when the crowd is ready, or by dispose() before that (BatchedMesh.dispose() nulls its textures: a second call throws)
+  let placeholderAlive = true;
+  const dropPlaceholder = () => {
+    if (!placeholderAlive) return;
+    placeholderAlive = false;
+    placeholder.mesh.parent?.remove(placeholder.mesh);
+    placeholder.mesh.dispose();
+    ph.dispose();
+  };
 
   let job = null; // the bake generator
   let finish = null; // what to do once the bake is done
   let disposed = false;
   const t0 = nowMs();
-  const fetcher = fetchImpl || ((u) => fetch(u));
+  // the downloads are cut when the street goes (a quit while they are still coming: a stalled request would otherwise stay open)
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const fetcher = fetchImpl ? (u) => fetchImpl(u, ctl ? { signal: ctl.signal } : undefined) : (u) => fetch(u, ctl ? { signal: ctl.signal } : undefined);
   const baseUrl = base || ASSET_BASE();
   const get = async (rel, kind) => {
     const r = await fetcher(baseUrl + rel);
@@ -358,9 +371,7 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
       state.geometryIds = geometryIds;
       state.avatarOf = sim.agents.map((a) => a.avatar);
       root.add(mesh);
-      root.remove(placeholder.mesh);
-      placeholder.mesh.dispose();
-      ph.dispose();
+      dropPlaceholder();
       api.ready = true;
       api.state = 'ready';
       api.stats.readyAt = Math.round(nowMs() - t0);
@@ -373,6 +384,7 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
   let dataRef = null;
 
   function fail(e) {
+    if (disposed) return; // (the downloads were cut by dispose(): not a failure)
     api.failed = true;
     api.state = 'failed';
     api.stats.error = String(e && e.message ? e.message : e);
@@ -588,11 +600,11 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
   }
 
   function dispose() {
+    if (disposed) return; // (idempotent: the scene's undo list and its dispose() may both reach here)
     disposed = true;
     job = null;
-    if (placeholder.mesh.parent) placeholder.mesh.parent.remove(placeholder.mesh);
-    placeholder.mesh.dispose();
-    ph.dispose();
+    ctl?.abort();
+    dropPlaceholder();
     if (api.mesh) {
       api.mesh.parent?.remove(api.mesh);
       api.mesh.dispose();
