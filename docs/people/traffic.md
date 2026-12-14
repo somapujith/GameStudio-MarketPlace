@@ -182,7 +182,20 @@ the ~15 matrix writes per vehicle (body, 2-4 wheels, riders, lamps). The traffic
 4x that is 0.06-0.2 ms of a 33 ms frame at medium (0.2-0.6 %). This laptop was shared with five other streams' builds and benchmarks all night:
 absolute numbers move by 2-3x with the load, the ratios hold.
 
-GPU_FRAME_NUMBERS_GO_HERE
+**In the page, with `Emulation.setCPUThrottlingRate`** (`scripts/perf/tf-traffic.mjs`: street.update and traffic.update wrapped and timed every frame,
+plus a 600-call loop, before and after interleaved):
+
+- The real-GPU pairs (medium at 1x / 4x, lite at 1x / 4x) were queued behind the machine-wide bench lock for over 40 minutes (five streams measuring)
+  and had not run when this report was written. To repeat: serve the two builds and run
+  `node scripts/perf/tf-traffic.mjs --base <build> --port 9820 --tier medium --level 1 --throttle 1,4` for each, in turns.
+- SwiftShader runs (no GPU, no lock), before / after interleaved, two pairs each: medium at 640x360 with 1x and 4x throttling, and the PLAN's
+  machine C (lite, 1366x768 @ 1, CPU 2x): **both builds run at 1-3 fps** on this laptop's SwiftShader (frame time 0.4-0.9 s, raster-bound), the
+  after build no slower than the before one within the noise (C: 1.6 / 1.4 fps before, 1.9 / 1.1 after). The traffic is invisible in those frame
+  times; machine C needs perf-floor's `min` tier / resolution floor, not traffic changes.
+- What the in-page timers do show: each street batch stays one multi-draw; per frame it submits 29-43 body + 8-11 lamp instances at medium (12-17
+  + 5-8 before) and 9 + 4 at lite (5 + 5). Per-call times measured inside a throttled page are not trustworthy for a function this small: the
+  throttler pauses the main thread in slices and a pause that lands inside a timed call is counted (one call read 1 s). The node numbers above are
+  the cost; x4 throttling multiplies them by about 4.
 
 **Screenshots** (`docs/people/traffic/`, JPEG, HUD hidden, medium, `tf-qa.mjs`; the traffic differs between two shots by nature):
 `before-day9 / day13 / dusk19_5.jpg` against `after-*.jpg` (the after shots were taken on the build before the last model fixes, which change no
