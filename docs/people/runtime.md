@@ -190,7 +190,7 @@ busy at times): absolute numbers move by 20-40 % between minutes, so read the pa
 | `after/after-*.jpg` | the same fixed cameras as `baseline/base-*.jpg` (tutorial, no customers): the stall and the street unchanged |
 | `strip-walk.jpg` | a customer walking in from the street (the brain's route, the walk clip at the path's speed), slowing, turning to the counter, standing |
 | `strip-eat.jpg` | eating at the counter: the right hand from the plate to the mouth and back (two-bone IK over the clip), eyes on the plate |
-| `strip-pay.jpg` | paying: the glowing note held out over the counter, the arm by IK, from the cook's side and from the street |
+| `strip-pay.jpg` | paying: top row from the cook's side as the arm starts to come up (the brain ramps `arm.t`), bottom row from the side: the glowing note held out over the counter by the IK arm |
 | `strip-happy.jpg` | a family leaving happy: the father waves goodbye, the son walks off first, the father turns and walks off along the street |
 | `strip-angry.jpg` | an angry customer: hands on the hips, the frown, a turn away (the brain's angry farewell is slow: he has not walked off by 6.4 s) |
 | `strip-family.jpg` | the family with the child, the rider and a student waiting at the counter, the patience rings on the ground |
