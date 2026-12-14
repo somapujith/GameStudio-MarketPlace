@@ -185,6 +185,7 @@ m/s, the real hands at 2.93-3.01 (none over 3.5 in either run).
 
 ### Programs (`tf-census.mjs --strict`, medium, practice level 1, 45 s, SwiftShader: program counts do not depend on the GPU)
 With the real hands loaded: 114 programs at the reveal, 0 created after it (`late: []`): the skinned program links behind the loading screen.
+Again after the single-pass tool materials (`2f012d6`): 115 at the reveal (the glass's one-pass program, linked by the warm-up), 0 after it.
 
 ### Proof files (`docs/people/hands/`)
 - `hands-cook.webp`, `hands-flip.webp`, `hands-serve.webp`: side by side, real time (one frame every 1/30 s): BEFORE | AFTER (procedural) | AFTER
