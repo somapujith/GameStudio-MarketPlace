@@ -72,10 +72,15 @@ export function slerp(out, o, a, ao, b, bo, t) {
  * The avatar's skeleton and its skinned mesh merged into one vertex list (primitive by primitive: `prims[k] = { first, count, material }`).
  * `order` lists the nodes parent-before-child (the joints and every ancestor of a joint), so world matrices are one pass.
  */
-export function createRig(glb) {
+export function createRig(glb, { dropAlpha = true } = {}) {
   const json = glb.json;
   const sm = glb.skinnedMesh();
   if (!sm) throw new Error('crowd-bake: no skinned mesh in the avatar file');
+  // the crowd draws opaque (no alpha test: early depth rejection): an alpha-tested primitive (lashes, hair cards) is left out
+  if (dropAlpha) {
+    const opaque = sm.primitives.filter((p) => (json.materials?.[p.material]?.alphaMode || 'OPAQUE') === 'OPAQUE');
+    if (opaque.length) sm.primitives = opaque;
+  }
   const skin = json.skins[sm.skin];
   const nodes = json.nodes.map((n) => ({
     name: n.name || '',

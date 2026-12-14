@@ -7,7 +7,7 @@ import { octUnpack } from './crowd-vat.js';
 // (one vertex on the pelvis, one 0.5 m above the spine joint, one beside the pelvis) and two clips:
 //   walk: the pelvis travels 1 m along +z in 1 s (root motion), the spine turns 90 degrees about Z
 //   lean: the spine turns 90 degrees about X (to test layer masks)
-function makeGlb({ pelvisY = 1 } = {}) {
+function makeGlb({ pelvisY = 1, alphaPrim = false } = {}) {
   const parts = [];
   let off = 0;
   const views = [];
@@ -77,6 +77,11 @@ function makeGlb({ pelvisY = 1 } = {}) {
     o += p.length;
   }
   json.buffers[0].byteLength = bin.length;
+  if (alphaPrim) {
+    // a second, alpha-tested primitive (lashes / hair cards) on the same vertices
+    json.meshes[0].primitives.push({ ...json.meshes[0].primitives[0], material: 1 });
+    json.materials.push({ alphaMode: 'MASK', alphaCutoff: 0.5 });
+  }
   return writeGlb(json, bin);
 }
 
@@ -132,6 +137,13 @@ describe('crowd-bake: pose, skin, root motion', () => {
     expect(rig.order.indexOf(0)).toBeLessThan(rig.order.indexOf(1));
     expect(rig.order.indexOf(1)).toBeLessThan(rig.order.indexOf(2));
     expect(rig.prims).toEqual([{ firstVertex: 0, vertexCount: 3, firstIndex: 0, indexCount: 3, material: 0 }]);
+  });
+
+  it('leaves an alpha-tested primitive out (the crowd draws opaque, with early depth rejection)', () => {
+    const g2 = readGlb(makeGlb({ alphaPrim: true }));
+    expect(createRig(g2).prims).toHaveLength(1);
+    expect(createRig(g2).V).toBe(3);
+    expect(createRig(g2, { dropAlpha: false }).prims).toHaveLength(2);
   });
 
   it('skins the bind pose back onto the mesh, and a 90 degree spine turn moves the vertex above it', () => {

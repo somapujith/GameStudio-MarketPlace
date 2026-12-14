@@ -31,7 +31,9 @@ export function createCrowdMaterial({ maxInstances = 32 } = {}) {
   white.colorSpace = SRGBColorSpace;
   white.needsUpdate = true;
   const uniforms = { vatTex: { value: vat0 }, vatInst: { value: instTex } };
-  const material = new MeshStandardMaterial({ map: white, roughness: 0.78, metalness: 0, alphaTest: 0.5 });
+  // no alphaTest: a discard in the shader turns off early depth rejection for the whole crowd (the lo avatars have no alpha primitive, and
+  // createRig drops any that would come)
+  const material = new MeshStandardMaterial({ map: white, roughness: 0.78, metalness: 0 });
   material.name = 'crowd-vat';
   material.onBeforeCompile = (sh) => {
     sh.uniforms.vatTex = uniforms.vatTex;
@@ -92,6 +94,9 @@ export function createCrowdMesh(material, geometries, maxInstances) {
   mesh.frustumCulled = false;
   mesh.castShadow = false;
   mesh.receiveShadow = false;
+  // drawn after the opaque scene: the batch sorts as one object at the origin (~1.5 m from the eye), so it would be drawn FIRST and every
+  // person behind the counter, a cart or a parked scooter would be shaded in full and painted over; drawn last, early depth rejects them
+  mesh.renderOrder = 1;
   const ids = geometries.map((g) => mesh.addGeometry(g));
   // the batch culls each person by the sphere of its geometry's stored (first-frame) pose: a little margin for the swinging arms
   for (const id of ids) {
