@@ -34,6 +34,7 @@ import { hourAt, tickFrac } from './interp.js';
 import * as models from '../models/index.js';
 import { SHADOW_LAYER, createShadowProxy, disposeFlatMaterials, disposeUberMaterials } from '../models/merge.js';
 import { disposeBakedMaterials } from '../models/baked.js';
+import { disposeAll } from './teardown.js';
 import { loadPeople } from '../people/library.js';
 import { handsRealFor, preloadRealHands } from '../models/hands-real.js';
 
@@ -785,45 +786,48 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     dispose({ loseContext = !import.meta.env?.DEV } = {}) {
       if (disposed) return;
       disposed = true;
-      api.stop();
-      loop.dispose();
-      stopHints?.();
-      timer.dispose();
-      sw?.warmer?.cancel();
-      sw = null;
-      lightPool.dispose();
-      fpsMeter.dispose();
-      clearTimeout(memoryTimer);
-      if (typeof window !== 'undefined') window.removeEventListener(DISPLAY_EVENT, onDisplay);
-      if (typeof window !== 'undefined') window.removeEventListener(MEMORY_EVENT, handleMemory);
-      if (typeof document !== 'undefined') document.removeEventListener(MEMORY_EVENT, handleMemory);
-      fontsDoc?.removeEventListener?.('loadingdone', repaint);
-      warmer?.cancel();
-      shadowProxy?.dispose();
-      batcher?.dispose();
-      for (const a of parked) a.dispose?.();
-      sync.dispose();
-      people?.dispose();
-      scene.remove(camera);
-      highlight.dispose();
-      fx.dispose();
-      street.dispose();
-      stall.dispose();
-      tr.dispose();
-      models.disposeModelCache?.();
-      disposeUberMaterials(); // module-level caches of shared materials: nothing may outlive the scene
-      disposeFlatMaterials();
-      disposeBakedMaterials();
-      lightApply.dispose();
-      gfx.dispose();
-      // hand the GPU memory back now, not whenever the canvas happens to be collected (not in dev: StrictMode re-mounts onto the very same canvas)
-      if (loseContext) {
-        try {
-          gfx.renderer.forceContextLoss?.();
-        } catch {
-          /* best effort */
-        }
-      }
+      // every step runs even when one throws (scene/teardown.js): one bad dispose must never keep the WebGL context, the module caches or the listeners
+      disposeAll([
+        ['loop', () => {
+          api.stop();
+          loop.dispose();
+        }],
+        ['hints', () => stopHints?.()],
+        ['timer', () => timer.dispose()],
+        ['tier switch', () => {
+          sw?.warmer?.cancel();
+          sw = null;
+        }],
+        ['light pool', () => lightPool.dispose()],
+        ['fps meter', () => fpsMeter.dispose()],
+        ['listeners', () => {
+          clearTimeout(memoryTimer);
+          if (typeof window !== 'undefined') window.removeEventListener(DISPLAY_EVENT, onDisplay);
+          if (typeof window !== 'undefined') window.removeEventListener(MEMORY_EVENT, handleMemory);
+          if (typeof document !== 'undefined') document.removeEventListener(MEMORY_EVENT, handleMemory);
+          fontsDoc?.removeEventListener?.('loadingdone', repaint);
+        }],
+        ['warmer', () => warmer?.cancel()],
+        ['shadow proxy', () => shadowProxy?.dispose()],
+        ['batcher', () => batcher?.dispose()],
+        ...parked.map((a, i) => [`parked ${i}`, () => a.dispose?.()]),
+        ['sync', () => sync.dispose()],
+        ['people', () => people?.dispose()],
+        ['camera', () => scene.remove(camera)],
+        ['highlight', () => highlight.dispose()],
+        ['fx', () => fx.dispose()],
+        ['street', () => street.dispose()],
+        ['stall', () => stall.dispose()],
+        ['tracker', () => tr.dispose()],
+        ['model cache', () => models.disposeModelCache?.()],
+        ['uber materials', () => disposeUberMaterials()], // module-level caches of shared materials: nothing may outlive the scene
+        ['flat materials', () => disposeFlatMaterials()],
+        ['baked materials', () => disposeBakedMaterials()],
+        ['lights', () => lightApply.dispose()],
+        ['renderer', () => gfx.dispose()],
+        // hand the GPU memory back now, not whenever the canvas happens to be collected (not in dev: StrictMode re-mounts onto the very same canvas)
+        ['context', () => loseContext && gfx.renderer.forceContextLoss?.()],
+      ]);
     },
     getQuality: () => gfx.quality,
     /** What the device probe saw and why this tier was chosen: { tier, start, pref, auto, reasons, caps, summary, scale }. */

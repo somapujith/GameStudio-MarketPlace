@@ -238,14 +238,20 @@ export default function TiffinGame({ session, onExit, onInvite, onRetry, onNext 
     });
     return () => {
       dead = true;
-      off?.();
-      ro?.disconnect();
-      s?.dispose({ loseContext: unmounting.current });
-      audio?.dispose();
-      audioRef.current = null;
-      setAudio(null);
-      setScene(null);
-      if (window.__tiffin?.session === session) delete window.__tiffin;
+      // a scene teardown that throws must neither show the crash screen on Quit nor skip the rest of the cleanup (the ambience would keep playing)
+      try {
+        off?.();
+        ro?.disconnect();
+        s?.dispose({ loseContext: unmounting.current });
+      } catch (err) {
+        console.error('[tiffin] scene teardown failed', err);
+      } finally {
+        audio?.dispose();
+        audioRef.current = null;
+        setAudio(null);
+        setScene(null);
+        if (window.__tiffin?.session === session) delete window.__tiffin;
+      }
     };
   }, [session, sceneKey]);
 

@@ -176,6 +176,15 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
   placeholder.mesh.perObjectFrustumCulled = false;
   placeholder.mesh.name = 'street-crowd-warm';
   root.add(placeholder.mesh);
+  // the placeholder is freed once: when the crowd is ready, or by dispose() before that (BatchedMesh.dispose() nulls its textures: a second call throws)
+  let placeholderAlive = true;
+  const dropPlaceholder = () => {
+    if (!placeholderAlive) return;
+    placeholderAlive = false;
+    placeholder.mesh.parent?.remove(placeholder.mesh);
+    placeholder.mesh.dispose();
+    ph.dispose();
+  };
 
   let job = null; // the bake generator
   let finish = null; // what to do once the bake is done
@@ -358,9 +367,7 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
       state.geometryIds = geometryIds;
       state.avatarOf = sim.agents.map((a) => a.avatar);
       root.add(mesh);
-      root.remove(placeholder.mesh);
-      placeholder.mesh.dispose();
-      ph.dispose();
+      dropPlaceholder();
       api.ready = true;
       api.state = 'ready';
       api.stats.readyAt = Math.round(nowMs() - t0);
@@ -588,11 +595,10 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
   }
 
   function dispose() {
+    if (disposed) return; // (idempotent: the scene's undo list and its dispose() may both reach here)
     disposed = true;
     job = null;
-    if (placeholder.mesh.parent) placeholder.mesh.parent.remove(placeholder.mesh);
-    placeholder.mesh.dispose();
-    ph.dispose();
+    dropPlaceholder();
     if (api.mesh) {
       api.mesh.parent?.remove(api.mesh);
       api.mesh.dispose();
