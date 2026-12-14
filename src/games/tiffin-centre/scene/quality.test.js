@@ -30,7 +30,9 @@ describe('quality tiers', () => {
     // the floor tier: everything at its cheapest
     const m = QUALITY.min;
     // traffic stays alive on the floor tier: the vehicles share the street's two batched draws, cost ~20 us of CPU for the pool, and detail 0 is ~1k tris each
-    expect([m.peopleFiles, m.peopleShadows, m.peopleFace, m.handsReal, m.brainHz, m.vehicleDetail]).toEqual(['lo', false, 0, false, 10, 0]);
+    // the real hands are the CHEAPER hands (one skinned draw instead of the procedural arm's dozen, 0.87 vs 1.11 ms a frame at 4x CPU: docs/people/hands.md,
+    // docs/people/floor-cpu.md), and min shares lite's program family: the floor tier keeps them
+    expect([m.peopleFiles, m.peopleShadows, m.peopleFace, m.handsReal, m.brainHz, m.vehicleDetail]).toEqual(['lo', false, 0, true, 10, 0]);
     expect(m.vehicles).toBeLessThanOrEqual(QUALITY.lite.vehicles);
     expect(m.peopleFarAnimHz).toBeLessThanOrEqual(15);
     expect(m.peopleMax).toBeLessThanOrEqual(6);

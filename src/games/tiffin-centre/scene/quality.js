@@ -49,7 +49,8 @@ export const QUALITY = {
     envSize: 32, envInterval: 24, texSize: 128, birds: 0, decor: 0.1, normalMaps: false, shadowRadius: 1,
     fpsCap: 0, scaleMin: 0.5, characters: 'lite', bakedCustomers: true, flatScenery: true, customerMeshBudget: 6, batchStatics: true, shadowEvery: 1, hdr: 'half',
     peopleFiles: 'lo', peopleShadows: false, peopleFace: 0, peopleLookAt: 1, peopleFarAnimHz: 10, peopleMax: 6,
-    crowd: 6, crowdFrames: 8, crowdFar: 30, vehicleDetail: 0, handsReal: false, brainHz: 10, hudHz: 15,
+    // handsReal on the floor tier too (floor-cpu): the real hands are one skinned draw and less main-thread time than the procedural arms (docs/people/hands.md)
+    crowd: 6, crowdFrames: 8, crowdFar: 30, vehicleDetail: 0, handsReal: true, brainHz: 10, hudHz: 15,
     preload: true, programs: 'lite',
   },
   lite: {
