@@ -23,6 +23,7 @@ import { makeArt } from './art.js';
 import { createTracker } from './tracker.js';
 import { whenFontsReady } from './textures.js';
 import { DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, QUALITY, QUALITY_ORDER, SCALE_LADDER, SCALE_MIN, TIER_COST, TIFFIN_TIER_MODELS, UNPROVED_START_CAP, cpuCeiling, minTier, pickQuality, programFamily, recommendStart } from './quality.js';
+import { migrateGfxMemory } from './quality.js';
 import { MEMORY_EVENT, combineFpsCap, createGovernorFeed, memoryResponse, startTier, usableCalibration } from './adapt.js';
 import { DISPLAY_EVENT, describeCaps, getFpsCapPref, getGfxPref, getShowFps, probeBrowser, resolveTier, setGfxPref } from './capabilities.js';
 import { createFpsMeter } from './fps-meter.js';
@@ -105,6 +106,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   // the start-up benchmark (~250 ms on a throw-away context, the loading screen keeps animating): only when nothing is remembered for this GPU + viewport and the
   // player did not choose a tier; the async build only (the synchronous build is for tests and screenshot tooling)
   let calibration = null;
+  migrateGfxMemory(); // a returning player's v1 tier memory (low / medium / high) carries into GFX_GAME_KEY once, before anything reads it
   let cpu = null; // the main thread's speed (gfx cpuprobe.js): the busy frame of a weak laptop is bound by it, and the GPU benchmark cannot see it
   let cpuF = null;
   let mem = null;
@@ -114,7 +116,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     } catch {
       mem = null;
     }
-    if (!mem) {
+    // (not in a hidden tab: a background tab's main thread is deprioritised, so the probe would read a fast CPU as slow and start it on the floor tier)
+    if (!mem && !(typeof document !== 'undefined' && document.hidden)) {
       try {
         cpu = measureCpu({ blocks: 8, blockMs: 15 });
         const f = cpuFactor(cpu.high);
@@ -441,6 +444,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   };
   const fpsMeter = createFpsMeter(canvas?.parentElement || null);
   fpsMeter.set(getShowFps());
+  undo.push(() => fpsMeter.dispose()); // an aborted load must not leave a stale '-- fps' label over the next one
   const frame = (alpha, dt) => {
     if (disposed) return;
     if (gov.fpsCap !== appliedCap) applyFpsCap();
@@ -468,6 +472,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   const loop = createLoop({ render: frame, governor: govFeed, info: gfx.renderer.info, gpuTimer: loopTimer, maxFps: combineFpsCap(gfx.cfg.fpsCap || 0, playerCap), maxDelta: 0.1 });
   gov.setHints({ capFps: combineFpsCap(gfx.cfg.fpsCap || 0, playerCap) }); // a capped frame rate: the governor's budget is that frame, not 16.7 ms
   const stopHints = watchDeviceHints(gov); // data saver / low battery: 30 fps cap (a frame cap the player picked wins)
+  undo.push(() => stopHints?.(), () => loop.dispose()); // (an aborted load: no battery listener or visibility listener left calling a dead governor / loop)
   // Settings > Graphics changed the frame cap or Show FPS while the stall runs: both apply at once
   const onDisplay = (e) => {
     const d = e?.detail || {};
@@ -479,6 +484,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     if (d.showFps !== undefined) fpsMeter.set(getShowFps());
   };
   if (typeof window !== 'undefined') window.addEventListener(DISPLAY_EVENT, onDisplay);
+  undo.push(() => typeof window !== 'undefined' && window.removeEventListener(DISPLAY_EVENT, onDisplay));
   // ---- memory warnings: the Android bridge fires `jalebi:memory` ({ detail: { level: 'low' | 'critical' } }) on a real one. `low`: ONE step down (the resolution first, then
   // the tier) and a hold; `critical`: the lowest tier at once and the GPU memory the tier does not need is given back. The governor may not climb back for two minutes.
   const ceilingTier = auto ? minTier(aq.initial.maxTier || verdict.tier, verdict.tier) : q0; // what the governor may climb to when nothing is wrong
@@ -519,6 +525,11 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   };
   if (typeof window !== 'undefined') window.addEventListener(MEMORY_EVENT, handleMemory);
   if (typeof document !== 'undefined') document.addEventListener(MEMORY_EVENT, handleMemory);
+  undo.push(() => {
+    clearTimeout(memoryTimer);
+    if (typeof window !== 'undefined') window.removeEventListener(MEMORY_EVENT, handleMemory);
+    if (typeof document !== 'undefined') document.removeEventListener(MEMORY_EVENT, handleMemory);
+  });
   // a tier change: the tier's own frame cap and the governor's budget follow it
   gfx.onChange(() => {
     lightPool.setK(gfx.cfg.lightPool || 0);

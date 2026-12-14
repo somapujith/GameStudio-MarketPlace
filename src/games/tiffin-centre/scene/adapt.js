@@ -72,6 +72,11 @@ export function createGovernorFeed(gov, programs, { none = 0, paused = () => fal
       return gov.frame(dtMs, cpuMs, calls, gpuMs);
     },
     discontinuity: (ms) => gov.discontinuity?.(ms),
+    /** The loop's refresh-interval measurement (gfx loop.js) and the floor it paces a capped frame rate for: passed through to the governor. */
+    vsync: (ms) => gov.vsync?.(ms),
+    get floorMs() {
+      return gov.floorMs || 0;
+    },
     /** How many frames were kept from the governor as compile stalls. */
     get stalls() {
       return stalls;

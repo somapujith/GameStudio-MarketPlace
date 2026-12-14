@@ -54,12 +54,32 @@ export function setGfxPref(value, storage) {
   return v;
 }
 
+/**
+ * Written once per device, the first time the frame cap is read: the lite migration below has run. Before the frame cap was its own setting, picking Lite in
+ * Graphics capped the game at 30 fps (its note said so: "capped at 30 fps to save the battery"); lite lost that cap. A player whose stored choice is Lite and who
+ * has no frame cap yet gets the 30 cap they had, once; after that the setting is theirs (Unlimited removes the key, and the marker keeps it from coming back).
+ */
+export const FPS_CAP_MIGRATED_KEY = 'jalebi.tiffin.fpscap.lite.v1';
+function migrateLiteCap(s) {
+  try {
+    if (s.getItem(FPS_CAP_MIGRATED_KEY) != null) return null;
+    s.setItem(FPS_CAP_MIGRATED_KEY, '1');
+    if (s.getItem(GFX_KEY) !== 'lite') return null;
+    s.setItem(FPS_CAP_KEY, '30');
+    return '30';
+  } catch {
+    return null;
+  }
+}
+
 /** The player's frame cap (0 = unlimited, 60, 30). Never throws. */
 const memoryCap = { v: null, fps: null };
 export function getFpsCapPref(storage) {
   let raw = null;
   try {
-    raw = store(storage)?.getItem(FPS_CAP_KEY) ?? null;
+    const s = store(storage);
+    raw = s?.getItem(FPS_CAP_KEY) ?? null;
+    if (raw == null && s) raw = migrateLiteCap(s);
   } catch { /* ignore */ }
   if (raw == null) raw = memoryCap.v;
   const n = Number(raw);

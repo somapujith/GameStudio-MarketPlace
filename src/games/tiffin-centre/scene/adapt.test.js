@@ -81,6 +81,16 @@ describe('createGovernorFeed', () => {
     return { budgetMs: 16.67, seen, frame: (...a) => (seen.push(a), 7), discontinuity: (ms) => seen.push(['disc', ms]) };
   };
 
+  it('passes the loop\'s refresh measurement to the governor and the governor\'s floor to the loop (the capped pace on whole intervals: gfx loop.js)', () => {
+    const gov = createGovernor({ tiers: QUALITY_ORDER, tier: 'low', ...GOVERNOR_OPTIONS });
+    const feed = createGovernorFeed(gov, () => 0, { none: 0 });
+    expect(feed.floorMs).toBeCloseTo(1000 / 30, 9);
+    feed.vsync(1000 / 75);
+    expect(gov.vsyncMs).toBeCloseTo(1000 / 75, 9);
+    const plain = createGovernorFeed({ budgetMs: 16.67, frame: () => 0 }, () => 0);
+    expect(plain.floorMs).toBe(0);
+    expect(() => plain.vsync(16.7)).not.toThrow();
+  });
   it('passes ordinary frames through and returns what the governor returns', () => {
     const g = fakeGov();
     let progs = 100;

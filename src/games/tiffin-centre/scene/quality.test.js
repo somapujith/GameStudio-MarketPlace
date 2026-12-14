@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { UNPROVED_START_CAP, QUALITY, QUALITY_ORDER, KNOB_KEYS, STREAM_KNOBS, FLOOR_FPS, BUSY_FACTOR, knob, floorCheck, cpuCeiling, programFamily, pickQuality, lowerQuality, minTier, DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, REF_UNITS, SCALE_LADDER, SCALE_MIN, TIER_COST, TIER_REF, TIFFIN_TIER_MODELS, estimateTierMs, recommendStart, shadowEveryFor, deviceTweaks, applyDeviceTweaks, createCompileHold } from './quality.js';
+import { UNPROVED_START_CAP, QUALITY, QUALITY_ORDER, KNOB_KEYS, STREAM_KNOBS, FLOOR_FPS, BUSY_FACTOR, knob, floorCheck, cpuCeiling, programFamily, pickQuality, lowerQuality, minTier, DRAW_CALL_BUDGET, GFX_GAME_KEY, GFX_GAME_KEY_V1, GFX_MIGRATE_TIERS, migrateGfxMemory, GOVERNOR_OPTIONS, REF_UNITS, SCALE_LADDER, SCALE_MIN, TIER_COST, TIER_REF, TIFFIN_TIER_MODELS, estimateTierMs, recommendStart, shadowEveryFor, deviceTweaks, applyDeviceTweaks, createCompileHold } from './quality.js';
+import { MEMORY_PREFIX, createTierMemory } from '../../../platform/gfx/tierMemory.js';
 
 describe('quality tiers', () => {
   it('has min <= lite <= low <= medium <= high on every numeric knob and a pipeline that grows with the tier', () => {
@@ -222,6 +223,19 @@ describe('draw-call budgets and the governor tables', () => {
     expect(GOVERNOR_OPTIONS.floorFps).toBe(30);
     expect(FLOOR_FPS).toBe(30);
   });
+  it('a returning player\'s v1 tier memory carries into v2 once: low / medium / high kept, a lite (then a 30 fps tier) decided afresh', () => {
+    const m = new Map();
+    const st = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => void m.set(k, String(v)), removeItem: (k) => void m.delete(k) };
+    const at = Date.now() - 1000;
+    m.set(`${MEMORY_PREFIX}${GFX_GAME_KEY_V1}`, JSON.stringify({ v: 1, e: { 'gpu|m': { t: 'medium', s: 0.9, at }, 'gpu|s': { t: 'lite', s: 1, at } } }));
+    expect(GFX_MIGRATE_TIERS).toEqual(['low', 'medium', 'high']);
+    expect(migrateGfxMemory(st)).toBe(1);
+    const mem = createTierMemory({ game: GFX_GAME_KEY, storage: st });
+    expect(mem.get('gpu', 'm')).toMatchObject({ tier: 'medium', scale: 0.9 });
+    expect(mem.get('gpu', 's')).toBeNull();
+    expect(migrateGfxMemory(st)).toBe(0); // once
+    expect(migrateGfxMemory()).toBe(0); // no storage here: nothing, no throw
+  });
 });
 
 describe('the 30 fps floor check of the start tier', () => {
@@ -259,6 +273,22 @@ describe('the 30 fps floor check of the start tier', () => {
     expect(floorCheck(REF_UNITS, 'low', VP, { cpuFactor: 4 }).ok).toBe(false);
     // twice as slow: the busy main thread of every tier misses 30 fps except ... none: the floor tier is still the best there is
     expect(recommendStart({ units: REF_UNITS, viewport: VP, capTier: 'medium', cpuFactor: 1.4 }).tier).toBe('lite');
+  });
+  it('a slow main thread starts the floor tier at FULL resolution (the pixels are not what is slow: a lower scale only blurs, every session)', () => {
+    for (const f of [2, 3, 4]) {
+      const r = recommendStart({ units: REF_UNITS, viewport: VP, capTier: 'medium', cpuFactor: f });
+      expect([r.tier, r.scale], `cpu x${f}`).toEqual(['min', 1]);
+      expect(r.reasons.join(' ')).toMatch(/main thread is the limit/);
+    }
+    // the laptop's real (broken-call-unit) reading with a 4x slower CPU: the same
+    expect(recommendStart({ units: { fillNsPerPx: 0.338, callUs: 81.2 }, viewport: VP, capTier: 'medium', cpuFactor: 4 }).scale).toBe(1);
+    // slow pixels AND a slow CPU: only as low as the pixels stop mattering (the GPU side under the CPU side), not the floor tier's last rung
+    const both = recommendStart({ units: { fillNsPerPx: 11, callUs: 6 }, viewport: { w: 1366, h: 768, dpr: 1 }, capTier: 'lite', cpuFactor: 2 });
+    expect(both.tier).toBe('min');
+    expect(both.scale).toBeGreaterThan(SCALE_MIN.min);
+    expect(floorCheck({ fillNsPerPx: 11, callUs: 6 }, 'min', { w: 1366, h: 768, dpr: 1 }, { scale: both.scale }).gpu).toBeLessThanOrEqual(TIER_REF.min.cpuMs * 2);
+    // slow pixels alone (software GL, no CPU reading): the floor tier's reduced scale, as before
+    expect(recommendStart({ units: { fillNsPerPx: 11, callUs: 6 }, viewport: { w: 1366, h: 768, dpr: 1 }, capTier: 'lite' }).scale).toBeLessThanOrEqual(0.6);
   });
   it('cpuCeiling: the highest tier whose busy main thread holds 30 fps on a CPU that many times slower (no GPU reading needed)', () => {
     expect(cpuCeiling(1)).toBe('medium');

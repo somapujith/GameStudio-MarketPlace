@@ -287,13 +287,18 @@ describe('CPU / draw-call bound: the tier, not the resolution', () => {
   });
   it('a locked tier only ever moves the scale', () => {
     const gov = mk({ lockTier: true });
-    // (a load the resolution helps: perf-floor changed what happens to a load it does NOT help, see the next test)
+    simulate(gov, { seconds: 30, work: (tier) => 10 + 40 * TIER_COST[tier], passCpu: false });
+    expect(gov.tier).toBe('medium');
+    expect(gov.scale).toBeLessThan(1);
+  });
+  it('a locked tier whose load the resolution helps also only moves the scale', () => {
+    const gov = mk({ lockTier: true });
     simulate(gov, { seconds: 30, work: (tier, scale) => 10 + 40 * TIER_COST[tier] * scale * scale, passCpu: false });
     expect(gov.tier).toBe('medium');
     expect(gov.scale).toBeLessThan(1);
   });
-  it('a locked tier whose load the resolution does not help: one try, restored, then left alone (a steady severe load no longer ends the futile pause)', () => {
-    const gov = mk({ lockTier: true });
+  it('with a floor (floorFps 30) a locked tier whose load the resolution does not help: one try, restored, then left alone (a steady severe load does not end the futile pause)', () => {
+    const gov = mk({ lockTier: true, floorFps: 30 });
     const r = simulate(gov, { seconds: 30, work: (tier) => 10 + 40 * TIER_COST[tier], passCpu: false });
     expect(gov.tier).toBe('medium');
     expect(gov.scale).toBe(1);

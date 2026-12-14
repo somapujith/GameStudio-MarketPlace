@@ -39,6 +39,8 @@
 //           throttled 4x). min 15, lite / low 30 (cpu-floor's recommendation), medium / high every frame.
 // envInterval on min is 24 (game hours: the env map is rendered once and not refreshed in a shift): a PMREM refresh costs 20-70 ms in ONE frame with the CPU
 // throttled 6x (cpu-floor), and envSize below 256 changes nothing in three r187 (PMREM never renders smaller).
+import { migrateTierMemory } from '../../../platform/gfx/tierMemory.js';
+
 export const QUALITY_ORDER = ['min', 'lite', 'low', 'medium', 'high'];
 
 export const QUALITY = {
@@ -214,6 +216,15 @@ export const DRAW_CALL_BUDGET = { min: 220, lite: 250, low: 350, medium: 700, hi
  * `lite`, lite lost its 30 fps cap and the governor protects 30 fps first (a remembered 'lite' of v1 meant something else).
  */
 export const GFX_GAME_KEY = 'tiffin-centre-v2';
+/** The v1 key, and the tiers whose meaning did not change in v2 (only lite's did: a v1 lite was a 30 fps tier). */
+export const GFX_GAME_KEY_V1 = 'tiffin-centre';
+export const GFX_MIGRATE_TIERS = ['low', 'medium', 'high'];
+/**
+ * Carries a returning player's v1 tier memory into v2 once (low / medium / high results and their failure marks; a remembered lite is decided afresh). Without
+ * it every player lost what their machine had settled on, and a browser without timer queries (no usable calibration) fell to UNPROVED_START_CAP needlessly.
+ * Call before the first read of GFX_GAME_KEY. Never throws.
+ */
+export const migrateGfxMemory = (storage) => migrateTierMemory({ from: GFX_GAME_KEY_V1, to: GFX_GAME_KEY, tiers: GFX_MIGRATE_TIERS, storage });
 
 /**
  * The render-scale rungs the governor steps on. Dynamic resolution is free on the post tiers (no re-allocation), so the ladder is fine: 0.05 steps down to 0.7
@@ -376,7 +387,22 @@ export function recommendStart({ units, viewport, capTier = 'high', budgetMs = 1
   }
   if (anyFit) return { tier: anyFit.tier, scale: anyFit.scale, ms: anyFit.ms, estimates: est, floor, reasons, confident };
   const t = anySafe ? anySafe.tier : QUALITY_ORDER[0];
-  const sc = anySafe ? anySafe.scale : SCALE_MIN[t];
+  let sc = anySafe ? anySafe.scale : SCALE_MIN[t];
+  if (!anySafe) {
+    // nothing holds the floor: the floor tier. At its lowest scale only when the PIXELS are what is slow; when the main thread is (a slow CPU: the busy frame
+    // is its cpuMs x the factor), a lower resolution buys nothing and costs the picture every session (resolution never climbs on a CPU-bound frame): the
+    // highest scale whose GPU side stays under the CPU side (or under the floor)
+    const cpuSide = floorCheck(units, t, viewport, { floorFps, cpuFactor }).cpu;
+    const limit = Math.max(cpuSide, (1000 / floorFps) * 0.9);
+    for (const s of ladder) {
+      if (s < SCALE_MIN[t] - 1e-6) continue;
+      if (floorCheck(units, t, viewport, { floorFps, scale: s }).gpu <= limit) {
+        sc = s;
+        break;
+      }
+    }
+    if (cpuSide > 0 && sc > SCALE_MIN[t]) reasons.push(`${t}: the main thread is the limit (busy frame ~${cpuSide.toFixed(0)} ms), not the pixels: scale ${sc}`);
+  }
   return { tier: t, scale: sc, ms: estimateTierMs(units, t, viewport, sc), estimates: est, floor, reasons, confident };
 }
 
