@@ -27,6 +27,9 @@
 // The machine-wide bench lock (lock.mjs) is taken PER MACHINE (a run is 2-4 minutes; a hold must stay under ~8), so other streams can interleave;
 // --hold takes it once for all the machines asked for (A,B,D fit in one hold; C loads for ~100 s and goes alone).
 // Ports: vite preview 5815, Chrome debug 9815-9818 (the perf-floor stream's; pass --port for another base port).
+// --inject file.js: evaluated in the page right after the recorder (e.g. scripts/perf/tf-floor-hitch.probe.js, the long-frame attributor: its
+//   window.__fh.report() is kept in the JSON line as `attrib` and every frame over 33 ms of the window is printed with its cause).
+// --trace: a filtered Chrome trace of the whole run (main-thread / GPU-process tasks over 3 ms, every GC over 0.3 ms), merged into each long frame.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -54,6 +57,87 @@ const cap = args.cap === undefined ? null : +args.cap;
 const label = str(args.label, `${game}-${tier || 'auto'}`);
 const shotDir = str(args.shot, '');
 const out = str(args.out, process.env.PERF_OUT || path.join(os.tmpdir(), 'jalebi-lowspec.jsonl'));
+const injectSrc = args.inject ? fs.readFileSync(String(args.inject), 'utf8') : '';
+
+/** A Chrome trace of the run, filtered as it arrives: complete events of 3 ms or more on any thread, every GC event of 0.3 ms or more, the page's marks. */
+async function startTrace(c) {
+  const keep = [];
+  const threads = new Map();
+  let sync = null;
+  let done;
+  const ended = new Promise((r) => (done = r));
+  let seen = 0;
+  c.on((m) => {
+    if (m.method === 'Tracing.dataCollected') {
+      for (const e of m.params.value) {
+        seen++;
+        if (e.ph === 'M') {
+          if (e.name === 'thread_name') threads.set(`${e.pid}:${e.tid}`, e.args && e.args.name);
+          continue;
+        }
+        if (e.name === 'TimeStamp' && e.args && e.args.data && e.args.data.message === 'fh-sync') {
+          sync = e.ts;
+          continue;
+        }
+        const gc = /GC|Scavenge|Compactor|Sweep|MarkCompact/i.test(e.name);
+        const mark = /user_timing/.test(e.cat || '') && /^tc:/.test(e.name);
+        if (!((e.ph === 'X' && (e.dur >= 3000 || (gc && e.dur >= 300))) || mark)) continue;
+        const a = e.args && (e.args.data || e.args.beginData || e.args);
+        let x = '';
+        if (a) {
+          if (a.functionName || a.url) x = `${a.functionName || ''} ${String(a.url || '').replace(/^.*\//, '')}:${a.lineNumber ?? ''}`;
+          else if (a.type) x = String(a.type);
+          else if (a.src_func) x = `${a.src_file ? String(a.src_file).replace(/^.*[\\/]/, '') : ''}:${a.src_func}`;
+          else if (a.usedHeapSizeBefore) x = `${((a.usedHeapSizeBefore - (a.usedHeapSizeAfter || 0)) / 1e6).toFixed(1)} MB freed`;
+        }
+        keep.push({ ts: e.ts, dur: e.dur || 0, name: e.name, cat: e.cat, th: `${e.pid}:${e.tid}`, x });
+      }
+    }
+    if (m.method === 'Tracing.tracingComplete') done();
+  });
+  await c.send('Tracing.start', {
+    transferMode: 'ReportEvents',
+    traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: ['devtools.timeline', 'v8', 'toplevel', 'blink.user_timing'] },
+  });
+  return {
+    async stop() {
+      await c.send('Tracing.end');
+      await Promise.race([ended, new Promise((r) => setTimeout(r, 120000))]);
+      for (const k of keep) k.th = threads.get(k.th) || k.th;
+      if (args['trace-out']) fs.writeFileSync(String(args['trace-out']), JSON.stringify({ sync, seen, keep }));
+      return { keep, sync, seen };
+    },
+  };
+}
+
+/** Attach the trace's events (and GCs) to each long frame of the attributor's report (page ms <-> trace us through the fh-sync time stamp). */
+function mergeTrace(attrib, tr) {
+  if (!attrib || !tr || tr.sync == null) return { merged: false, seen: tr ? tr.seen : 0 };
+  const off = tr.sync - attrib.syncPerf * 1000; // trace us = page ms * 1000 + off
+  const toUs = (relMs) => (attrib.t0 + relMs) * 1000 + off;
+  const ev = tr.keep.slice().sort((a, b) => a.ts - b.ts);
+  for (const L of attrib.long) {
+    const A = toUs(L.a);
+    const B = toUs(L.b);
+    const hits = ev.filter((e) => e.ts < B && e.ts + e.dur > A);
+    L.trace = hits
+      .filter((e) => !/user_timing/.test(e.cat || ''))
+      .sort((x, y) => y.dur - x.dur)
+      .slice(0, 12)
+      .map((e) => `${String(e.th).replace(/^Cr/, '')} ${e.name}${e.x ? ` [${e.x.trim()}]` : ''} ${(e.dur / 1000).toFixed(1)}ms @${((e.ts - A) / 1000).toFixed(0)}`);
+    L.gc = +hits.filter((e) => /GC|Scavenge|Compactor/i.test(e.name) && /RendererMain/.test(e.th)).reduce((s, e) => s + e.dur / 1000, 0).toFixed(1) || null;
+    L.marks = hits.filter((e) => /user_timing/.test(e.cat || '')).map((e) => e.name).slice(0, 4);
+  }
+  const winA = toUs(SETTLE * 1000);
+  const winB = toUs((SETTLE + SEC) * 1000);
+  const gcs = ev.filter((e) => /GC|Scavenge|Compactor/i.test(e.name) && /RendererMain/.test(e.th) && e.ts >= winA && e.ts < winB && !/GC_|V8\.GC/.test(e.name));
+  const byThread = {};
+  for (const e of ev) byThread[e.th] = (byThread[e.th] || 0) + 1;
+  return {
+    merged: true, seen: tr.seen, kept: tr.keep.length, byThread,
+    gcInWindow: { n: gcs.length, ms: +gcs.reduce((s, e) => s + e.dur / 1000, 0).toFixed(1), worst: gcs.sort((a, b) => b.dur - a.dur).slice(0, 6).map((e) => `${e.name} ${(e.dur / 1000).toFixed(1)}ms ${e.x}`) },
+  };
+}
 
 export const MACHINES = {
   A: { id: 'A', w: 1536, h: 864, dpr: 1.25, soft: false, throttle: 1, what: 'real iGPU 1536x864@1.25' },
@@ -122,7 +206,7 @@ const TF_STATE = `(() => { const d = window.__tiffin.scene.debug; const g = d.go
   const ti = window.__tiffin.scene.getTierInfo ? window.__tiffin.scene.getTierInfo() : {};
   return { tier: d.gfx.quality, scale: d.gfx.scale, start: ti.start, describe: d.aq && d.aq.describe(), budgetMs: +st.budgetMs.toFixed(2), fpsCap: st.fpsCap, counts: st.counts,
     history: st.history.map((h) => h.kind + ' ' + h.from + '->' + h.to + ' @' + (h.t / 1000).toFixed(1) + 's: ' + h.reason), calls: i.render.calls, programs: i.programs ? i.programs.length : null,
-    reveal: d.reveal ? { count: d.reveal.count } : null, tierSwitches: d.tierSwitches, cpu: d.cpu || null, promotions: d.promotions || null,
+    reveal: d.reveal ? { count: d.reveal.count, late: (d.reveal.late || []).slice(0, 12).map((p) => (p.name || '?') + ' | ' + String(p.key || '').slice(0, 900)) } : null, tierSwitches: d.tierSwitches, cpu: d.cpu || null, promotions: d.promotions || null,
     calib: d.calibration ? { units: d.calibration.units, rec: d.calibration.recommended && { tier: d.calibration.recommended.tier, scale: d.calibration.recommended.scale, reasons: d.calibration.recommended.reasons } } : null }; })()`;
 const AW_STATE = `(() => { const A = window.__autowala; const a = A.adaptive; const st = a.governor.stats(); const i = A.gfx.renderer.info;
   return { tier: A.gfx.quality, scale: A.gfx.scale, describe: a.describe(), budgetMs: +st.budgetMs.toFixed(2), fpsCap: st.fpsCap, counts: st.counts,
@@ -140,7 +224,7 @@ async function metrics(c) {
 
 // ---- one machine --------------------------------------------------------------------------------------------------------------------------
 async function runMachine(M, port) {
-  const c = await launch({ port, w: M.w, h: M.h, gl: M.soft ? SOFT_FLAGS : GPU_FLAGS });
+  const c = await launch({ port, w: M.w, h: M.h, gl: [...(M.soft ? SOFT_FLAGS : GPU_FLAGS), ...(injectSrc ? ['--enable-precise-memory-info'] : [])] });
   try {
     await c.viewport(M.w, M.h, M.dpr, false);
     if (M.throttle > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: M.throttle });
@@ -163,7 +247,9 @@ async function runMachine(M, port) {
       await c.waitFor('!!(window.__autowala && window.__autowala.adaptive)', 420000);
     }
     const loadMs = Date.now() - t0;
+    const tracer = args.trace ? await startTrace(c) : null;
     await c.ev(RECORDER(game, { rain, bot }));
+    if (injectSrc) await c.ev(injectSrc);
     // --nohud: everything over the canvas display:none (what-if: the frame without the DOM HUD's per-frame work)
     if (args.nohud) await c.ev("(() => { document.querySelectorAll('.tc > *:not(canvas), .aw-hud').forEach((e) => { e.style.display = 'none'; }); return true; })()");
     const startState = await c.ev(game === 'tiffin' ? TF_STATE : AW_STATE);
@@ -228,6 +314,9 @@ async function runMachine(M, port) {
     } else await c.sleep((SETTLE + SEC) * 1000 + 300);
     const sum = await c.ev(args.ab || args.pics ? SUMMARY(0, SETTLE) : SUMMARY(SETTLE, SETTLE + SEC));
     const end = await c.ev(game === 'tiffin' ? TF_STATE : AW_STATE);
+    const attrib = injectSrc ? await c.ev(`window.__fh ? window.__fh.report(${SETTLE}, ${SETTLE + SEC}) : null`) : null;
+    const traced = tracer ? await tracer.stop() : null;
+    const traceInfo = attrib && traced ? mergeTrace(attrib, traced) : traced ? { merged: false, seen: traced.seen } : null;
     let shot = null;
     if (shotDir) shot = await c.shot(path.join(shotDir, `${label}-${M.id}.jpg`));
     const w = sum.window;
@@ -236,7 +325,7 @@ async function runMachine(M, port) {
       label, game, machine: M.id, what: M.what, viewport: `${M.w}x${M.h}@${M.dpr}`, soft: M.soft, throttle: M.throttle, tierAsked: tier || 'auto', cap, nohud: !!args.nohud, level: game === 'tiffin' ? level : null, pace, rain, bot,
       loadMs, pass, window: w, first: sum.first, live: sum.live, startTier: startState.tier, startScale: startState.scale, describe: startState.describe, calib: startState.calib, cpu: startState.cpu, promotions: end.promotions,
       endTier: end.tier, endScale: end.scale, budgetMs: end.budgetMs, fpsCap: end.fpsCap, counts: end.counts, history: end.history, calls: end.calls, programs: end.programs,
-      lateProgramsAfterReveal: end.reveal ? end.reveal.count : null, tierSwitches: end.tierSwitches, changes: sum.log, pageErr: sum.err, shot, profile, ab, pics,
+      lateProgramsAfterReveal: end.reveal ? end.reveal.count : null, latePrograms: end.reveal ? end.reveal.late : null, tierSwitches: end.tierSwitches, changes: sum.log, pageErr: sum.err, shot, profile, ab, pics, attrib, traceInfo,
       errors: c.logs.filter((l) => !/GL Driver|GPU stall|ReadPixels|AudioContext|api\/(config|me)|Failed to load resource|swiftshader|SwiftShader/.test(l)).slice(0, 8),
     };
   } finally {
@@ -247,7 +336,33 @@ async function runMachine(M, port) {
 const rows = [];
 const report = (row, id) => {
   rows.push(row);
-  console.log(JSON.stringify({ ...row, profile: undefined }));
+  console.log(JSON.stringify({ ...row, profile: undefined, attrib: undefined }));
+  if (row.attrib) {
+    const A = row.attrib;
+    console.log(`  frames over 33 ms in the window (${A.long.length}); per frame on average: render ${A.totals.renderMs} ms, update ${A.totals.preMs}, gap ${A.totals.gapMs}, GL in render ${A.totals.glInMs} / outside ${A.totals.glOutMs}; sections ${JSON.stringify(A.totals.sections)}`);
+    if (row.traceInfo) console.log(`  trace: ${JSON.stringify(row.traceInfo)}`);
+    for (const L of A.long) {
+      const parts = [`t ${L.t}s`, `dt ${L.dt}`, `render ${L.prevRender}`, `gap ${L.gap}`, `upd ${L.pre}`];
+      if (Object.keys(L.secs).length) parts.push(`secs ${JSON.stringify(L.secs)}`);
+      if (Object.keys(L.gl).length) parts.push(`gl ${JSON.stringify(L.gl)} (in ${L.glIn} / out ${L.glOut})`);
+      if (L.dProgs || L.dGeo || L.dTex) parts.push(`dP ${L.dProgs} dG ${L.dGeo} dT ${L.dTex}`);
+      if (L.scale) parts.push(`SCALE ${L.scale}`);
+      if (L.dCust) parts.push(`cust ${L.dCust > 0 ? '+' : ''}${L.dCust}`);
+      if (L.tick) parts.push(`tick ${L.tick}`);
+      if (L.heapDropMB) parts.push(`heap -${L.heapDropMB} MB`);
+      if (L.gc) parts.push(`GC ${L.gc} ms`);
+      if (L.switching) parts.push('SWITCHING');
+      parts.push(`crowd ${L.crowd}`);
+      console.log('   - ' + parts.join(' | '));
+      for (const g of L.bigGl) console.log(`       gl ${JSON.stringify(g)}`);
+      for (const g of L.misc) console.log(`       misc ${JSON.stringify(g)}`);
+      for (const f of L.loaf) console.log(`       loaf d${f.d} block${f.block} render@${f.render} style@${f.style} ${f.scripts.map((s) => `${s.type}:${s.inv} ${s.fn || ''}@${s.url}:${s.pos} ${s.d}ms forced ${s.forced}`).join(' ; ')}`);
+      if (L.longTasks.length) console.log(`       longtasks ${JSON.stringify(L.longTasks)}`);
+      for (const tline of L.trace || []) console.log(`       tr ${tline}`);
+      if (L.marks && L.marks.length) console.log(`       marks ${L.marks.join(', ')}`);
+    }
+    if (A.misc.length) console.log(`  misc (slow storage writes, speech, decodes): ${JSON.stringify(A.misc.slice(0, 20))}`);
+  }
   if (row.ab?.__extra) console.log(`  ab ${id} extra ${JSON.stringify(row.ab.__extra)}`);
   if (row.ab) for (const [k, v] of Object.entries(row.ab)) if (k !== '__extra') console.log(`  ab ${id} ${k.padEnd(14)} fps ${String(v.fps).padStart(6)}  mean ${String(v.meanMs).padStart(7)} ms  p95 ${String(v.p95).padStart(7)} ms   (${v.rounds.map((x) => x.fps).join(' / ')})${v.main ? `  main ms/s ${JSON.stringify(v.main)}` : ''}`);
   if (row.profile) console.log(`CPU self-time ${id}, heaviest first:\n` + row.profile.map((p) => `  ${String(p.ms).padStart(7)} ms ${String(p.pct).padStart(5)}%  ${p.fn}`).join('\n'));
