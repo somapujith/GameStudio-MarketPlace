@@ -15,6 +15,13 @@
  * would also stutter through the rest of the session's downloads: the procedural people are the better session there.
  */
 export const PEOPLE_DEADLINE_MS = 10000;
+/**
+ * ... unless the download is nearly in and still moving at the deadline (at least PEOPLE_GRACE_FROM of the bytes, some arriving in the last 1.5 s): it may
+ * then run on for up to PEOPLE_GRACE_MS more (16 s at most in all). Measured on a 4 Mbit/s link (150 ms latency, the street's crowd downloading alongside):
+ * 73 % of the people's bytes were in at 10 s. A stalled request makes no progress and still gives up at 10 s.
+ */
+export const PEOPLE_GRACE_MS = 6000;
+export const PEOPLE_GRACE_FROM = 0.6;
 /** The real hands (110 KB, started before the stall build) get at least this long when their wait begins after the people's deadline. */
 export const HANDS_GRACE_MS = 1500;
 
@@ -69,12 +76,26 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * A build step (generator) that waits for `h` until `deadline` (on the `now` clock): yields `step(progress)` (the loading bar) and short sleeps, so the
- * staged loader's driver can abort between them. Returns the value (now the caller's: `h.adopted`) or null (failed, or timed out: `h` gave up).
+ * staged loader's driver can abort between them. `grace` ms more while the download is past `graceFrom` and still moving (bytes in the last 1.5 s, or
+ * all in and parsing).
+ * Returns the value (now the caller's: `h.adopted`) or null (failed, or timed out: `h` gave up).
  */
-export function* waitLoad(h, { deadline, now, step = null, pollMs = 100, wait = sleep }) {
-  while (!h.settled && !h.gaveUp && now() < deadline) {
+export function* waitLoad(h, { deadline, now, step = null, pollMs = 100, wait = sleep, grace = 0, graceFrom = PEOPLE_GRACE_FROM }) {
+  let lastP = h.progress;
+  let lastAt = now();
+  // moving: bytes arrived in the last 1.5 s, or all of them are in (0.99: the parse that follows reports nothing, and it is local work that will end)
+  const until = () => (grace > 0 && h.progress >= graceFrom && (h.progress >= 0.99 || now() - lastAt < 1500) ? deadline + grace : deadline);
+  while (!h.settled && !h.gaveUp && now() < until()) {
+    if (h.progress !== lastP) {
+      lastP = h.progress;
+      lastAt = now();
+    }
     if (step) yield step(h.progress);
-    yield wait(Math.max(1, Math.min(pollMs, deadline - now())));
+    yield wait(Math.max(1, Math.min(pollMs, until() - now())));
+    if (h.progress !== lastP) {
+      lastP = h.progress;
+      lastAt = now();
+    }
   }
   if (!h.settled || h.gaveUp) {
     h.giveUp();

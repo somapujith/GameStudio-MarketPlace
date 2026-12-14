@@ -38,7 +38,7 @@ import { disposeAll } from './teardown.js';
 import { loadPeople } from '../people/library.js';
 import { assetBaseParam } from '../people/manifest.js';
 import { handsRealFor, preloadRealHands } from '../models/hands-real.js';
-import { HANDS_GRACE_MS, PEOPLE_DEADLINE_MS, startLoad, waitLoad } from './load-deadline.js';
+import { HANDS_GRACE_MS, PEOPLE_DEADLINE_MS, PEOPLE_GRACE_MS, startLoad, waitLoad } from './load-deadline.js';
 
 export { QUALITY, QUALITY_ORDER, pickQuality } from './quality.js';
 export { getGfxPref, setGfxPref, GFX_PREFS } from './capabilities.js';
@@ -256,7 +256,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   const loadDeadline = performance.now() + PEOPLE_DEADLINE_MS;
   if (peopleLoad) {
     yield step('people', 0.72);
-    people = yield* waitLoad(peopleLoad, { deadline: loadDeadline, now: () => performance.now(), step: (p) => step('people', 0.72 + 0.06 * p) });
+    people = yield* waitLoad(peopleLoad, { deadline: loadDeadline, grace: PEOPLE_GRACE_MS, now: () => performance.now(), step: (p) => step('people', 0.72 + 0.06 * p) });
     if (!people) {
       const why = peopleLoad.error ? peopleLoad.error.message || peopleLoad.error : `not in after ${PEOPLE_DEADLINE_MS / 1000} s`;
       console.warn('[tiffin] real people unavailable, procedural people for this session:', why);

@@ -1,7 +1,7 @@
 // The loading screen never waits forever for the optional downloads (the real people, the real hands): past the deadline the session keeps the
 // procedural fallback, the download is cut, and whatever still arrives is freed, never used. Fake timers, fake loads.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PEOPLE_DEADLINE_MS, startLoad, waitLoad } from './load-deadline.js';
+import { PEOPLE_DEADLINE_MS, PEOPLE_GRACE_MS, startLoad, waitLoad } from './load-deadline.js';
 import { runAsync, settleOrAbort } from './loader.js';
 
 beforeEach(() => vi.useFakeTimers());
@@ -173,5 +173,75 @@ describe('runAsync honours a quit while it waits', () => {
     expect(await s).toBe(true);
     rej(new Error('late')); // no unhandled rejection
     await vi.advanceTimersByTimeAsync(10);
+  });
+});
+
+describe('the grace for a download that is nearly in and still moving', () => {
+  /** Runs waitLoad on a scripted clock (100 ms a wait); `tick(t)` is called after every wait (the download reporting progress / arriving). */
+  async function scripted(h, tick, { grace = PEOPLE_GRACE_MS } = {}) {
+    let t = 0;
+    const wait = async (ms) => {
+      t += ms;
+      tick(t);
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+    const gen = waitLoad(h, { deadline: PEOPLE_DEADLINE_MS, now: () => t, wait, grace });
+    let r;
+    while (!(r = gen.next()).done) if (r.value && typeof r.value.then === 'function') await r.value;
+    return { value: r.value, t };
+  }
+
+  it('moving past 60 % at the deadline: the wait runs on until it arrives (within the grace)', async () => {
+    const L = manualLoad();
+    const h = startLoad(L.fn);
+    await Promise.resolve();
+    await Promise.resolve();
+    const value = lib();
+    // 7 % a second: 70 % at 10 s, all in at ~14.3 s, parsed by 14.8 s
+    const { value: got, t } = await scripted(h, (now) => {
+      if (now < 14300) L.progress(Math.min(0.99, now / 14300));
+      else L.progress(0.99);
+      if (now >= 14800 && !h.settled) L.resolve(value);
+    });
+    expect(got).toBe(value);
+    expect(t).toBeGreaterThan(PEOPLE_DEADLINE_MS);
+    expect(t).toBeLessThanOrEqual(PEOPLE_DEADLINE_MS + PEOPLE_GRACE_MS);
+    expect(value.dispose).not.toHaveBeenCalled();
+  });
+
+  it('stuck (no bytes for a while) or below 60 %: gives up at the deadline, the grace does not apply', async () => {
+    const L = manualLoad();
+    const h = startLoad(L.fn);
+    await Promise.resolve();
+    await Promise.resolve();
+    const r1 = await scripted(h, (now) => {
+      if (now < 5000) L.progress(now / 6000); // 83 % by 5 s, then nothing more arrives
+    });
+    expect(r1.value).toBe(null);
+    expect(r1.t).toBeLessThanOrEqual(PEOPLE_DEADLINE_MS + 100);
+    const L2 = manualLoad();
+    const h2 = startLoad(L2.fn);
+    await Promise.resolve();
+    await Promise.resolve();
+    const r2 = await scripted(h2, (now) => L2.progress(now / 25000)); // moving, but only 40 % at 10 s
+    expect(r2.value).toBe(null);
+    expect(r2.t).toBeLessThanOrEqual(PEOPLE_DEADLINE_MS + 100);
+  });
+
+  it('never beyond the grace: a download that keeps trickling in is given up at deadline + grace, and freed when it lands', async () => {
+    const L = manualLoad();
+    const h = startLoad(L.fn);
+    await Promise.resolve();
+    await Promise.resolve();
+    const r = await scripted(h, (now) => L.progress(Math.min(0.98, 0.6 + now / 100000)));
+    expect(r.value).toBe(null);
+    expect(r.t).toBeGreaterThanOrEqual(PEOPLE_DEADLINE_MS + PEOPLE_GRACE_MS - 100);
+    expect(r.t).toBeLessThanOrEqual(PEOPLE_DEADLINE_MS + PEOPLE_GRACE_MS + 100);
+    expect(L.signal.aborted).toBe(true);
+    const late = lib();
+    L.resolve(late);
+    await h.promise;
+    expect(late.dispose).toHaveBeenCalledTimes(1);
   });
 });
