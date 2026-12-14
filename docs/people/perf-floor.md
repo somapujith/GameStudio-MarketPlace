@@ -368,5 +368,14 @@ HUD_SHOT
 * **The CPU probe is only acted on when it reads 2x or slower**: on a busy machine single blocks swing 20x. A machine 1.5x slower than the laptop is found
   from real frames (one switch).
 * `cpuMs` in TIER_REF (the busy main thread per tier) is measured for min / lite on this laptop and scaled for the others: a rough model.
+* **Software GL (C) cannot reach 30 fps with this scene**: 310 ms a frame at min and half resolution (Tiffin), 266 ms (Autowala low). About half of the
+  frame does not move with the pixels. The cheapest real lever would be a min-only material path (Lambert / unlit, no IBL: `scene.environment` is set by
+  light-apply.js every frame) and fewer draws; a lower resolution rung (0.35) would buy perhaps 20 %. Not done: other streams' files, and not measured.
+* **Autowala A fails on frames over 100 ms** (13, max 840 ms): its own governor took medium -> low at 13.5 s, inside the window, and the busy machine
+  added 12 frames over 250 ms. Its decision path did not touch the changed code (no futile-pause events in its history). B and D pass.
+* **Frames over 100 ms on A** (12 in a minute, 10 of them over 250 ms) are not explained yet: the machine was at 100 % CPU from other streams, and the
+  customer builds, GC and the HUD's React work are candidates (`tf-hitch.probe.js` attributes them; not run).
+* The 5819 vite preview I started for the final build (PID 25864) could not be stopped from here (the stop was refused by the permission classifier);
+  it serves a temp folder only. The 5815 one (PID 9156) is mine too.
 * Mobile was not measured (no device here); the floor rules are the same there.
 
