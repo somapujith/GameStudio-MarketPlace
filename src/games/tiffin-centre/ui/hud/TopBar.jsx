@@ -64,7 +64,7 @@ export function StarBar({ profit, targets }) {
   if (!bar) return null;
   return (
     <div className="tc-hud-stars" role="progressbar" aria-label={`Profit toward ${bar.targets[2]} rupees`} aria-valuemin={0} aria-valuemax={bar.targets[2]} aria-valuenow={Math.max(0, Math.min(profit, bar.targets[2]))} aria-valuetext={`${bar.earned} of 3 stars`}>
-      <span className="tc-hud-stars-fill" style={{ width: `${bar.fill * 100}%` }} />
+      <span className="tc-hud-stars-fill" style={{ transform: `scaleX(${bar.fill})` }} />
       {bar.ticks.map((t, i) => (
         <span key={i} className={`tc-hud-star-tick${i < bar.earned ? ' is-got' : ''}`} style={{ left: `${t * 100}%` }}>
           <HudIcon name="star" size={14} />
