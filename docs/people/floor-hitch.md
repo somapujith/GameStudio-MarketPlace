@@ -167,6 +167,7 @@ run, base and after interleaved in one lock hold):
 | after 1 | 11.9 ms | 35 ms |
 | base 2 | 699 ms | 738 ms |
 | after 2 | 9.6 ms | 17.5 ms |
+| **fixed** (`77dd982`, the copy in place) | 8.5 ms | 10.7 ms |
 
 (The steady cost per scale is measured separately below: the frames between steps of this probe follow what the level-1 customers do.)
 
