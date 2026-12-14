@@ -315,6 +315,8 @@ async function runMachine(M, port) {
     const sum = await c.ev(args.ab || args.pics ? SUMMARY(0, SETTLE) : SUMMARY(SETTLE, SETTLE + SEC));
     const end = await c.ev(game === 'tiffin' ? TF_STATE : AW_STATE);
     const attrib = injectSrc ? await c.ev(`window.__fh ? window.__fh.report(${SETTLE}, ${SETTLE + SEC}) : null`) : null;
+    // the first `settle` seconds after the reveal too (not in the pass / fail window, but a player sees them): frames over 100 ms only
+    const attribFirst = injectSrc ? await c.ev(`window.__fh ? (() => { const r = window.__fh.report(0, ${SETTLE}, 100); return { long: r.long, programs: r.programs, totals: r.totals }; })() : null`) : null;
     const traced = tracer ? await tracer.stop() : null;
     const traceInfo = attrib && traced ? mergeTrace(attrib, traced) : traced ? { merged: false, seen: traced.seen } : null;
     let shot = null;
@@ -325,7 +327,7 @@ async function runMachine(M, port) {
       label, game, machine: M.id, what: M.what, viewport: `${M.w}x${M.h}@${M.dpr}`, soft: M.soft, throttle: M.throttle, tierAsked: tier || 'auto', cap, nohud: !!args.nohud, level: game === 'tiffin' ? level : null, pace, rain, bot,
       loadMs, pass, window: w, first: sum.first, live: sum.live, startTier: startState.tier, startScale: startState.scale, describe: startState.describe, calib: startState.calib, cpu: startState.cpu, promotions: end.promotions,
       endTier: end.tier, endScale: end.scale, budgetMs: end.budgetMs, fpsCap: end.fpsCap, counts: end.counts, history: end.history, calls: end.calls, programs: end.programs,
-      lateProgramsAfterReveal: end.reveal ? end.reveal.count : null, latePrograms: end.reveal ? end.reveal.late : null, tierSwitches: end.tierSwitches, changes: sum.log, pageErr: sum.err, shot, profile, ab, pics, attrib, traceInfo,
+      lateProgramsAfterReveal: end.reveal ? end.reveal.count : null, latePrograms: end.reveal ? end.reveal.late : null, tierSwitches: end.tierSwitches, changes: sum.log, pageErr: sum.err, shot, profile, ab, pics, attrib, attribFirst, traceInfo,
       errors: c.logs.filter((l) => !/GL Driver|GPU stall|ReadPixels|AudioContext|api\/(config|me)|Failed to load resource|swiftshader|SwiftShader/.test(l)).slice(0, 8),
     };
   } finally {
@@ -336,7 +338,7 @@ async function runMachine(M, port) {
 const rows = [];
 const report = (row, id) => {
   rows.push(row);
-  console.log(JSON.stringify({ ...row, profile: undefined, attrib: undefined }));
+  console.log(JSON.stringify({ ...row, profile: undefined, attrib: undefined, attribFirst: undefined }));
   if (row.attrib) {
     const A = row.attrib;
     console.log(`  frames over 33 ms in the window (${A.long.length}); per frame on average: render ${A.totals.renderMs} ms, update ${A.totals.preMs}, gap ${A.totals.gapMs}, GL in render ${A.totals.glInMs} / outside ${A.totals.glOutMs}; sections ${JSON.stringify(A.totals.sections)}`);

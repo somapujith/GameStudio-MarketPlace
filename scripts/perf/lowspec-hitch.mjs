@@ -25,8 +25,11 @@ if (!row || !row.attrib) {
   console.error(`no attributed row for ${label} / ${machine} in ${file}`);
   process.exit(1);
 }
-const A = row.attrib;
-const w = row.window;
+// --first: the first `settle` seconds after the reveal (frames over 100 ms only: lowspec keeps them as attribFirst)
+const first = process.argv.includes('--first');
+const A = first ? { ...row.attrib, ...(row.attribFirst || { long: [], programs: [] }) } : row.attrib;
+const w = first ? row.first : row.window;
+if (first) console.log('(the first seconds after the reveal: frames over 100 ms)');
 
 /** The dominant cause of one long frame. */
 export function classify(L) {
