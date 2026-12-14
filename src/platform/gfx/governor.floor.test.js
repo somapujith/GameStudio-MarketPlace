@@ -121,6 +121,25 @@ describe('the floor: a slow GPU (pixel bound: a 1440p panel on an iGPU)', () => 
     expect(holds(r, 3)).toBe(true);
     expect(gov.scale).toBeLessThanOrEqual(0.6);
   });
+  it('three long frames right after a tab resume / a resize (discontinuity) are not a slideshow; a slideshow that goes on after it still is', () => {
+    const failed = [];
+    const g2 = mk({ tier: 'low', onTierFailed: (t) => failed.push(t) });
+    simulate(g2, { seconds: 10, work: () => 12, cpu: () => 3 }); // settled and fine
+    g2.discontinuity(500); // the loop: the tab was shown again (or the canvas re-allocated)
+    for (let i = 0; i < 3; i++) expect(g2.frame(300, 3)).toBe(CHANGE_NONE); // the first frames after a resume re-upload and re-link: long
+    expect(g2.tier).toBe('low');
+    expect(g2.stats().counts.slideshows).toBe(0);
+    expect(failed).toEqual([]);
+    // ... back to normal: nothing happened
+    simulate(g2, { seconds: 5, work: () => 12, cpu: () => 3, t0: 20000 });
+    expect(g2.tier).toBe('low');
+    // a real slideshow (frames keep coming at 300 ms well past the hold) is still acted on
+    g2.discontinuity(500);
+    let code = CHANGE_NONE;
+    for (let i = 0; i < 8 && code === CHANGE_NONE; i++) code = g2.frame(300, 3);
+    expect(code).toBe(CHANGE_TIER);
+    expect(g2.tier).toBe('min');
+  });
   it('a slideshow inside a hold (the load, a tier switch compiling) is not acted on', () => {
     const gov = mk({ warmupMs: 5000 });
     const r = simulate(gov, { seconds: 1.5, work: () => 300, cpu: () => 3 });

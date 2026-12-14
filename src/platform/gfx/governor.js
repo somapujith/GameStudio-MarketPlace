@@ -235,13 +235,23 @@ export function createGovernor(rawOpts = {}) {
     wSpan = 0;
     wCpu = wCpuN = wGpu = wGpuN = wCalls = wCallsN = 0;
   };
-  const discontinuity = (ms = 300) => {
+  const skip = (ms = 300) => {
     ignoreMs = Math.max(ignoreMs, ms);
     resetWindow();
     clearFloor();
     badWindows = 0;
     okMs = 0;
     pending = null;
+  };
+  /**
+   * The game / the loop says the next frames are not evidence (a tab shown again, a resize, a rebuild): skip them like a hold, and the slideshow rule starts
+   * counting again (the first frames after a tab resume or a canvas re-allocation are often long: three of them are not a machine drawing a few frames a second).
+   * (frame() skips a single long frame through `skip` instead: that one must not open a hold, or a real slideshow would never be seen.)
+   */
+  const discontinuity = (ms = 300) => {
+    skip(ms);
+    holdLeft = Math.max(holdLeft, ms);
+    slideRun = 0;
   };
   /** The floor interval in ms (0 = no floor): 1000 / floorFps, or a little over the cap's interval when the frame rate is capped at (or below) the floor. */
   const floorMsNow = () => {
@@ -608,12 +618,14 @@ export function createGovernor(rawOpts = {}) {
       if (!(dtMs > 0)) return CHANGE_NONE;
       t += dtMs;
       if (cool > 0) cool -= dtMs;
+      const held = holdLeft > 0; // the frame BEGAN inside a hold (the load, a tier switch, a tab resume): it says nothing about the machine
       if (holdLeft > 0) holdLeft -= dtMs;
       if (dtMs > cfg.maxDtMs) {
         counts.discontinuities++;
+        if (held) slideRun = 0;
         // a run of them outside any hold is not a tab switch or a debugger: the machine draws a few frames a second. With a floor, go to the floor tier at
         // once (and its lowest scale): a slideshow must not wait for windows that never fill
-        if (cfg.floorFps > 0 && ++slideRun >= cfg.slideshowFrames && holdLeft <= 0) {
+        else if (cfg.floorFps > 0 && ++slideRun >= cfg.slideshowFrames) {
           slideRun = 0;
           counts.slideshows++;
           lastBreachAt = t;
@@ -624,17 +636,17 @@ export function createGovernor(rawOpts = {}) {
             pending = null;
             counts.tierDown++;
             const r = setTierIndex(minI, nearestIndex(ladder, floorFor(minI)), 'down', `floor: slideshow (${cfg.slideshowFrames} frames over ${cfg.maxDtMs} ms in a row)`, dtMs / budget);
-            discontinuity(400);
+            skip(400);
             return r;
           }
           const fi = nearestIndex(ladder, floorFor(tierI));
           if (fi !== scaleI) {
             const r = setScaleIndex(fi, 'down', `floor: slideshow (${cfg.slideshowFrames} frames over ${cfg.maxDtMs} ms in a row)`, dtMs / budget);
-            discontinuity(400);
+            skip(400);
             return r;
           }
         }
-        discontinuity(400); // a tab switch, a long compile or a debugger pause: not evidence about the load
+        skip(400); // a tab switch, a long compile or a debugger pause: not evidence about the load
         return CHANGE_NONE;
       }
       slideRun = 0;
