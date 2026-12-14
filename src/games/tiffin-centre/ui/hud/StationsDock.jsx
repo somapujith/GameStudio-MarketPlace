@@ -5,7 +5,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import DishIcon from './DishIcon.jsx';
 import HudIcon from './HudIcon.jsx';
 import { sameData, useEvent, useFrame } from './hooks.js';
-import { setText } from './domWrite.js';
+import { ringValue, setText } from './domWrite.js';
 import { dishInfo, slotProgress, slotTarget, stationList } from './hudLogic.js';
 import { FLAW_TEXT } from './opsLogic.js';
 
@@ -152,7 +152,7 @@ export default function StationsDock({ state, spot, walking, onSlot: onSlotProp,
       const paused = isPrep && rec.el.dataset.paused === '1';
       const { el, last } = rec;
       const p = isPrep ? (pr.st === 'ready' ? 1 : pr.progress) : pr.st === 'ready' ? 1 - pr.burn : pr.st === 'cooking' ? pr.progress : 0;
-      const ps = p.toFixed(3);
+      const ps = ringValue(p); // at the precision the ring shows (domWrite.js)
       if (last.p !== ps) {
         el.style.setProperty('--p', ps);
         last.p = ps;

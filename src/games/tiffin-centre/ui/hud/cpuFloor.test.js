@@ -1,7 +1,7 @@
 // The cpu-floor stream's HUD helpers (docs/people/cpu-floor.md): in-place text writes, value comparison for memoised items, the shared and deferred
 // free-rectangle measure, the allocation-free `out` parameters and the frame bus's snapshot semantics.
 import { describe, expect, it } from 'vitest';
-import { setText } from './domWrite.js';
+import { RING_STEPS, ringValue, setText } from './domWrite.js';
 import { sameData } from './hooks.js';
 import { createProjector } from './projector.js';
 import { clampBubble, edgePlacement } from './offscreen.js';
@@ -184,5 +184,28 @@ describe('hudHz: the frame bus at most so many times a second', () => {
     expect(hudIntervalMs({ getQuality: () => 'medium' }, table)).toBe(0);
     expect(hudIntervalMs(null, table)).toBe(0);
     expect(hudIntervalMs({ getQuality: () => { throw new Error('x'); } }, table)).toBe(0);
+  });
+});
+
+describe('ringValue: a ring fill at the precision the ring can show (floor-cpu)', () => {
+  it('rounds to 1/100 of a turn, clamps, and survives junk', () => {
+    expect(RING_STEPS).toBe(100);
+    expect(ringValue(0.4234)).toBe('0.42');
+    expect(ringValue(0.4251)).toBe('0.43');
+    expect(ringValue(1.2)).toBe('1.00');
+    expect(ringValue(-0.1)).toBe('0.00');
+    expect(ringValue(Number.NaN)).toBe('0.00');
+  });
+  it('a patience ring draining over 60 s at a 15 Hz HUD changes ~100 times, not 900', () => {
+    let last = null;
+    let writes = 0;
+    for (let i = 0; i <= 900; i++) {
+      const v = ringValue(1 - i / 900);
+      if (v !== last) {
+        writes++;
+        last = v;
+      }
+    }
+    expect(writes).toBe(101);
   });
 });

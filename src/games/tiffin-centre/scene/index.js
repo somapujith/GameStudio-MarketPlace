@@ -907,6 +907,16 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       get tierSwitches() { return tierSwitches; },
       /** The 30 fps floor: the tiers this session has built, the tier-ups refused in play and written to tier memory for the next session, the fps counter. */
       get builtTiers() { return [...builtTiers]; },
+      /** The visible-only world-matrix walk (see startVisibleWalk); false puts three.js's own walk of the whole scene back (A/B tooling). */
+      get visibleWalk() { return visibleWalk; },
+      set visibleWalk(on) {
+        if (on) startVisibleWalk();
+        else if (visibleWalk) {
+          visibleWalk = false;
+          scene.matrixWorldAutoUpdate = true;
+          for (const r of [scene, stall.root, street.root]) r.matrixAutoUpdate = true;
+        }
+      },
       get promotions() { return promotions; },
       get fpsMeter() { return fpsMeter; },
       get switching() { return !!sw; },
