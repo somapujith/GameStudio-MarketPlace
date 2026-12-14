@@ -4,8 +4,8 @@
 import { LAYOUT } from '../../../../shared/tiffin-centre/catalog.js';
 import { HOME_X } from '../../../../shared/tiffin-centre/movement.js';
 import {
-  REST_PITCH, MANUAL_HOLD_S, MANUAL_RELAX, FOLLOW_RATE, LOOK_RATE, PIN_RATE, BREATH,
-  viewFov, lensShift, clampLook, aimAt, autoGoal, stepLook, addManual, advancePhase, walkBob, speed01Of, damp, shakeAngles, VIEW, VIEW_TURN,
+  REST_PITCH, MANUAL_HOLD_S, MANUAL_RELAX, FOLLOW_RATE, LOOK_OMEGA, PIN_OMEGA, MANUAL_RATE, PITCH_SPEED, PITCH_ACCEL, BREATH,
+  viewFov, lensShift, clampLook, aimAt, autoGoal, stepHead, addManual, advancePhase, walkBob, speed01Of, damp, shakeAngles, VIEW, VIEW_TURN,
   turnYaw, turnAmount, TURN_SPEED, TURN_ACCEL,
 } from './camera.js';
 
@@ -29,8 +29,11 @@ export function createCameraRig(camera, { reducedMotion = false } = {}) {
   let pinnedOn = false;
   let viewmodelOn = true;
   let turn = 0; // 0..1: how far round the body is turned (see place())
-  let yawVel = 0; // rad/s while the head swings round (see update)
-  let wasWide = false;
+  // the head = the auto part (a speed-capped spring towards the work / the pinned point / rest, also the turn round to the back) + the free
+  // look the player adds (it follows the drag almost at once)
+  const ay = { x: 0, v: 0 };
+  const ap = { x: REST_PITCH, v: 0 };
+  const man = { yaw: 0, pitch: 0 };
   const look = { yaw: 0, pitch: REST_PITCH };
   const prevLook = { yaw: 0, pitch: REST_PITCH };
   const manual = { yaw: 0, pitch: 0 };
@@ -133,12 +136,14 @@ export function createCameraRig(camera, { reducedMotion = false } = {}) {
     /** Snap the head (tests / scene start). */
     reset() {
       manual.yaw = manual.pitch = 0;
+      man.yaw = man.pitch = 0;
       look.yaw = 0;
       look.pitch = REST_PITCH;
+      ay.x = 0;
+      ap.x = REST_PITCH;
+      ay.v = ap.v = 0;
       prevLook.yaw = look.yaw;
       prevLook.pitch = look.pitch;
-      yawVel = 0;
-      wasWide = false;
       snap = true;
     },
     getLook(out = { yaw: 0, pitch: 0 }) {
@@ -158,8 +163,13 @@ export function createCameraRig(camera, { reducedMotion = false } = {}) {
         phase = 0;
         speed = 0;
         goalFor(goal);
-        look.yaw = goal.yaw;
-        look.pitch = goal.pitch;
+        ay.x = goal.yaw;
+        ap.x = goal.pitch;
+        ay.v = ap.v = 0;
+        man.yaw = manual.yaw;
+        man.pitch = manual.pitch;
+        look.yaw = goal.yaw + man.yaw;
+        look.pitch = goal.pitch + man.pitch;
         prevLook.yaw = look.yaw;
         prevLook.pitch = look.pitch;
       }
@@ -181,24 +191,19 @@ export function createCameraRig(camera, { reducedMotion = false } = {}) {
         manual.yaw -= manual.yaw * k;
         manual.pitch -= manual.pitch * k;
       }
+      // the auto part: a glance at the work and a swing of the whole body round to the back counter / the gas stand are the same spring, its
+      // speed capped (TURN_SPEED) and ramped (TURN_ACCEL), so it eases in and out and never changes speed in a jump
       goalFor(goal);
-      goal.yaw += manual.yaw;
-      goal.pitch += manual.pitch;
-      // turning round (the back counter, the gas stand) is a swing of the whole body, not a glance: its speed ramps up and is capped, so it eases in and out
-      const wide = Math.abs(goal.yaw) > VIEW.yawMax || Math.abs(look.yaw) > VIEW.yawMax;
-      if (wide) {
-        if (!wasWide && d > 1e-5) yawVel = (look.yaw - prevLook.yaw) / d;
-        const rate = pinnedOn ? PIN_RATE : LOOK_RATE;
-        const goalYaw = Math.max(-VIEW_TURN.yawMax, Math.min(VIEW_TURN.yawMax, goal.yaw));
-        const want = Math.max(-TURN_SPEED, Math.min(TURN_SPEED, (goalYaw - look.yaw) * rate * 0.8));
-        yawVel += Math.max(-TURN_ACCEL * d, Math.min(TURN_ACCEL * d, want - yawVel));
-        look.yaw = Math.max(-VIEW_TURN.yawMax, Math.min(VIEW_TURN.yawMax, look.yaw + yawVel * d));
-        look.pitch = damp(look.pitch, Math.max(VIEW.pitchMin, Math.min(VIEW.pitchMax, goal.pitch)), rate, d);
-      } else {
-        stepLook(look, goal, pinnedOn ? PIN_RATE : LOOK_RATE, d, VIEW_TURN);
-        yawVel = 0;
-      }
-      wasWide = wide;
+      const om = pinnedOn ? PIN_OMEGA : LOOK_OMEGA;
+      stepHead(ay, goal.yaw, om, d, TURN_SPEED, TURN_ACCEL);
+      stepHead(ap, goal.pitch, om, d, PITCH_SPEED, PITCH_ACCEL);
+      // the free look follows the drag almost at once (the HUD adds its own inertia after a flick)
+      const km = 1 - Math.exp(-MANUAL_RATE * d);
+      man.yaw += (manual.yaw - man.yaw) * km;
+      man.pitch += (manual.pitch - man.pitch) * km;
+      const lim = Math.min(VIEW_TURN.yawMax, Math.max(VIEW.yawMax, Math.abs(ay.x)));
+      look.yaw = Math.max(-lim, Math.min(lim, ay.x + man.yaw));
+      look.pitch = Math.max(VIEW.pitchMin, Math.min(VIEW.pitchMax, ap.x + man.pitch));
       delta.yaw = look.yaw - prevLook.yaw;
       delta.pitch = look.pitch - prevLook.pitch;
       prevLook.yaw = look.yaw;

@@ -33,6 +33,7 @@ import { hourAt, tickFrac } from './interp.js';
 import * as models from '../models/index.js';
 import { SHADOW_LAYER, createShadowProxy, disposeFlatMaterials, disposeUberMaterials } from '../models/merge.js';
 import { disposeBakedMaterials } from '../models/baked.js';
+import { handsRealFor, preloadRealHands } from '../models/hands-real.js';
 
 export { QUALITY, QUALITY_ORDER, pickQuality } from './quality.js';
 export { getGfxPref, setGfxPref, GFX_PREFS } from './capabilities.js';
@@ -166,6 +167,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   });
   const art = makeArt(tr);
   const cfg = QUALITY[q0];
+  // the cook's real hands (hands.glb, ~110 KB): fetched while the stall builds, waited for before the hands are made (their program links with the rest)
+  const handsP = isAsync && handsRealFor(cfg, q0) ? preloadRealHands() : null;
   let reduced = !!reducedMotion;
   const rig = createCameraRig(camera, { reducedMotion: reduced });
   // the procedural surface textures bake one by one (each is a slice of its own) instead of all inside the first stall / street build
@@ -555,6 +558,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     warmer = null;
     warmFrames = 0;
     settledAtLoad = false; // a new tier is a new set of programs
+    sync.viewmodel?.setRealHands?.(handsRealFor(gfx.cfg, gfx.quality)); // the cook's real hands or the procedural ones (QUALITY[tier].handsReal)
   });
 
   const api = {
@@ -568,6 +572,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       sync.setState(state, lastTickAt);
     },
     handleEvents: (events) => sync.handleEvents(events),
+    /** Online: the events the local player's dispatch implies ({ events }) start the first-person hands at once; { refused: true } lets go. */
+    predictEvents: (p) => sync.predictEvents(p),
     setMe: (id) => sync.setMe(id),
     setHighlight: (target) => highlight.set(target),
     /**
@@ -915,6 +921,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     mark(`tc:first-render-new-programs:${added.length}`);
   }
 
+  if (handsP) yield handsP;
   // compile every shader the first frames will need now (stall, street, a customer, a cook, the post passes), not when the first customer walks up
   try {
     // one of every kind of customer and a cook, parked out of sight: their programs (skin, eyes, hair, cloth variants) compile now, not mid-shift

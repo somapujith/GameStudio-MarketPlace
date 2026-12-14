@@ -16,7 +16,7 @@ import {
   laneOffset, stepAvatarX, workForEvent, actionSeqFor, crowdOffset, avatarColor, hourAt,
 } from './interp.js';
 import { shade } from './kit.js';
-import { createActionPlayer, loadViewmodel } from './vm.js';
+import { createActionPlayer, createHandPredictor, loadViewmodel } from './vm.js';
 import { boxAt } from './picking.js';
 import {
   eventFlags, eventOf, gasView, panView, customerMarks, inspectorPos, deliveryBikePos, offKey,
@@ -34,6 +34,7 @@ export const nightOf = (h) => {
 };
 export const PLATE_Z = LAYOUT.counterZ + 0.1; // dishes served to a customer stand on the counter just inside its customer-side edge
 const AIM_HOLD = 1.3; // seconds the head stays on the work after the walk / the hands stop
+const PRED_MOVE_S = 3; // online: how long a predicted walk waits for the server's echo before the cook goes back to where the server has it
 const CULL_STEP = 0.25; // an off-screen character still advances this often
 const TEND_S = 0.8; // how long the pad, skimmer or jug of a `tend` beat works
 const INSPECT_LINGER_S = 1.1; // the inspector shows his verdict this long before he leaves
@@ -607,6 +608,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   let vm = null; // the viewmodel (hands), created with the first local cook
   let vmOn = true;
   const actions = createActionPlayer();
+  const predictor = createHandPredictor(); // online: the local cook's hands start on dispatch (predictEvents), the server's echo is not replayed
 
   function makeAvatar(p, idx) {
     const e = {
@@ -673,7 +675,12 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     stepLevels(world, evFlags, dt);
     for (const e of avatars.values()) {
       const p = st?.players?.[e.id];
-      const at = p ? (p.at ?? null) : e.at;
+      let at = p ? (p.at ?? null) : e.at;
+      // online: the local cook walks to where the player sent it at once (predictEvents), until the server agrees or 3 s pass without it
+      if (e === meE && e.predT !== undefined) {
+        if (at === e.predAt || clock - e.predT > PRED_MOVE_S) e.predT = undefined;
+        else at = e.predAt;
+      }
       e.at = at;
       const arrived = stepAvatarX(e.w, standX(at), dt);
       if (arrived) for (const fn of arriveListeners) fn({ playerId: e.id, at, x: e.w.x });
@@ -979,6 +986,36 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   const slotPos = new Vector3();
   const customerPos = (id) => customers.get(id) || null;
 
+  /**
+   * Online: `{ events }` the local cook's dispatch implies (the session validated it against its own state) start the hands at once, VISUAL
+   * only; `{ refused: true }` (the server said no) lets go of hands that still wait for their echo. See createHandPredictor (vm.js).
+   * `{ move: at }`: the local cook walks there at once (the HUD's runner already does; without this the eye followed a round trip later, and
+   * the hands of the work dispatched on the runner's arrival were held back while the eye was still walking).
+   */
+  function predictEvents(p) {
+    if (!p) return;
+    if ('move' in p) {
+      if (meE) {
+        meE.predAt = p.move ?? null;
+        meE.predT = clock;
+      }
+      return;
+    }
+    if (p.refused) {
+      if (predictor.refuse() && actions.cancel(meId)) vm?.setAction?.(null, 0);
+      return;
+    }
+    for (const ev of p.events || []) {
+      const w = workForEvent(ev);
+      if (!w || w.by !== meId) continue;
+      const seq = actionSeqFor(ev);
+      if (!seq) continue;
+      predictor.add(ev, clock);
+      actions.start(seq, w.by, w.station ?? null, ev.slot ?? 0);
+      if (meE) meE.aimT = AIM_HOLD;
+    }
+  }
+
   function handleEvents(events) {
     if (!events) return;
     for (const ev of events) {
@@ -990,7 +1027,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
           else startWork(a, w.kind);
         }
         const seq = actionSeqFor(ev);
-        if (seq) actions.start(seq, w.by, w.station ?? null, ev.slot ?? 0);
+        if (seq && !(w.by === meId && predictor.confirm(ev, clock))) actions.start(seq, w.by, w.station ?? null, ev.slot ?? 0);
       }
       switch (ev.type) {
         case 'cook-start': {
@@ -1309,6 +1346,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     advance,
     update,
     handleEvents,
+    predictEvents,
     resolve,
     aimPointFor,
     buildProxies,
