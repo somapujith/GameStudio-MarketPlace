@@ -4,8 +4,8 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { readFileSync } from 'node:fs';
-import { GFX_KEY, getGfxPref, setGfxPref } from '../../scene/capabilities.js';
-import GraphicsSetting, { GFX_APPLY_HINT, GFX_OPTIONS, gfxNote, pendingNote, tierNote } from './GraphicsSetting.jsx';
+import { DISPLAY_EVENT, FPS_CAP_KEY, GFX_KEY, getGfxPref, setFpsCapPref, setGfxPref, setShowFps } from '../../scene/capabilities.js';
+import GraphicsSetting, { CAP_NOTE, CAP_OPTIONS, GFX_APPLY_HINT, GFX_OPTIONS, announceDisplay, gfxNote, pendingNote, tierNote } from './GraphicsSetting.jsx';
 import { PauseMenu, Results, SoloHome } from './index.js';
 
 const css = readFileSync(new URL('./menus.css', import.meta.url), 'utf8');
@@ -19,13 +19,40 @@ const memory = () => {
 
 describe('B5: the Graphics setting', () => {
   beforeEach(() => setGfxPref('auto', memory()));
-  it('offers Auto / High / Medium / Low / Lite, each with a short note; Lite names the weakest phones and 30 fps', () => {
-    expect(GFX_OPTIONS.map((o) => o.id)).toEqual(['auto', 'high', 'medium', 'low', 'lite']);
-    expect(GFX_OPTIONS.map((o) => o.label)).toEqual(['Auto', 'High', 'Medium', 'Low', 'Lite']);
+  it('offers Auto / Minimum / Lite / Low / Medium / High, each with a short note; Auto says in plain words that it keeps at least 30 fps', () => {
+    expect(GFX_OPTIONS.map((o) => o.id)).toEqual(['auto', 'min', 'lite', 'low', 'medium', 'high']);
+    expect(GFX_OPTIONS.map((o) => o.label)).toEqual(['Auto', 'Minimum', 'Lite', 'Low', 'Medium', 'High']);
     for (const o of GFX_OPTIONS) expect(o.note.length).toBeGreaterThan(20);
+    expect(gfxNote('auto')).toMatch(/Auto keeps at least 30 fps/);
     expect(gfxNote('lite')).toMatch(/weakest phones/);
-    expect(gfxNote('lite')).toMatch(/30 fps/);
+    expect(gfxNote('lite')).not.toMatch(/Capped/); // no tier caps the frame rate any more: the frame cap is its own setting
+    expect(gfxNote('min')).toMatch(/Minimum/);
     expect(gfxNote('nonsense')).toBe(gfxNote('auto'));
+  });
+  it('offers a frame cap (Unlimited / 60 / 30, "30 saves battery") and a Show FPS switch, saved on this device and announced to a running stall', () => {
+    expect(CAP_OPTIONS.map((o) => o.label)).toEqual(['Unlimited', '60', '30']);
+    expect(CAP_NOTE).toMatch(/30 saves battery/);
+    const s = renderToStaticMarkup(h(GraphicsSetting, {}));
+    expect(s).toContain('aria-label="Frame cap"');
+    for (const l of ['Unlimited', '60', '30']) expect(s).toContain(`>${l}</button>`);
+    expect(s).toMatch(/role="switch" aria-checked="false"[^>]*>Show FPS: (<!-- -->)?off/);
+    setFpsCapPref(30, memory());
+    setShowFps(true, memory());
+    const on = renderToStaticMarkup(h(GraphicsSetting, {}));
+    expect(on).toMatch(/aria-checked="true"[^>]*>30<\/button>/);
+    expect(on).toMatch(/aria-checked="true"[^>]*>Show FPS: (<!-- -->)?on/);
+    setFpsCapPref(0, memory());
+    setShowFps(false, memory());
+    expect(FPS_CAP_KEY).toBe('jalebi.tiffin.fpscap.v1');
+    // the running stall hears about a change through one window event
+    const got = [];
+    const fn = (e) => got.push(e.detail);
+    if (typeof window !== 'undefined') {
+      window.addEventListener(DISPLAY_EVENT, fn);
+      announceDisplay({ fpsCap: 60 });
+      window.removeEventListener(DISPLAY_EVENT, fn);
+      expect(got).toEqual([{ fpsCap: 60 }]);
+    } else expect(() => announceDisplay({ fpsCap: 60 })).not.toThrow();
   });
   it('renders a radiogroup with the saved choice selected, the note, and the "applies next time" hint', () => {
     const store = memory();
@@ -34,7 +61,7 @@ describe('B5: the Graphics setting', () => {
     const s = renderToStaticMarkup(h(GraphicsSetting, {}));
     expect(s).toContain('role="radiogroup"');
     expect(s).toContain('aria-label="Graphics"');
-    for (const l of ['Auto', 'High', 'Medium', 'Low', 'Lite']) expect(s).toContain(`>${l}</button>`);
+    for (const l of ['Auto', 'Minimum', 'Lite', 'Low', 'Medium', 'High']) expect(s).toContain(`>${l}</button>`);
     expect(s).toContain(GFX_APPLY_HINT);
     expect(GFX_APPLY_HINT).toBe('Applies the next time you open the stall.');
   });

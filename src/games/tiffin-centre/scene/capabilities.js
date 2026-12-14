@@ -3,15 +3,23 @@
 //
 //   probeGl(gl)              -> what the GL context can do (WebGL2 / WebGL1, texture size, anisotropy, float render targets, MSAA, renderer string, ...)
 //   probeEnv(env)            -> cores, memory, DPR, coarse pointer, data-saver and reduced-data hints, battery, screen size
-//   chooseTier(caps, opts)   -> { tier: 'lite'|'low'|'medium'|'high'|null, reasons: string[] }   (null = this device cannot run the scene at all)
-//   getGfxPref / setGfxPref  -> the player's Graphics setting: auto | high | medium | low | lite, persisted in localStorage `jalebi.tiffin.gfx.v1`
+//   chooseTier(caps, opts)   -> { tier: 'min'|'lite'|'low'|'medium'|'high'|null, reasons: string[] }   (null = this device cannot run the scene at all)
+//   getGfxPref / setGfxPref  -> the player's Graphics setting: auto | high | medium | low | lite | min, persisted in localStorage `jalebi.tiffin.gfx.v1`
+//   getFpsCapPref / setFpsCapPref -> the player's frame cap: 0 (unlimited) | 60 | 30, localStorage `jalebi.tiffin.fpscap.v1`
+//   getShowFps / setShowFps  -> the small fps counter over the picture: on | off, localStorage `jalebi.tiffin.showfps.v1`
 //   resolveTier(pref, caps)  -> the tier the scene starts at (an explicit pref wins; the probe only decides on Auto)
 //
 // three.js 0.187 is WebGL2-only: a WebGL1-only browser is reported as unsupported (the 'webgl' StatusScreen), with the reason recorded here.
 
 export const GFX_KEY = 'jalebi.tiffin.gfx.v1';
-export const GFX_PREFS = ['auto', 'high', 'medium', 'low', 'lite'];
-const ORDER = ['lite', 'low', 'medium', 'high'];
+export const GFX_PREFS = ['auto', 'high', 'medium', 'low', 'lite', 'min'];
+const ORDER = ['min', 'lite', 'low', 'medium', 'high'];
+export const FPS_CAP_KEY = 'jalebi.tiffin.fpscap.v1';
+/** The frame caps the player can pick: 0 = unlimited (the default), 60, 30 (saves battery). */
+export const FPS_CAPS = [0, 60, 30];
+export const SHOW_FPS_KEY = 'jalebi.tiffin.showfps.v1';
+/** The DOM event (on window) the Graphics menu fires when the frame cap or Show FPS changes: { detail: { fpsCap?, showFps? } }; a running scene applies it at once. */
+export const DISPLAY_EVENT = 'jalebi:tiffin-display';
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The Graphics preference (never throws: storage can be missing, full or blocked)
@@ -46,10 +54,55 @@ export function setGfxPref(value, storage) {
   return v;
 }
 
+/** The player's frame cap (0 = unlimited, 60, 30). Never throws. */
+const memoryCap = { v: null, fps: null };
+export function getFpsCapPref(storage) {
+  let raw = null;
+  try {
+    raw = store(storage)?.getItem(FPS_CAP_KEY) ?? null;
+  } catch { /* ignore */ }
+  if (raw == null) raw = memoryCap.v;
+  const n = Number(raw);
+  return FPS_CAPS.includes(n) ? n : 0;
+}
+export function setFpsCapPref(value, storage) {
+  const n = FPS_CAPS.includes(Number(value)) ? Number(value) : 0;
+  memoryCap.v = String(n);
+  try {
+    const s = store(storage);
+    if (s) {
+      if (n === 0) s.removeItem(FPS_CAP_KEY);
+      else s.setItem(FPS_CAP_KEY, String(n));
+    }
+  } catch { /* the in-memory copy still holds for this session */ }
+  return n;
+}
+/** The "Show FPS" switch (off by default). Never throws. */
+export function getShowFps(storage) {
+  let raw = null;
+  try {
+    raw = store(storage)?.getItem(SHOW_FPS_KEY) ?? null;
+  } catch { /* ignore */ }
+  if (raw == null) raw = memoryCap.fps;
+  return raw === '1';
+}
+export function setShowFps(on, storage) {
+  const v = on ? '1' : '0';
+  memoryCap.fps = v;
+  try {
+    const s = store(storage);
+    if (s) {
+      if (v === '0') s.removeItem(SHOW_FPS_KEY);
+      else s.setItem(SHOW_FPS_KEY, v);
+    }
+  } catch { /* the in-memory copy still holds for this session */ }
+  return !!on;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // GPU renderer strings
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|lavapipe|microsoft basic render|basic render driver|software rasteri|mesa offscreen|apple software renderer|cpu\b/i;
-// weak = integrated GPUs of roughly 2012-2016 and the low end of mobile GPUs. They run the lite / low tiers.
+// weak = integrated GPUs of roughly 2012-2016 and the low end of mobile GPUs. They START on lite at most (the calibration may put them on min).
 const WEAK_GPU = [
   /mali-4\d\d/i, /mali-t[678]\d\d/i, /mali-g(31|51|52)\b/i, /adreno \(?tm\)? ?(2\d\d|3\d\d|40\d|50\d)\b/i, /adreno[^0-9]*(2\d\d|3\d\d|40\d|50\d)\b/i,
   /powervr (sgx|rogue ge8|gx6|g6)/i, /powervr ge8/i, /sgx ?5\d\d/i, /vivante/i, /videocore/i, /tegra [234]\b/i, /\bgma\b/i,
@@ -305,12 +358,13 @@ export function chooseTier(caps, { tiers = ORDER } = {}) {
   const cores = caps.cores || 0;
   const mem = caps.memoryGB || 0;
 
-  if (caps.software) cap('lite', `software renderer (${caps.renderer || 'unknown'})`);
+  // software GL (SwiftShader, llvmpipe, WARP): every pixel is shaded on the CPU. Only the floor tier (min, half resolution) holds 30 fps there
+  if (caps.software) cap('min', `software renderer (${caps.renderer || 'unknown'}): the floor tier`);
   if (caps.weakGpu) cap('lite', `weak GPU (${caps.renderer})`);
   if (caps.maxTexture && caps.maxTexture < 2048) cap('lite', `max texture size ${caps.maxTexture} px`);
   else if (caps.maxTexture && caps.maxTexture < 4096) cap('low', `max texture size ${caps.maxTexture} px`);
   if (!caps.halfFloatRT) cap('low', 'no half-float render targets (HDR post pipeline unavailable)');
-  if (mem && mem <= 1) cap('lite', `${mem} GB device memory`);
+  if (mem && mem <= 1) cap('min', `${mem} GB device memory`);
   else if (mem && mem <= 2) cap(mobile ? 'lite' : 'low', `${mem} GB device memory`);
   else if (mem && mem <= 4) cap(mobile ? 'low' : 'medium', `${mem} GB device memory`);
   if (cores && cores <= 2) cap(mobile || mem <= 2 ? 'lite' : 'low', `${cores} CPU cores`);
@@ -349,7 +403,7 @@ export function chooseTier(caps, { tiers = ORDER } = {}) {
 }
 
 /**
- * The tier the scene starts at. `pref` is the player's setting (auto | high | medium | low | lite). An explicit tier wins over the probe
+ * The tier the scene starts at. `pref` is the player's setting (auto | high | medium | low | lite | min). An explicit tier wins over the probe
  * (the player knows best), except that no tier exists on a device without WebGL2.
  */
 export function resolveTier(pref, caps) {

@@ -104,6 +104,9 @@ One versioned key per game (`jalebi.gfx.v1.<game>`). Every storage touch is guar
 | `gpuTimerBias` 1.25, `forgiveRatio` 0.75 | | the GPU timer reads ~20 % low against the frame (measured), so headroom estimates inflate it; a rung that failed twice is forgiven automatically when the frame time at that rung falls below 75 % of what it was when it failed |
 | `tierDownRatio` 0, `futileMs` 60000 | | (added by the Tiffin integration) `tierDownRatio`: a tier step is only taken when the window's mean reaches this multiple of the budget (Tiffin: 1.6, so a CPU-bound 40 fps medium keeps its picture); `futileMs`: after a scale step bought nothing and no tier step was possible (locked tier, or vetoed by `tierDownRatio`) scale steps are not tried again for this long, doubling each time up to 8x, unless the overload is severe: without it a locked CPU-bound tier pumped the resolution 1 -> 0.6 -> 1 every 3 s (seen on the real GPU) |
 
+| `floorFps` 0 (Tiffin 30), `floorSlowFrac` 0.05, `floorHeavyRatio` 0.6, `floorWindowMs` 2000, `floorCapSlack` 1.12, `floorQuietMs` 60000, `floorUpRatio` 0.75, `slideshowFrames` 3 | | (added by perf-floor, `docs/people/perf-floor.md`) the frame rate protected FIRST. A breach (the window's mean under `floorFps`, or more than 5 % of the last ~2 s of frames over its interval while the mean is at least 60 % of it) acts in the window it is seen in: scale first, the tier when the main thread is the limit / the scale floor is reached / the frame is under half the floor rate; such a tier step ignores `tierDownRatio` and the futile pause, jumps as many tiers as the frame needs (cost ratios), and marks the tier it left failed (`onTierFailed(tier, { floor: true })`: no ping-pong). No tier up for `floorQuietMs` after a breach; a tier up must also be predicted under 75 % of the floor interval. 3 frames over `maxDtMs` in a row outside a hold = a slideshow: the floor tier at its lowest scale at once. Off (0) = the old behaviour exactly (Autowala). |
+| `canTierUp(tier)`, `onHeadroom(tier, info)`, `headroomHoldMs` | | a game may refuse a tier up (Tiffin: a tier whose programs are not built would hold the picture still for seconds); the governor reports the headroom instead, once per rung after `headroomHoldMs` of calm (Tiffin writes it to tier memory: the next session starts there) |
+
 Other methods: `hold(ms)` (ignore the next frames: a rebuild, a level load), `discontinuity()`, `notifyLoadChange()` (forgive failed probes: new area, day/night), `setHints({ batteryLow, lowPower, saveData, thermal, capFps })` -> fps cap (30), `setRefreshHz(hz)`, `setTier(tier, { scale, lock })` (the player changed the setting), `setMaxTier()`, `markTierFailed()`, `stats()` (p50 / p95 / p99, counts, probe failures, history of every decision with its reason).
 
 ### loop.js
@@ -229,7 +232,8 @@ Suggested STARTING models, derived from the playbook's measured draw calls and t
 
 | game / tier | pixelRatio | layers | calls (simple-call equiv.) | mtris | post | scaleMin |
 |---|---|---|---|---|---|---|
-| Tiffin lite | 1 | 1.5 | 190 | 0.10 | 0 | 0.6 |
+| Tiffin min (perf-floor) | 1 | 1.3 | 175 | 0.08 | 0 | 0.5 |
+| Tiffin lite | 1 | 1.5 | 190 | 0.10 | 0 | 0.6 (0.7 since perf-floor) |
 | Tiffin low | 1 | 2.5 | 240 (159 measured x 1.5) | 0.15 | 0 | 0.5 |
 | Tiffin medium | 1.25 | 3.5 | 700 (324 x 2.2: lit, shadowed) | 0.30 | 3 (HDR + bloom pyramid + FXAA) | 0.5 |
 | Tiffin high | 1.75 | 5 | 1000 (439 x 2.3) | 0.40 | 7 (MSAA 4 + AO + DOF + bloom) | 0.5 |
@@ -249,6 +253,7 @@ Pass them as an object keyed by tier id (`tiers: { lite: {...}, ... }`).
 
 ### 6.3 Memory
 A remembered tier is trusted over the benchmark. If a release changes the cost of a tier a lot, bump the game's key (`createTierMemory({ game: 'tiffin-centre-v2' })`) or call `aq.forget()`.
+(Tiffin's key is `tiffin-centre-v2` since perf-floor: the ladder gained `min`, lite lost its 30 fps cap.)
 
 ## 7. Governor behaviour in detail (what the tests prove)
 Closed-loop tests (`governor.test.js`) simulate a game whose cost depends on the governor's own decisions, with vsync quantisation:

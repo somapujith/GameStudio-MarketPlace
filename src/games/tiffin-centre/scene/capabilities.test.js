@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   chooseTier, resolveTier, probeGl, probeEnv, probeCanvasGl, probeBattery, getGfxPref, setGfxPref, GFX_KEY, GFX_PREFS, isSoftwareRenderer, isWeakGpu, isDiscreteGpu, isFlagshipMobileGpu, describeCaps,
 } from './capabilities.js';
+import { FPS_CAPS, FPS_CAP_KEY, SHOW_FPS_KEY, getFpsCapPref, getShowFps, setFpsCapPref, setShowFps } from './capabilities.js';
 
 // a fake WebGL2 context: constants are plain numbers, getParameter reads a table, extensions come from a set
 function fakeGl({ gl2 = true, tex = 16384, samples = 8, exts = [], renderer = 'ANGLE (NVIDIA GeForce RTX 3060)', aniso = 16, vertexTex = 16 } = {}) {
@@ -115,11 +116,11 @@ describe('chooseTier', () => {
     expect(r.tier).toBeNull();
     expect(r.reasons[0]).toMatch(/WebGL 1/);
   });
-  it('lite on software renderers, weak GPUs, tiny textures and 1 GB devices', () => {
-    expect(chooseTier(desktop({ software: true, renderer: 'SwiftShader' })).tier).toBe('lite');
+  it('the floor tier (min) on software renderers and 1 GB devices; lite on weak GPUs and tiny textures', () => {
+    expect(chooseTier(desktop({ software: true, renderer: 'SwiftShader' })).tier).toBe('min');
     expect(chooseTier(desktop({ weakGpu: true, renderer: 'Mali-400' })).tier).toBe('lite');
     expect(chooseTier(desktop({ maxTexture: 1024 })).tier).toBe('lite');
-    expect(chooseTier(desktop({ memoryGB: 1 })).tier).toBe('lite');
+    expect(chooseTier(desktop({ memoryGB: 1 })).tier).toBe('min');
   });
   it('low without half-float targets, with 2 GB on desktop, or with 4 GB / 4 cores on a phone', () => {
     expect(chooseTier(desktop({ halfFloatRT: false, floatRT: false })).tier).toBe('low');
@@ -140,7 +141,7 @@ describe('chooseTier', () => {
     expect(chooseTier(desktop({ memoryGB: 0, cores: 10 })).tier).toBe('high');
   });
   it('is monotone: a worse device never gets a better tier', () => {
-    const rank = (t) => ['lite', 'low', 'medium', 'high'].indexOf(t);
+    const rank = (t) => ['min', 'lite', 'low', 'medium', 'high'].indexOf(t);
     const base = desktop();
     for (const worse of [{ cores: 2 }, { memoryGB: 2 }, { software: true }, { maxTexture: 2048 }, { halfFloatRT: false, floatRT: false }, { coarse: true }]) {
       expect(rank(chooseTier({ ...base, ...worse }).tier), JSON.stringify(worse)).toBeLessThanOrEqual(rank(chooseTier(base).tier));
@@ -185,8 +186,8 @@ const POLICY = [
   ['2012 laptop (Intel HD 4000)', dev({ renderer: 'ANGLE (Intel, Intel(R) HD Graphics 4000 Direct3D11)', cores: 4, memoryGB: 4 }), 'lite'],
   ['2 cores, 8 GB', dev({ cores: 2, memoryGB: 8 }), 'low'],
   ['2 GB desktop', dev({ memoryGB: 2 }), 'low'],
-  ['SwiftShader (headless, CI, VM)', dev({ renderer: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)', cores: 16 }), 'lite'],
-  ['llvmpipe', dev({ renderer: 'llvmpipe (LLVM 15.0.7, 256 bits)', cores: 16 }), 'lite'],
+  ['SwiftShader (headless, CI, VM)', dev({ renderer: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)', cores: 16 }), 'min'],
+  ['llvmpipe', dev({ renderer: 'llvmpipe (LLVM 15.0.7, 256 bits)', cores: 16 }), 'min'],
   ['tiny max texture (1024)', dev({ maxTexture: 1024 }), 'lite'],
   ['no half-float render targets', dev({ halfFloatRT: false, floatRT: false }), 'low'],
 ];
@@ -215,6 +216,7 @@ describe('the Auto tier policy', () => {
     for (const [, caps] of POLICY) {
       expect(resolveTier('high', caps).tier).toBe('high');
       expect(resolveTier('lite', caps).tier).toBe('lite');
+      expect(resolveTier('min', caps).tier).toBe('min');
       expect(resolveTier('auto', caps).tier).toBe(chooseTier(caps).tier);
     }
   });
@@ -239,7 +241,8 @@ describe('resolveTier and the Graphics preference', () => {
   it('an explicit pref wins over the probe, auto follows it, no WebGL2 stays null', () => {
     expect(resolveTier('lite', desktop()).tier).toBe('lite');
     expect(resolveTier('high', desktop({ software: true })).tier).toBe('high');
-    expect(resolveTier('auto', desktop({ software: true })).tier).toBe('lite');
+    expect(resolveTier('auto', desktop({ software: true })).tier).toBe('min');
+    expect(resolveTier('min', desktop()).tier).toBe('min');
     expect(resolveTier('auto', probeGl(null)).tier).toBeNull();
     expect(resolveTier('high', probeGl(null)).tier).toBeNull();
     expect(resolveTier('bogus', desktop()).pref).toBe('auto');
@@ -255,7 +258,9 @@ describe('resolveTier and the Graphics preference', () => {
     expect(s.d[GFX_KEY]).toBeUndefined();
     s.setItem(GFX_KEY, 'ultra');
     expect(getGfxPref(s)).toBe('auto');
-    expect(GFX_PREFS).toEqual(['auto', 'high', 'medium', 'low', 'lite']);
+    expect(GFX_PREFS).toEqual(['auto', 'high', 'medium', 'low', 'lite', 'min']);
+    expect(setGfxPref('min', s)).toBe('min');
+    expect(getGfxPref(s)).toBe('min');
     const bad = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } };
     expect(() => setGfxPref('low', bad)).not.toThrow();
     expect(getGfxPref(bad)).toBe('low'); // the session copy survives
@@ -264,5 +269,44 @@ describe('resolveTier and the Graphics preference', () => {
   it('describeCaps never throws', () => {
     expect(describeCaps(null)).toContain('gl0');
     expect(describeCaps(desktop(), { tier: 'high', reasons: ['x'] })).toContain('-> high');
+  });
+});
+
+describe('the frame cap and the Show FPS switch (Settings, saved on this device)', () => {
+  const mem = () => {
+    const d = {};
+    return { getItem: (k) => (k in d ? d[k] : null), setItem: (k, v) => { d[k] = String(v); }, removeItem: (k) => { delete d[k]; }, d };
+  };
+  it('the frame cap is unlimited by default, 60 or 30 when picked, and anything else is unlimited', () => {
+    const s = mem();
+    expect(FPS_CAPS).toEqual([0, 60, 30]);
+    expect(FPS_CAP_KEY).toBe('jalebi.tiffin.fpscap.v1');
+    expect(getFpsCapPref(s)).toBe(0);
+    expect(setFpsCapPref(30, s)).toBe(30);
+    expect(s.d[FPS_CAP_KEY]).toBe('30');
+    expect(getFpsCapPref(s)).toBe(30);
+    expect(setFpsCapPref('60', s)).toBe(60);
+    expect(getFpsCapPref(s)).toBe(60);
+    expect(setFpsCapPref(45, s)).toBe(0); // not an option: unlimited
+    expect(s.d[FPS_CAP_KEY]).toBeUndefined();
+    s.setItem(FPS_CAP_KEY, 'junk');
+    expect(getFpsCapPref(s)).toBe(0);
+    const bad = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } };
+    expect(() => setFpsCapPref(30, bad)).not.toThrow();
+    expect(getFpsCapPref(bad)).toBe(30); // the session copy survives
+    setFpsCapPref(0, mem());
+  });
+  it('Show FPS is off by default and remembered', () => {
+    const s = mem();
+    expect(SHOW_FPS_KEY).toBe('jalebi.tiffin.showfps.v1');
+    expect(getShowFps(s)).toBe(false);
+    expect(setShowFps(true, s)).toBe(true);
+    expect(getShowFps(s)).toBe(true);
+    expect(setShowFps(false, s)).toBe(false);
+    expect(s.d[SHOW_FPS_KEY]).toBeUndefined();
+    const bad = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } };
+    expect(() => setShowFps(true, bad)).not.toThrow();
+    expect(getShowFps(bad)).toBe(true);
+    setShowFps(false, mem());
   });
 });

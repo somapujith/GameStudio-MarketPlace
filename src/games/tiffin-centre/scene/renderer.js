@@ -6,7 +6,8 @@
 // through createAdaptiveQuality + createLoop; it talks to this wrapper through two calls:
 //   * `setScale(s)`: the render scale. On the tiers with a post pipeline it is free: every target is allocated once at its full size and the scene and the passes
 //     render into the `s x s` sub-rect of them (post.js, gfx dynamicRes.js), so a step is a viewport and a few uniforms, never a setSize, never a recompile. The
-//     direct tiers (lite / low) render straight to the canvas and re-size it (rare: a handful of steps a session);
+//     direct tiers (min / lite / low) render straight to the canvas and re-size its drawing buffer (2 to 3 ms); the re-size is held back to the start of the next
+//     draw, so the cleared buffer is never composited (no blank frame) and the step costs one frame a little longer than the others;
 //   * `setQuality(tier, reason, scale)`: a tier change (rebuilds the pipeline; the caller hides the shader compiles behind a held frame, see index.js).
 // Point sprites are sized in pixels: with a dynamic scale every PointsMaterial size (and the steam shader's pixel factor) is multiplied by the scale so a halo keeps
 // the same size on screen whatever the render resolution.
@@ -46,7 +47,7 @@ function makeRenderer(canvas, q) {
   try {
     const cfg = QUALITY[q];
     const attempts = [
-      { canvas, antialias: !!cfg.nativeAA, powerPreference: q === 'lite' ? 'default' : 'high-performance', alpha: false, stencil: false },
+      { canvas, antialias: !!cfg.nativeAA, powerPreference: q === 'lite' || q === 'min' ? 'default' : 'high-performance', alpha: false, stencil: false },
       { canvas, antialias: false, powerPreference: 'default', alpha: false, stencil: false, depth: true },
     ];
     let last = null;
@@ -207,12 +208,15 @@ export function createRenderer(canvas, { quality = 'medium', onQuality, onScale,
     return { post: !!cfg.post };
   };
 
+  // A window re-size comes from a ResizeObserver, which runs AFTER this frame's draw and before the paint: re-sizing the drawing buffer there clears it and the
+  // compositor showed a blank (clear-colour) frame on every resize step (a window being dragged: a flicker per step). The buffer is re-sized at the start of the
+  // next draw instead (the old picture, stretched, is what shows for that one frame). The post targets and the camera follow at once.
   const resize = (w, h) => {
     width = Math.max(2, Math.floor(w));
     height = Math.max(2, Math.floor(h));
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    build();
+    build(true);
   };
 
   /**
@@ -237,18 +241,18 @@ export function createRenderer(canvas, { quality = 'medium', onQuality, onScale,
 
   /**
    * The render scale (0.25 to 1). Free on the post tiers (a viewport and uniforms: no setSize, no target re-creation, no program change); the direct tiers re-size
-   * the canvas. Returns true when the scale changed.
+   * the canvas's drawing buffer, deferred to the start of the next render (a re-size clears the buffer: done right before the draw, the cleared buffer is never
+   * shown). They follow the governor's rungs exactly: a rounded scale the governor does not know about made its "did the step help?" check misread the result.
+   * Returns true when the scale changed.
    */
   const setScale = (s) => {
-    let next = Math.max(0.25, Math.min(1, s));
-    // a direct tier (lite / low) re-sizes the canvas on every step (2 to 7 ms, a blank frame): it only follows the governor in tenths, not in the post tiers' 0.05 rungs
-    if (!QUALITY[q].post) next = Math.max(0.25, Math.round(next * 10) / 10);
+    const next = Math.max(0.25, Math.min(1, s));
     if (Math.abs(next - scale) < 1e-4) return false;
     scale = next;
     if (QUALITY[q].post) {
       dyn.setScale(scale);
       syncPoints();
-    } else build();
+    } else build(true);
     for (const fn of scaleListeners) fn(scale);
     onScale?.(scale);
     return true;

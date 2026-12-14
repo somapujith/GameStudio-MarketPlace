@@ -380,7 +380,8 @@ describe('quality', () => {
     expect(pickQuality('auto', { mobile: false, cores: 4 })).toBe('medium');
     expect(lowerQuality('high')).toBe('medium');
     expect(lowerQuality('low')).toBe('lite');
-    expect(lowerQuality('lite')).toBe('lite');
+    expect(lowerQuality('lite')).toBe('min'); // min, the 30 fps floor tier, is the bottom of the ladder
+    expect(lowerQuality('min')).toBe('min');
     expect(QUALITY.low.particles).toBeLessThan(QUALITY.high.particles);
   });
 });
