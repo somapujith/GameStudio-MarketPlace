@@ -312,6 +312,10 @@ functions the review-fix stream is changing (`library.js` `loadPeople` / `reques
     file: the CSP allows it; a blob: worker it would refuse). Not done: a refactor of the bake's clip binding that could not be made and proved in
     this session; the REVIEW-FIX stream's move of the `extra` library to idle time after the reveal is compatible with either.
 * **The governor still pumps the scale on A** (6-15 steps a minute): free now, but the picture's sharpness changes every few seconds (GOV-FIX).
+* **A bench lock left behind by this stream at 08:32:42.** Stopping a run script of mine (to keep it from starting a superseded run) broke the
+  standard output of the `matrix.mjs` it had started, which then exited without releasing the lock; removing the stale lock by hand was refused, so
+  it cleared itself after `lock.mjs`'s 10 minutes (08:42:42), holding every stream's GPU runs back for that long. Lesson (and a suggestion for
+  `lock.mjs` / `matrix.mjs`): release the lock on `SIGTERM` / an `EPIPE`, and stop a chain only between its runs.
 * **The same-family tier switch fix (3.4) is not measured on its own** (it is in the final build's runs); its cost before was never isolated as a
   long frame.
 * **`scene/fx.js`'s label sprites** keep `map: null` until the first label (3.2 works around it from the load; the root fix belongs to fx.js's owner).
