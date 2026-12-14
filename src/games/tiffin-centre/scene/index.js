@@ -305,7 +305,9 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
 
   // text on the banner / menu board is painted with web fonts: repaint once they have loaded (and whenever more load)
   const repaint = () => {
-    if (!disposed) stall.redrawText();
+    if (disposed) return;
+    stall.redrawText();
+    street.redrawText?.(); // the flat tiers' sign atlases re-composite the repainted sign canvases
   };
   whenFontsReady().then(repaint);
   const fontsDoc = typeof document !== 'undefined' ? document.fonts : null;
