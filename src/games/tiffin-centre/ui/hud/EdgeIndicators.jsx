@@ -7,6 +7,7 @@ import HudIcon from './HudIcon.jsx';
 import { useFrame } from './hooks.js';
 import { activeCustomers, chitUrgency, needsOf, tokenOf } from './hudLogic.js';
 import { CHIP_H, CHIP_W, layoutEdgeChips } from './offscreen.js';
+import { BOUNDS_EVERY_MS } from './projector.js';
 
 const SIDE_WORD = { left: 'on your left', right: 'on your right', behind: 'behind you' };
 
@@ -47,9 +48,9 @@ export function freeBounds(root, w, h) {
 
 export default function EdgeIndicators({ scene, state, projector, rootRef, getCookX, spotXOf, onLook, reduced }) {
   const els = useRef(new Map());
-  const bounds = useRef({ top: 0, bottom: 0, left: 0, right: 0, at: 0 });
+  const items = useRef([]).current; // reused every frame (each chip keeps its own item object): the frame allocates nothing while everybody is in view
   const register = (id, el) => {
-    if (el) els.current.set(id, { el, last: '' });
+    if (el) els.current.set(id, { el, last: '', side: null, tone: 'ok', flash: null, tx: null, ty: null });
     else els.current.delete(id);
   };
   useFrame((t, frac, st) => {
@@ -57,32 +58,45 @@ export default function EdgeIndicators({ scene, state, projector, rootRef, getCo
     const map = projector.frame(t, scene, st.customers, { cookX: getCookX?.() ?? 0, spotXOf });
     const w = projector.size.w || (typeof window !== 'undefined' ? window.innerWidth : 0);
     const h = projector.size.h || (typeof window !== 'undefined' ? window.innerHeight : 0);
-    const b = bounds.current;
-    if (t - b.at > 400 || !b.right) {
-      Object.assign(b, freeBounds(rootRef?.current, w, h), { at: t });
-    }
-    const items = [];
+    // the free rectangle is measured once per 400 ms for both layers (projector.bounds: shared with the head bubbles, read before their writes)
+    const b = projector.bounds(t, freeBounds, rootRef?.current, w, h, BOUNDS_EVERY_MS);
+    items.length = 0;
     for (const [id, rec] of els.current) {
       const hit = map.get(id);
-      if (hit && !hit.on && hit.edge) items.push({ id, side: hit.edge.side, x: hit.edge.x, y: hit.edge.y });
-      else if (rec.last !== 'off') {
+      if (hit && !hit.on && hit.edge) {
+        const it = rec.item || (rec.item = { id, side: 'right', x: 0, y: 0 });
+        it.side = hit.edge.side;
+        it.x = hit.edge.x;
+        it.y = hit.edge.y;
+        items.push(it);
+      } else if (rec.last !== 'off') {
         rec.last = 'off';
         rec.el.dataset.hidden = '1';
       }
     }
+    if (!items.length) return; // everybody in view: no chip to place
     for (const it of layoutEdgeChips(items, b)) {
       const rec = els.current.get(it.id);
       if (!rec) continue;
       const c = (st.customers || []).find((x) => x.id === it.id);
       const u = c ? chitUrgency(c, st, frac) : { tone: 'ok', flash: false };
-      const key = `${Math.round(it.x)},${Math.round(it.y)},${it.side},${u.tone},${u.flash}`;
-      if (key === rec.last) continue;
-      rec.last = key;
-      rec.el.dataset.hidden = '0';
-      rec.el.dataset.side = it.side;
-      rec.el.dataset.tone = u.tone;
-      rec.el.dataset.flash = u.flash && !reduced ? '1' : '0';
-      rec.el.style.transform = `translate3d(${Math.round(it.x - CHIP_W / 2)}px, ${Math.round(it.y - CHIP_H / 2)}px, 0)`;
+      // each attribute and the transform are written only when they change: an attribute write is a style invalidation of the chip even when the value is
+      // the same, and a chip that slides along the edge as the head turns changes its position alone (floor-cpu)
+      const tx = Math.round(it.x - CHIP_W / 2);
+      const ty = Math.round(it.y - CHIP_H / 2);
+      const flash = u.flash && !reduced ? '1' : '0';
+      if (rec.last !== 'on') {
+        rec.last = 'on';
+        rec.el.dataset.hidden = '0';
+      }
+      if (rec.side !== it.side) rec.el.dataset.side = rec.side = it.side;
+      if (rec.tone !== u.tone) rec.el.dataset.tone = rec.tone = u.tone;
+      if (rec.flash !== flash) rec.el.dataset.flash = rec.flash = flash;
+      if (rec.tx !== tx || rec.ty !== ty) {
+        rec.tx = tx;
+        rec.ty = ty;
+        rec.el.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+      }
     }
   });
   const list = activeCustomers(state);

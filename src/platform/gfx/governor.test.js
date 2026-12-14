@@ -291,6 +291,19 @@ describe('CPU / draw-call bound: the tier, not the resolution', () => {
     expect(gov.tier).toBe('medium');
     expect(gov.scale).toBeLessThan(1);
   });
+  it('a locked tier whose load the resolution helps also only moves the scale', () => {
+    const gov = mk({ lockTier: true });
+    simulate(gov, { seconds: 30, work: (tier, scale) => 10 + 40 * TIER_COST[tier] * scale * scale, passCpu: false });
+    expect(gov.tier).toBe('medium');
+    expect(gov.scale).toBeLessThan(1);
+  });
+  it('with a floor (floorFps 30) a locked tier whose load the resolution does not help: one try, restored, then left alone (a steady severe load does not end the futile pause)', () => {
+    const gov = mk({ lockTier: true, floorFps: 30 });
+    const r = simulate(gov, { seconds: 30, work: (tier) => 10 + 40 * TIER_COST[tier], passCpu: false });
+    expect(gov.tier).toBe('medium');
+    expect(gov.scale).toBe(1);
+    expect(r.changes.filter((c) => c.code === CHANGE_SCALE).length).toBeLessThanOrEqual(4);
+  });
   it('tierDownRatio: a mildly slow CPU-bound frame keeps its tier (a game may prefer 40 fps to a lower tier), a badly slow one drops it', () => {
     const mild = mk({ tierDownRatio: 1.6 });
     simulate(mild, { seconds: 30, work: () => 24, cpu: () => 22, vsync: false }); // 24 ms = ratio 1.44, resolution cannot help

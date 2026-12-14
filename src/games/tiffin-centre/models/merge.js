@@ -249,6 +249,12 @@ export function uberMaterialFor(m, side = m.side) {
   }
   return u;
 }
+/**
+ * The uber material a FLATTENED material rides (mergeStaticSteps flatUber): the flat class material's own settings (fog, tone mapping, no dithering, env intensity
+ * 1: what flatMaterialFor makes), so the picture is the flat tier's, with each source material's exact roughness / metalness instead of its bin.
+ */
+const flatUberMaterial = (m) => uberMaterialFor({ fog: true, toneMapped: true, dithering: false, envMapIntensity: 1 }, m.side);
+
 export const disposeUberMaterials = () => {
   for (const u of uberCache.values()) u.dispose();
   uberCache.clear();
@@ -289,7 +295,7 @@ export function tintMaterialFor(m) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-function prepared(mesh, frameInv, colour, rm) {
+function prepared(mesh, frameInv, colour, rm, ownColours = true) {
   const src = mesh.geometry;
   let g = new BufferGeometry();
   for (const k of KEEP_ATTRS) {
@@ -319,7 +325,7 @@ function prepared(mesh, frameInv, colour, rm) {
   if (colour) {
     const n = g.attributes.position.count;
     const arr = new Float32Array(n * 3);
-    const own = rm && g.attributes.color && g.attributes.color.itemSize === 3 ? g.attributes.color : null; // uber: the mesh's own vertex colours multiply the material colour
+    const own = ownColours && rm && g.attributes.color && g.attributes.color.itemSize === 3 ? g.attributes.color : null; // uber: the mesh's own vertex colours multiply the material colour
     for (let i = 0; i < n; i++) {
       arr[i * 3] = colour.r * (own ? own.getX(i) : 1);
       arr[i * 3 + 1] = colour.g * (own ? own.getY(i) : 1);
@@ -350,7 +356,9 @@ function conform(list) {
 
 /**
  * Merges the static candidates under `root`.
- * opts: { only: Set<Mesh> (from the probe; required), flatten, uber (fold untextured standard materials into one: see uberMaterialFor), minGroup (default 2) }
+ * opts: { only: Set<Mesh> (from the probe; required), flatten, uber (fold untextured standard materials into one: see uberMaterialFor), flatUber (with flatten: the
+ *   flattened materials ride the uber material too, their roughness / metalness per vertex instead of one shared material per 0.25 / 0.5 bin of them: one draw
+ *   call per side instead of one per bin; the floor tiers, docs/people/floor-cpu.md), minGroup (default 2) }
  * Returns { before, after, groups, dispose }.
  */
 export function* mergeStaticSteps(root, opts = {}) {
@@ -370,14 +378,15 @@ export function* mergeStaticSteps(root, opts = {}) {
     before++;
     const m = o.material;
     const flat = flatten && isFlattenable(m, live);
+    const flatUber = flat && !!opts.flatUber;
     const uber = !flat && !!opts.uber && isUberable(m, live);
     const tint = !flat && !uber && !!opts.uber && !o.geometry.attributes.color && isTintable(m, live);
     // equivalent-but-distinct materials are merged only when none of them is live; otherwise the exact material object keeps its identity
-    const matKey = flat ? `flat:${flatMaterialFor(m).uuid}` : uber ? `uber:${uberMaterialFor(m).uuid}` : tint ? `tint:${tintMaterialFor(m).uuid}` : live.has(m) || m.isShaderMaterial || m.onBeforeCompile?.toString().length > 60 ? `obj:${m.uuid}` : `sig:${materialSignature(m)}`;
+    const matKey = flatUber ? `uber:${flatUberMaterial(m).uuid}` : flat ? `flat:${flatMaterialFor(m).uuid}` : uber ? `uber:${uberMaterialFor(m).uuid}` : tint ? `tint:${tintMaterialFor(m).uuid}` : live.has(m) || m.isShaderMaterial || m.onBeforeCompile?.toString().length > 60 ? `obj:${m.uuid}` : `sig:${materialSignature(m)}`;
     const frame = frames.get(o) || root;
     const key = `${frame.uuid}|${matKey}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${o.renderOrder}|${o.layers.mask}|${m.transparent ? 1 : 0}`;
     let b = buckets.get(key);
-    if (!b) buckets.set(key, (b = { meshes: [], flat, uber, tint, frame, material: flat ? flatMaterialFor(m) : uber ? uberMaterialFor(m) : tint ? tintMaterialFor(m) : m }));
+    if (!b) buckets.set(key, (b = { meshes: [], flat: flat && !flatUber, uber, flatUber, tint, frame, material: flatUber ? flatUberMaterial(m) : flat ? flatMaterialFor(m) : uber ? uberMaterialFor(m) : tint ? tintMaterialFor(m) : m }));
     b.meshes.push(o);
   });
 
@@ -391,7 +400,10 @@ export function* mergeStaticSteps(root, opts = {}) {
     b.frame.updateWorldMatrix(true, false);
     const frameInv = _inv.copy(b.frame.matrixWorld).invert().clone();
     for (const mesh of b.meshes) {
-      const g = prepared(mesh, frameInv, b.flat ? flatColor(mesh.material, c) : b.uber || b.tint ? mesh.material.color : null, b.uber ? [mesh.material.roughness, mesh.material.metalness] : null);
+      const mm = mesh.material;
+      const g = b.flatUber
+        ? prepared(mesh, frameInv, flatColor(mm, c), [mm.roughness ?? 0.7, mm.metalness ?? 0], false) // the flat colour alone (as the flat class), its own roughness / metalness
+        : prepared(mesh, frameInv, b.flat ? flatColor(mm, c) : b.uber || b.tint ? mm.color : null, b.uber ? [mm.roughness, mm.metalness] : null);
       if (g) geos.push(g);
       else b.meshes = b.meshes.filter((x) => x !== mesh);
     }
@@ -400,7 +412,7 @@ export function* mergeStaticSteps(root, opts = {}) {
       continue;
     }
     // vertex colours only on materials that use them: a mixed bucket (some meshes with, some without) drops the attribute
-    if (!b.flat && !b.uber && !b.tint && !geos.every((g) => g.attributes.color)) for (const g of geos) g.deleteAttribute('color');
+    if (!b.flat && !b.uber && !b.flatUber && !b.tint && !geos.every((g) => g.attributes.color)) for (const g of geos) g.deleteAttribute('color');
     conform(geos);
     const merged = mergeGeometries(geos, false);
     for (const g of geos) g.dispose();

@@ -56,8 +56,43 @@ function getStorage(storage) {
   return null;
 }
 
+const storeKeyOf = (game) => `${MEMORY_PREFIX}${String(game).replace(/[^a-z0-9_-]/gi, '').slice(0, 40) || 'game'}`;
+
+/**
+ * A game bumped its memory key (a release changed what SOME tiers mean): carries the entries whose tier still means the same over to the new key, once (only
+ * while the new key does not exist yet). `tiers` = the tier ids that kept their meaning: an entry of another tier loses its tier (the start is decided afresh)
+ * and only failure marks of kept tiers are carried. The old key is left in place (an older build still reads it). Never throws; returns how many entries moved.
+ *   migrateTierMemory({ from: 'tiffin-centre', to: 'tiffin-centre-v2', tiers: ['low', 'medium', 'high'] })
+ */
+export function migrateTierMemory({ from, to, tiers = [], storage } = {}) {
+  const s = getStorage(storage);
+  if (!s || !from || !to || from === to) return 0;
+  try {
+    const toKey = storeKeyOf(to);
+    if (s.getItem(toKey) != null) return 0;
+    const text = s.getItem(storeKeyOf(from));
+    if (text == null) return 0;
+    const parsed = JSON.parse(text);
+    if (!parsed || parsed.v !== MEMORY_VERSION) return 0;
+    const keep = new Set(tiers);
+    const out = {};
+    for (const [k, v] of Object.entries(sanitize(parsed.e))) {
+      const f = {};
+      for (const [ft, fa] of Object.entries(v.f || {})) if (keep.has(ft)) f[ft] = fa;
+      const t = v.t && keep.has(v.t) ? v.t : null;
+      if (!t && !Object.keys(f).length) continue;
+      out[k] = { t, s: t ? v.s : 1, at: v.at, ...(Object.keys(f).length ? { f } : {}) };
+    }
+    const n = Object.keys(out).length;
+    if (n) s.setItem(toKey, JSON.stringify({ v: MEMORY_VERSION, e: out }));
+    return n;
+  } catch {
+    return 0; // corrupt or blocked: the new key starts empty, as without a migration
+  }
+}
+
 export function createTierMemory({ game = 'game', storage, now = () => Date.now(), ttlMs = 30 * DAY, failTtlMs = 7 * DAY, maxEntries = 16, maxBytes = 4096 } = {}) {
-  const storeKey = `${MEMORY_PREFIX}${String(game).replace(/[^a-z0-9_-]/gi, '').slice(0, 40) || 'game'}`;
+  const storeKey = storeKeyOf(game);
   let degraded = false; // storage is unusable: serve from `entries` only
   let loaded = false;
   let entries = {};

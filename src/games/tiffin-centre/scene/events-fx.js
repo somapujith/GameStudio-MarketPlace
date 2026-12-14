@@ -335,6 +335,8 @@ export function createEventsFx({ scene, art, tr, quality, fx = null, reducedMoti
 
   // --- the frame -----------------------------------------------------------------------------------------------------------------------------------------------------------
   const mtx = new Matrix4();
+  // the two legs of a fan: [mesh, hip offset, swing sign], built once (it was three array literals per fan per frame)
+  const LEGS = [[crowd.legL, 0.1, 1], [crowd.legR, -0.1, -1]];
   const writeCrowd = (t, lvl) => {
     const s0 = Math.max(0.0001, lvl);
     for (let i = 0; i < NC; i++) {
@@ -350,7 +352,11 @@ export function createEventsFx({ scene, art, tr, quality, fx = null, reducedMoti
       _o.updateMatrix();
       crowd.torso.setMatrixAt(i, _o.matrix);
       const hipY = FP + 0.88 * s + jump;
-      for (const [mesh, side, sgn] of [[crowd.legL, 0.1, 1], [crowd.legR, -0.1, -1]]) {
+      for (let li = 0; li < 2; li++) {
+        const leg = LEGS[li];
+        const mesh = leg[0];
+        const side = leg[1];
+        const sgn = leg[2];
         _o.position.set(f.x + Math.sin(yaw) * side * s, hipY, f.z + Math.cos(yaw) * side * s);
         _o.rotation.set(0, yaw, sgn * swing, 'YZX');
         _o.updateMatrix();

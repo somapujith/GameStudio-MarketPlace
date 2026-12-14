@@ -62,3 +62,8 @@
 # Voice lines (shop soundboard clips): fetched lazily, keep their names, one week.
 /audio/*
   Cache-Control: public, max-age=604800
+# Tiffin Centre's people (Rocketbox avatars, animation libraries, the cook's hands, people/manifest.json): about 5-8 MB a session, names
+# kept between deploys. One rule only (Cloudflare joins the values of every rule that matches): an hour, so a rebuilt model and its manifest
+# reach players together within the hour, while a replay in the same hour downloads nothing.
+/models/*
+  Cache-Control: public, max-age=3600

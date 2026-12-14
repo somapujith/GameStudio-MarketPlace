@@ -49,6 +49,41 @@ export function runSync(gen) {
   }
 }
 
+/**
+ * Waits for `p`, but gives up when `shouldAbort()` turns true (polled every `pollMs`): resolves true when it gave up, false when `p` resolved; rejects
+ * when `p` rejects first. A promise that never settles (a stalled download) can then never hold a quit.
+ */
+export function settleOrAbort(p, shouldAbort, pollMs = 100) {
+  return new Promise((resolve, reject) => {
+    let timer = null;
+    let over = false;
+    const end = () => {
+      over = true;
+      clearTimeout(timer);
+    };
+    Promise.resolve(p).then(
+      () => {
+        if (over) return;
+        end();
+        resolve(false);
+      },
+      (err) => {
+        if (over) return; // (given up already: a late rejection is nobody's business)
+        end();
+        reject(err);
+      },
+    );
+    const poll = () => {
+      if (over) return;
+      if (shouldAbort()) {
+        end();
+        resolve(true);
+      } else timer = setTimeout(poll, pollMs);
+    };
+    poll();
+  });
+}
+
 export async function runAsync(gen, { onProgress, budgetMs = 12, shouldAbort } = {}) {
   let sliceStart = now();
   for (;;) {
@@ -60,7 +95,11 @@ export async function runAsync(gen, { onProgress, budgetMs = 12, shouldAbort } =
     if (r.done) return r.value;
     const y = r.value;
     if (y && typeof y.then === 'function') {
-      await y;
+      // a quit while the build waits (a download, a compile) ends it now, not when the promise settles (which a stalled request never does)
+      if (shouldAbort ? await settleOrAbort(y, shouldAbort) : (await y, false)) {
+        gen.return?.();
+        return null;
+      }
       sliceStart = now();
       continue;
     }
@@ -86,8 +125,8 @@ export const LOAD_STEPS = {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // tiers -> model libraries
-const FOOD_TIER = { lite: 'low', low: 'low', medium: 'medium', high: 'high' };
-const TEX_TIER = { lite: 'low', low: 'low', medium: 'medium', high: 'high' };
+const FOOD_TIER = { min: 'low', lite: 'low', low: 'low', medium: 'medium', high: 'high' }; // min: the 30 fps floor tier (scene/quality.js)
+const TEX_TIER = { min: 'low', lite: 'low', low: 'low', medium: 'medium', high: 'high' };
 
 /** Points characters, food and procedural textures at tier `q`. Call BEFORE building anything; later calls only affect new objects. */
 export function applyModelTier(q) {
@@ -109,9 +148,10 @@ export function applyModelTier(q) {
 /**
  * createBatcher({ roots: [{ name, root, noMergeUnder: [Object3D] }], drive(i, n), flatten }) -> { step(budgetMs) -> done, restore(), dispose(), stats }
  * `drive(i, n)` moves the scene's own animation to variation `i` of `n` (an hour of the day, a time) WITHOUT rendering; the batcher samples after each.
- * `flatten` (lite) bakes textured materials into vertex colours; `uber` folds every untextured standard material into one shared material (see models/merge.js).
+ * `flatten` (lite) bakes textured materials into vertex colours; `uber` folds every untextured standard material into one shared material (see models/merge.js);
+ * `flatUber` (with flatten: min, lite) puts the flattened ones on the uber material too (one draw call per side instead of one per roughness / metalness bin).
  */
-export function createBatcher({ roots, drive, flatten = false, uber = false, samples = 36, perCall = 4, minGroup = 2 }) {
+export function createBatcher({ roots, drive, flatten = false, uber = false, flatUber = false, samples = 36, perCall = 4, minGroup = 2 }) {
   let phase = 0; // 0 begin, 1 sample, 2 merge, 3 done
   let i = 0;
   let r = 0;
@@ -166,7 +206,7 @@ export function createBatcher({ roots, drive, flatten = false, uber = false, sam
             }
             const only = p.probe.finish();
             for (const o of only) statics.add(o);
-            gen = mergeStaticSteps(p.spec.root, { only, flatten, uber, minGroup, keepOriginals: true });
+            gen = mergeStaticSteps(p.spec.root, { only, flatten, uber, flatUber, minGroup, keepOriginals: true });
           }
           const step = gen.next();
           if (step.done) {

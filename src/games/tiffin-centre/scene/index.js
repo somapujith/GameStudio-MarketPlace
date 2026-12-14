@@ -5,9 +5,10 @@
 import { Vector3 } from 'three';
 import { HOME_X } from '../../../../shared/tiffin-centre/movement.js';
 import {
-  CHANGE_NONE, classifyGpu, createAdaptiveQuality, createGpuTimer, createLoop, createTierMemory, formatCensus, probeGpu, programCensus, runStandaloneCalibration, shouldCalibrate, viewportClass,
+  CHANGE_NONE, CLEARLY_SLOW, classifyGpu, cpuFactor, createAdaptiveQuality, measureCpu, createGpuTimer, createLoop, createTierMemory, formatCensus, probeGpu, programCensus, runStandaloneCalibration, shouldCalibrate, viewportClass,
   watchDeviceHints,
 } from '../../../platform/gfx/index.js';
+import { updateVisibleWorld } from '../../../platform/gfx/batch.js';
 import { createRenderer } from './renderer.js';
 import { createLightApplier } from './light-apply.js';
 import { createLightPool } from './light-pool.js';
@@ -21,9 +22,11 @@ import { createSync } from './sync.js';
 import { makeArt } from './art.js';
 import { createTracker } from './tracker.js';
 import { whenFontsReady } from './textures.js';
-import { DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, QUALITY, QUALITY_ORDER, SCALE_LADDER, SCALE_MIN, TIER_COST, TIFFIN_TIER_MODELS, minTier, pickQuality, recommendStart } from './quality.js';
+import { DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, QUALITY, QUALITY_ORDER, SCALE_LADDER, SCALE_MIN, TIER_COST, TIFFIN_TIER_MODELS, UNPROVED_START_CAP, cpuCeiling, minTier, pickQuality, programFamily, recommendStart } from './quality.js';
+import { migrateGfxMemory } from './quality.js';
 import { MEMORY_EVENT, combineFpsCap, createGovernorFeed, memoryResponse, startTier, usableCalibration } from './adapt.js';
-import { describeCaps, getGfxPref, probeBrowser, resolveTier, setGfxPref } from './capabilities.js';
+import { DISPLAY_EVENT, describeCaps, getFpsCapPref, getGfxPref, getShowFps, probeBrowser, resolveTier, setGfxPref } from './capabilities.js';
+import { createFpsMeter } from './fps-meter.js';
 import { LOAD_STEPS, applyModelTier, createBatcher, createProgramWarmer, createRevealWatch, programsStatus, runAsync, runSync, sleep, withEverythingDrawn } from './loader.js';
 import { DISH_IDS } from '../../../../shared/tiffin-centre/catalog.js';
 import { WebglUnavailableError } from './renderer.js';
@@ -33,6 +36,11 @@ import { hourAt, tickFrac } from './interp.js';
 import * as models from '../models/index.js';
 import { SHADOW_LAYER, createShadowProxy, disposeFlatMaterials, disposeUberMaterials } from '../models/merge.js';
 import { disposeBakedMaterials } from '../models/baked.js';
+import { disposeAll } from './teardown.js';
+import { loadPeople } from '../people/library.js';
+import { assetBaseParam } from '../people/manifest.js';
+import { handsRealFor, preloadRealHands } from '../models/hands-real.js';
+import { HANDS_GRACE_MS, PEOPLE_DEADLINE_MS, PEOPLE_GRACE_MS, startLoad, waitLoad } from './load-deadline.js';
 
 export { QUALITY, QUALITY_ORDER, pickQuality } from './quality.js';
 export { getGfxPref, setGfxPref, GFX_PREFS } from './capabilities.js';
@@ -65,7 +73,7 @@ export function createTiffinSceneAsync(canvas, opts = {}) {
   return runAsync(buildScene(canvas, opts, true), { onProgress: opts.onProgress, budgetMs: opts.budgetMs ?? 12, shouldAbort: opts.shouldAbort });
 }
 
-function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContextLost, onContextRestored, onQuality, initialState = null, initialTickAt, meId = null, size: initialSize = null } = {}, isAsync = false) {
+function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContextLost, onContextRestored, onQuality, initialState = null, initialTickAt, meId = null, size: initialSize = null, loseContextOnAbort = null } = {}, isAsync = false) {
   const step = (key, p) => {
     mark(`tc:step:${key}:${p}`);
     return { label: LOAD_STEPS[key] || key, p };
@@ -98,12 +106,25 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   // the start-up benchmark (~250 ms on a throw-away context, the loading screen keeps animating): only when nothing is remembered for this GPU + viewport and the
   // player did not choose a tier; the async build only (the synchronous build is for tests and screenshot tooling)
   let calibration = null;
+  migrateGfxMemory(); // a returning player's v1 tier memory (low / medium / high) carries into GFX_GAME_KEY once, before anything reads it
+  let cpu = null; // the main thread's speed (gfx cpuprobe.js): the busy frame of a weak laptop is bound by it, and the GPU benchmark cannot see it
+  let cpuF = null;
+  let mem = null;
   if (isAsync && auto) {
-    let mem = null;
     try {
       mem = createTierMemory({ game: GFX_GAME_KEY }).get(gpu0.key, viewportClass(vw, vh, vdpr));
     } catch {
       mem = null;
+    }
+    // (not in a hidden tab: a background tab's main thread is deprioritised, so the probe would read a fast CPU as slow and start it on the floor tier)
+    if (!mem && !(typeof document !== 'undefined' && document.hidden)) {
+      try {
+        cpu = measureCpu({ blocks: 8, blockMs: 15 });
+        const f = cpuFactor(cpu.high);
+        cpuF = f >= CLEARLY_SLOW ? f : null; // only a clearly slow main thread is acted on (a reading on a busy machine swings 1x to 4x)
+      } catch {
+        cpu = null;
+      }
     }
     if (shouldCalibrate({ gpu: gpu0, memory: mem, pref: prefNow, tiers: QUALITY_ORDER }).run) {
       yield runStandaloneCalibration({ width: vw, height: vh, dpr: vdpr, gpu: gpu0, tiers: TIFFIN_TIER_MODELS }).then((r) => {
@@ -118,6 +139,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       if (calibration?.ok && calibration.units && calibration.recommended) {
         const rec = recommendStart({
           units: calibration.units, viewport: { w: vw, h: vh, dpr: vdpr }, capTier: gpu0.tierCap, budgetMs: calibration.budgetMs || 1000 / 60, confident: calibration.recommended.confident !== false,
+          cpuFactor: cpuF,
         });
         calibration = { ...calibration, recommended: { ...calibration.recommended, tier: rec.tier, scale: rec.scale, estimates: rec.estimates, reasons: rec.reasons, confident: rec.confident } };
       }
@@ -126,24 +148,66 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   let gov = null; // the frame governor (below): the callbacks of createAdaptiveQuality reach it through this binding
   let gfx = null;
   let switchTierFn = null; // assigned once the scene exists (the governor's onTier is bound before it)
+  // the 30 fps floor (docs/people/perf-floor.md): tiers whose shader programs this session has built (a switch back to one of them is instant); a tier up to any
+  // other would hold the picture still while its programs link (seconds on a cold cache), so the governor is told no and the headroom is remembered instead
+  // (tier memory): the NEXT session starts on the better tier
+  const builtTiers = new Set();
+  const promotions = [];
+  let warmSwitch = false; // true while a switch inside a built program family applies its state (see the warm-up's onChange)
   const aq = createAdaptiveQuality({
     game: GFX_GAME_KEY, tiers: QUALITY_ORDER, pref: prefNow, viewport: { w: vw, h: vh, dpr: vdpr }, gpu: gpu0, calibration,
     callBudgets: DRAW_CALL_BUDGET, scaleMin: SCALE_MIN, ladder: SCALE_LADDER, tierCost: TIER_COST,
-    governor: { ...GOVERNOR_OPTIONS },
+    governor: {
+      ...GOVERNOR_OPTIONS,
+      headroomHoldMs: GOVERNOR_OPTIONS.promoteMs,
+      canTierUp: (tier) => builtTiers.has(programFamily(tier)),
+      onHeadroom: (tier, info) => {
+        if (!auto) return;
+        try {
+          aq.memory.set(aq.gpu.key, aq.vp, { tier, scale: 1 });
+          promotions.push({ tier, from: info.from, predicted: Math.round(info.predicted * 10) / 10 });
+        } catch {
+          /* storage blocked: the next session decides from scratch */
+        }
+      },
+    },
     onScale: (s) => gfx?.setScale(s),
     onTier: (tier, info) => switchTierFn?.(tier, info.reason, info.scale),
   });
   gov = aq.governor;
-  // the verdict above is a ceiling too (phones, Safari, no float targets: chooseTier): an Auto start never exceeds it and the governor never climbs past it
-  const q0 = pickQuality(startTier({ auto, initial: aq.initial.tier, ceiling: verdict.tier }));
+  // the verdict above is a ceiling too (phones, Safari, no float targets: chooseTier): an Auto start never exceeds it and the governor never climbs past it.
+  // A first visit (nothing remembered) on a slow main thread starts no higher than the tier whose busy frame that CPU holds at 30 fps (quality.js cpuCeiling):
+  // the GPU benchmark cannot see a slow CPU, and finding it from real frames costs a tier switch (a held picture) in the first seconds
+  const cpuCap = auto && !mem && cpuF ? cpuCeiling(cpuF) : null;
+  // nothing measured this machine (no memory, no usable calibration) and the GPU is not a discrete one: start no higher than UNPROVED_START_CAP (a wrong
+  // medium start on an iGPU switched down cold and held the picture for 8.6 s)
+  const unprovedCap = auto && !mem && !calibration && gpu0?.class !== 'discrete' ? UNPROVED_START_CAP : null;
+  let initialTier = aq.initial.tier;
+  if (cpuCap) initialTier = minTier(initialTier, cpuCap);
+  if (unprovedCap) initialTier = minTier(initialTier, unprovedCap);
+  const q0 = pickQuality(startTier({ auto, initial: initialTier, ceiling: verdict.tier }));
   if (auto) {
     if (q0 !== aq.initial.tier) gov.setTier(q0, { scale: aq.initial.scale });
     gov.setMaxTier(verdict.tier);
   }
   applyModelTier(q0);
+  builtTiers.add(programFamily(q0));
+  // the real people (people/library.js): the manifest, the animation libraries and the avatars download and parse WHILE the stall and the street are built
+  // (the async build only; the synchronous one, for tests and tooling, keeps the procedural people). A failure (offline, a 404) is not an error: the
+  // procedural people stay for the whole session. `?tcpeople=0` forces the procedural ones (A/B and screenshots).
+  const peopleOff = typeof location !== 'undefined' && /[?&]tcpeople=0\b/.test(location.search);
+  // `?tcpeoplebase=/some/dir/` (tooling) loads the people files from another folder of the same origin (never another host in a production build)
+  const peopleBase = typeof location !== 'undefined' ? assetBaseParam(location.search, 'tcpeoplebase', { dev: !!import.meta.env?.DEV }) : null;
+  // (load-deadline.js: abortable; the loading screen waits for it at most PEOPLE_DEADLINE_MS after the street is built, then the session keeps the
+  // procedural people and a library that still arrives is freed)
+  const peopleLoad = isAsync && !peopleOff
+    ? startLoad((signal, onProgress) => loadPeople({ tier: q0, cfg: QUALITY[q0], signal, onProgress, ...(peopleBase ? { base: peopleBase } : {}) }))
+    : null;
+  let people = null;
   // an aborted or failed build gives back what it already made (generator return() runs this finally)
   const undo = [];
   let built = false;
+  if (peopleLoad) undo.push(() => peopleLoad.giveUp()); // a quit while it downloads: the fetches are cut, a late library freed
   try {
   const tr = createTracker();
   gfx = createRenderer(canvas, { quality: q0, onContextLost, onContextRestored, onQuality });
@@ -166,6 +230,9 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   });
   const art = makeArt(tr);
   const cfg = QUALITY[q0];
+  // the cook's real hands (hands.glb, ~110 KB): fetched while the stall builds, waited for before the hands are made (their program links with the rest)
+  const handsLoad = isAsync && handsRealFor(cfg, q0) ? startLoad((signal) => preloadRealHands(undefined, { signal }), { free: () => {} }) : null;
+  if (handsLoad) undo.push(() => handsLoad.giveUp());
   let reduced = !!reducedMotion;
   const rig = createCameraRig(camera, { reducedMotion: reduced });
   // the procedural surface textures bake one by one (each is a slice of its own) instead of all inside the first stall / street build
@@ -189,7 +256,22 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   undo.push(() => fx.dispose());
   const highlight = createHighlight({ scene, art, tr });
   undo.push(() => highlight.dispose());
-  const sync = createSync({ scene, camera, stall, fx, art, tr, quality: cfg, reducedMotion: reduced, onShake: (a) => rig.shake(a) });
+  // the optional downloads may hold the loading screen this long from now (see PEOPLE_DEADLINE_MS for why)
+  const loadDeadline = performance.now() + PEOPLE_DEADLINE_MS;
+  if (peopleLoad) {
+    yield step('people', 0.72);
+    people = yield* waitLoad(peopleLoad, { deadline: loadDeadline, grace: PEOPLE_GRACE_MS, now: () => performance.now(), step: (p) => step('people', 0.72 + 0.06 * p) });
+    if (!people) {
+      const why = peopleLoad.error ? peopleLoad.error.message || peopleLoad.error : `not in after ${PEOPLE_DEADLINE_MS / 1000} s`;
+      console.warn('[tiffin] real people unavailable, procedural people for this session:', why);
+    }
+    if (people) {
+      undo.push(() => people.dispose());
+      people.setRenderer(gfx.renderer);
+      people.uploadAll(); // behind the loading screen: no texture upload is left for the first frames of play
+    }
+  }
+  const sync = createSync({ scene, camera, stall, fx, art, tr, quality: cfg, reducedMotion: reduced, onShake: (a) => rig.shake(a), people });
 
   // the stall's small lights (station flames, candles, the prep lamp) are served by a few proxy lights: see light-pool.js. They are pooled BEFORE anything compiles, so
   // the shaders are built for the pooled light count, and again whenever the stall rebuilds its stations / spots (the new lights must not show up in a shader).
@@ -234,11 +316,35 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
 
   // text on the banner / menu board is painted with web fonts: repaint once they have loaded (and whenever more load)
   const repaint = () => {
-    if (!disposed) stall.redrawText();
+    if (disposed) return;
+    stall.redrawText();
+    street.redrawText?.(); // the flat tiers' sign atlases re-composite the repainted sign canvases
   };
   whenFontsReady().then(repaint);
   const fontsDoc = typeof document !== 'undefined' ? document.fonts : null;
   fontsDoc?.addEventListener?.('loadingdone', repaint);
+
+  // The world-matrix walk (docs/people/floor-cpu.md): three.js walks EVERY node of the scene before each draw, hidden or not; the busy floor-tier frame
+  // walked 3,143 nodes, ~1,500 of them hidden (the parked warm-up people, culled customers, the props of events that are not on). From the first frame of
+  // play the renderer leaves the scene alone (matrixWorldAutoUpdate false) and every draw that goes through gfx.render walks only what can be drawn first
+  // (gfx batch.js updateVisibleWorld). The stall's and the street's roots never move: their own matrices are final, so the merged statics under them
+  // (matrixAutoUpdate false) are not recomputed every frame either.
+  let visibleWalk = false;
+  const renderRaw = gfx.render;
+  gfx.render = (dtR) => {
+    if (visibleWalk) updateVisibleWorld(scene);
+    return renderRaw(dtR);
+  };
+  const startVisibleWalk = () => {
+    if (visibleWalk) return;
+    for (const r of [scene, stall.root, street.root]) {
+      r.updateMatrix();
+      r.matrixAutoUpdate = false;
+    }
+    scene.matrixWorldAutoUpdate = false;
+    updateVisibleWorld(scene, true);
+    visibleWalk = true;
+  };
 
   let poolScan = 0;
   // main-thread time per section of a frame, for the benchmark tooling (scene.debug.profile): off in play, then one null check per section
@@ -328,21 +434,32 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     // (the warm-up gate is bounded: a slow machine builds its dishes slowly, and a governor blind for the whole of it left a frame at 33 ms at full resolution for 37 s)
     paused: () => !!sw || (!!warmer && !warmer.done && performance.now() - warmStartedAt < (GOVERNOR_OPTIONS.warmGateMs ?? 10000)),
   });
+  // the frame cap: the player's (Settings: unlimited / 60 / 30), a tier's own (none since the floor work: lite's 30 fps cap turned every hiccup into a sub-30
+  // frame) and the device hints' (battery / data saver: 30, unless the player picked a cap). The governor's budget follows the cap in force.
+  let playerCap = getFpsCapPref();
   let appliedCap = -1;
   const applyFpsCap = () => {
     appliedCap = gov.fpsCap || 0;
-    loop.setMaxFps(combineFpsCap(gfx.cfg.fpsCap || 0, appliedCap));
+    loop.setMaxFps(combineFpsCap(combineFpsCap(gfx.cfg.fpsCap || 0, playerCap), appliedCap));
   };
+  const fpsMeter = createFpsMeter(canvas?.parentElement || null);
+  fpsMeter.set(getShowFps());
+  undo.push(() => fpsMeter.dispose()); // an aborted load must not leave a stale '-- fps' label over the next one
   const frame = (alpha, dt) => {
     if (disposed) return;
     if (gov.fpsCap !== appliedCap) applyFpsCap();
     if (sw) {
       // a tier switch is linking its shaders: the game keeps running, the picture holds its last frame; the frame that finishes the switch is the first one drawn
       tick(dt, false);
-      if (stepSwitch()) gfx.render(Math.min(dt, 0.1));
+      if (stepSwitch()) {
+        gfx.render(Math.min(dt, 0.1));
+        fpsMeter.frame();
+      }
       return;
     }
+    if (!firstFrame) startVisibleWalk(); // (before the first frame's draw: from here on the scene is walked visible-only, see above)
     tick(dt);
+    fpsMeter.frame();
     if (!firstFrame) {
       firstFrame = true;
       mark('tc:first-frame');
@@ -352,9 +469,22 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       if (batcher.done) finishBatch();
     } else warmShaders();
   };
-  const loop = createLoop({ render: frame, governor: govFeed, info: gfx.renderer.info, gpuTimer: loopTimer, maxFps: gfx.cfg.fpsCap || 0, maxDelta: 0.1 });
-  gov.setHints({ capFps: gfx.cfg.fpsCap || 0 }); // lite is capped at 30 fps: the governor's budget is that frame, not 16.7 ms
-  const stopHints = watchDeviceHints(gov); // data saver / low battery: 30 fps cap
+  const loop = createLoop({ render: frame, governor: govFeed, info: gfx.renderer.info, gpuTimer: loopTimer, maxFps: combineFpsCap(gfx.cfg.fpsCap || 0, playerCap), maxDelta: 0.1 });
+  gov.setHints({ capFps: combineFpsCap(gfx.cfg.fpsCap || 0, playerCap) }); // a capped frame rate: the governor's budget is that frame, not 16.7 ms
+  const stopHints = watchDeviceHints(gov); // data saver / low battery: 30 fps cap (a frame cap the player picked wins)
+  undo.push(() => stopHints?.(), () => loop.dispose()); // (an aborted load: no battery listener or visibility listener left calling a dead governor / loop)
+  // Settings > Graphics changed the frame cap or Show FPS while the stall runs: both apply at once
+  const onDisplay = (e) => {
+    const d = e?.detail || {};
+    if (d.fpsCap !== undefined) {
+      playerCap = getFpsCapPref();
+      gov.setHints({ capFps: combineFpsCap(gfx.cfg.fpsCap || 0, playerCap) });
+      applyFpsCap();
+    }
+    if (d.showFps !== undefined) fpsMeter.set(getShowFps());
+  };
+  if (typeof window !== 'undefined') window.addEventListener(DISPLAY_EVENT, onDisplay);
+  undo.push(() => typeof window !== 'undefined' && window.removeEventListener(DISPLAY_EVENT, onDisplay));
   // ---- memory warnings: the Android bridge fires `jalebi:memory` ({ detail: { level: 'low' | 'critical' } }) on a real one. `low`: ONE step down (the resolution first, then
   // the tier) and a hold; `critical`: the lowest tier at once and the GPU memory the tier does not need is given back. The governor may not climb back for two minutes.
   const ceilingTier = auto ? minTier(aq.initial.maxTier || verdict.tier, verdict.tier) : q0; // what the governor may climb to when nothing is wrong
@@ -395,10 +525,15 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   };
   if (typeof window !== 'undefined') window.addEventListener(MEMORY_EVENT, handleMemory);
   if (typeof document !== 'undefined') document.addEventListener(MEMORY_EVENT, handleMemory);
+  undo.push(() => {
+    clearTimeout(memoryTimer);
+    if (typeof window !== 'undefined') window.removeEventListener(MEMORY_EVENT, handleMemory);
+    if (typeof document !== 'undefined') document.removeEventListener(MEMORY_EVENT, handleMemory);
+  });
   // a tier change: the tier's own frame cap and the governor's budget follow it
   gfx.onChange(() => {
     lightPool.setK(gfx.cfg.lightPool || 0);
-    gov.setHints({ capFps: gfx.cfg.fpsCap || 0 });
+    gov.setHints({ capFps: combineFpsCap(gfx.cfg.fpsCap || 0, playerCap) });
     applyFpsCap();
   });
 
@@ -415,6 +550,22 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     if (disposed || !gfx || tier === gfx.quality || sw) return; // (a request while one is in flight is dropped: the governor asks again if the problem is still there)
     if (!loop.running || gfx.lost || !(typeof gfx.renderer.compile === 'function')) {
       gfx.setQuality(tier, reason, scale);
+      builtTiers.add(programFamily(tier));
+      gov.hold(GOVERNOR_OPTIONS.tierHoldMs ?? 2500);
+      return;
+    }
+    // a tier whose program family this session has already built (and drawn; min and lite are one family): every program it needs is linked and primed, so
+    // the switch is the state change alone, drawn on the
+    // next frame (the canvas re-size waits for that draw: no blank frame). No held picture.
+    if (builtTiers.has(programFamily(tier))) {
+      mark(`tc:tier-switch-warm:${tier}`);
+      warmSwitch = true;
+      try {
+        gfx.setQuality(tier, reason, scale, { defer: true });
+      } finally {
+        warmSwitch = false;
+      }
+      tierSwitches.push({ tier, ms: 0, programs: 0, warm: true });
       gov.hold(GOVERNOR_OPTIONS.tierHoldMs ?? 2500);
       return;
     }
@@ -464,6 +615,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     gfx.commitCanvas();
     mark(`tc:tier-switch-done:${s.tier}:${Math.round(now - s.t0)}ms:${s.progs.length}programs`);
     tierSwitches.push({ tier: s.tier, ms: Math.round(now - s.t0), programs: s.progs.length });
+    builtTiers.add(programFamily(s.tier));
     sw = null;
     gov.hold(GOVERNOR_OPTIONS.tierHoldMs ?? 2500);
     return true;
@@ -494,6 +646,9 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       roots: [{ name: 'stall', root: stall.root }, { name: 'street', root: street.root }],
       flatten: !!cfg.flatScenery,
       uber: !cfg.flatScenery,
+      // the flat tiers (min, lite: one program family): the flattened statics share the lossless uber material (their roughness / metalness per vertex): one
+      // draw call per side instead of one per roughness / metalness bin (the stall's 13 flat draws became 2, the street's 4 became 2: docs/people/floor-cpu.md)
+      flatUber: !!cfg.flatScenery,
       drive(i, n) {
         lightingAt(6 + (16 * i) / n, Lp);
         tp += 0.05;
@@ -531,9 +686,10 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   const revealWatch = createRevealWatch(() => gfx.renderer.info.programs);
   let settledAtLoad = false; // the scene itself was compiled behind the loading screen (settleFirstFrame): only the extras (one of each dish) are left
   let preloadedAtLoad = false; // medium / high: the load also built and drew one of everything (sync.preload, withEverythingDrawn): nothing is left to warm in play
+  let dishesAtLoad = false; // lite / low: one plate of every dish was compiled behind the loading screen (programs only, nothing drawn)
   const warmShaders = () => {
     // the load built, compiled and DREW everything behind the loading screen (settleFirstFrame, sync.preload): nothing is left to warm in play
-    if (!stateSeen || (batcher && !batcher.done) || disposed || (settledAtLoad && preloadedAtLoad)) return;
+    if (!stateSeen || (batcher && !batcher.done) || disposed || (settledAtLoad && (preloadedAtLoad || dishesAtLoad))) return;
     if (!warmer) {
       if (++warmFrames < 30) return;
       warmStartedAt = performance.now();
@@ -554,7 +710,10 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     warmer?.cancel();
     warmer = null;
     warmFrames = 0;
-    settledAtLoad = false; // a new tier is a new set of programs
+    // a new tier is a new set of programs; a switch inside a program family this session has built (warmSwitch) is not: no warm-up after it (the warm-up
+    // builds a model of every dish again and keeps the governor blind for up to warmGateMs, which a floor reaction cannot afford)
+    if (!warmSwitch) settledAtLoad = false;
+    sync.viewmodel?.setRealHands?.(handsRealFor(gfx.cfg, gfx.quality)); // the cook's real hands or the procedural ones (QUALITY[tier].handsReal)
   });
 
   const api = {
@@ -568,6 +727,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       sync.setState(state, lastTickAt);
     },
     handleEvents: (events) => sync.handleEvents(events),
+    /** Online: the events the local player's dispatch implies ({ events }) start the first-person hands at once; { refused: true } lets go. */
+    predictEvents: (p) => sync.predictEvents(p),
     setMe: (id) => sync.setMe(id),
     setHighlight: (target) => highlight.set(target),
     /**
@@ -599,7 +760,9 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       out.visible = false;
       out.edge.side = null;
       if (!sync.resolve(target, projBase, projTop)) return out;
-      camera.updateMatrixWorld();
+      // the camera's own matrix only: updateMatrixWorld() also walked the viewmodel under it (the hands and their tools) for every customer the HUD
+      // projects, every frame (0.35-0.42 ms a frame at 4x CPU, docs/people/cpu-floor.md)
+      camera.updateWorldMatrix(true, false);
       projector.project(projTop, projOut);
       out.x = projOut.x;
       out.y = projOut.y;
@@ -670,42 +833,48 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     dispose({ loseContext = !import.meta.env?.DEV } = {}) {
       if (disposed) return;
       disposed = true;
-      api.stop();
-      loop.dispose();
-      stopHints?.();
-      timer.dispose();
-      sw?.warmer?.cancel();
-      sw = null;
-      lightPool.dispose();
-      clearTimeout(memoryTimer);
-      if (typeof window !== 'undefined') window.removeEventListener(MEMORY_EVENT, handleMemory);
-      if (typeof document !== 'undefined') document.removeEventListener(MEMORY_EVENT, handleMemory);
-      fontsDoc?.removeEventListener?.('loadingdone', repaint);
-      warmer?.cancel();
-      shadowProxy?.dispose();
-      batcher?.dispose();
-      for (const a of parked) a.dispose?.();
-      sync.dispose();
-      scene.remove(camera);
-      highlight.dispose();
-      fx.dispose();
-      street.dispose();
-      stall.dispose();
-      tr.dispose();
-      models.disposeModelCache?.();
-      disposeUberMaterials(); // module-level caches of shared materials: nothing may outlive the scene
-      disposeFlatMaterials();
-      disposeBakedMaterials();
-      lightApply.dispose();
-      gfx.dispose();
-      // hand the GPU memory back now, not whenever the canvas happens to be collected (not in dev: StrictMode re-mounts onto the very same canvas)
-      if (loseContext) {
-        try {
-          gfx.renderer.forceContextLoss?.();
-        } catch {
-          /* best effort */
-        }
-      }
+      // every step runs even when one throws (scene/teardown.js): one bad dispose must never keep the WebGL context, the module caches or the listeners
+      disposeAll([
+        ['loop', () => {
+          api.stop();
+          loop.dispose();
+        }],
+        ['hints', () => stopHints?.()],
+        ['timer', () => timer.dispose()],
+        ['tier switch', () => {
+          sw?.warmer?.cancel();
+          sw = null;
+        }],
+        ['light pool', () => lightPool.dispose()],
+        ['fps meter', () => fpsMeter.dispose()],
+        ['listeners', () => {
+          clearTimeout(memoryTimer);
+          if (typeof window !== 'undefined') window.removeEventListener(DISPLAY_EVENT, onDisplay);
+          if (typeof window !== 'undefined') window.removeEventListener(MEMORY_EVENT, handleMemory);
+          if (typeof document !== 'undefined') document.removeEventListener(MEMORY_EVENT, handleMemory);
+          fontsDoc?.removeEventListener?.('loadingdone', repaint);
+        }],
+        ['warmer', () => warmer?.cancel()],
+        ['shadow proxy', () => shadowProxy?.dispose()],
+        ['batcher', () => batcher?.dispose()],
+        ...parked.map((a, i) => [`parked ${i}`, () => a.dispose?.()]),
+        ['sync', () => sync.dispose()],
+        ['people', () => people?.dispose()],
+        ['camera', () => scene.remove(camera)],
+        ['highlight', () => highlight.dispose()],
+        ['fx', () => fx.dispose()],
+        ['street', () => street.dispose()],
+        ['stall', () => stall.dispose()],
+        ['tracker', () => tr.dispose()],
+        ['model cache', () => models.disposeModelCache?.()],
+        ['uber materials', () => disposeUberMaterials()], // module-level caches of shared materials: nothing may outlive the scene
+        ['flat materials', () => disposeFlatMaterials()],
+        ['baked materials', () => disposeBakedMaterials()],
+        ['lights', () => lightApply.dispose()],
+        ['renderer', () => gfx.dispose()],
+        // hand the GPU memory back now, not whenever the canvas happens to be collected (not in dev: StrictMode re-mounts onto the very same canvas)
+        ['context', () => loseContext && gfx.renderer.forceContextLoss?.()],
+      ]);
     },
     getQuality: () => gfx.quality,
     /** What the device probe saw and why this tier was chosen: { tier, start, pref, auto, reasons, caps, summary, scale }. */
@@ -751,6 +920,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       get lightPool() { return lightPool; },
       /** The start-up calibration result (null when none ran: a remembered tier, an explicit choice, the synchronous build): { units, recommended: { estimates } ... }. */
       get calibration() { return calibration; },
+      /** The main-thread probe of the start (null when a tier was remembered or chosen): { opsPerMs, high, runs, factor, cap }. */
+      get cpu() { return cpu ? { ...cpu, factor: cpuFactor(cpu.high), used: cpuF, cap: cpuCap, unprovedCap } : null; },
       /** The program census of the renderer (gfx warmup.js): which tokens split the programs. `census(true)` returns the formatted text. */
       census: (text = false) => {
         const c = programCensus(gfx.renderer);
@@ -759,8 +930,22 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       /** What each memory warning did: [{ level, action: 'scale' | 'tier' | 'none', tier, scale }]; memory('low' | 'critical') fires the event the Android bridge fires. */
       get memoryEvents() { return memoryEvents; },
       memory: (level) => window.dispatchEvent(new CustomEvent(MEMORY_EVENT, { detail: { level } })),
-      /** What each tier switch of this session cost: [{ tier, ms, programs }]. */
+      /** What each tier switch of this session cost: [{ tier, ms, programs, warm? }] (warm: a tier this session had built before, switched without a held frame). */
       get tierSwitches() { return tierSwitches; },
+      /** The 30 fps floor: the tiers this session has built, the tier-ups refused in play and written to tier memory for the next session, the fps counter. */
+      get builtTiers() { return [...builtTiers]; },
+      /** The visible-only world-matrix walk (see startVisibleWalk); false puts three.js's own walk of the whole scene back (A/B tooling). */
+      get visibleWalk() { return visibleWalk; },
+      set visibleWalk(on) {
+        if (on) startVisibleWalk();
+        else if (visibleWalk) {
+          visibleWalk = false;
+          scene.matrixWorldAutoUpdate = true;
+          for (const r of [scene, stall.root, street.root]) r.matrixAutoUpdate = true;
+        }
+      },
+      get promotions() { return promotions; },
+      get fpsMeter() { return fpsMeter; },
       get switching() { return !!sw; },
       /** Main-thread ms per section of a frame: profile.start(), later profile.stop() -> { frames, ms: { light, setLight, stall, street, rig, sync, fx, highlight, render } } (mean per frame). */
       profile: {
@@ -785,6 +970,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       stall,
       street,
       sync,
+      /** The real people's library (people/library.js), or null when the procedural people are in use. */
+      get people() { return people; },
       fx,
       rig,
       camera,
@@ -830,7 +1017,18 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     // every dish, every tool of the cook's hands) is built now, hidden: a model build mid-shift is a 10 to 25 ms hitch and its programs a 25 to 120 ms compile (sync.preload)
     // Only the tiers with heavy programs (medium, high: shadows, lights, 85 KB fragment shaders, 25 to 120 ms a compile in play): lite and low link 14 small programs and
     // upload 800 geometries for nothing they ever stutter on (measured: lite warm load 2.1 -> 3.3 s, one 1.4 to 1.9 s task), so they keep the old flow and its post-reveal warm-up.
-    preloadedAtLoad = (gfx.cfg.shadow || 0) > 0;
+    // (the 30 fps floor, docs/people/perf-floor.md: every tier now preloads (QUALITY[t].preload): on a weak machine a program linked in play is a 100 ms to
+    // several-second frame, the dishes' warm-up after the reveal and the first rain were exactly those; a longer loading screen is the better trade)
+    preloadedAtLoad = gfx.cfg.preload ?? (gfx.cfg.shadow || 0) > 0;
+    if (!preloadedAtLoad && sync.preloadDishes) {
+      // lite / low: compile the dish programs now (linked in parallel with the rest), draw nothing: a dish served for the first time mid-shift used to link
+      // its program then (a 25-120 ms frame, docs/people/cpu-floor.md); the old post-reveal warm-up built them one a frame after the reveal instead
+      for (const label of sync.preloadDishes()) {
+        void label;
+        yield step('shaders', 0.9);
+      }
+      dishesAtLoad = true;
+    }
     if (preloadedAtLoad && sync.preload) {
       for (const label of sync.preload()) {
         void label;
@@ -915,10 +1113,19 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     mark(`tc:first-render-new-programs:${added.length}`);
   }
 
+  // the real hands: the procedural ones for this session when they are not in by the deadline (an aborted download caches nothing)
+  if (handsLoad) yield* waitLoad(handsLoad, { deadline: Math.max(loadDeadline, performance.now() + HANDS_GRACE_MS), now: () => performance.now() });
   // compile every shader the first frames will need now (stall, street, a customer, a cook, the post passes), not when the first customer walks up
   try {
     // one of every kind of customer and a cook, parked out of sight: their programs (skin, eyes, hair, cloth variants) compile now, not mid-shift
-    const kinds = models.CUSTOMER_KIND_IDS || ['office'];
+    // (real people: one of every loaded avatar, the ring, the steam and every prop instead: sync.warmPeople; the cook's avatar is still procedural)
+    const warm = people ? sync.warmPeople() : null;
+    if (warm) {
+      warm.group.position.set(0, -40, 0);
+      scene.add(warm.group);
+      parked.push(warm);
+    }
+    const kinds = warm ? [] : models.CUSTOMER_KIND_IDS || ['office'];
     for (let i = 0; i < kinds.length + 1; i++) {
       const m = i < kinds.length ? models.buildCustomer(kinds[i], 7 + i) : models.buildAvatar({ color: '#ff8a1f', name: 'x' });
       m.group.position.set(0, -40, 0);
@@ -953,6 +1160,12 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
         } catch {
           /* best effort */
         }
+      }
+      // a quit while loading (not a rebuild onto the same canvas, which needs the context): the WebGL context goes now, not when the canvas is collected
+      try {
+        if (gfx && loseContextOnAbort?.()) gfx.renderer.forceContextLoss?.();
+      } catch {
+        /* best effort */
       }
     }
   }

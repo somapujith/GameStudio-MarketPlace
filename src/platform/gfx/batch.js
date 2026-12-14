@@ -17,7 +17,7 @@
 // skinned, morphed, or rewritten per frame out of it (userData.noMerge, or `skip`). Merging transparent geometry changes its sort order: it is
 // excluded unless `includeTransparent`.
 import {
-  Box3, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, Mesh, Object3D, Sphere, Vector3,
+  Box3, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Sphere, Vector3,
 } from 'three';
 
 const _m = new Matrix4();
@@ -365,6 +365,52 @@ export function thaw(root) {
     o.matrixAutoUpdate = true;
     o.matrixWorldAutoUpdate = true;
   });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// the world-matrix walk of the visible scene only
+const BASE_UMW = Object3D.prototype.updateMatrixWorld;
+const _cp = new Vector3();
+const _cs = new Vector3();
+const _cq = new Quaternion();
+/**
+ * `root.updateMatrixWorld(force)` that does not descend into HIDDEN subtrees (`visible === false`). three.js walks every node of the scene every frame,
+ * hidden or not (each auto-updating node: a compose and a multiply), and a scene that parks warm-up copies out of sight, culls people by hiding them and keeps
+ * event props hidden until their event pays for all of it: Tiffin Centre's busy min frame walked 3,143 nodes, ~1,500 of them hidden (the parked warm-up
+ * people alone 1,114 bones and meshes). Only what can be drawn needs a fresh world matrix; a hidden child is marked `matrixWorldNeedsUpdate` whenever its
+ * parent changed, so the frame it is shown again it recomputes its own matrix and its subtree's before the draw (the renderer reads nothing else of it).
+ * Code that reads the world matrix of a HIDDEN object must ask for it (`updateWorldMatrix(true, false)`, `getWorldPosition`, as three's helpers do).
+ * Objects with their own `updateMatrixWorld` (a SkinnedMesh's bind matrix, helpers) run it as three would, with their subtree; a camera runs three's
+ * camera logic (the view matrix) and its own children's walk is visible-only too (the first-person hands and their hidden tools).
+ * Use with `scene.matrixWorldAutoUpdate = false` (so WebGLRenderer.render does not walk the scene again) and call it once before each render.
+ */
+export function updateVisibleWorld(o, force = false) {
+  const own = o.updateMatrixWorld;
+  if (own !== BASE_UMW && !o.isCamera) {
+    own.call(o, force);
+    return;
+  }
+  if (o.matrixAutoUpdate) o.updateMatrix();
+  if (o.matrixWorldNeedsUpdate || force) {
+    if (o.matrixWorldAutoUpdate === true) {
+      if (o.parent === null) o.matrixWorld.copy(o.matrix);
+      else o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);
+    }
+    o.matrixWorldNeedsUpdate = false;
+    force = true;
+  }
+  if (o.isCamera && o.matrixWorldInverse) {
+    // three's Camera.updateMatrixWorld: the view matrix leaves out any scale of the camera's world matrix (glTF)
+    o.matrixWorld.decompose(_cp, _cq, _cs);
+    if (_cs.x === 1 && _cs.y === 1 && _cs.z === 1) o.matrixWorldInverse.copy(o.matrixWorld).invert();
+    else o.matrixWorldInverse.compose(_cp, _cq, _cs.set(1, 1, 1)).invert();
+  }
+  const ch = o.children;
+  for (let i = 0, n = ch.length; i < n; i++) {
+    const c = ch[i];
+    if (c.visible) updateVisibleWorld(c, force);
+    else if (force) c.matrixWorldNeedsUpdate = true;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

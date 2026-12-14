@@ -537,6 +537,48 @@ describe('uber material', () => {
     expect(u.customProgramCacheKey()).toBe('tc-uber');
     disposeUberMaterials();
   });
+
+  it('flatUber (the flat tiers): flattened materials ride the uber material, one mesh per side, their flat colour and exact roughness / metalness per vertex', () => {
+    const root = new Group();
+    const tex = new DataTexture(new Uint8Array([128, 64, 32, 255]), 1, 1, RGBAFormat, UnsignedByteType);
+    tex.colorSpace = SRGBColorSpace;
+    tex.needsUpdate = true;
+    const a = std('#ffffff', { map: tex, roughness: 0.62, metalness: 0 }); // textured: flattened to its mean texel
+    const b = std('#c9ced2', { roughness: 0.34, metalness: 1 }); // plain steel: a different roughness / metalness bin
+    const c = std('#17140f', { roughness: 0.9, metalness: 0 });
+    const d = std('#33aa11', { side: DoubleSide, roughness: 0.3 });
+    mk(a, 0, root);
+    mk(b, 0.3, root);
+    mk(c, 0.6, root);
+    mk(d, 0.9, root);
+    mk(d, 1.2, root);
+    const before = sum(root);
+    const flatOnly = (() => {
+      const r2 = new Group();
+      for (const [m, x] of [[a, 0], [b, 0.3], [c, 0.6], [d, 0.9], [d, 1.2]]) mk(m, x, r2);
+      const p2 = createStaticProbe(r2);
+      p2.sample();
+      mergeStatic(r2, { only: p2.finish(), flatten: true });
+      return visibleMeshes(r2).length;
+    })();
+    const probe = createStaticProbe(root);
+    probe.sample();
+    mergeStatic(root, { only: probe.finish(), flatten: true, flatUber: true });
+    const meshes = visibleMeshes(root);
+    expect(flatOnly).toBeGreaterThan(meshes.length); // the flat classes split by roughness / metalness bins
+    expect(meshes).toHaveLength(2); // front side, double side
+    expect(meshes.every((m) => m.material.userData.uber)).toBe(true);
+    expect(sum(root)).toBe(before);
+    const front = meshes.find((m) => m.material.side !== DoubleSide).geometry;
+    const rm = front.attributes.aRM;
+    const col = front.attributes.color;
+    expect(rm.getX(0)).toBeCloseTo(0.62, 6); // a: its own roughness, not a 0.25 bin
+    expect(rm.getX(24)).toBeCloseTo(0.34, 6);
+    expect(rm.getY(24)).toBeCloseTo(1, 6);
+    expect(col.getX(0)).toBeCloseTo(new Color().setRGB(128 / 255, 64 / 255, 32 / 255, SRGBColorSpace).r, 4); // the mean texel x white
+    disposeUberMaterials();
+    disposeFlatMaterials();
+  });
 });
 
 describe('tint merge (textured materials that differ only in colour)', () => {

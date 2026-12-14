@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, RGBAFormat,
-  Scene, SphereGeometry, UnsignedByteType, Vector3, Box3, DirectionalLight, ShaderMaterial,
+  Scene, SphereGeometry, UnsignedByteType, Vector3, Box3, DirectionalLight, ShaderMaterial, PerspectiveCamera, SkinnedMesh, Skeleton, Bone,
 } from 'three';
 import {
   bakeGeometry, boundsOf, createInstances, disposeTree, freezeStatic, groupByTile, instancesFromMeshes, materialSignature, mergeByMaterial, mergeGeometries, mergeMeshes, thaw,
-  tileInstances, tileMeshes,
+  tileInstances, tileMeshes, updateVisibleWorld,
 } from './batch.js';
 
 const box = (w = 1, h = 1, d = 1) => new BoxGeometry(w, h, d);
@@ -467,6 +467,80 @@ describe('freezeStatic / thaw', () => {
     const spies = root.children.map((c) => vi.spyOn(c, 'updateMatrix'));
     root.updateMatrixWorld(true);
     expect(spies.every((s) => s.mock.calls.length === 0)).toBe(true);
+  });
+});
+
+describe('updateVisibleWorld (the visible-only world-matrix walk)', () => {
+  /** A small scene: a moving group with a visible and a hidden branch, a camera with a child, a skinned mesh. */
+  const build = () => {
+    const scene = new Scene();
+    const a = new Group();
+    a.position.set(1, 2, 3);
+    a.rotation.y = 0.7;
+    const shown = mesh(box(), new MeshBasicMaterial(), 0.5, 0, 0);
+    const hidden = new Group();
+    hidden.position.set(0, 1, 0);
+    hidden.visible = false;
+    const deep = mesh(box(), new MeshBasicMaterial(), 0, 0, 2);
+    hidden.add(deep);
+    a.add(shown, hidden);
+    const cam = new PerspectiveCamera();
+    cam.position.set(0, 1.6, 4);
+    cam.rotation.x = -0.2;
+    const hand = mesh(box(), new MeshBasicMaterial(), 0.2, -0.3, -0.5);
+    cam.add(hand);
+    const bone = new Bone();
+    bone.position.set(0, 1, 0);
+    const skinned = new SkinnedMesh(box(), new MeshBasicMaterial());
+    skinned.add(bone);
+    skinned.bind(new Skeleton([bone]));
+    skinned.position.set(-2, 0, 0);
+    scene.add(a, cam, skinned);
+    return { scene, a, shown, hidden, deep, cam, hand, skinned, bone };
+  };
+  it('gives every VISIBLE node exactly the world matrix three.js gives it, camera view matrix and skinned bind matrix included', () => {
+    const r = build();
+    const ref = build();
+    ref.scene.updateMatrixWorld();
+    r.scene.matrixWorldAutoUpdate = false;
+    updateVisibleWorld(r.scene);
+    for (const k of ['a', 'shown', 'cam', 'hand', 'skinned', 'bone']) expect(r[k].matrixWorld.elements).toEqual(ref[k].matrixWorld.elements);
+    expect(r.cam.matrixWorldInverse.elements).toEqual(ref.cam.matrixWorldInverse.elements);
+    expect(r.skinned.bindMatrixInverse.elements).toEqual(ref.skinned.bindMatrixInverse.elements);
+  });
+  it('does not walk a hidden subtree, and a subtree shown again is current before it can be drawn', () => {
+    const r = build();
+    updateVisibleWorld(r.scene);
+    const spy = vi.spyOn(r.deep, 'updateMatrix');
+    r.a.position.x = 10; // the parent moves while the branch is hidden
+    updateVisibleWorld(r.scene);
+    expect(spy).not.toHaveBeenCalled();
+    expect(r.hidden.matrixWorldNeedsUpdate).toBe(true);
+    r.hidden.visible = true;
+    updateVisibleWorld(r.scene);
+    const ref = build();
+    ref.a.position.x = 10;
+    ref.hidden.visible = true;
+    ref.scene.updateMatrixWorld();
+    expect(r.deep.matrixWorld.elements).toEqual(ref.deep.matrixWorld.elements);
+  });
+  it('a static child under a parent that did not change is not recomputed (no force from a frozen root)', () => {
+    const scene = new Scene();
+    scene.matrixAutoUpdate = false;
+    const root = new Group();
+    for (let i = 0; i < 5; i++) root.add(mesh(box(), new MeshBasicMaterial(), i));
+    scene.add(root);
+    updateVisibleWorld(scene, true);
+    // like the batcher's merged meshes: matrixAutoUpdate off, world auto update on; the root does not move either
+    root.matrixAutoUpdate = false;
+    for (const c of root.children) c.matrixAutoUpdate = false;
+    const spies = root.children.map((c) => vi.spyOn(c.matrixWorld, 'multiplyMatrices'));
+    updateVisibleWorld(scene);
+    expect(spies.every((s) => s.mock.calls.length === 0)).toBe(true);
+    // a root that updates its own matrix forces its whole subtree, as in three.js
+    root.matrixAutoUpdate = true;
+    updateVisibleWorld(scene);
+    expect(spies.every((s) => s.mock.calls.length === 1)).toBe(true);
   });
 });
 

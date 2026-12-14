@@ -32,18 +32,22 @@ describe('memoryResponse (the Android bridge\'s jalebi:memory warnings)', () => 
     expect(memoryResponse('low', { ...S, tier: 'medium', scale: 0.75 })).toEqual({ action: 'scale', tier: 'medium', scale: 0.7 });
     expect(memoryResponse('low', { ...S, tier: 'medium', scale: 0.7 })).toEqual({ action: 'scale', tier: 'medium', scale: 0.6 });
   });
-  it('low at the floor of the tier steps the TIER down (and a direct tier, whose floor is 1, always does)', () => {
+  it('low at the floor of the tier steps the TIER down (the direct tiers have a resolution range too now: min 0.5, lite 0.7, low 0.8)', () => {
     expect(memoryResponse('low', { ...S, tier: 'medium', scale: 0.6 })).toEqual({ action: 'tier', tier: 'low', scale: 1 });
     expect(memoryResponse('low', { ...S, tier: 'high', scale: 0.6 })).toEqual({ action: 'tier', tier: 'medium', scale: 1 });
-    expect(memoryResponse('low', { ...S, tier: 'low', scale: 1 })).toEqual({ action: 'tier', tier: 'lite', scale: 1 });
+    expect(memoryResponse('low', { ...S, tier: 'low', scale: 1 })).toEqual({ action: 'scale', tier: 'low', scale: 0.95 });
+    expect(memoryResponse('low', { ...S, tier: 'low', scale: 0.8 })).toEqual({ action: 'tier', tier: 'lite', scale: 1 });
+    expect(memoryResponse('low', { ...S, tier: 'lite', scale: 0.7 })).toEqual({ action: 'tier', tier: 'min', scale: 1 });
+    expect(memoryResponse('low', { ...S, tier: 'min', scale: 0.6 })).toEqual({ action: 'scale', tier: 'min', scale: 0.5 });
   });
-  it('critical: the lowest tier at once, from anywhere', () => {
-    expect(memoryResponse('critical', { ...S, tier: 'high', scale: 1 })).toEqual({ action: 'tier', tier: 'lite', scale: 1 });
-    expect(memoryResponse('critical', { ...S, tier: 'medium', scale: 0.8 })).toEqual({ action: 'tier', tier: 'lite', scale: 1 });
+  it('critical: the lowest tier (the floor tier, min) at once, from anywhere', () => {
+    expect(memoryResponse('critical', { ...S, tier: 'high', scale: 1 })).toEqual({ action: 'tier', tier: 'min', scale: 1 });
+    expect(memoryResponse('critical', { ...S, tier: 'medium', scale: 0.8 })).toEqual({ action: 'tier', tier: 'min', scale: 1 });
+    expect(memoryResponse('critical', { ...S, tier: 'lite', scale: 1 })).toEqual({ action: 'tier', tier: 'min', scale: 1 });
   });
   it('nothing left to give, an unknown level or tier: none', () => {
-    expect(memoryResponse('low', { ...S, tier: 'lite', scale: 1 }).action).toBe('none');
-    expect(memoryResponse('critical', { ...S, tier: 'lite', scale: 1 }).action).toBe('none');
+    expect(memoryResponse('low', { ...S, tier: 'min', scale: 0.5 }).action).toBe('none');
+    expect(memoryResponse('critical', { ...S, tier: 'min', scale: 1 }).action).toBe('none');
     expect(memoryResponse('moderate', { ...S, tier: 'medium', scale: 1 }).action).toBe('none');
     expect(memoryResponse(undefined, { ...S, tier: 'medium', scale: 1 }).action).toBe('none');
     expect(memoryResponse('low', { ...S, tier: 'ultra', scale: 1 }).action).toBe('none');
@@ -77,6 +81,16 @@ describe('createGovernorFeed', () => {
     return { budgetMs: 16.67, seen, frame: (...a) => (seen.push(a), 7), discontinuity: (ms) => seen.push(['disc', ms]) };
   };
 
+  it('passes the loop\'s refresh measurement to the governor and the governor\'s floor to the loop (the capped pace on whole intervals: gfx loop.js)', () => {
+    const gov = createGovernor({ tiers: QUALITY_ORDER, tier: 'low', ...GOVERNOR_OPTIONS });
+    const feed = createGovernorFeed(gov, () => 0, { none: 0 });
+    expect(feed.floorMs).toBeCloseTo(1000 / 30, 9);
+    feed.vsync(1000 / 75);
+    expect(gov.vsyncMs).toBeCloseTo(1000 / 75, 9);
+    const plain = createGovernorFeed({ budgetMs: 16.67, frame: () => 0 }, () => 0);
+    expect(plain.floorMs).toBe(0);
+    expect(() => plain.vsync(16.7)).not.toThrow();
+  });
   it('passes ordinary frames through and returns what the governor returns', () => {
     const g = fakeGov();
     let progs = 100;
@@ -192,5 +206,53 @@ describe('the governor with the Tiffin tables', () => {
     gov.hold(3000);
     for (let t = 0; t < 2500; t += 100) gov.frame(100, 90, 170);
     expect(events).toEqual([]);
+  });
+
+  // the 30 fps floor with Tiffin's own policy (GOVERNOR_OPTIONS.floorFps): the wiring promise of docs/people/perf-floor.md
+  it('the floor: a main-thread-bound 27 fps low (frames the scale cannot shorten) leaves low within 3 s and holds >= 30 fps, never climbing back', () => {
+    const { gov, events } = make({ tier: 'low', maxTier: 'medium' });
+    const cost = { min: 22, lite: 24, low: 37, medium: 60, high: 70 }; // ms: CPU bound, the tiers differ in draw calls and materials
+    let t = 0;
+    const late = [];
+    while (t < 30000) {
+      const dt = cost[gov.tier];
+      gov.frame(dt, dt * 0.95, 200, -1);
+      t += dt;
+      if (t > 3000) late.push(dt);
+    }
+    const tierSteps = events.filter((e) => e[0] === 'tier');
+    expect(tierSteps.length).toBeGreaterThanOrEqual(1);
+    expect(['lite', 'min']).toContain(gov.tier);
+    expect(late.every((dt) => dt <= 1000 / 30)).toBe(true);
+    expect(gov.stats().counts.floorBreaches).toBeGreaterThan(0);
+    expect(gov.stats().tierFailures[QUALITY_ORDER.indexOf('low')]).toBeGreaterThan(0);
+  });
+  it('the floor: lite at a 25 ms mean with one 40 ms frame in six (p95 over 33 ms, but under tierDownRatio) is a breach and leaves lite; a rare spike is not', () => {
+    const a = make({ tier: 'lite', maxTier: 'medium' });
+    let i = 0;
+    for (let t = 0; t < 6000; ) {
+      const dt = a.gov.tier === 'lite' ? (++i % 6 === 0 ? 40 : 22) : 18;
+      a.gov.frame(dt, dt * 0.9, 200, -1);
+      t += dt;
+    }
+    expect(a.gov.stats().counts.floorBreaches).toBeGreaterThan(0);
+    expect(a.gov.tier).toBe('min');
+    // the same load without the floor: tierDownRatio (1.6 x 16.7 ms) keeps lite and a sixth of the frames stay under 30 fps
+    const c = make({ tier: 'lite', maxTier: 'medium', floorFps: 0 });
+    i = 0;
+    for (let t = 0; t < 6000; ) {
+      const dt = c.gov.tier === 'lite' ? (++i % 6 === 0 ? 40 : 22) : 18;
+      c.gov.frame(dt, dt * 0.9, 200, -1);
+      t += dt;
+    }
+    expect(c.gov.tier).toBe('lite');
+    const b = make({ tier: 'lite', maxTier: 'medium' });
+    i = 0;
+    for (let t = 0; t < 6000; ) {
+      const dt = ++i % 200 === 0 ? 45 : 24;
+      b.gov.frame(dt, dt * 0.9, 200, -1);
+      t += dt;
+    }
+    expect(b.gov.stats().counts.floorBreaches).toBe(0);
   });
 });

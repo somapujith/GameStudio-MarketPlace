@@ -1,6 +1,8 @@
 // The render loop helper both games can share. Everything a frame loop needs and games keep re-writing badly:
 //   * requestAnimationFrame with a fixed-step accumulator (deterministic sim, interpolated render) or a plain variable step;
-//   * a frame-rate cap that survives refresh rates that are not multiples of the cap (144 Hz -> 60 fps renders every 2.4th frame, not every 3rd);
+//   * a frame-rate cap that survives refresh rates that are not multiples of the cap (144 Hz -> 60 fps renders every 2.4th frame, not every 3rd); with a governor
+//     that protects a frame-rate floor (governor.floorMs > 0) a cap whose uneven pace would put frames over the floor interval (75 Hz capped to 30: 40 / 26.7 ms)
+//     is paced on WHOLE refresh intervals instead (every 2nd vsync: 37.5 fps, every frame 26.7 ms), see paceFor();
 //   * pause on tab hide, resume WITHOUT a giant dt (and tells the governor it was a discontinuity);
 //   * resize debounce (a window drag fires dozens of events; the renderer should rebuild once);
 //   * `renderer.info` handling: autoReset is turned off so the counters cover the WHOLE frame (post passes render several times), reset once per frame;
@@ -11,6 +13,45 @@
 //   loop.start();   ...   loop.setMaxFps(gov.fpsCap);   ...   loop.dispose();
 //
 // All environment access (raf, caf, clock, document, window, timers) is injectable, so the loop is unit-tested with a fake clock.
+
+import { snapRefresh } from './governor.js';
+
+/**
+ * The display's refresh rate (Hz, 0 = unknown) from rAF tick-to-tick intervals (ms). The ticks of a capped loop are mostly ONE interval apart (the skipped ones)
+ * with a few longer gaps (a rendered frame that took two or three): the shortest cluster is the interval. The cluster is taken around the 10th percentile and
+ * AVERAGED before it is snapped (a 10th percentile alone, at 144 Hz with +-0.4 ms of timestamp jitter, read 6.3 ms and snapped to 165 Hz). Needs 30 intervals
+ * and a quarter of them in the cluster (an uncapped machine slower than the display, every frame two intervals or more, answers 0).
+ */
+export function vsyncHzFrom(intervals, count = intervals.length, min = 45) {
+  const n = Math.min(count, intervals.length);
+  if (n < 30) return 0;
+  const a = Array.prototype.slice.call(intervals, 0, n).filter((v) => v > 0 && v < 100).sort((x, y) => x - y);
+  if (a.length < 30) return 0;
+  const lo = a[Math.floor(a.length * 0.1)];
+  let s = 0;
+  let k = 0;
+  for (const v of a) {
+    if (v < lo * 0.8) continue;
+    if (v > lo * 1.35) break;
+    s += v;
+    k++;
+  }
+  if (k < a.length * 0.25) return 0;
+  return snapRefresh(s / k, min);
+}
+
+/**
+ * How a capped loop paces its frames on a display of refresh interval `vsyncMs` (0 = unknown). Returns 0 = the carried due-time (the exact average of the cap,
+ * alternating whole intervals around it), or k = render every k-th refresh interval. Whole intervals are chosen only when a floor is protected (`floorMs` > 0)
+ * and the alternating pace would put frames over it: k = the most intervals that still fit the cap's interval, so the rate is AT LEAST the cap (75 Hz capped to
+ * 30: every 2nd vsync, 37.5 fps, never 25: a cap is a ceiling on the rate the player asked for, the floor is the owner's hard requirement, and the floor wins).
+ * A 60 cap keeps the exact average: its longer frames (two intervals of a >= 60 Hz display) never reach a 30 fps floor.
+ */
+export function paceFor(capFps, vsyncMs, floorMs) {
+  if (!(capFps > 0) || !(vsyncMs > 0) || !(floorMs > 0)) return 0;
+  const k = Math.max(1, Math.floor(1000 / capFps / vsyncMs + 0.02)); // (+2 %: a 59.94 Hz panel at a 30 cap is two intervals, not one)
+  return (k + 1) * vsyncMs > floorMs + 0.5 ? k : 0;
+}
 
 /**
  * A fixed-capacity ring of per-frame stats. `push` allocates nothing; the read helpers (percentile) sort a private scratch buffer, so call them from a
@@ -135,21 +176,72 @@ export function createLoop(opts = {}) {
   let skipped = 0;
   let pendingDiscontinuity = false;
   const state = { alpha: 0, steps: 0, droppedSteps: 0 };
+  // the display's refresh interval, from EVERY rAF tick (a capped loop skips most of them, so the governor, which sees only rendered frames, cannot tell):
+  // a ring of tick-to-tick intervals, read every 20 ticks while unknown and every 90 once known (vsyncHzFrom allocates a little: not every frame)
+  const TICKS = 64;
+  const tickDt = new Float32Array(TICKS);
+  let tickN = 0;
+  let tickPos = 0;
+  let lastTick = -1;
+  let sinceDetect = 0;
+  let vsyncMs = 0;
+  let seenMs = 0; // a different rate seen once (adopted when seen again)
+  let pace = 0; // 0 = the carried due-time; k = every k-th refresh interval (paceFor)
+  const noteTick = (ts) => {
+    if (lastTick >= 0) {
+      const d = ts - lastTick;
+      if (d > 0 && d < 100) {
+        tickDt[tickPos] = d;
+        tickPos = (tickPos + 1) % TICKS;
+        if (tickN < TICKS) tickN++;
+      }
+    }
+    lastTick = ts;
+    if (++sinceDetect < (vsyncMs ? 90 : 20) || tickN < 30) return; // (looked at often while unknown: a capped frame rate is paced blind until then)
+    sinceDetect = 0;
+    // no cluster is NO INFORMATION, not "unknown": a loop paced on whole intervals whose frames take them all (every tick renders, 26.7 ms apart at 75 Hz) shows
+    // only multiples, and dropping the rate there flipped the pace off and on (40 / 26.7 ms frames every other second). A known rate is replaced only by another
+    // rate seen twice in a row (the window moved to another display).
+    const hz = vsyncHzFrom(tickDt, tickN, 45);
+    const ms = hz ? 1000 / hz : 0;
+    if (!ms || ms === vsyncMs) {
+      seenMs = 0;
+      return;
+    }
+    if (vsyncMs && ms !== seenMs) {
+      seenMs = ms;
+      return;
+    }
+    seenMs = 0;
+    vsyncMs = ms;
+    governor?.vsync?.(ms);
+  };
 
   if (info) info.autoReset = false; // the counters must span every pass of the frame; we reset once, below
 
   function tick(ts) {
     if (!running) return;
     rafId = raf(tick);
+    noteTick(ts);
     if (cap > 0) {
-      const interval = 1000 / cap;
-      if (nextDue === 0) nextDue = ts;
-      if (ts < nextDue - 2) {
-        skipped++;
-        return;
+      pace = paceFor(cap, vsyncMs, governor?.floorMs || 0);
+      if (pace > 0) {
+        // whole refresh intervals: k of them since the last rendered frame (half an interval of slack absorbs timestamp jitter and a 59.94 Hz panel)
+        if (lastTs >= 0 && ts - lastTs < (pace - 0.5) * vsyncMs) {
+          skipped++;
+          return;
+        }
+        nextDue = 0;
+      } else {
+        const interval = 1000 / cap;
+        if (nextDue === 0) nextDue = ts;
+        if (ts < nextDue - 2) {
+          skipped++;
+          return;
+        }
+        // carry the remainder so 144 Hz capped to 60 averages 60, but never schedule into the past by more than one interval (after a stall)
+        nextDue = Math.max(nextDue + interval, ts - interval * 0.5);
       }
-      // carry the remainder so 144 Hz capped to 60 averages 60, but never schedule into the past by more than one interval (after a stall)
-      nextDue = Math.max(nextDue + interval, ts - interval * 0.5);
     }
     let dtMs = lastTs < 0 ? 0 : ts - lastTs;
     lastTs = ts;
@@ -277,6 +369,9 @@ export function createLoop(opts = {}) {
     discontinuity,
     get running() { return running; },
     get maxFps() { return cap; },
+    /** The display's refresh interval measured from every rAF tick (ms, 0 = not known yet) and the capped pace in force (0 = the carried due-time, k = every k-th vsync). */
+    get vsyncMs() { return vsyncMs; },
+    get pace() { return pace; },
     get frames() { return frames; },
     get skipped() { return skipped; },
     dispose() {

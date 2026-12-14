@@ -1,21 +1,40 @@
-// The GRAPHICS setting (pause menu and the home screen): Auto / High / Medium / Low / Lite. The tier is chosen when the stall is built, so a change
-// applies the next time the stall is opened (said in words under the picker). Imports ONLY the pure capabilities module,
-// so the 3D engine stays out of the home chunk.
+// The GRAPHICS setting (pause menu and the home screen): Auto / Minimum / Lite / Low / Medium / High, a frame cap (Unlimited / 60 / 30) and a Show FPS switch.
+// The tier is chosen when the stall is built, so a change applies the next time the stall is opened (said in words under the picker); the frame cap and the
+// fps counter apply at once (a DOM event the running scene listens to: DISPLAY_EVENT). Auto keeps at least 30 fps (docs/people/perf-floor.md).
+// Imports ONLY the pure capabilities module, so the 3D engine stays out of the home chunk.
 import { useState } from 'react';
-import { GFX_PREFS, getGfxPref, setGfxPref } from '../../scene/capabilities.js';
+import { DISPLAY_EVENT, FPS_CAPS, GFX_PREFS, getFpsCapPref, getGfxPref, getShowFps, setFpsCapPref, setGfxPref, setShowFps } from '../../scene/capabilities.js';
 import Segmented from './Segmented.jsx';
 import './menus.css';
 
 /** Label + one-line note per setting, in picker order (the ids are capabilities.GFX_PREFS). */
 export const GFX_OPTIONS = [
-  { id: 'auto', label: 'Auto', hint: 'Picks the best look this device can hold steady', note: 'Auto picks the best look this device can hold steady. Start here.' },
-  { id: 'high', label: 'High', hint: 'Full lighting, shadows and glow', note: 'High: full lighting, shadows and glow. Needs a strong graphics card.' },
-  { id: 'medium', label: 'Medium', hint: 'Lighting and glow at a lower cost', note: 'Medium: lights, shadows and glow at a lower cost. A good laptop or newer phone.' },
+  { id: 'auto', label: 'Auto', hint: 'Keeps at least 30 fps, the best look this device can hold', note: 'Auto keeps at least 30 fps: it lowers the sharpness, then the detail, before the game ever stutters, and shows the best look this device can hold. Start here.' },
+  { id: 'min', label: 'Minimum', hint: 'The plainest look at a lower sharpness, for very old computers', note: 'Minimum: the plainest look at a lower sharpness. For very old laptops and computers without a graphics chip.' },
+  { id: 'lite', label: 'Lite', hint: 'A plain look for weak laptops and phones', note: 'Lite: a plain look with simple light, for weak laptops and the weakest phones.' },
   { id: 'low', label: 'Low', hint: 'Simple lighting, smooth on most phones', note: 'Low: simple lighting, no glow. Smooth on most phones.' },
-  { id: 'lite', label: 'Lite', hint: 'For the weakest phones, 30 fps', note: 'Lite: the plainest look, for the weakest phones. Capped at 30 fps to save the battery.' },
+  { id: 'medium', label: 'Medium', hint: 'Lighting and glow at a lower cost', note: 'Medium: lights, shadows and glow at a lower cost. A good laptop or newer phone.' },
+  { id: 'high', label: 'High', hint: 'Full lighting, shadows and glow', note: 'High: full lighting, shadows and glow. Needs a strong graphics card.' },
 ];
 
-const WORD = { high: 'High', medium: 'Medium', low: 'Low', lite: 'Lite' };
+/** The frame cap picker: 0 = unlimited. */
+export const CAP_OPTIONS = [
+  { id: 0, label: 'Unlimited', hint: 'As many frames as the device can draw' },
+  { id: 60, label: '60', hint: 'At most 60 frames a second' },
+  { id: 30, label: '30', hint: 'At most 30 frames a second: saves battery' },
+];
+export const CAP_NOTE = 'Frame cap: 30 saves battery and keeps a laptop cooler; Unlimited is the smoothest.';
+
+const WORD = { high: 'High', medium: 'Medium', low: 'Low', lite: 'Lite', min: 'Minimum' };
+
+/** Tell a running stall that the frame cap or the fps counter changed (it applies them at once). Never throws. */
+export function announceDisplay(detail) {
+  try {
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent(DISPLAY_EVENT, { detail }));
+  } catch {
+    /* no running stall to tell */
+  }
+}
 
 /**
  * What the picker says about the tier the stall is running at (or null when nothing is known): `info` is `scene.getTierInfo()` =
@@ -65,6 +84,8 @@ function readInfo(tierInfo) {
  */
 export default function GraphicsSetting({ tierInfo = null, idPrefix = 'tc-gfx', onApply = null }) {
   const [pref, setPref] = useState(() => getGfxPref());
+  const [cap, setCap] = useState(() => getFpsCapPref());
+  const [showFps, setShow] = useState(() => getShowFps());
   const info = readInfo(tierInfo);
   const now = tierNote(info);
   const pending = pendingNote(info, pref, typeof onApply === 'function');
@@ -92,6 +113,31 @@ export default function GraphicsSetting({ tierInfo = null, idPrefix = 'tc-gfx', 
       ) : (
         <p className="tc-menu-set__small tc-menu-gfx__apply">{GFX_APPLY_HINT}</p>
       )}
+      <p className="tc-menu-set__h" id={`${idPrefix}-cap-h`}>Frame cap</p>
+      <Segmented
+        label="Frame cap"
+        options={CAP_OPTIONS.filter((o) => FPS_CAPS.includes(o.id))}
+        value={cap}
+        onChange={(v) => {
+          const n = setFpsCapPref(v);
+          setCap(n);
+          announceDisplay({ fpsCap: n });
+        }}
+      />
+      <p className="tc-menu-set__small">{CAP_NOTE}</p>
+      <button
+        type="button"
+        className="tc-menu-btn tc-menu-btn--sm"
+        role="switch"
+        aria-checked={showFps}
+        onClick={() => {
+          const v = setShowFps(!showFps);
+          setShow(v);
+          announceDisplay({ showFps: v });
+        }}
+      >
+        Show FPS: {showFps ? 'on' : 'off'}
+      </button>
     </div>
   );
 }

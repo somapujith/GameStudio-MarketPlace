@@ -27,7 +27,7 @@ import TendButton from './TendButton.jsx';
 import Toasts from './Toasts.jsx';
 import TopBar from './TopBar.jsx';
 import WorldBubbles from './WorldBubbles.jsx';
-import { HudContext, useActionRunner, useHudBus } from './hooks.js';
+import { HudContext, useActionRunner, useEvent, useHudBus } from './hooks.js';
 import {
   BIN_TARGET, GATE_TEXT, activeCustomers, availability, bestTarget, cookAction, cookReason, customerTarget, decideAction, dishInfo, effectiveHand, eventNotice, gateDecision,
   isActionAllowed, nearestTarget, patienceWarnings, pendingTarget, placeName, playerChanges, prepButtonGate, runOutAlerts, slotTarget, spotKeys, stationTarget, targetKey,
@@ -37,9 +37,11 @@ import { boardMap, boardView, dishShort, gasView, opsOn, prepView, tendHotkeyTar
 import { LOOK, createGesture, isTurned, lookKeyIntent, stepInertia } from './look.js';
 import { pickBubbles, pickSubtitle } from './dialogue.js';
 import { createProjector } from './projector.js';
+import { freeBounds } from './EdgeIndicators.jsx';
 import { usePrefs } from './prefs.js';
 import { useDialogue } from './useDialogue.js';
 import { createPointerGuard, useFullscreen, useTouchDevice } from './mobileUi.js';
+import { hudIntervalMs } from './hudRate.js';
 import './hud.css';
 
 const EMPTY = new Set();
@@ -49,7 +51,8 @@ const spotXOf = (c) => LAYOUT.spotX(c.spot);
 export default function HudLayer({ session, scene, audio = null, state, tickAt, status, connection, onMute, muted, onRunner, onLeave, reducedOverride }) {
   const osReduced = useReducedMotion();
   const reduced = reducedOverride ?? osReduced;
-  const { bus, live } = useHudBus();
+  // the per-frame HUD runs at most `hudHz` times a second on tiers that set it (quality.js; hudRate.js): read each frame, so a tier change applies at once
+  const { bus, live } = useHudBus(() => hudIntervalMs(sceneRef.current));
   const meId = session?.meId;
   live.set(state, tickAt, status, meId);
 
@@ -374,7 +377,7 @@ export default function HudLayer({ session, scene, audio = null, state, tickAt, 
     if (best.mode === 'cook') setSheet({ station: best.station, slot: best.slot, dish });
     else push({ text: `${name} is ready at ${placeName(best.station, live.state)}: tap it to take`, tone: 'info', icon: 'check' });
   };
-  const onTrash = () => onTarget(BIN_TARGET);
+  const onTrash = useEvent(() => onTarget(BIN_TARGET));
 
   // ---- session events -> notices --------------------------------------------------------------------------------------------------
   useEffect(() => {
@@ -760,11 +763,13 @@ export default function HudLayer({ session, scene, audio = null, state, tickAt, 
       host.style.setProperty('--tc-hud-right', `${Math.ceil(right)}px`);
       projector.size.w = root.clientWidth;
       projector.size.h = root.clientHeight;
+      // the bubbles' and edge chips' free rectangle, from here (a ResizeObserver callback: layout is clean) instead of a forced layout in a timer task
+      projector.measureNow(freeBounds, root, root.clientWidth, root.clientHeight);
     };
     measure();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     ro?.observe(root);
-    for (const sel of ['.tc-hud-top', '.tc-hud-board', '.tc-hud-coop', '.tc-hud-bottom', '.tc-hud-railbox']) {
+    for (const sel of ['.tc-hud-top', '.tc-hud-board', '.tc-hud-coop', '.tc-hud-bottom', '.tc-hud-railbox', '.tc-hud-subs']) {
       const el = root.querySelector(sel);
       if (el) ro?.observe(el);
     }
@@ -779,6 +784,9 @@ export default function HudLayer({ session, scene, audio = null, state, tickAt, 
     };
   }, [hasState, session?.mode, avail.length, projector]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // stable handlers for the memoised quick bar (a skipped render must never keep a stale closure)
+  const onRecentre = useEvent(() => manualLook('recentre'));
+  const onHelp = useEvent(() => setHelpOpen((o) => !o));
   if (!state) return null;
   const online = session?.mode === 'online';
   const canPause = !online && typeof session?.pause === 'function';
@@ -866,9 +874,9 @@ export default function HudLayer({ session, scene, audio = null, state, tickAt, 
               prefs={prefs}
               onPrefs={setPrefs}
               turned={turned}
-              onRecentre={() => manualLook('recentre')}
+              onRecentre={onRecentre}
               helpOpen={helpOpen}
-              onHelp={() => setHelpOpen((o) => !o)}
+              onHelp={onHelp}
             />
           </div>
           <StationsDock

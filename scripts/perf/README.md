@@ -109,3 +109,43 @@ node scripts/perf/aw-hud.mjs --base http://127.0.0.1:5871 --port 9944 --tier low
 All of these are `tf-probe.mjs --js <file>` bodies unless noted (they run inside the live page: `scene`, `gfx`, `args`, `h` in scope; `--level 1` plays a practice shift):
 `tf-draws.probe.js` (draw calls of a frame with customers, per customer), `tf-who.probe.js` (EVERY drawn object and its material, from an `onBeforeRender` counter: what the draw calls are), `tf-hitch.probe.js` (a minute of play at a fixed render scale: every frame over 33 ms with its cause: a new program, geometry, texture or customer; long tasks; programs created after the reveal), `tf-events.probe.js` (forces rain / power cut / cricket / festival / inspector on, one after the other: frames, programs, geometries per event), `tf-cpu.probe.js` (main-thread ms per section + GPU median at a fixed scale), `tf-nodes.probe.js`, `tf-dead.probe.js`, `tf-progsize.probe.js` (programs by fragment-shader size and owner).
 `tf-census.mjs --strict` exits 1 when any shader program is created after the reveal (`scene.debug.reveal` is the game's own counter). `tf-people-qa.mjs` photographs the same people unpacked and packed (needs a Vite dev server as `--base`); `tf-build-times.mjs` times every stage of a customer build in the browser (dev server too).
+
+## The 30 fps floor (perf-floor, `lowspec.mjs`)
+`lowspec.mjs` is the pass / fail harness of the owner's hard requirement (docs/people/PLAN.md, "HARD REQUIREMENT"; report: docs/people/perf-floor.md). It plays a BUSY
+shift (every practice level unlocked through the v0 progress format, level 9 at Rush hour pace, the engine's bot playing, the next arrival pulled forward
+whenever a counter spot is free, rain forced on) on four machines and times the game's RENDERED frames (gfx.render is wrapped: a capped or held frame is not a
+1 ms rAF tick) from 10 s after the reveal for 60 s. Pass = mean >= 30 fps, p95 <= 33.3 ms, no frame over 100 ms.
+
+| machine | what | how |
+|---|---|---|
+| A | the real GPU (the dev laptop's integrated AMD Radeon), 1536x864 @ 1.25 | GPU flags |
+| B | A + the page's CPU 4x slower (an old dual-core laptop) | `Emulation.setCPUThrottlingRate` 4 |
+| C | SwiftShader 1366x768 @ 1 + CPU 2x (the weakest GPUs) | `--soft` flags |
+| D | the real GPU at 2560x1440 @ 1 (pixel bound) | GPU flags |
+
+```powershell
+node scripts/perf/lowspec.mjs --game tiffin --base http://127.0.0.1:5815 --machine A,B,C,D --label after --out docs/people/perf-floor/lowspec.jsonl
+node scripts/perf/lowspec.mjs --game autowala --base http://127.0.0.1:5815 --machine all --label aw          # rain, 19:00, full throttle from the Charminar
+node scripts/perf/lowspec.mjs --game tiffin --machine B --tier min --ab variants.json --rounds 3 --leg 5        # interleaved A/B in one busy page
+node scripts/perf/lowspec.mjs --game tiffin --machine A --tier min --pics docs/people/perf-floor --hours 13,19.5 --scales 1,0.5 --no-rain
+```
+Options: `--tier` (a fixed tier through the Graphics pref; default Auto), `--cap 30|60` (the player's frame cap), `--level`, `--pace`, `--no-rain`, `--no-bot`,
+`--settle` / `--seconds`, `--profile` (V8 CPU profile in the window), `--ab file.json` (each variant `{ name, on, off }` of page JS; per leg the frame stats and
+the main thread's ms per second by kind: task, script, style, layout), `--pics dir`, `--shot dir`, `--nohud` (what-if: the HUD hidden), `--showfps`,
+`--inject file.js` (page JS run right after the recorder; `tf-floor-hitch.probe.js` is the long-frame attributor, see below), `--trace` (a filtered Chrome trace
+merged into each long frame; `--trace-out f.json` keeps it). The bench
+lock is taken per machine (a run is 2 to 5 minutes; C loads for ~100 s); `--hold` takes it once for all the machines asked for (A,B,D fit in one 8 minute
+hold). Ports: vite preview 5815, Chrome debug 9815-9818 (two alternate per invocation). `lowspec-table.mjs file.jsonl [label ...]` prints the markdown table.
+
+### Why a frame was long (floor-hitch, docs/people/floor-hitch.md)
+```powershell
+node scripts/perf/lowspec.mjs --game tiffin --base http://127.0.0.1:5881 --machine A,B --hold --port 9881 --label x --inject scripts/perf/tf-floor-hitch.probe.js [--trace] --out runs.jsonl
+node scripts/perf/lowspec-hitch.mjs runs.jsonl x A [--over 50] [--list 100]     # the frames over 50 ms grouped by cause; every frame over 100 ms with its anatomy
+```
+The attributor records every rendered frame without allocating: the render before it, the gap after it (other tasks: the HUD's frame bus, React, style,
+timers, GC), the update sections (`scene.debug.profile`) and the parts of `sync.update` (`sync.profile`), GL uploads / links / blocking calls, `renderer.info`
+deltas, the tier and scale, customers, the tick, LoAF scripts (map their `file:position` with a `vite build --sourcemap` copy of the same code), long tasks,
+storage writes, speech, audio decodes, `scene.setState` / `session.dispatch` calls; every program created after the reveal is named with the objects drawing
+with it. Probes for one question each (`tf-probe.mjs --js`): `tf-scale-step.probe.js` (what one render-scale step costs), `tf-scale-cost.probe.js` (steady
+frame / GPU ms per fixed scale), `tf-upscale-check.probe.js` (the direct tiers' upscale path: GL errors, sizes, `--shot`), `tf-spawn.probe.js` (a real
+customer's spawn / first update / dispose).

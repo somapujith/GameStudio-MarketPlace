@@ -19,7 +19,7 @@ function Job({ s, onCollect }) {
       {s.st === 'cooking' && (
         <>
           <span className="tc-hud-job-bar" role="progressbar" aria-label={`${s.name} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(s.progress * 100)}>
-            <i style={{ width: `${s.progress * 100}%` }} />
+            <i style={{ transform: `scaleX(${s.progress})` }} />
           </span>
           <span className="tc-hud-job-note">{s.paused ? `Paused: ${s.paused}` : `${s.secs}s`}</span>
         </>

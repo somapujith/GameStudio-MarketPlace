@@ -77,10 +77,17 @@ export function estimateFrameMs(units, model, { w, h, dpr = 1 }, scale = 1) {
   return { ms: Math.max(cpu, gpu) * 1.1, cpu, gpu };
 }
 
-/** The game's tier table normalised to an ascending array [{ id, ...model }]. Accepts an object keyed by tier id or an array. */
+/**
+ * The ascending rank of the tier ids the engine knows: a floor tier `min` (Tiffin's, below `lite`: docs/people/perf-floor.md) and the GPU-class ladder. `min` is
+ * not in TIER_ORDER (a GPU class never caps a device at it), but a game's table may have it, and it must sort FIRST: recommendTier walks the list from the top.
+ */
+const TIER_RANK = ['min', ...TIER_ORDER];
+const rankOf = (id) => TIER_RANK.indexOf(id);
+
+/** The game's tier table normalised to an ascending array [{ id, ...model }]. Accepts an object keyed by tier id or an array (taken as given, ascending). */
 function tierList(tiers) {
   if (Array.isArray(tiers)) return tiers.map((t) => ({ ...t }));
-  return TIER_ORDER.filter((id) => tiers[id]).concat(Object.keys(tiers).filter((id) => !TIER_ORDER.includes(id))).map((id) => ({ id, ...tiers[id] }));
+  return TIER_RANK.filter((id) => tiers[id]).concat(Object.keys(tiers).filter((id) => !TIER_RANK.includes(id))).map((id) => ({ id, ...tiers[id] }));
 }
 
 /**
@@ -91,7 +98,7 @@ function tierList(tiers) {
  */
 export function recommendTier({ units, viewport, tiers = DEFAULT_TIER_MODELS, budgetMs = 1000 / 60, capTier = null, ladder = DEFAULT_LADDER, goodScale = 0.9, headroom = 0.85 }) {
   const list = tierList(tiers);
-  const allowed = capTier ? list.filter((t) => TIER_ORDER.indexOf(t.id) <= TIER_ORDER.indexOf(capTier) || !TIER_ORDER.includes(t.id)) : list;
+  const allowed = capTier ? list.filter((t) => rankOf(t.id) <= rankOf(capTier) || !TIER_RANK.includes(t.id)) : list;
   const use = allowed.length ? allowed : list.slice(0, 1);
   const estimates = {};
   const reasons = [];

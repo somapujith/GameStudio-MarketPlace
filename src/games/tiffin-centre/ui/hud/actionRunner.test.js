@@ -22,6 +22,7 @@ function rig(over = {}, opts = {}) {
       return opts.refuse ? false : true;
     },
     refine: (a, s) => refineAction(a, s, 'me', 0),
+    ...(opts.minMoveMs !== undefined ? { minMoveMs: opts.minMoveMs } : {}),
     onArrive: (a) => arrivals.push(a),
     onDrop: (a) => dropped.push(a),
     onRefused: (a) => refused.push(a),
@@ -103,6 +104,28 @@ describe('action runner: walk, then work', () => {
     expect(moves(r)).toHaveLength(2);
   });
 
+  it('solo (minMoveMs 0): a change of mind walks at once instead of waiting up to a second', () => {
+    const r = rig({}, { minMoveMs: 0 });
+    r.runner.update();
+    r.runner.request({ type: 'take', station: 'tawa1', slot: 0 });
+    r.run(48);
+    r.runner.request({ type: 'take', station: 'chai1', slot: 0 });
+    expect(moves(r).map((m) => m.to)).toEqual(['tawa1', 'chai1']);
+    expect(moves(r)[1].t).toBe(48);
+  });
+
+  it('online (minMoveMs 150): moves are spaced 150 ms apart, latest wish wins', () => {
+    const r = rig({}, { minMoveMs: 150 });
+    r.runner.update();
+    r.runner.request({ type: 'take', station: 'tawa1', slot: 0 });
+    r.runner.request({ type: 'take', station: 'steamer1', slot: 0 });
+    r.runner.request({ type: 'take', station: 'chai1', slot: 0 });
+    expect(moves(r).map((m) => m.to)).toEqual(['tawa1']);
+    r.run(160);
+    expect(moves(r).map((m) => m.to)).toEqual(['tawa1', 'chai1']);
+    expect(moves(r)[1].t).toBeLessThanOrEqual(176);
+  });
+
   it('does not send an action for a walk-only job, and keyboard nudges walk stop by stop', () => {
     const r = rig();
     r.runner.update();
@@ -165,6 +188,22 @@ describe('action runner: walk, then work', () => {
     expect(r.dropped).toHaveLength(1);
     r.runner.request({ type: 'emote-like' });
     expect(real(r)).toHaveLength(1);
+  });
+
+  it('a walk back to where we were is sent again after the server cleared `at` (resign / reconnect)', () => {
+    const r = rig();
+    r.runner.update();
+    r.runner.walkTo('chai1');
+    r.run(8000);
+    const n = moves(r).length;
+    expect(moves(r).at(-1).to).toBe('chai1');
+    r.state.players.me.at = null; // the server: a reconnect / resign cleared it
+    r.runner.update();
+    r.run(1100);
+    r.runner.walkTo('chai1');
+    r.run(100);
+    expect(moves(r).length).toBe(n + 1);
+    expect(moves(r).at(-1).to).toBe('chai1');
   });
 
   it('follows an outside change of `at` when idle', () => {

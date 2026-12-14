@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/lib/auth.jsx';
+import { DOC_FLAGS, useDocFlag } from '@/components/shell/docFlags.js';
 import { paths } from '@/platform/paths.js';
 import { BRAND } from '@/platform/brand.js';
 import { useRoomConnection } from '@/components/online/useRoomConnection.js';
@@ -65,6 +66,7 @@ function themeVars(game) {
  * the game's own art.
  */
 function Shell({ style, game = null, children }) {
+  useDocFlag(DOC_FLAGS.hubApp); // <html class="has-hub-app">: cine.css paints html / body while a .hub-app is up
   return (
     <div className="hub-app hub-app--lobby cj-lobby" style={style}>
       <Ambient game={game} />
@@ -75,6 +77,7 @@ function Shell({ style, game = null, children }) {
 
 /** Terminal / gating states (bad code, opening, match over, kicked, lost connection): one centred glass panel. */
 function Solo({ children }) {
+  useDocFlag(DOC_FLAGS.hubApp);
   return (
     <div className="hub-app hub-app--lobby cj-lobby cj-lobby--solo">
       <Ambient />

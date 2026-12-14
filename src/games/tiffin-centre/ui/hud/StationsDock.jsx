@@ -1,10 +1,11 @@
 // The Stations dock: every station of the shift with its slots as real buttons, so the whole game is playable without touching the
 // canvas. Cooking / ready bars are driven per frame from the shared bus (CSS variables only). Levels with stock also get the PREP COUNTER group
 // at the end (two job slots + a button that opens the prep sheet), and `renderExtra(station)` puts a Tend button on each pan.
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import DishIcon from './DishIcon.jsx';
 import HudIcon from './HudIcon.jsx';
-import { useFrame } from './hooks.js';
+import { sameData, useEvent, useFrame } from './hooks.js';
+import { ringValue, setText } from './domWrite.js';
 import { dishInfo, slotProgress, slotTarget, stationList } from './hudLogic.js';
 import { FLAW_TEXT } from './opsLogic.js';
 
@@ -17,7 +18,10 @@ function slotLabel(station, s) {
   return `${where}: empty. Press to choose a dish to cook`;
 }
 
-function Slot({ station, s, spotOn, walkOn, onSlot, onFocusTarget, register }) {
+// memo: a slot re-renders only when its own slot model ({ idx, st, dish, by, flaw }), its station's name or its flags change (not when another slot of
+// the dock does); its handlers are stable (useEvent in StationsDock)
+const sameSlot = (a, b) => a.station.id === b.station.id && a.station.name === b.station.name && a.spotOn === b.spotOn && a.walkOn === b.walkOn && sameData(a.s, b.s);
+const Slot = memo(function Slot({ station, s, spotOn, walkOn, onSlot, onFocusTarget, register }) {
   const key = `${station.id}:${s.idx}`;
   const flaw = s.flaw && (s.st === 'ready' || s.st === 'cooking') ? s.flaw : null;
   return (
@@ -52,7 +56,7 @@ function Slot({ station, s, spotOn, walkOn, onSlot, onFocusTarget, register }) {
       <span className="tc-hud-slot-secs" data-secs="" aria-hidden="true" />
     </button>
   );
-}
+}, sameSlot);
 
 function prepSlotLabel(s) {
   if (s.st === 'ready') return `Prep job ${s.idx + 1}: ${s.name} ready. Press to collect it`;
@@ -129,24 +133,30 @@ export function scrollIntoDock(dock, el, margin = 8) {
 
 // `renderExtra(station)` is the room kept after a station's slots for a per-station control (a Tend button on the tawa, kadai and steamer).
 // `prep` is prepView(state) (or null) and `onPrep({ slot?, ready? })` opens the prep sheet / collects a ready job.
-export default function StationsDock({ state, spot, walking, onSlot, onFocusTarget, renderExtra, prep = null, onPrep }) {
+export default function StationsDock({ state, spot, walking, onSlot: onSlotProp, onFocusTarget: onFocusProp, renderExtra, prep = null, onPrep }) {
   const els = useRef(new Map());
-  const register = (key, el) => {
-    if (el) els.current.set(key, { el, secs: el.querySelector('[data-secs]'), last: {} });
-    else els.current.delete(key);
-  };
+  const onSlot = useEvent(onSlotProp);
+  const onFocusTarget = useEvent(onFocusProp);
+  const register = useEvent((key, el) => {
+    if (el) {
+      const [id, idx] = key.split(':');
+      // the ring's fill `--p` goes on the ring element (no children), not on the slot: a custom property inherits, and a write on the slot restyled its icon's
+      // whole SVG subtree on every HUD frame of a cooking slot (floor-cpu)
+      els.current.set(key, { el, ring: el.querySelector('.tc-hud-slot-ring'), secs: el.querySelector('[data-secs]'), id, idx: Number(idx), last: {} });
+    } else els.current.delete(key);
+  });
   useFrame((_t, frac, st) => {
     if (!st) return;
-    for (const [key, rec] of els.current) {
-      const [id, idx] = key.split(':');
-      const pr = slotProgress(st, id, Number(idx), frac);
+    for (const rec of els.current.values()) {
+      const { id } = rec;
+      const pr = slotProgress(st, id, rec.idx, frac);
       const isPrep = st.stations?.[id]?.kind === 'prep';
       const paused = isPrep && rec.el.dataset.paused === '1';
       const { el, last } = rec;
       const p = isPrep ? (pr.st === 'ready' ? 1 : pr.progress) : pr.st === 'ready' ? 1 - pr.burn : pr.st === 'cooking' ? pr.progress : 0;
-      const ps = p.toFixed(3);
+      const ps = ringValue(p); // at the precision the ring shows (domWrite.js)
       if (last.p !== ps) {
-        el.style.setProperty('--p', ps);
+        (rec.ring || el).style.setProperty('--p', ps);
         last.p = ps;
       }
       const tone = isPrep ? 'ok' : pr.st === 'ready' ? (pr.burn > 0.8 ? 'crit' : pr.burn > 0.5 ? 'warn' : 'ok') : 'ok';
@@ -156,7 +166,7 @@ export default function StationsDock({ state, spot, walking, onSlot, onFocusTarg
       }
       const text = isPrep ? (pr.st === 'cooking' ? (paused ? '||' : String(pr.secs)) : '') : pr.st === 'cooking' || pr.st === 'ready' ? String(pr.secs) : '';
       if (rec.secs && last.text !== text) {
-        rec.secs.textContent = text;
+        setText(rec.secs, text); // in place: a replaced text node re-matched the page's :has() rules (domWrite.js)
         last.text = text;
       }
     }

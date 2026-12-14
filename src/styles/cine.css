@@ -63,8 +63,11 @@
 }
 
 /* ---------- canvas ---------- */
-html:has(.hub-app),
-body:has(.hub-app) {
+/* `has-hub-app` is set on <html> while a hub shell (`.hub-app`) is mounted (components/shell/docFlags.js). It replaces
+   `html:has(.hub-app), body:has(.hub-app)`: a `:has()` on html / body re-matched the whole document after every DOM insertion
+   anywhere (a game HUD's counters included). Same specificity (0,1,1). */
+html.has-hub-app,
+.has-hub-app body {
   background: var(--cj-bg);
 }
 .hub-app {
@@ -82,6 +85,11 @@ body:has(.hub-app) {
 .hub-app :focus-visible {
   outline: 2px solid rgba(255, 255, 255, 0.85);
   outline-offset: 3px;
+}
+/* <main> takes focus after a route change for keyboard and screen-reader users; it is not a control, so no ring
+   (the ring showed as a white line above the footer) */
+.hub-app .hub-main:focus-visible {
+  outline: none;
 }
 
 /* ---------- ambient backdrop (blurred colour field behind page titles, like "My Lists") ---------- */

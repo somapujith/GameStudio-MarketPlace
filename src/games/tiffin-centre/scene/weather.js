@@ -5,8 +5,8 @@
 //   createWeather({ scene, camera, art, tr, quality, reducedMotion, roofGaps }) -> { update(dt, t, level), setReduced(b), dispose(), stats }
 // Tiers: low draws no streaks or drops at all, just a faint streaked film over the lens; medium and high draw streaks (quality.particles x 1.2).
 import {
-  AdditiveBlending, BufferGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry,
-  Points, PointsMaterial, RepeatWrapping,
+  AdditiveBlending, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial,
+  PlaneGeometry, Points, PointsMaterial, RepeatWrapping,
 } from 'three';
 import { mulberry } from './textures.js';
 import { approach, clamp } from './ops-view.js';
@@ -26,9 +26,12 @@ export const roofY = (z) => ROOF.frontY + clamp((z - (ROOF.frontZ + 0.3)) / (ROO
 export const underRoof = (x, y, z) => Math.abs(x) < ROOF.halfW + 0.05 && z > ROOF.frontZ && z < ROOF.rearZ && y < roofY(z) + 0.05;
 
 /** Height of a drop `tau` seconds after it let go at `y0` (free fall), floored at `yEnd`; `landed` once it has reached it. Pure. */
-export function dropY(tau, y0, yEnd, g = 9.8) {
+export function dropY(tau, y0, yEnd, g = 9.8, out = null) {
   const y = y0 - 0.5 * g * tau * tau;
-  return y <= yEnd ? { y: yEnd, landed: true } : { y, landed: false };
+  const o = out || {}; // `out` (optional): written and returned, so the per-frame drips allocate nothing
+  o.y = y <= yEnd ? yEnd : y;
+  o.landed = y <= yEnd;
+  return o;
 }
 /** Seconds for a drop to fall from y0 to yEnd. */
 export const fallTime = (y0, yEnd, g = 9.8) => Math.sqrt((2 * Math.max(0, y0 - yEnd)) / g);
@@ -149,15 +152,37 @@ export function createWeather({ scene, camera = null, art = null, tr, quality, r
       return null;
     }
   })();
+  // ONE instanced draw for every ring (it was a mesh and a material per ring: 10 to 20 draw calls all through a shower, docs/people/floor-cpu.md). The blending is
+  // additive, so a ring's fade rides in its instance colour (colour x opacity) exactly as the per-ring material opacity did: rgb x opacity x texture alpha
+  // either way; additive and without depth writes, the order of the rings within the draw changes nothing.
   const rings = [];
   const NR = quality?.post ? 20 : 10;
+  const RING_RGB = new Color(0xe8f2ff); // (linear, as the material colour was)
+  const ringMat = T(new MeshBasicMaterial({ map: rippleMap, color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, blending: AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
+  const ringMesh = new InstancedMesh(ringGeo, ringMat, NR);
+  ringMesh.name = 'rain-rings';
+  ringMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  ringMesh.instanceColor = new InstancedBufferAttribute(new Float32Array(NR * 3), 3).setUsage(DynamicDrawUsage);
+  ringMesh.frustumCulled = false; // a handful of rings on the footpath and the road in front of the stall
+  ringMesh.renderOrder = 8;
+  ringMesh.visible = false;
+  root.add(ringMesh);
+  const im = ringMesh.instanceMatrix.array;
+  const ic = ringMesh.instanceColor.array;
+  /** Writes ring i's instance: a flat scale s around (x, y, z) (the geometry already lies flat) and its colour x opacity; s = 0 hides it. */
+  const putRing = (i, x, y, z, s, op) => {
+    const o = i * 16;
+    im[o] = s; im[o + 1] = 0; im[o + 2] = 0; im[o + 3] = 0;
+    im[o + 4] = 0; im[o + 5] = s ? 1 : 0; im[o + 6] = 0; im[o + 7] = 0;
+    im[o + 8] = 0; im[o + 9] = 0; im[o + 10] = s; im[o + 11] = 0;
+    im[o + 12] = x; im[o + 13] = y; im[o + 14] = z; im[o + 15] = 1;
+    ic[i * 3] = RING_RGB.r * op;
+    ic[i * 3 + 1] = RING_RGB.g * op;
+    ic[i * 3 + 2] = RING_RGB.b * op;
+  };
   for (let i = 0; i < NR; i++) {
-    const mat = T(new MeshBasicMaterial({ map: rippleMap, color: 0xe8f2ff, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
-    const mesh = new Mesh(ringGeo, mat);
-    mesh.visible = false;
-    mesh.renderOrder = 8;
-    root.add(mesh);
-    rings.push({ mesh, mat, age: 9, life: 0.5, r: 0.1 });
+    rings.push({ x: 0, y: 0, z: 0, age: 9, life: 0.5, r: 0.1, shown: false });
+    putRing(i, 0, 0, 0, 0, 0);
   }
   let nextRing = 0;
   const spawnRing = (x, y, z, r, life = 0.55) => {
@@ -166,11 +191,23 @@ export function createWeather({ scene, camera = null, art = null, tr, quality, r
     o.age = 0;
     o.life = life;
     o.r = r;
-    o.mesh.position.set(x, y, z);
-    o.mesh.visible = true;
+    o.x = x;
+    o.y = y;
+    o.z = z;
+  };
+  const hideRings = () => {
+    if (!ringMesh.visible) return;
+    for (let i = 0; i < NR; i++) {
+      if (rings[i].shown) putRing(i, 0, 0, 0, 0, 0);
+      rings[i].shown = false;
+    }
+    ringMesh.visible = false;
+    ringMesh.instanceMatrix.needsUpdate = true;
+    ringMesh.instanceColor.needsUpdate = true;
   };
   let puddleAcc = 0;
   let clock = 0;
+  const dropOut = { y: 0, landed: false };
   const stats = { streaks: N, drippers: ND, rings: NR, film: !!film, visible: false };
 
   function update(dt, t, lvl) {
@@ -182,7 +219,7 @@ export function createWeather({ scene, camera = null, art = null, tr, quality, r
     drops.visible = on && !reduced;
     if (film) film.visible = on;
     if (!on) {
-      for (const r of rings) r.mesh.visible = false;
+      hideRings();
       return;
     }
     const d = Math.min(0.1, Math.max(0, dt));
@@ -249,7 +286,7 @@ export function createWeather({ scene, camera = null, art = null, tr, quality, r
         dr.landed = false;
       } else {
         const tau = (c - hang) * dr.period;
-        const f = dropY(tau, dr.y0, dr.yEnd);
+        const f = dropY(tau, dr.y0, dr.yEnd, 9.8, dropOut);
         dpos[o] = dr.x;
         dpos[o + 1] = f.y;
         dpos[o + 2] = dr.z;
@@ -269,22 +306,37 @@ export function createWeather({ scene, camera = null, art = null, tr, quality, r
       const p = PUDDLES[Math.floor(rnd() * PUDDLES.length)];
       spawnRing(p[0] + (rnd() - 0.5) * 0.9, (p[1] > -6.4 ? FOOT_Y : ROAD_Y) + 0.012, p[1] + (rnd() - 0.5) * 0.5, 0.14 + rnd() * 0.12, 0.45 + rnd() * 0.25);
     }
-    for (const r of rings) {
+    let alive = 0;
+    let dirty = false;
+    for (let i = 0; i < NR; i++) {
+      const r = rings[i];
       if (r.age >= r.life) {
-        r.mesh.visible = false;
+        if (r.shown) {
+          putRing(i, 0, 0, 0, 0, 0);
+          r.shown = false;
+          dirty = true;
+        }
         continue;
       }
       r.age += d;
       const u = clamp(r.age / r.life, 0, 1);
-      r.mesh.scale.set(r.r * (0.35 + 1.4 * u), 1, r.r * (0.35 + 1.4 * u));
-      r.mat.opacity = 0.7 * (1 - u) * (1 - u) * Math.min(1, level * 2);
+      putRing(i, r.x, r.y, r.z, r.r * (0.35 + 1.4 * u), 0.7 * (1 - u) * (1 - u) * Math.min(1, level * 2));
+      r.shown = true;
+      dirty = true;
+      alive++;
+    }
+    ringMesh.visible = alive > 0;
+    if (dirty) {
+      ringMesh.instanceMatrix.needsUpdate = true;
+      ringMesh.instanceColor.needsUpdate = true;
     }
   }
 
   function dispose() {
     if (film) camera.remove(film);
     scene.remove(root);
-    for (const r of rings) r.mat.dispose();
+    ringMat.dispose();
+    ringMesh.dispose();
     streakMat?.dispose();
     dropMat.dispose();
     filmMat?.dispose();

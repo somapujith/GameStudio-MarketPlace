@@ -1,5 +1,6 @@
 import { NavLink, Link } from 'react-router-dom';
 import { useAuth } from '@/lib/auth.jsx';
+import { DOC_FLAGS, useDocFlag } from '@/components/shell/docFlags.js';
 import { PERMS } from '@/lib/adminApi.js';
 import { BRAND } from '@/platform/brand.js';
 import { paths } from '@/platform/paths.js';
@@ -30,6 +31,7 @@ export const ADMIN_NAV = [
  */
 export default function AdminLayout({ children }) {
   const { user } = useAuth();
+  useDocFlag(DOC_FLAGS.admin); // <html class="has-adm">: hub overlays keep their legacy look inside the console (cine/overlays.css)
   const { me, can } = useAdmin();
   const role = me?.role || user?.role;
   const items = ADMIN_NAV.filter((i) => !i.perm || !me || can(i.perm));

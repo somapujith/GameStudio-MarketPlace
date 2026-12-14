@@ -1,0 +1,2628 @@
+{
+ "summary": {
+  "a": "http://127.0.0.1:5848",
+  "b": "http://127.0.0.1:5848",
+  "when": "2026-12-14T00:56:57.018Z",
+  "seconds": 644,
+  "pairs": 80,
+  "pairsWithPixelDiff": 30,
+  "pairsWithStyleDiff": 3,
+  "pairsWithDomDiff": 3
+ },
+ "results": [
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/",
+   "state": "page",
+   "pxDiff": 79.2807,
+   "pxBig": 9.3956,
+   "diffPx": 1052137,
+   "style": {
+    "elements": 2068,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-home-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/",
+   "state": "strip",
+   "pxDiff": 73.4465,
+   "pxBig": 11.9341,
+   "diffPx": 974712,
+   "style": {
+    "elements": 2069,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-home-strip.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/",
+   "state": "modal",
+   "pxDiff": 12.5882,
+   "pxBig": 0,
+   "diffPx": 167059,
+   "style": {
+    "elements": 2084,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-home-modal.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/games",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 1091,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-games-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/games",
+   "state": "strip",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 1092,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-games-strip.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/games",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 1107,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-games-modal.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/games/tiffin-centre",
+   "state": "page",
+   "pxDiff": 0.0517,
+   "pxBig": 0.0228,
+   "diffPx": 686,
+   "style": {
+    "elements": 2647,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-games-tiffin-centre-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/games/tiffin-centre",
+   "state": "strip",
+   "pxDiff": 0.002,
+   "pxBig": 0,
+   "diffPx": 26,
+   "style": {
+    "elements": 2648,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-games-tiffin-centre-strip.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/games/tiffin-centre",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2663,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-games-tiffin-centre-modal.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/leaderboard",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 274,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-leaderboard-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/leaderboard",
+   "state": "strip",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 275,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-leaderboard-strip.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/leaderboard",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 290,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-leaderboard-modal.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/profile",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2159,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-profile-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/profile",
+   "state": "strip",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2160,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-profile-strip.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/profile",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2175,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-profile-modal.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/shop",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2738,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-shop-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/shop",
+   "state": "strip",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2739,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-shop-strip.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/shop",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2754,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-shop-modal.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/friends",
+   "state": "page",
+   "pxDiff": 0.0029,
+   "pxBig": 0,
+   "diffPx": 38,
+   "style": {
+    "elements": 257,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-friends-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/friends",
+   "state": "strip",
+   "pxDiff": 0.0029,
+   "pxBig": 0,
+   "diffPx": 38,
+   "style": {
+    "elements": 258,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-friends-strip.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/friends",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 273,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-friends-modal.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/search",
+   "state": "page",
+   "pxDiff": 0.0472,
+   "pxBig": 0.019,
+   "diffPx": 627,
+   "style": {
+    "elements": 1012,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-search-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/search",
+   "state": "strip",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 1013,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-search-strip.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/search",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 1028,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-search-modal.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/help",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 581,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-help-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/help",
+   "state": "strip",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 582,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-help-strip.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/help",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 597,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-help-modal.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/lobby/zz",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 119,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "lobby",
+   "file": "1536x864/out-lobby-zz-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/lobby/zz",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 134,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "lobby",
+   "file": "1536x864/out-lobby-zz-modal.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/admin",
+   "state": "page",
+   "pxDiff": 0.0233,
+   "pxBig": 0.0086,
+   "diffPx": 309,
+   "style": {
+    "elements": 254,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-admin-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/admin",
+   "state": "strip",
+   "pxDiff": 0.0148,
+   "pxBig": 0,
+   "diffPx": 197,
+   "style": {
+    "elements": 255,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-admin-strip.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/admin",
+   "state": "modal",
+   "pxDiff": 0.0194,
+   "pxBig": 0,
+   "diffPx": 258,
+   "style": {
+    "elements": 270,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/out-admin-modal.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/play/tiffin-centre",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 249,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "game",
+   "file": "1536x864/out-play-tiffin-centre-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "out",
+   "route": "/play/tiffin-centre",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 264,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "game",
+   "file": "1536x864/out-play-tiffin-centre-modal.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "install",
+   "route": "/",
+   "state": "page",
+   "pxDiff": 69.407,
+   "pxBig": 4.072,
+   "diffPx": 921103,
+   "style": {
+    "elements": 2078,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/install-home-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "install",
+   "route": "/",
+   "state": "strip",
+   "pxDiff": 61.8508,
+   "pxBig": 2.1837,
+   "diffPx": 820824,
+   "style": {
+    "elements": 2079,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/install-home-strip.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "install",
+   "route": "/",
+   "state": "toast",
+   "pxDiff": 50.9576,
+   "pxBig": 0.4795,
+   "diffPx": 676261,
+   "style": {
+    "elements": 2080,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/install-home-toast.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "install",
+   "route": "/games",
+   "state": "page",
+   "pxDiff": 0.0451,
+   "pxBig": 0.0189,
+   "diffPx": 599,
+   "style": {
+    "elements": 1101,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/install-games-page.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "install",
+   "route": "/games",
+   "state": "strip",
+   "pxDiff": 0.0136,
+   "pxBig": 0.0001,
+   "diffPx": 181,
+   "style": {
+    "elements": 1102,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/install-games-strip.jpg"
+  },
+  {
+   "vp": "1536x864",
+   "scenario": "install",
+   "route": "/games",
+   "state": "toast",
+   "pxDiff": 0.0136,
+   "pxBig": 0.0001,
+   "diffPx": 181,
+   "style": {
+    "elements": 1103,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "1536x864/install-games-toast.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2080,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-home-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/",
+   "state": "strip",
+   "pxDiff": 83.3684,
+   "pxBig": 60.3289,
+   "diffPx": 1097662,
+   "style": {
+    "elements": 2081,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-home-strip.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/",
+   "state": "modal",
+   "pxDiff": 55.4068,
+   "pxBig": 0,
+   "diffPx": 729508,
+   "style": {
+    "elements": 2096,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-home-modal.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/games",
+   "state": "page",
+   "pxDiff": 8.3525,
+   "pxBig": 0.0001,
+   "diffPx": 109973,
+   "style": {
+    "elements": 1091,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-games-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/games",
+   "state": "strip",
+   "pxDiff": 8.3513,
+   "pxBig": 0.0001,
+   "diffPx": 109956,
+   "style": {
+    "elements": 1092,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-games-strip.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/games",
+   "state": "modal",
+   "pxDiff": 7.5006,
+   "pxBig": 0,
+   "diffPx": 98756,
+   "style": {
+    "elements": 1107,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-games-modal.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/games/tiffin-centre",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2659,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 2,
+    "onlyB": 2,
+    "onlyAEx": [
+     "html:1/head:1/script:89 ",
+     "html:1/head:1/link:90 "
+    ],
+    "onlyBEx": [
+     "html:1/head:1/link:89 ",
+     "html:1/head:1/script:90 "
+    ],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-games-tiffin-centre-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/games/tiffin-centre",
+   "state": "strip",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2660,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 2,
+    "onlyB": 2,
+    "onlyAEx": [
+     "html:1/head:1/script:89 ",
+     "html:1/head:1/link:90 "
+    ],
+    "onlyBEx": [
+     "html:1/head:1/link:89 ",
+     "html:1/head:1/script:90 "
+    ],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-games-tiffin-centre-strip.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/games/tiffin-centre",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2675,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 2,
+    "onlyB": 2,
+    "onlyAEx": [
+     "html:1/head:1/script:89 ",
+     "html:1/head:1/link:90 "
+    ],
+    "onlyBEx": [
+     "html:1/head:1/link:89 ",
+     "html:1/head:1/script:90 "
+    ],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-games-tiffin-centre-modal.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/leaderboard",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 274,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-leaderboard-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/leaderboard",
+   "state": "strip",
+   "pxDiff": 15.762,
+   "pxBig": 0,
+   "diffPx": 207529,
+   "style": {
+    "elements": 275,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-leaderboard-strip.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/leaderboard",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 290,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-leaderboard-modal.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/profile",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2159,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-profile-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/profile",
+   "state": "strip",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2160,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-profile-strip.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/profile",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2175,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-profile-modal.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/shop",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2738,
+    "changed": 184,
+    "propCounts": {
+     "--cx-delay": 184,
+     "animation-delay": 12,
+     "transform": 4,
+     "opacity": 4,
+     "after/--cx-delay": 3,
+     "after/animation-delay": 3
+    },
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": [
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:1/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:1/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:2/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:2/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:3 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:3/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:3/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:4 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:4/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:4/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:5 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:5/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:5/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:6 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:6/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:6/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/circle:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3 cx-drift",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s",
+       "animation-delay: -3.414s -> -4.873s",
+       "transform: matrix(0.72062, 0.69333, -0.69333, 0.72062, 0, 0) -> matrix(0.459381, 0.88824, -0.88824, 0.459381, 0, 0)"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:3 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:4 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:5 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:6 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:7 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:8 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/circle:4 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/circle:5 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6/lineargradient:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6/lineargradient:1/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6/lineargradient:1/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6/lineargradient:1/stop:3 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/path:7 cx-orbit",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s",
+       "animation-delay: -3.414s -> -4.873s",
+       "opacity: 0.587384 -> 0"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:2/div:1/button:1/span:1/span:1/svg:2 ",
+      "props": [
+       "--cx-delay: -3.456s -> -4.915s"
+      ]
+     }
+    ]
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-shop-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/shop",
+   "state": "strip",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2739,
+    "changed": 184,
+    "propCounts": {
+     "--cx-delay": 184,
+     "animation-delay": 12,
+     "transform": 4,
+     "opacity": 4,
+     "after/--cx-delay": 3,
+     "after/animation-delay": 3
+    },
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": [
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:1/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:1/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:2/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:2/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:3 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:3/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:3/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:4 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:4/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:4/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:5 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:5/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:5/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:6 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:6/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:6/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/circle:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3 cx-drift",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s",
+       "animation-delay: -3.414s -> -4.873s",
+       "transform: matrix(0.72062, 0.69333, -0.69333, 0.72062, 0, 0) -> matrix(0.459381, 0.88824, -0.88824, 0.459381, 0, 0)"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:3 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:4 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:5 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:6 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:7 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:8 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/circle:4 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/circle:5 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6/lineargradient:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6/lineargradient:1/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6/lineargradient:1/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6/lineargradient:1/stop:3 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/path:7 cx-orbit",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s",
+       "animation-delay: -3.414s -> -4.873s",
+       "opacity: 0.587384 -> 0"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:2/div:1/button:1/span:1/span:1/svg:2 ",
+      "props": [
+       "--cx-delay: -3.456s -> -4.915s"
+      ]
+     }
+    ]
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-shop-strip.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/shop",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 2754,
+    "changed": 184,
+    "propCounts": {
+     "--cx-delay": 184,
+     "animation-delay": 12,
+     "transform": 4,
+     "opacity": 4,
+     "after/--cx-delay": 3,
+     "after/animation-delay": 3
+    },
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": [
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:1/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:1/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:2/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:2/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:3 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:3/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:3/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:4 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:4/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:4/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:5 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:5/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:5/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:6 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:6/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:1/lineargradient:6/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/circle:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3 cx-drift",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s",
+       "animation-delay: -3.414s -> -4.873s",
+       "transform: matrix(0.72062, 0.69333, -0.69333, 0.72062, 0, 0) -> matrix(0.459381, 0.88824, -0.88824, 0.459381, 0, 0)"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:3 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:4 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:5 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:6 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:7 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/g:3/path:8 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/circle:4 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/circle:5 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6/lineargradient:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6/lineargradient:1/stop:1 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6/lineargradient:1/stop:2 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/defs:6/lineargradient:1/stop:3 ",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:1/div:1/button:1/span:1/span:1/svg:2/g:1/path:7 cx-orbit",
+      "props": [
+       "--cx-delay: -3.414s -> -4.873s",
+       "animation-delay: -3.414s -> -4.873s",
+       "opacity: 0.587384 -> 0"
+      ]
+     },
+     {
+      "el": "html:1/body:2/div:1/div:2/div:6/main:1/div:1/div:1/div:6/div:2/section:2/section:1/ul:3/li:2/div:1/button:1/span:1/span:1/svg:2 ",
+      "props": [
+       "--cx-delay: -3.456s -> -4.915s"
+      ]
+     }
+    ]
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-shop-modal.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/friends",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 257,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-friends-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/friends",
+   "state": "strip",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 258,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-friends-strip.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/friends",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 273,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-friends-modal.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/search",
+   "state": "page",
+   "pxDiff": 7.9772,
+   "pxBig": 0,
+   "diffPx": 105031,
+   "style": {
+    "elements": 1012,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-search-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/search",
+   "state": "strip",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 1013,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-search-strip.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/search",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 1028,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-search-modal.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/help",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 581,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-help-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/help",
+   "state": "strip",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 582,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-help-strip.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/help",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 597,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-help-modal.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/lobby/zz",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 119,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "lobby",
+   "file": "390x844m/out-lobby-zz-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/lobby/zz",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 134,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "lobby",
+   "file": "390x844m/out-lobby-zz-modal.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/admin",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 254,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-admin-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/admin",
+   "state": "strip",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 255,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-admin-strip.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/admin",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 270,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/out-admin-modal.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/play/tiffin-centre",
+   "state": "page",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 273,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "game",
+   "file": "390x844m/out-play-tiffin-centre-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "out",
+   "route": "/play/tiffin-centre",
+   "state": "modal",
+   "pxDiff": 0,
+   "pxBig": 0,
+   "diffPx": 0,
+   "style": {
+    "elements": 288,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "game",
+   "file": "390x844m/out-play-tiffin-centre-modal.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "install",
+   "route": "/",
+   "state": "page",
+   "pxDiff": 85.1249,
+   "pxBig": 59.6984,
+   "diffPx": 1120788,
+   "style": {
+    "elements": 2090,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/install-home-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "install",
+   "route": "/",
+   "state": "strip",
+   "pxDiff": 0.0035,
+   "pxBig": 0.0011,
+   "diffPx": 46,
+   "style": {
+    "elements": 2091,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/install-home-strip.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "install",
+   "route": "/",
+   "state": "toast",
+   "pxDiff": 49.1975,
+   "pxBig": 0.978,
+   "diffPx": 647754,
+   "style": {
+    "elements": 2092,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/install-home-toast.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "install",
+   "route": "/games",
+   "state": "page",
+   "pxDiff": 8.8111,
+   "pxBig": 0.0001,
+   "diffPx": 116011,
+   "style": {
+    "elements": 1101,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/install-games-page.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "install",
+   "route": "/games",
+   "state": "strip",
+   "pxDiff": 13.1815,
+   "pxBig": 0.0006,
+   "diffPx": 173553,
+   "style": {
+    "elements": 1102,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/install-games-strip.jpg"
+  },
+  {
+   "vp": "390x844m",
+   "scenario": "install",
+   "route": "/games",
+   "state": "toast",
+   "pxDiff": 6.0081,
+   "pxBig": 0.0001,
+   "diffPx": 79105,
+   "style": {
+    "elements": 1103,
+    "changed": 0,
+    "propCounts": {},
+    "onlyA": 0,
+    "onlyB": 0,
+    "onlyAEx": [],
+    "onlyBEx": [],
+    "details": []
+   },
+   "htmlA": "",
+   "htmlB": "",
+   "routeKind": "hub",
+   "file": "390x844m/install-games-toast.jpg"
+  }
+ ]
+}

@@ -10,6 +10,7 @@ import { useApi, useApiGate } from '@/platform/home/useApi.js';
 import LeaderTabs from '@/platform/home/LeaderTabs.jsx';
 import Ava, { Title } from '@/platform/home/Ava.jsx';
 import { useAccount, useReducedMotion } from '@/components/shell/hooks.js';
+import { DOC_FLAGS, useDocFlag } from '@/components/shell/docFlags.js';
 import { fmtNum } from '@/components/shell/ui.jsx';
 import { CoinIcon } from '@/components/shell/icons.jsx';
 import { getCurrentSeason } from '@/lib/api.js';
@@ -243,6 +244,7 @@ function RankingTable({ rows, cols, isMe, season = false }) {
  * page always fits the viewport). On the Season tab the season card (status, countdown, prize tiers) takes the record's spot.
  */
 export default function Leaderboard() {
+  useDocFlag(DOC_FLAGS.leaderboard); // <html class="has-cj-lb">: the shell goes full-bleed, no footer (leaderboard.css)
   const [params, setParams] = useSearchParams();
   const { account, guest, signedIn, user } = useAccount();
   const reduced = useReducedMotion();

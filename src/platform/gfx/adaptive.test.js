@@ -56,6 +56,32 @@ describe('createAdaptiveQuality: memory', () => {
     expect(second.initial).toMatchObject({ source: 'memory', tier: 'medium', scale: 0.7 });
     expect(second.governor.scale).toBe(0.7);
   });
+  it('a promotion written through onHeadroom (the game refused the tier up in play) survives a later stable report of the lower tier', () => {
+    const st = fakeStorage();
+    let aq = null;
+    aq = mk({
+      storage: st, calibration: { recommended: { tier: 'low', scale: 1, reasons: ['low fits'] } },
+      governor: {
+        stableSaveMs: 3000, tierUpHoldMs: 5000, headroomHoldMs: 8000, canTierUp: () => false,
+        onHeadroom: (tier) => aq.memory.set(aq.gpu.key, aq.vp, { tier, scale: 1 }), // Tiffin's index.js does exactly this
+      },
+    });
+    const g = aq.governor;
+    expect(g.tier).toBe('low');
+    const run = (ms, work) => {
+      for (let t = 0; t < ms; ) {
+        const dt = Math.max(1, work(g.scale)); // an uncapped loop (the headroom is visible in the frame time)
+        g.frame(dt, Math.min(dt, 2));
+        t += dt;
+      }
+    };
+    run(20000, () => 3);
+    expect(aq.memory.get(aq.gpu.key, aq.vp)).toMatchObject({ tier: 'medium' }); // promoted
+    run(4000, (s) => 2 + 24 * s * s); // a busy moment: the scale dips ...
+    run(30000, () => 3); // ... and comes back; the lower tier is stable again
+    expect(g.scale).toBe(1);
+    expect(aq.memory.get(aq.gpu.key, aq.vp)).toMatchObject({ tier: 'medium' }); // before the fix: 'low'
+  });
   it('a failed tier-up is recorded and the next session never tries that tier', () => {
     const st = fakeStorage();
     const first = mk({ storage: st, renderer: RTX, pref: 'auto', governor: {} });

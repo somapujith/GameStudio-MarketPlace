@@ -1,10 +1,13 @@
 // Small buttons under the left thumb: subtitle style, look straight ahead (only drawn while your head is turned) and the controls help. The customer voices
 // switch lives in the pause menu (Customers talk), with the language and the robot voices: one fewer thing in the corner of the picture.
+import { memo } from 'react';
 import HudIcon from './HudIcon.jsx';
+import { sameData } from './hooks.js';
 import { KEY_HELP } from './look.js';
 import { SUB_OPTIONS, nextOption } from './prefs.js';
 
-export function QuickBar({ prefs, onPrefs, turned, onRecentre, helpOpen, onHelp }) {
+// memo: it changes only with the prefs, the head turn and the help card (handlers are stable useEvent callbacks in HudLayer)
+export const QuickBar = memo(function QuickBar({ prefs, onPrefs, turned, onRecentre, helpOpen, onHelp }) {
   const subLabel = SUB_OPTIONS.find((o) => o.id === prefs.subs)?.label || 'Subtitles';
   return (
     <div className="tc-hud-quick" role="group" aria-label="View and speech">
@@ -33,7 +36,7 @@ export function QuickBar({ prefs, onPrefs, turned, onRecentre, helpOpen, onHelp 
       </button>
     </div>
   );
-}
+}, sameData);
 
 /** The printed controls (keyboard and touch), one scheme everywhere: the pause menu shows the same list. */
 export function ControlsList({ touch = false }) {

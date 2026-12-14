@@ -1,5 +1,6 @@
 // A small flat drawing per dish (plate / glass / leaf), used on chits, bubbles, the dock, the chalk board and the action sheet.
 // Pure SVG, no assets. Unknown ids get a plain steel plate.
+import { memo } from 'react';
 const PLATE = <ellipse cx="20" cy="30" rx="16" ry="5.5" fill="#d3dade" stroke="#6f7c84" strokeWidth="1.2" />;
 const OUT = '#8a5a1f';
 const dots = (pts, r, fill) => pts.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill={fill} />);
@@ -108,10 +109,14 @@ const ART = {
  */
 export const scaled = (size) => ({ width: `var(--ico, calc(${size} * var(--tc-hud-u, 1px)))`, height: `var(--ico, calc(${size} * var(--tc-hud-u, 1px)))` });
 
-export default function DishIcon({ dish, size = 36, className = '' }) {
+// memo: a pure drawing of (dish, size, className). The HUD re-renders on every session notification and draws dozens of these (the chalk board, the
+// chits, the dock, the bubbles): without it React rebuilt and diffed every SVG subtree and its style object each time.
+function DishIcon({ dish, size = 36, className = '' }) {
   return (
     <svg className={`tc-hud-dish ${className}`.trim()} width={size} height={size} style={scaled(size)} viewBox="0 0 40 40" aria-hidden="true" focusable="false">
       {ART[dish] || PLATE}
     </svg>
   );
 }
+
+export default memo(DishIcon);

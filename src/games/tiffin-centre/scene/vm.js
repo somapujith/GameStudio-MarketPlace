@@ -70,6 +70,76 @@ export function createActionPlayer(size = 12) {
   };
 }
 
+/** The key that ties a server event to the local prediction of it: the same action at the same place. */
+export const predictKey = (ev) => `${ev.type}|${ev.station ?? ''}|${ev.slot ?? ''}|${ev.customer ?? ''}`;
+
+/**
+ * Online, the local cook's hands start on the frame the player acts instead of a round trip later: the session validates the action against
+ * its own copy of the state anyway, so the events it implies are known at once. They only drive the VISUAL (the hands and the station's beat);
+ * the game state still comes from the server. The server's echo of a predicted event is then skipped (it would restart the hands), and when
+ * the server refuses an action the predicted hands let go (they glide back to rest).
+ *   const pr = createHandPredictor();
+ *   pr.add(ev, now)          a predicted event of the local cook (call when its animation starts)
+ *   pr.confirm(ev, now)      true when `ev` is the echo of a prediction (it is consumed: play nothing)
+ *   pr.refuse()              the server refused something: true when a prediction was still waiting for its echo (cancel the hands)
+ * Nothing is allocated per frame; a prediction whose echo never comes is forgotten after `windowS`.
+ */
+export function createHandPredictor({ windowS = 2.5, size = 8 } = {}) {
+  const slots = [];
+  for (let i = 0; i < size; i++) slots.push({ key: '', at: 0, id: 0 });
+  let next = 0;
+  let ids = 0;
+  const prune = (now) => {
+    for (const s of slots) if (s.key && now - s.at > windowS) s.key = '';
+  };
+  /** The oldest prediction still waiting for its echo (the first made), or null. */
+  const oldest = () => {
+    let best = null;
+    for (const s of slots) if (s.key && (!best || s.at < best.at || (s.at === best.at && s.id < best.id))) best = s;
+    return best;
+  };
+  return {
+    /** Remember a predicted event; returns its token (refuse() names it). */
+    add(ev, now) {
+      prune(now);
+      const s = slots.find((x) => !x.key) || slots[next];
+      next = (next + 1) % size;
+      s.key = predictKey(ev);
+      s.at = now;
+      s.id = ++ids;
+      return s.id;
+    },
+    /** When the oldest prediction still waiting was made (Infinity: none). */
+    oldestAt(now) {
+      if (now !== undefined) prune(now);
+      return oldest()?.at ?? Infinity;
+    },
+    confirm(ev, now) {
+      prune(now);
+      const k = predictKey(ev);
+      let best = null;
+      for (const s of slots) if (s.key === k && (!best || s.at < best.at)) best = s;
+      if (!best) return false;
+      best.key = '';
+      return true;
+    },
+    /**
+     * The server refused an action: it answers in order (an accepted action's echo arrives before a later one's refusal), so the refused one is the
+     * OLDEST prediction still waiting; only that one is let go (the ones made after it are still on their way). Returns its token, or 0.
+     */
+    refuse(now) {
+      if (now !== undefined) prune(now);
+      const s = oldest();
+      if (!s) return 0;
+      s.key = '';
+      return s.id;
+    },
+    get pending() {
+      return slots.filter((s) => s.key).length;
+    },
+  };
+}
+
 /** A minimal stand-in for models.buildViewmodel (two forearms that reach forward with the action) so the view is never handless. */
 function fallbackViewmodel() {
   const group = new Group();

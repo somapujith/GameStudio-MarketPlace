@@ -1,5 +1,5 @@
 // The rows under the home hero (docs/CINE_UI.md): Play now (posters), How it works (visitors),
-// Top 10 on Jalebi today (outlined numerals + player cards), Coming soon (posters) and Achievements to chase (signed in).
+// Top 3 on Jalebi today (outlined numerals + player cards), Coming soon (posters) and Achievements to chase (signed in).
 // Every number is real; a row with nothing honest to show says so or steps aside.
 import { Link } from 'react-router-dom';
 import { paths } from '@/platform/paths.js';
@@ -92,7 +92,7 @@ export function HowItWorks() {
   );
 }
 
-/* ---------- Top 10 on Jalebi today ---------- */
+/* ---------- Top 3 on Jalebi today ---------- */
 const TINTS = ['#f5c66b', '#d9deea', '#e09a5b'];
 
 function titleName(id) {
@@ -109,12 +109,12 @@ function PlayerCard({ r, i }) {
     <Link
       to={paths.leaderboard()}
       className={`cj-poster cj-home-player ${me ? 'is-me' : ''}`}
-      style={{ '--tint': TINTS[i] || 'rgba(107, 227, 138, 0.55)' }}
+      style={{ '--tint': TINTS[i] }}
       aria-label={`Rank ${r.rank ?? i + 1}: ${r.name}${me ? ' (you)' : ''}${title ? `, ${title}` : ''}${level ? `, level ${level}` : ''}, ${plural(wins, 'win')}`}
     >
       <span className="cj-home-player__glow" aria-hidden="true" />
       <span className="cj-home-player__ava" aria-hidden="true">
-        <Ava preset={r.avatar} size={i < 3 ? 92 : 80} frame={r.frame} />
+        <Ava preset={r.avatar} size={92} frame={r.frame} />
       </span>
       {me && <span className="cj-poster__badge">You</span>}
       <span className="cj-poster__title cj-home-player__name" aria-hidden="true">
@@ -132,17 +132,17 @@ function PlayerCard({ r, i }) {
 /** Columns for a short grid so the last row is never a lone card: up to 4 in one line, otherwise two even rows. */
 const balancedCols = (n) => (n <= 4 ? Math.max(1, n) : Math.ceil(n / 2));
 
-export function Top10Row() {
+export function Top3Row() {
   const { booting, ready, retry } = useApiGate();
   const { status, data, reload } = useApi('/api/leaderboard?game=overall', { enabled: ready });
-  const rows = Array.isArray(data?.rows) ? data.rows.filter((r) => r && r.name).slice(0, 10) : [];
+  const rows = Array.isArray(data?.rows) ? data.rows.filter((r) => r && r.name).slice(0, 3) : [];
   const state = booting ? 'loading' : !ready ? 'offline' : status === 'idle' ? 'loading' : status;
 
   let body;
   if (state === 'loading') {
     body = (
-      <ul className="cj-top10 cj-home-top10" aria-hidden="true">
-        {[1, 2, 3, 4, 5].map((n) => (
+      <ul className="cj-top10 cj-home-top10" aria-hidden="true" style={{ '--cols': 3 }}>
+        {[1, 2, 3].map((n) => (
           <li key={n}>
             <span className="cj-top10__num">{n}</span>
             <span className="cj-poster cj-home-skel" />
@@ -152,7 +152,7 @@ export function Top10Row() {
     );
   } else if (state === 'ok' && rows.length) {
     body = (
-      <ul className="cj-top10 cj-home-top10" aria-label="Top 10 players" style={{ '--cols': balancedCols(rows.length) }}>
+      <ul className="cj-top10 cj-home-top10" aria-label="Top 3 players" style={{ '--cols': balancedCols(rows.length) }}>
         {rows.map((r, i) => (
           <li key={`${r.rank}-${r.name}`}>
             <span className="cj-top10__num" aria-hidden="true">
@@ -184,7 +184,7 @@ export function Top10Row() {
   }
 
   return (
-    <CineSection id="home-top" title="Top 10 on Jalebi today" to={paths.leaderboard()} data-tour="home-top" className="cj-home-top" aria-busy={state === 'loading' || undefined}>
+    <CineSection id="home-top" title="Top 3 on Jalebi today" to={paths.leaderboard()} data-tour="home-top" className="cj-home-top" aria-busy={state === 'loading' || undefined}>
       {body}
     </CineSection>
   );

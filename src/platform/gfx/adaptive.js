@@ -145,8 +145,9 @@ export function createAdaptiveQuality(opts = {}) {
     onScale: (s, info) => opts.onScale?.(s, info),
     onTier: (t, info) => opts.onTier?.(t, info),
     onStable: (info) => {
-      // an explicit player choice is not "what the machine can do": do not remember it
-      if (!initial.lock) memory.set(gpu.key, vp, { tier: info.tier, scale: info.scale });
+      // an explicit player choice is not "what the machine can do": do not remember it. Nor a tier BELOW a promotion this session reported (the governor's
+      // onHeadroom: the game wrote the better tier for the next session, and a stable report after a scale dip and its way back must not overwrite it)
+      if (!initial.lock && !info.promotion) memory.set(gpu.key, vp, { tier: info.tier, scale: info.scale });
       opts.onStable?.(info);
     },
     onTierFailed: (tier) => {

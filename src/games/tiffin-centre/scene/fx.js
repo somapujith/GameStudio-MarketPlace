@@ -66,7 +66,20 @@ function makePool(n, additive, tr) {
   const points = new Points(g, mat);
   points.frustumCulled = false;
   points.renderOrder = additive ? 11 : 10;
-  return { n, next: 0, pos, col, size, shape, vel, age, life, s0, s1, a0, grav, drag, base, g, mat, points };
+  // `live`: particles alive at the last update (or just spawned). A pool with none is hidden and uploads nothing: dead particles are size 0, so the picture is
+  // the same, but every frame used to re-send four buffers and draw two clouds of invisible points.
+  return { n, next: 0, pos, col, size, shape, vel, age, life, s0, s1, a0, grav, drag, base, g, mat, points, live: 0 };
+}
+
+/** A spawned particle: the pool shows again and sends its buffers (aShape only changes here) before the next draw, whenever in the frame it was spawned. */
+function wake(pool) {
+  const a = pool.g.attributes;
+  a.position.needsUpdate = true;
+  a.aColor.needsUpdate = true;
+  a.aSize.needsUpdate = true;
+  a.aShape.needsUpdate = true;
+  pool.live = Math.max(1, pool.live);
+  pool.points.visible = true;
 }
 
 export function createFx({ scene, art, tr, quality, reducedMotion: reduced0 }) {
@@ -95,6 +108,7 @@ export function createFx({ scene, art, tr, quality, reducedMotion: reduced0 }) {
     pool.grav[i] = grav;
     pool.drag[i] = drag;
     pool.size[i] = size0;
+    wake(pool);
   }
 
   const j = (s) => (rnd() - 0.5) * 2 * s;
@@ -191,13 +205,17 @@ export function createFx({ scene, art, tr, quality, reducedMotion: reduced0 }) {
     const maxPx = viewScale * 0.22; // a puff is never wider than ~1/6 of the view height
     soft.mat.uniforms.uMaxPx.value = maxPx;
     glow.mat.uniforms.uMaxPx.value = maxPx;
-    for (const p of [soft, glow]) {
+    for (let pi = 0; pi < 2; pi++) {
+      const p = pi === 0 ? soft : glow;
+      if (p.live === 0) continue; // nothing alive, nothing to move or send (a spawn wakes it)
       const { pos, vel, col, size, age, life, s0, s1, a0, grav, drag } = p;
+      let live = 0;
       for (let i = 0; i < p.n; i++) {
         if (age[i] >= life[i]) {
           size[i] = 0;
           continue;
         }
+        live++;
         age[i] += dt;
         const u = clamp(age[i] / life[i], 0, 1);
         const k = Math.max(0, 1 - drag[i] * dt);
@@ -210,10 +228,12 @@ export function createFx({ scene, art, tr, quality, reducedMotion: reduced0 }) {
         const fadeIn = Math.min(1, u * 8);
         col[i * 4 + 3] = a0[i] * fadeIn * (1 - u) * (1 - u * 0.2);
       }
+      // the frame after the last one died still sends its zero size once; then the pool sleeps
       p.g.attributes.position.needsUpdate = true;
       p.g.attributes.aColor.needsUpdate = true;
       p.g.attributes.aSize.needsUpdate = true;
-      p.g.attributes.aShape.needsUpdate = true;
+      p.points.visible = live > 0;
+      p.live = live;
     }
     for (const f of floats) {
       if (f.t >= f.life) {

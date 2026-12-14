@@ -31,7 +31,7 @@
 
 /* the legacy tokens that content inside a portalled overlay still reads, remapped to cine */
 :is(.cj-ov-modal, .cj-ov-pal, .cj-ov-install, .cj-ov-net, .nt-pop),
-:root:is([data-route='hub'], [data-route='lobby']):not(:has(.adm, .adm-page)) .ho-modal {
+:root:is([data-route='hub'], [data-route='lobby']):not(.has-adm) .ho-modal {
   --font-poster: var(--cj-font);
   --font-display: var(--cj-font);
   --font-body: var(--cj-font);
@@ -765,14 +765,16 @@
     bottom: 28px;
   }
 }
-/* the install card sits in the same corner on phones and narrower desktops: toasts rise above it */
+/* the install card sits in the same corner on phones and narrower desktops: toasts rise above it. `has-cj-ov-install` is
+   set on <html> while the card is up (InstallPrompt, components/shell/docFlags.js): it replaces `:root:has(.cj-ov-install)`,
+   whose whole-document re-match ran after every DOM insertion. Same specificity. */
 @media (max-width: 1279px) {
-  :root[data-route='hub']:has(.cj-ov-install) .hh-toasts.xs-toasts {
+  :root[data-route='hub'].has-cj-ov-install .hh-toasts.xs-toasts {
     bottom: calc(var(--cj-safe-bottom, 0px) + 100px);
   }
 }
 @media (min-width: 900px) and (max-width: 1279px) {
-  :root[data-route='hub']:has(.cj-ov-install) .hh-toasts.xs-toasts {
+  :root[data-route='hub'].has-cj-ov-install .hh-toasts.xs-toasts {
     bottom: 112px;
   }
 }
@@ -860,15 +862,17 @@
 /* ==========================================================================
    The online Sheet and ConfirmDialog, when they open on a hub route (Friends, Friend link, the home friend sheet, which
    portals to <body>). The lobby and game screens (other data-route values) and the admin console keep their own look.
+   `has-adm` is on <html> while an admin console frame (`.adm`) is mounted (components/shell/docFlags.js); it replaces
+   `:root:not(:has(.adm, .adm-page))`, which re-matched :root against the whole document after every DOM insertion.
    ========================================================================== */
-:root:is([data-route='hub'], [data-route='lobby']):not(:has(.adm, .adm-page)) .ho-modal {
+:root:is([data-route='hub'], [data-route='lobby']):not(.has-adm) .ho-modal {
   z-index: var(--cj-ov-z);
   background: var(--cj-ov-scrim);
   -webkit-backdrop-filter: var(--cj-ov-blur);
   backdrop-filter: var(--cj-ov-blur);
   animation: cj-ov-fade 0.3s var(--cj-ease) both;
 }
-:root:is([data-route='hub'], [data-route='lobby']):not(:has(.adm, .adm-page)) .ho-modal :is(.ho-sheet, .ho-modal__box) {
+:root:is([data-route='hub'], [data-route='lobby']):not(.has-adm) .ho-modal :is(.ho-sheet, .ho-modal__box) {
   border: 0;
   border-radius: var(--cj-r-sheet);
   color: var(--cj-text);
@@ -879,24 +883,24 @@
   font-family: var(--cj-font);
   animation: cj-ov-pop var(--cj-dur) var(--cj-ease) both;
 }
-:root:is([data-route='hub'], [data-route='lobby']):not(:has(.adm, .adm-page)) .ho-modal .ho-modal__box {
+:root:is([data-route='hub'], [data-route='lobby']):not(.has-adm) .ho-modal .ho-modal__box {
   padding: var(--cj-ov-pad);
 }
-:root:is([data-route='hub'], [data-route='lobby']):not(:has(.adm, .adm-page)) .ho-modal .ho-sheet {
+:root:is([data-route='hub'], [data-route='lobby']):not(.has-adm) .ho-modal .ho-sheet {
   padding: 18px var(--cj-ov-pad) var(--cj-ov-pad);
 }
-:root:is([data-route='hub'], [data-route='lobby']):not(:has(.adm, .adm-page)) .ho-modal .ho-modal__title {
+:root:is([data-route='hub'], [data-route='lobby']):not(.has-adm) .ho-modal .ho-modal__title {
   color: var(--cj-text-strong);
   font: 700 20px/1.25 var(--cj-font);
   letter-spacing: -0.01em;
   text-transform: none;
 }
-:root:is([data-route='hub'], [data-route='lobby']):not(:has(.adm, .adm-page)) .ho-modal .ho-modal__body {
+:root:is([data-route='hub'], [data-route='lobby']):not(.has-adm) .ho-modal .ho-modal__body {
   color: var(--cj-text-dim);
   font-size: 14px;
   line-height: 1.55;
 }
-:root:is([data-route='hub'], [data-route='lobby']):not(:has(.adm, .adm-page)) .ho-modal .ho-sheet__head .ho-iconbtn {
+:root:is([data-route='hub'], [data-route='lobby']):not(.has-adm) .ho-modal .ho-sheet__head .ho-iconbtn {
   width: 36px;
   height: 36px;
   min-width: 0;
@@ -906,16 +910,16 @@
   background: var(--cj-glass-2);
   box-shadow: var(--cj-ov-ring);
 }
-:root:is([data-route='hub'], [data-route='lobby']):not(:has(.adm, .adm-page)) .ho-modal .ho-sheet__grab {
+:root:is([data-route='hub'], [data-route='lobby']):not(.has-adm) .ho-modal .ho-sheet__grab {
   width: 40px;
   height: 5px;
   background: rgba(255, 255, 255, 0.32);
 }
-:root:is([data-route='hub'], [data-route='lobby']):not(:has(.adm, .adm-page)) .ho-modal .ho-modal__actions .ho-btn {
+:root:is([data-route='hub'], [data-route='lobby']):not(.has-adm) .ho-modal .ho-modal__actions .ho-btn {
   min-height: 48px;
 }
 @media (max-width: 639px) {
-  :root:is([data-route='hub'], [data-route='lobby']):not(:has(.adm, .adm-page)) .ho-sheetwrap .ho-sheet {
+  :root:is([data-route='hub'], [data-route='lobby']):not(.has-adm) .ho-sheetwrap .ho-sheet {
     padding-bottom: calc(var(--cj-ov-pad) + var(--safe-bottom, 0px));
     border-radius: var(--cj-r-sheet) var(--cj-r-sheet) 0 0;
     box-shadow: 0 -10px 40px -10px rgba(0, 0, 0, 0.6), var(--cj-ov-ring);
@@ -1315,7 +1319,7 @@
   :root[data-route='hub'] .hh-toast.xs-toast,
   :root .xs-install.cj-ov-install,
   .cj-ov-net__pill,
-  :root:is([data-route='hub'], [data-route='lobby']):not(:has(.adm, .adm-page)) .ho-modal :is(.ho-sheet, .ho-modal__box) {
+  :root:is([data-route='hub'], [data-route='lobby']):not(.has-adm) .ho-modal :is(.ho-sheet, .ho-modal__box) {
     animation-name: cj-ov-fade;
     animation-duration: 0.16s;
     transform: none;
@@ -1339,7 +1343,7 @@
 :root[data-motion='reduced'][data-route='hub'] .hh-toast.xs-toast,
 :root[data-motion='reduced'] .xs-install.cj-ov-install,
 :root[data-motion='reduced'] .cj-ov-net__pill,
-:root[data-motion='reduced']:is([data-route='hub'], [data-route='lobby']):not(:has(.adm, .adm-page)) .ho-modal :is(.ho-sheet, .ho-modal__box) {
+:root[data-motion='reduced']:is([data-route='hub'], [data-route='lobby']):not(.has-adm) .ho-modal :is(.ho-sheet, .ho-modal__box) {
   animation-name: cj-ov-fade;
   animation-duration: 0.16s;
   transform: none;

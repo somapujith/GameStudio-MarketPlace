@@ -58,6 +58,8 @@ export function createActionRunner({ now, dispatch, getState, meId, refine = (a)
     }
     if (at !== seenAt) {
       seenAt = at;
+      // the server has us somewhere else than our last move (a resign / reconnect cleared `at`, a correction): a move there again must be sent
+      if (lastMoveTo !== undefined && at !== lastMoveTo) lastMoveTo = undefined;
       if (at !== expectedAt && !sent.includes(at) && !job) {
         x = standX(at); // an outside change (restart, a server correction): follow it
         expectedAt = at;
