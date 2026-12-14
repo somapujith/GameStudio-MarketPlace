@@ -5,7 +5,7 @@
 //   upright: the prop keeps the world's up whatever the hand does (a hanging bag, an umbrella): the actor turns it every frame.
 // Names: phone, glass, note, umbrella, bag (parcel), delivery-bag, clipboard, paper.
 import { AdditiveBlending, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry } from 'three';
-import { sharedGeo, sharedMat } from '../models/util.js';
+import { onModelCacheReset, sharedGeo, sharedMat } from '../models/util.js';
 import { buildTool } from '../models/tools.js';
 import { buildParcelBag } from '../models/marks.js';
 import { clipboard, deliveryBag } from '../models/inspector.js';
@@ -28,13 +28,21 @@ function phone() {
   return { group: g };
 }
 
+// ONE steel glass is built (five lathe geometries: 1.3-1.9 ms warm in node, 5-14 ms cold, x4 on a slow CPU, plus their GPU uploads) and every customer's glass
+// is a clone sharing its geometry and materials: a chai customer walking up used to build their own (docs/people/floor-hitch.md). Freed with the model cache.
+let glassTpl = null;
+onModelCacheReset(() => {
+  glassTpl?.dispose?.();
+  glassTpl = null;
+});
 function glass() {
+  if (!glassTpl) glassTpl = buildTool('steel-glass', { fill: 0.85, drink: 'chai' });
   const g = new Group();
-  const t = buildTool('steel-glass', { fill: 0.85, drink: 'chai' });
-  t.group.position.copy(t.grip.position).negate();
-  g.add(t.group);
+  const c = glassTpl.group.clone(true); // (meshes share the template's geometry and materials)
+  c.position.copy(glassTpl.grip.position).negate();
+  g.add(c);
   g.position.z = 0.032; // its wall rests in the palm
-  return { group: g, dispose: () => t.dispose?.() };
+  return { group: g };
 }
 
 /** The rupee note of a customer who is paying: it glows (green -> amber -> red as the pay window runs out) and shrinks; setPatience(f) drives it. */
