@@ -157,3 +157,15 @@ profile and the people's own cost; `runseq.mjs` runs a list under ONE bench-lock
 (`people/base` + the docs commits, procedural people), served on its own port; **final** = this branch at `e760277` (the full asset set,
 the brain); every A/B pair ran back to back in the same lock hold. The machine was shared with the other streams all along (CPU 70-80 %
 busy at times): absolute numbers move by 20-40 % between minutes, so read the pairs, not single rows.
+
+### Results
+
+| | base (procedural people) | final (real people) | how |
+|---|---|---|---|
+| shader programs after the reveal, `medium`, level 1, 60 s | 0 (112 at the reveal) | **0** (117 at the reveal: + the people program, its alpha-tested variant, the ring, their depth variants) | `tf-census.mjs --strict` (passes) |
+| main-pass draw calls, 3 customers in view | 158 (204 with the shadow pass) | **128 (155)** | `tf-draws.probe.js` |
+| draws of ONE customer, main / shadow pass | 8-20 / 7-15 | **4 / 3** (a family: 5 / 5) | same |
+| busy shift, `medium`, rain, 3 customers, 2 interleaved pairs: fps | 39.9 / 68.8 | **70.6 / 57.9** | `busy.probe.js` |
+| same: p95 frame (ms) / frames over 100 ms | 53.1 / 33.1; 10 / 0 | **32.9 / 33.0; 0 / 0** | same |
+| same: `sync` section (ms of main thread a frame: all the people, plates, events) | 2.30 / 1.17 | **0.63 / 0.67** | `scene.debug.profile` |
+| people's own cost per person-update (brain, mixer, IK, look-at, face, props) | - | **0.079 / 0.094 ms** (mixer 0.038, look-at 0.010, face 0.010, IK 0.003) | `sync.peopleStats` |
