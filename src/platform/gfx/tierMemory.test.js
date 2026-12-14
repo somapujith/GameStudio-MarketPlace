@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MEMORY_PREFIX, MEMORY_VERSION, createTierMemory, viewportClass } from './tierMemory.js';
+import { MEMORY_PREFIX, MEMORY_VERSION, createTierMemory, migrateTierMemory, viewportClass } from './tierMemory.js';
 
 const fakeStorage = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -222,5 +222,47 @@ describe('size bounds', () => {
     mem.clear();
     expect(st.m.size).toBe(0);
     expect(mem.get('b', 'm')).toBeNull();
+  });
+});
+
+describe('migrateTierMemory (a game bumped its key: the tiers that kept their meaning carry over)', () => {
+  const V1 = `${MEMORY_PREFIX}tiffin-centre`;
+  const V2 = `${MEMORY_PREFIX}tiffin-centre-v2`;
+  const at = 1_700_000_000_000;
+  const v1 = (e) => JSON.stringify({ v: MEMORY_VERSION, e });
+  it('copies low / medium / high entries once, drops a lite one (its meaning changed), keeps the failure marks of kept tiers only, leaves v1 in place', () => {
+    const st = fakeStorage({
+      [V1]: v1({
+        'gpuA|m': { t: 'medium', s: 0.85, at },
+        'gpuB|m': { t: 'lite', s: 1, at, f: { medium: at, lite: at } },
+        'gpuC|s': { t: 'high', s: 1, at, f: { high: at - 5 } },
+        'gpuD|m': { t: 'lite', s: 1, at },
+      }),
+    });
+    expect(migrateTierMemory({ from: 'tiffin-centre', to: 'tiffin-centre-v2', tiers: ['low', 'medium', 'high'], storage: st })).toBe(3);
+    const now = () => at + 1000;
+    const mem = createTierMemory({ game: 'tiffin-centre-v2', storage: st, now });
+    expect(mem.get('gpuA', 'm')).toMatchObject({ tier: 'medium', scale: 0.85 });
+    expect(mem.get('gpuB', 'm')).toBeNull(); // lite: decided afresh
+    expect(mem.isFailed('gpuB', 'm', 'medium')).toBe(true);
+    expect(mem.isFailed('gpuB', 'm', 'lite')).toBe(false);
+    expect(mem.get('gpuC', 's')).toMatchObject({ tier: 'high', scale: 1 });
+    expect(mem.get('gpuD', 'm')).toBeNull();
+    expect(st.m.has(V1)).toBe(true);
+    // once: v2 exists now, a second call (another page load) changes nothing, even after v2 was written by play
+    mem.set('gpuA', 'm', { tier: 'low', scale: 1 });
+    expect(migrateTierMemory({ from: 'tiffin-centre', to: 'tiffin-centre-v2', tiers: ['low', 'medium', 'high'], storage: st })).toBe(0);
+    expect(createTierMemory({ game: 'tiffin-centre-v2', storage: st, now }).get('gpuA', 'm')).toMatchObject({ tier: 'low' });
+  });
+  it('nothing to migrate, corrupt v1, or blocked storage: the new key starts empty and nothing throws', () => {
+    expect(migrateTierMemory({ from: 'a', to: 'b', tiers: ['low'], storage: fakeStorage() })).toBe(0);
+    const bad = fakeStorage({ [`${MEMORY_PREFIX}a`]: '{not json' });
+    expect(migrateTierMemory({ from: 'a', to: 'b', tiers: ['low'], storage: bad })).toBe(0);
+    expect(bad.m.has(`${MEMORY_PREFIX}b`)).toBe(false);
+    const blocked = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }, removeItem() {} };
+    expect(migrateTierMemory({ from: 'a', to: 'b', tiers: ['low'], storage: blocked })).toBe(0);
+    const onlyLite = fakeStorage({ [`${MEMORY_PREFIX}a`]: JSON.stringify({ v: MEMORY_VERSION, e: { 'g|m': { t: 'lite', s: 1, at: 1 } } }) });
+    expect(migrateTierMemory({ from: 'a', to: 'b', tiers: ['low'], storage: onlyLite })).toBe(0);
+    expect(onlyLite.m.has(`${MEMORY_PREFIX}b`)).toBe(false);
   });
 });

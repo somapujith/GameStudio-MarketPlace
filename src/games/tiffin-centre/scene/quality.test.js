@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { UNPROVED_START_CAP, QUALITY, QUALITY_ORDER, KNOB_KEYS, STREAM_KNOBS, FLOOR_FPS, BUSY_FACTOR, knob, floorCheck, cpuCeiling, programFamily, pickQuality, lowerQuality, minTier, DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, REF_UNITS, SCALE_LADDER, SCALE_MIN, TIER_COST, TIER_REF, TIFFIN_TIER_MODELS, estimateTierMs, recommendStart, shadowEveryFor, deviceTweaks, applyDeviceTweaks, createCompileHold } from './quality.js';
+import { UNPROVED_START_CAP, QUALITY, QUALITY_ORDER, KNOB_KEYS, STREAM_KNOBS, FLOOR_FPS, BUSY_FACTOR, knob, floorCheck, cpuCeiling, programFamily, pickQuality, lowerQuality, minTier, DRAW_CALL_BUDGET, GFX_GAME_KEY, GFX_GAME_KEY_V1, GFX_MIGRATE_TIERS, migrateGfxMemory, GOVERNOR_OPTIONS, REF_UNITS, SCALE_LADDER, SCALE_MIN, TIER_COST, TIER_REF, TIFFIN_TIER_MODELS, estimateTierMs, recommendStart, shadowEveryFor, deviceTweaks, applyDeviceTweaks, createCompileHold } from './quality.js';
+import { MEMORY_PREFIX, createTierMemory } from '../../../platform/gfx/tierMemory.js';
 
 describe('quality tiers', () => {
   it('has min <= lite <= low <= medium <= high on every numeric knob and a pipeline that grows with the tier', () => {
@@ -219,6 +220,19 @@ describe('draw-call budgets and the governor tables', () => {
     expect(GFX_GAME_KEY).toBe('tiffin-centre-v2'); // v2: the ladder gained min and lite lost its cap (docs/GFX_ENGINE.md 6.3)
     expect(GOVERNOR_OPTIONS.floorFps).toBe(30);
     expect(FLOOR_FPS).toBe(30);
+  });
+  it('a returning player\'s v1 tier memory carries into v2 once: low / medium / high kept, a lite (then a 30 fps tier) decided afresh', () => {
+    const m = new Map();
+    const st = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => void m.set(k, String(v)), removeItem: (k) => void m.delete(k) };
+    const at = Date.now() - 1000;
+    m.set(`${MEMORY_PREFIX}${GFX_GAME_KEY_V1}`, JSON.stringify({ v: 1, e: { 'gpu|m': { t: 'medium', s: 0.9, at }, 'gpu|s': { t: 'lite', s: 1, at } } }));
+    expect(GFX_MIGRATE_TIERS).toEqual(['low', 'medium', 'high']);
+    expect(migrateGfxMemory(st)).toBe(1);
+    const mem = createTierMemory({ game: GFX_GAME_KEY, storage: st });
+    expect(mem.get('gpu', 'm')).toMatchObject({ tier: 'medium', scale: 0.9 });
+    expect(mem.get('gpu', 's')).toBeNull();
+    expect(migrateGfxMemory(st)).toBe(0); // once
+    expect(migrateGfxMemory()).toBe(0); // no storage here: nothing, no throw
   });
 });
 

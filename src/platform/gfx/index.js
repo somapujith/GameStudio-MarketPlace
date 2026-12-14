@@ -1,6 +1,6 @@
 // src/platform/gfx: the shared rendering engine layer. See docs/GFX_ENGINE.md.
 export { TIER_ORDER, classifyGpu, classifyRenderer, cleanRenderer, describeGpu, gpuKey, minTier, probeGpu, readEnv, readGlCaps, readGpuStrings, tierCapFor, withRefresh } from './gpu.js';
-export { MEMORY_PREFIX, MEMORY_VERSION, createTierMemory, viewportClass } from './tierMemory.js';
+export { MEMORY_PREFIX, MEMORY_VERSION, createTierMemory, migrateTierMemory, viewportClass } from './tierMemory.js';
 export {
   DEFAULT_TIER_MODELS, REFERENCE_MODEL, chooseInitialTier, createCalibration, createThreeLoad, estimateFrameMs, fitSlope, recommendTier, shouldCalibrate,
 } from './calibrate.js';

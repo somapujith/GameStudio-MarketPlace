@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   chooseTier, resolveTier, probeGl, probeEnv, probeCanvasGl, probeBattery, getGfxPref, setGfxPref, GFX_KEY, GFX_PREFS, isSoftwareRenderer, isWeakGpu, isDiscreteGpu, isFlagshipMobileGpu, describeCaps,
 } from './capabilities.js';
-import { FPS_CAPS, FPS_CAP_KEY, SHOW_FPS_KEY, getFpsCapPref, getShowFps, setFpsCapPref, setShowFps } from './capabilities.js';
+import { FPS_CAPS, FPS_CAP_KEY, FPS_CAP_MIGRATED_KEY, SHOW_FPS_KEY, getFpsCapPref, getShowFps, setFpsCapPref, setShowFps } from './capabilities.js';
 
 // a fake WebGL2 context: constants are plain numbers, getParameter reads a table, extensions come from a set
 function fakeGl({ gl2 = true, tex = 16384, samples = 8, exts = [], renderer = 'ANGLE (NVIDIA GeForce RTX 3060)', aniso = 16, vertexTex = 16 } = {}) {
@@ -294,6 +294,35 @@ describe('the frame cap and the Show FPS switch (Settings, saved on this device)
     const bad = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } };
     expect(() => setFpsCapPref(30, bad)).not.toThrow();
     expect(getFpsCapPref(bad)).toBe(30); // the session copy survives
+    setFpsCapPref(0, mem());
+  });
+  it('a player who had picked Lite (then "capped at 30 fps to save the battery") keeps a 30 cap, once; after that the setting is theirs', () => {
+    const s = mem();
+    s.setItem(GFX_KEY, 'lite'); // an old build's choice
+    expect(getFpsCapPref(s)).toBe(30);
+    expect(s.d[FPS_CAP_KEY]).toBe('30');
+    expect(s.d[FPS_CAP_MIGRATED_KEY]).toBe('1');
+    expect(setFpsCapPref(0, s)).toBe(0); // they pick Unlimited
+    expect(getFpsCapPref(s)).toBe(0); // and it stays unlimited
+    expect(setFpsCapPref(60, s)).toBe(60);
+    expect(getFpsCapPref(s)).toBe(60);
+    // a player on any other choice: no cap, and picking Lite later (its new meaning: no cap) does not add one
+    setFpsCapPref(0, mem()); // (the session copy is module-wide: back to unlimited before another "device")
+    const o = mem();
+    o.setItem(GFX_KEY, 'medium');
+    expect(getFpsCapPref(o)).toBe(0);
+    expect(o.d[FPS_CAP_MIGRATED_KEY]).toBe('1');
+    o.setItem(GFX_KEY, 'lite');
+    expect(getFpsCapPref(o)).toBe(0);
+    // Auto (no stored choice): nothing
+    const a = mem();
+    expect(getFpsCapPref(a)).toBe(0);
+    expect(a.d[FPS_CAP_KEY]).toBeUndefined();
+    // a cap already chosen is never touched
+    const c = mem();
+    c.setItem(GFX_KEY, 'lite');
+    c.setItem(FPS_CAP_KEY, '60');
+    expect(getFpsCapPref(c)).toBe(60);
     setFpsCapPref(0, mem());
   });
   it('Show FPS is off by default and remembered', () => {
