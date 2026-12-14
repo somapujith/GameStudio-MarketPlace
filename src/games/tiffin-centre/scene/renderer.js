@@ -330,6 +330,9 @@ export function createRenderer(canvas, { quality = 'medium', onQuality, onScale,
     build(true);
   };
 
+  /** The renderer-level state every lit program's key carries (three does not notice a change of these by itself). */
+  const programState = () => `${renderer.shadowMap.enabled ? 1 : 0}|${renderer.shadowMap.type}|${renderer.toneMapping}|${renderer.outputColorSpace}`;
+
   /**
    * A tier change: everything the new tier's shaders depend on is set NOW (tone mapping, shadows, the post targets, the lights through the change listeners), so the
    * programs can be compiled for it; with `{ defer: true }` the canvas keeps its size (and so its last picture) until `commitCanvas()`: index.js hides the compiles
@@ -341,11 +344,16 @@ export function createRenderer(canvas, { quality = 'medium', onQuality, onScale,
     lastTier.reason = reason;
     q = next;
     if (nextScale > 0) scale = Math.max(0.25, Math.min(1, nextScale));
+    const keyed = programState();
     build(defer);
-    scene.traverse((o) => {
-      const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-      for (const m of ms) m.needsUpdate = true; // shadow / tone mapping changes the shaders
-    });
+    // shadow / tone mapping change the shaders: every material is re-evaluated on its next draw. A switch that changes neither (min <-> lite, the floor's
+    // usual step: one program family) needs none of that (a changed light set is noticed by three itself, through the lights' state version)
+    if (programState() !== keyed) {
+      scene.traverse((o) => {
+        const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+        for (const m of ms) m.needsUpdate = true;
+      });
+    }
     for (const fn of listeners) fn(q);
     onQuality?.(q, reason);
   };

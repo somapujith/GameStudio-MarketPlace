@@ -39,6 +39,13 @@ PROOF_TABLE_PLACEHOLDER
 | render (draw submission waiting on the GPU / driver) | 1-7 frames of 50-88 ms, one of 122 ms (the first draw above) | 4-8 frames of 49-77 ms (GPU waits at scale 1, not the upscale path) |
 | GC, autosave (`localStorage`), speech, audio decoding, the session tick | none over 50 ms in any A run (no storage write, speak or decode over 2 ms; no GC over 0.3 ms in a long frame) | same |
 
+Candidates from the brief that the attribution ruled out on A (none of them in any frame over 50 ms of the attributed runs): the crowd's VAT bake and
+row-range uploads (the crowd was `ready` before the window opened in every run; no texture upload over 4 ms but the bone textures below), avatar texture
+uploads (none after the reveal: the library uploads behind the loading screen), the first draw of a newly spawned person (one bone texture, `texSubImage2D`
+20 x 20: 0.1 ms, occasionally 4-14 ms when the GPU process is already behind: a symptom of a GPU-bound frame, not a cause), GC (no GC event over 0.3 ms
+inside an A long frame), the once-per-second tick (ticks land in ordinary frames), `localStorage` (the autosave writes 5 KB in under 2 ms), speech and
+audio decoding (no call over 2 ms), rain / events (forced on from the reveal; their programs are the load's).
+
 ### Machine B (CPU 4x slower: `min` at half resolution from the start; every number below is at 4x)
 
 B's frames over 100 ms are main-thread composites: the scene's own rAF callback (render 20-36 ms + update 5-10 ms) PLUS, in the same animation
@@ -142,4 +149,18 @@ functions the review-fix stream is changing (`library.js` `loadPeople` / `reques
 
 ## 7. Open (honest)
 
-OPEN_PLACEHOLDER
+* **Machine B still has frames over 100 ms.** They are main-thread composites at 4x: the scene's own frame (render 20-36 ms + update 5-10 ms) plus the
+  HUD's work in the same animation frame (section 2 and 5). This stream's share of such a frame is the `sync` update (people 4-8 ms, a spawn 6-9 ms);
+  the HUD's frame bus, its ResizeObserver measure, React and style are 50-120 ms of it. B cannot reach zero without the HUD changes in section 5.
+* **B's numbers move with the machine's load.** Ten or more agents share this laptop; B's base run read 16 fps with 115 frames over 100 ms in one
+  hold and 29.8 fps with 7 in another an hour earlier. Compare B rows measured back to back, and the attribution's shares, not single runs.
+* **The upscale path costs GPU time below scale 1** (one copy of the scaled rectangle + one full-canvas textured triangle): measured in section 3.1.
+  On a pixel-bound machine (D: 2560 x 1440) or software GL (C) that pass is a few ms more than the old re-sized canvas; machines C and D were not run
+  by this stream (the brief's proof is A and B).
+* **The governor still pumps the scale on A** (6-15 steps a minute): free now, but the picture's sharpness changes every few seconds (GOV-FIX).
+* **A warm tier switch (min <-> lite: one program family) still marks every material `needsUpdate`** (`renderer.js setQuality`): the frame after it
+  re-evaluates every material's program parameters (no compile). Not measured as a long frame in these runs; cheap to skip for a same-family switch
+  if it shows up.
+* **`scene/fx.js`'s label sprites** keep `map: null` until the first label (3.2 works around it from the load; the root fix belongs to fx.js's owner).
+* The hands' `vm.update` spikes (15-44 ms at 4x on an action start), the stall's `setSlot` food builds (up to 27 ms at 4x) and GC (two 20-22 ms major
+  GCs a minute at 4x) are other streams' (section 5).
