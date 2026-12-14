@@ -120,9 +120,23 @@ cooks+hands), one null check per part when off. `gfx.upscaler` exposes the upsca
 
 ## 4. Proof
 
-CENSUS_PLACEHOLDER
+**No program after the reveal.** `node scripts/perf/tf-census.mjs --seconds 60 --strict` (the real iGPU, Auto):
 
-Tests: TESTS_PLACEHOLDER
+| build | level | tier | programs at the reveal | created in the next 60 s | strict |
+|---|---|---|---|---|---|
+| after (`fh-dist2`: 3.1 + 3.2) | 1 | min@0.5 | 108 (incl. `tc-upscale`) | 0 | pass |
+| after (`fh-dist2`) | 9 | lite@1 | 108 | 0 | pass |
+| base (017b3dc) | 9 | min@0.85 | 106 | 0 | pass |
+| final (`89b9eb7`) | 1 / 9 | CENSUS2_PLACEHOLDER | | | |
+
+tf-census plays without a bot, so nobody pays in its minute and the label never shows: the base passes it too. The busy lowspec shift (the bot
+serves, customers pay) is what exposes the label: `lateProgramsAfterReveal` is 1 in every base row of `lowspec.jsonl` (the `SpriteMaterial` named
+by the attributor) and 0 in every after / final row.
+
+Tests: `$env:CI=1; npx vitest run` (PowerShell) at `3d42dcc`: **512 files, 8562 tests passed, 1 skipped**. New: `scene/upscale.test.js` (the
+upscaler: only the sub-rect is copied, the quad covers the canvas and never samples outside the copied texels, one RGB copy target per buffer size
+and again after a context restore, a raw GLSL3 program, a finite bounding sphere), `people/props.test.js` (every prop builds; every glass shares one
+build and one glass put down frees nothing; the shared glass goes with the model cache).
 
 ## 5. Causes outside this stream's files (cause, ms, how to reproduce, suggested fix)
 
@@ -170,7 +184,9 @@ functions the review-fix stream is changing (`library.js` `loadPeople` / `reques
   HUD's work in the same animation frame (section 2 and 5). This stream's share of such a frame is the `sync` update (people 4-8 ms, a spawn 6-9 ms);
   the HUD's frame bus, its ResizeObserver measure, React and style are 50-120 ms of it. B cannot reach zero without the HUD changes in section 5.
 * **B's numbers move with the machine's load.** Ten or more agents share this laptop; B's base run read 16 fps with 115 frames over 100 ms in one
-  hold and 29.8 fps with 7 in another an hour earlier. Compare B rows measured back to back, and the attribution's shares, not single runs.
+  hold and 29.8 fps with 7 in another an hour earlier. During `fh-final-1` two other streams' Chrome instances ran at the same time as mine (debug
+  ports 9874, SwiftShader without the lock, as the README allows for software runs, and 9900), the machine at 60-70 % CPU. Compare rows measured back
+  to back, and the attribution's causes, not single runs.
 * **The upscale path costs GPU time below scale 1** (one copy of the scaled rectangle + one full-canvas textured triangle): measured in section 3.1.
   On a pixel-bound machine (D: 2560 x 1440) or software GL (C) that pass is a few ms more than the old re-sized canvas; machines C and D were not run
   by this stream (the brief's proof is A and B).
