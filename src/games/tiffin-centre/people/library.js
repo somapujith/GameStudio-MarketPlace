@@ -151,7 +151,7 @@ function restHeight(root) {
  * loadPeople({ tier, cfg, base, preload, fetch }) -> Promise<PeopleLib>. Rejects when the manifest or a core library cannot be had (offline, 404): the scene
  * then keeps the procedural people for the whole session.
  *   preload: 'shift' (default: one avatar per role a shift can bring, + more within `budgetBytes`), 'none', or an array of ids.
- *   maxResident: how many avatars may be loaded in all (default lo 10, hi 14): loadRest() and spawning bring more after the reveal up to it.
+ *   maxResident: how many avatars may be loaded in all (default: the ones preloaded, so nothing loads mid-shift); above that loadRest() and spawning bring more.
  */
 export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBase(), preload = 'shift', budgetBytes = 0, maxResident = 0, fetchImpl = null, onProgress } = {}) {
   const t0 = now();
@@ -214,6 +214,16 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
     }
   };
   await loadLib('core');
+  // the extra clips load with the avatars behind the loading screen too: parsed after the reveal they were a long task on a slow CPU (the 30 fps floor)
+  let extraDone = false;
+  const extraP = manifest.libs.extra
+    ? loadLib('extra').then(
+      () => {
+        extraDone = true;
+      },
+      (err) => stats.errors.push(`extra: ${err?.message || err}`),
+    )
+    : null;
   if (!clips.m.size && !clips.f.size) throw new Error('people: the core library has no clips');
   onProgress?.(0.3);
 
@@ -286,7 +296,7 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
     }
   }
   let done = 0;
-  await Promise.all(first.map((id) => loadAvatar(id).catch(() => null).then(() => onProgress?.(0.3 + (0.7 * ++done) / Math.max(1, first.length)))));
+  await Promise.all([...first.map((id) => loadAvatar(id).catch(() => null).then(() => onProgress?.(0.3 + (0.7 * ++done) / Math.max(1, first.length)))), extraP]);
   if (!avatars.size) throw new Error(`people: no avatar could be loaded (${stats.errors.join('; ')})`);
   stats.loadMs = Math.round(now() - t0);
 
@@ -305,10 +315,11 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
 
   const lazyQueue = [];
   // (lite / low 10: the session stays under its 5 MB download budget: 10 lo avatars 1.5 MB + core and extra clips 3.3 MB; medium / high 14: 11 MB)
-  const residentCap = maxResident > 0 ? maxResident : variant === 'lo' ? 10 : 14;
+  // by default no avatar is loaded after the reveal (a GLB parse and four texture uploads mid-shift are frames over 100 ms on a slow CPU): the ones the
+  // loading screen held are the cast; `maxResident` above that lets loadRest() / spawning bring more
+  const residentCap = maxResident > 0 ? maxResident : first.length;
   const shiftIds = new Set(shiftAvatars(manifest));
-  let extraAsked = false;
-  let extraDone = false;
+  let extraAsked = !!extraP;
   const lib = {
     manifest,
     variant,
