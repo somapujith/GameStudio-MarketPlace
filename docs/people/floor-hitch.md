@@ -79,7 +79,7 @@ of 30 (7 mixed, 2 render, 1 scene update; its 32-41 s stretch was a machine-wide
 | the harness's bot (`lowspec.mjs` setInterval: `chooseAutoAction` + `session.dispatch`) | 8-73 | harness (a player's click costs the dispatch part: 5-22 ms, `session.dispatch` timed) | LoAF `TimerHandler:setInterval` |
 | first-person hands (`vm.update`, the `cooks+hands` part of `sync.update`) on an action start (`prep`, `take`) | 15-44 | hands stream (`models/viewmodel.js`, `scene/vm.js`) | `sync.profile` per frame |
 | `sync.update` people (brain, mixer, IK, face of 6-8 people) | 4-8 every frame | runtime / this stream (`people/**`) | `sync.profile` |
-| a customer's build step (`stepBuilds` -> `createActor`) | 6-9 | this stream | `sync.profile` `builds` |
+| a customer's build step (`stepBuilds` -> `createActor`) | 4-11 | this stream | `sync.profile` `builds` |
 | a station slot changing what it shows (`updateStations` -> the stall's `setSlot` building the food model) | up to 27 | stall / models (`models/stations.js`) | `sync.profile` `stations` |
 | GC (MajorGC "finalize incremental marking") | 20-22, two a minute | everyone (allocation) | trace |
 
@@ -201,17 +201,17 @@ build and one glass put down frees nothing; the shared glass goes with the model
 
 ## 6. Files touched
 
-`src/games/tiffin-centre/scene/renderer.js` (+ `upscale.test.js`), `scene/sync.js` (label warm-up, `sync.profile`), `people/props.js` (+
-`props.test.js`), `scripts/perf/lowspec.mjs` (`--inject`, `--trace`, late programs named), new `scripts/perf/tf-floor-hitch.probe.js`,
-`lowspec-hitch.mjs`, `tf-scale-step.probe.js`, `tf-scale-cost.probe.js`, `tf-upscale-check.probe.js`, `tf-spawn.probe.js`, this report and
-`docs/people/floor-hitch/`. Not touched: the governor (`src/platform/gfx/**`, now GOV-FIX's), floor-cpu's files, `scene/fx.js`, `models/**`; the
+`src/games/tiffin-centre/scene/renderer.js` (the upscaler, `setScale`, `setQuality`'s same-family skip; + `upscale.test.js`), `scene/sync.js`
+(label warm-up, `sync.profile`), `people/props.js` (+ `props.test.js`), `scripts/perf/lowspec.mjs` (`--inject`, `--trace`, `attribFirst`, late
+programs named), `scripts/perf/README.md` (a section), new `scripts/perf/tf-floor-hitch.probe.js`, `lowspec-hitch.mjs`, `tf-scale-step.probe.js`,
+`tf-scale-cost.probe.js`, `tf-upscale-check.probe.js`, `tf-spawn.probe.js`, this report and `docs/people/floor-hitch/` (`lowspec.jsonl`, pictures). Not touched: the governor (`src/platform/gfx/**`, now GOV-FIX's), floor-cpu's files, `scene/fx.js`, `models/**`; the
 functions the review-fix stream is changing (`library.js` `loadPeople` / `request` / `loadAvatar`, `sync.js` `realSteps` / `buildProxies`, `loader.js`
 `runAsync`, `cook.js` dispose).
 
 ## 7. Open (honest)
 
 * **Machine B still has frames over 100 ms.** They are main-thread composites at 4x: the scene's own frame (render 20-36 ms + update 5-10 ms) plus the
-  HUD's work in the same animation frame (section 2 and 5). This stream's share of such a frame is the `sync` update (people 4-8 ms, a spawn 6-9 ms);
+  HUD's work in the same animation frame (section 2 and 5). This stream's share of such a frame is the `sync` update (people 4-8 ms, a spawn 4-11 ms);
   the HUD's frame bus, its ResizeObserver measure, React and style are 50-120 ms of it. B cannot reach zero without the HUD changes in section 5.
 * **B's numbers move with the machine's load.** Ten or more agents share this laptop; B's base run read 16 fps with 115 frames over 100 ms in one
   hold and 29.8 fps with 7 in another an hour earlier. During `fh-final-1` two other streams' Chrome instances ran at the same time as mine (debug
