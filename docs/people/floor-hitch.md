@@ -219,7 +219,7 @@ tf-census plays without a bot, so nobody pays in its minute and the label never 
 serves, customers pay) is what exposes the label: `lateProgramsAfterReveal` is 1 in every base row of `lowspec.jsonl` (the `SpriteMaterial` named
 by the attributor) and 0 in every after / final row.
 
-Tests: `$env:CI=1; npx vitest run` (PowerShell) at `3d42dcc`: **512 files, 8562 tests passed, 1 skipped**. New: `scene/upscale.test.js` (the
+Tests: `$env:CI=1; npx vitest run` (PowerShell) at `a4c4c76` (after the RGB8 fix): **512 files, 8562 tests passed, 1 skipped** (also at `3d42dcc`). New: `scene/upscale.test.js` (the
 upscaler: only the sub-rect is copied, the quad covers the canvas and never samples outside the copied texels, one RGB copy target per buffer size
 and again after a context restore, a raw GLSL3 program, a finite bounding sphere), `people/props.test.js` (every prop builds; every glass shares one
 build and one glass put down frees nothing; the shared glass goes with the model cache).
