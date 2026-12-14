@@ -172,7 +172,9 @@ Chrome (SwiftShader, `antialias: true`, 4 samples): `copyTexSubImage2D` into an 
 (51, 153, 230). Picture check in the game (`tf-upscale-check.probe.js`, the real iGPU, level 1, 13:00, HUD hidden; `docs/people/floor-hitch/upscale-*.jpg`):
 the first check (on `fh-dist2`) found the bug above: at scale 1 the pictures were right and free of GL errors on `lite` and `low` (4 samples), at
 0.7 every frame raised GL error 1281 (`INVALID_VALUE`, the copy into a target without storage) and the picture was black. With `77dd982`:
-UPCHECK2_PLACEHOLDER
+no GL error in 30 frames and no console error at either scale on `lite` and on `low` (4 samples); the copy target is the drawing buffer's 1536 x 864;
+the pictures at 0.7 (`upscale-lite-s0_7.jpg`, `upscale-low-s0_7.jpg`) are the whole view, a little softer than at 1 (`upscale-*-s1.jpg`): the
+thin overhead wires break into dashes, the menu board's dish names stay readable (customers and traffic move between the shots).
 
 ### 3.2 The floating label's program is built behind the loading screen (`scene/sync.js`)
 
@@ -211,7 +213,7 @@ cooks+hands), one null check per part when off. `gfx.upscaler` exposes the upsca
 | after (`fh-dist2`: 3.1 + 3.2) | 1 | min@0.5 | 108 (incl. `tc-upscale`) | 0 | pass |
 | after (`fh-dist2`) | 9 | lite@1 | 108 | 0 | pass |
 | base (017b3dc) | 9 | min@0.85 | 106 | 0 | pass |
-| final (`89b9eb7`) | 1 / 9 | CENSUS2_PLACEHOLDER | | | |
+CENSUS3_ROWS
 
 tf-census plays without a bot, so nobody pays in its minute and the label never shows: the base passes it too. The busy lowspec shift (the bot
 serves, customers pay) is what exposes the label: `lateProgramsAfterReveal` is 1 in every base row of `lowspec.jsonl` (the `SpriteMaterial` named
