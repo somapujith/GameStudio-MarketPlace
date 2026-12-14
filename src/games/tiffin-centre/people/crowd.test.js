@@ -4,20 +4,25 @@ import { chooseAvatars, clipSpeed, createCrowd, CROWD_DEFAULTS, crowdKnobs, loop
 import { QUALITY } from '../scene/quality.js';
 
 describe('crowd knobs per tier', () => {
-  it('reads the tier defaults through the config the scene passes (QUALITY[tier])', () => {
+  it('reads the knobs from the quality table (QUALITY[tier]), the rest from the defaults of the tier its characters name', () => {
     for (const t of Object.keys(QUALITY)) {
-      const k = crowdKnobs(QUALITY[t]);
-      expect(k.tier).toBe(t);
-      expect(k.count).toBe(CROWD_DEFAULTS[t].crowd);
+      const q = QUALITY[t];
+      const k = crowdKnobs(q);
+      expect(k.tier).toBe(q.characters);
+      expect(k.count).toBe(q.crowd ?? CROWD_DEFAULTS[q.characters].crowd);
+      expect(k.far).toBe(q.crowdFar ?? CROWD_DEFAULTS[q.characters].crowdFar);
+      expect(k.lodFar).toBeCloseTo(k.far / 4);
+      expect(k.avatars).toBe(CROWD_DEFAULTS[q.characters].crowdAvatars);
     }
-    expect(crowdKnobs({ characters: 'min' }).count).toBe(0);
+    expect(crowdKnobs({ characters: 'min' }).count).toBe(0); // the module's own min row: the old walkers
+    expect(crowdKnobs({ characters: 'medium', crowdFar: 60, crowdLodFar: 9 })).toMatchObject({ far: 60, lodFar: 9 });
     expect(crowdKnobs(QUALITY.high).count).toBeGreaterThan(crowdKnobs(QUALITY.medium).count);
     expect(crowdKnobs(QUALITY.medium).count).toBeGreaterThan(crowdKnobs(QUALITY.low).count);
   });
 
   it('explicit QUALITY keys win over the defaults (the perf-floor stream may set them)', () => {
-    const k = crowdKnobs({ ...QUALITY.medium, crowd: 4, crowdFrames: 9, crowdFar: 3 });
-    expect(k).toMatchObject({ count: 4, frames: 9, far: 3, avatars: CROWD_DEFAULTS.medium.crowdAvatars });
+    const k = crowdKnobs({ ...QUALITY.medium, crowd: 4, crowdFrames: 9, crowdFar: 30 });
+    expect(k).toMatchObject({ count: 4, frames: 9, far: 30, lodFar: 7.5, avatars: CROWD_DEFAULTS.medium.crowdAvatars });
   });
 
   it('every tier default is cheaper or equal going down', () => {

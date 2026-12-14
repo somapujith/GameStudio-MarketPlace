@@ -623,7 +623,7 @@ export function createStreet({ scene, art, tr, quality }) {
     {
       let si = traffic.shadows(setShadow, statics.length);
       if (crowdShown) {
-        for (const a of crowd.sim.agents) setShadow(si++, a.x, a.z, 1.7 * a.scale, 0.4, 0.45, a.on ? 1 : 0);
+        for (const a of crowd.sim.agents) setShadow(si++, a.x, a.z, 1.7 * a.scale, 0.4, 0.45, a.shown ? 1 : 0);
       } else for (const w of walkers) setShadow(si++, w.x, w.z, 1.7, 0.4, 0.45, 1);
       shadows.count = si; // the box walkers are fewer than the crowd the mesh is sized for: never draw an unwritten (identity) blob
       shadows.instanceMatrix.needsUpdate = true;
@@ -639,7 +639,7 @@ export function createStreet({ scene, art, tr, quality }) {
       const ag = crowd.sim.agents;
       for (let i = 0; i < nUmb; i++) {
         const a = ag[i];
-        const open = a && a.on ? smoothstep(clamp(a.umbrella, 0, 1)) : 0;
+        const open = a && a.shown ? smoothstep(clamp(a.umbrella, 0, 1)) : 0;
         const us = Math.max(0.0001, open) * (a ? a.scale : 1);
         if (!a || open <= 0.001) {
           setInst(umbrellas, i, 0, -50, 0, 0, 0, 0.0001);

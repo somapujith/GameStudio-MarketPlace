@@ -18,17 +18,18 @@ import { createCrowdSim } from './crowd-sim.js';
 
 /**
  * Per-tier defaults. crowd: VAT pedestrians (0 = the old box walkers, nothing downloaded or baked); crowdFrames: baked frames a second of
- * locomotion (idles get ~40 %); crowdFar: metres from the camera beyond which a person snaps to the nearest baked frame and skips cross-fades
- * (one texture fetch a vertex instead of two to four; a planted foot then wobbles by up to half a frame of stride, ~2.5 cm: about a pixel there); crowdAvatars: how many different avatars are baked; crowdTex: atlas tile (px) per texture;
+ * locomotion (idles get ~40 %); crowdFar: metres from the camera beyond which a person is not drawn (the quality table's meaning);
+ * crowdLodFar (default crowdFar / 4): metres beyond which a person snaps to the nearest baked frame and skips cross-fades (one texture
+ * fetch a vertex instead of two to four; a planted foot then wobbles by up to half a frame of stride, ~2.5 cm: about a pixel there); crowdAvatars: how many different avatars are baked; crowdTex: atlas tile (px) per texture;
  * crowdFrameBudget: most baked frames per avatar (VAT memory = avatars x frames x vertices x 16 bytes); crowdBakeMs: main-thread ms a frame for the bake;
  * crowdExtra: also download the extra animation library (the real umbrella arm, the uncle's newspaper; `drink` stands in otherwise).
  */
 export const CROWD_DEFAULTS = {
-  min: { crowd: 0, crowdFrames: 10, crowdFar: 10, crowdAvatars: 0, crowdTex: 128, crowdFrameBudget: 0, crowdBakeMs: 1.5, crowdExtra: false },
-  lite: { crowd: 6, crowdFrames: 12, crowdFar: 12, crowdAvatars: 2, crowdTex: 128, crowdFrameBudget: 36, crowdBakeMs: 1.5, crowdExtra: false },
-  low: { crowd: 12, crowdFrames: 15, crowdFar: 16, crowdAvatars: 4, crowdTex: 256, crowdFrameBudget: 90, crowdBakeMs: 2.5, crowdExtra: false },
-  medium: { crowd: 24, crowdFrames: 20, crowdFar: 20, crowdAvatars: 6, crowdTex: 256, crowdFrameBudget: 150, crowdBakeMs: 3, crowdExtra: false },
-  high: { crowd: 34, crowdFrames: 24, crowdFar: 26, crowdAvatars: 8, crowdTex: 512, crowdFrameBudget: 180, crowdBakeMs: 4, crowdExtra: true },
+  min: { crowd: 0, crowdFrames: 10, crowdFar: 30, crowdAvatars: 0, crowdTex: 128, crowdFrameBudget: 0, crowdBakeMs: 1.5, crowdExtra: false },
+  lite: { crowd: 6, crowdFrames: 12, crowdFar: 40, crowdAvatars: 2, crowdTex: 128, crowdFrameBudget: 36, crowdBakeMs: 1.5, crowdExtra: false },
+  low: { crowd: 12, crowdFrames: 15, crowdFar: 55, crowdAvatars: 4, crowdTex: 256, crowdFrameBudget: 90, crowdBakeMs: 2.5, crowdExtra: false },
+  medium: { crowd: 24, crowdFrames: 20, crowdFar: 80, crowdAvatars: 6, crowdTex: 256, crowdFrameBudget: 150, crowdBakeMs: 3, crowdExtra: false },
+  high: { crowd: 34, crowdFrames: 24, crowdFar: 110, crowdAvatars: 8, crowdTex: 512, crowdFrameBudget: 180, crowdBakeMs: 4, crowdExtra: true },
 };
 
 /** The knobs for a tier's config: explicit QUALITY keys win, then the defaults of the tier named by `characters` (or by the walker count). */
@@ -40,7 +41,8 @@ export function crowdKnobs(quality = {}) {
     tier: name,
     count: Math.max(0, pick('crowd') | 0),
     frames: Math.max(6, +pick('crowdFrames') || 12),
-    far: Math.max(0, +pick('crowdFar') || 0),
+    far: Math.max(5, +pick('crowdFar') || 80),
+    lodFar: quality.crowdLodFar !== undefined ? +quality.crowdLodFar : Math.max(5, +pick('crowdFar') || 80) / 4,
     avatars: Math.max(1, pick('crowdAvatars') | 0 || 1),
     tex: pick('crowdTex') || 256,
     frameBudget: pick('crowdFrameBudget') || 60,
@@ -549,7 +551,8 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
     const cam = env.camera;
     const cx = cam ? cam.x : 0;
     const cz = cam ? cam.z : 0;
-    const far2 = knobs.far * knobs.far;
+    const far2 = knobs.lodFar * knobs.lodFar;
+    const cut2 = knobs.far * knobs.far;
     for (let i = 0; i < sim.agents.length; i++) {
       const a = sim.agents[i];
       const id = state.ids[i];
@@ -557,13 +560,16 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
         mesh.setGeometryIdAt(id, state.geometryIds[a.avatar]);
         state.avatarOf[i] = a.avatar;
       }
-      mesh.setVisibleAt(id, !!a.on);
-      if (!a.on) continue;
+      const d2 = (a.x - cx) * (a.x - cx) + (a.z - cz) * (a.z - cz);
+      const shown = !!a.on && d2 <= cut2;
+      a.shown = shown; // (street.js: the blob shadow and the umbrella follow it)
+      mesh.setVisibleAt(id, shown);
+      if (!shown) continue;
       setPersonMatrix(mesh, id, a.x, a.path === 'road' ? -0.17 : -0.02, a.z, a.yaw, a.scale);
       const clips = L.avatars[a.avatar].clips;
       const ca = clips[a.anim.a] || clips.walk;
       const cb = clips[a.anim.b] || ca;
-      const far = (a.x - cx) * (a.x - cx) + (a.z - cz) * (a.z - cz) > far2;
+      const far = d2 > far2;
       framePair(ca, a.anim.pa, pairA, far);
       const o = id * 8;
       inst[o] = pairA.f0;
