@@ -110,7 +110,9 @@ each of them coincides with work in Chrome's GPU process: at +0.7 s a 219 ms ani
 process's main thread ran a 183 ms task and its thread pool a 177 ms `DawnPlatformImpl::RunWorkerTask`; at +1.6, +1.7, +2.1 and +2.9 s frames of
 86-133 ms over GPU-process tasks of 55-101 ms and Dawn worker tasks of 31-89 ms. Dawn worker tasks are the compositor (Skia Graphite on Dawn / D3D11)
 compiling its own pipelines: most likely the first draws of layers it has not drawn before, i.e. the DOM HUD appearing when the loading screen goes
-(a correlation from the trace; the in-page attribution of those seconds was not recorded in that run). Suggested (HUD / loading screen owner): mount
+(a correlation from the trace; the in-page attribution of those seconds was not recorded in that run). The fixed build's run did record it
+(`attribFirst`): 3 frames over 100 ms, 235 / 140 / 212 ms at +1.0 / +1.6 / +2.8 s, each one long render call with no program, upload or update
+work of the game's behind it (a 20 ms blocked `bufferSubData` of 336 bytes in one): the same signature, the GPU process busy elsewhere. Suggested (HUD / loading screen owner): mount
 the HUD (its panels, chips, bubbles, the effects they use) under the loading screen's opaque layer for the last second of the load, so the
 compositor's pipelines exist at the reveal.
 
