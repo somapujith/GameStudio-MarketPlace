@@ -11,7 +11,7 @@ lite / low) froze one frame for 180-742 ms (11 of the 12 frames over 100 ms of a
 shader program (the floating "+₹" label's) was linked at the first payment (a 209-329 ms frame and a ~120 ms first draw). After the fixes a scale
 step costs one ordinary frame (worst 35 ms over 24 steps) and no program is created after the reveal. In both attributed minutes on A after the
 fixes (`after2-attrib`, `final-attrib`) **no frame was over 100 ms** (max 77 / 60 ms; 4 / 1 over 50 ms; 0 programs after the reveal; both pass the
-whole criterion); FIXED_ATTRIB_PLACEHOLDER The plain (unattributed) after-runs on A still counted 9 and 12 frames over 100 ms (base 13 and 17;
+whole criterion); and so did the **fixed** build, with the copy in place (`fixed-attrib`: 71.0 fps, p95 25.1 ms, max 98.5 ms, 0 over 100 ms, 8 over 50 ms (render waits), 0 programs after the reveal, 8 scale steps and a lite -> min step, none of them a long frame). The plain (unattributed) after-runs on A still counted 9 and 12 frames over 100 ms (base 13 and 17;
 `fh-final-1` was plainly disturbed: p95 46.8 ms, 357 frames over 33 ms, two other streams' Chromes and a SwiftShader run beside it). Those runs
 carry no attribution, so what their long frames were is NOT known; that is the honest gap in the proof on A (section 7).
 
