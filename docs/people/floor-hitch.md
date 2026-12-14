@@ -169,7 +169,8 @@ run, base and after interleaved in one lock hold):
 | after 2 | 9.6 ms | 17.5 ms |
 | **fixed** (`77dd982`, the copy in place) | 8.5 ms | 10.7 ms |
 
-(The steady cost per scale is measured separately below: the frames between steps of this probe follow what the level-1 customers do.)
+(base / after interleaved in one lock hold; the fixed run alone, later. The frames between steps of this probe follow what the level-1 customers
+do, so the steady cost per scale is a separate question, below.)
 
 Cost: at scale 1 nothing; below 1 one copy of the scaled rectangle and one full-canvas textured triangle: NOT MEASURED on the fixed build: `tf-scale-cost.probe.js` (frame and GPU ms at 1 / 0.7 / 0.5, base vs fixed, lite and min) did not get the bench lock before this report. A model from the laptop's calibration (0.27-0.55 ns a pixel of fill): the quad over the 1536 x 864 buffer is ~0.4-0.7 ms of GPU and the copy 0.1-0.2 ms, against the scene's pixels saved (49 % of them at 0.7); the fixed build's attributed minutes (A 71.0 fps, B 26.8) sit inside the run-to-run spread of the earlier builds' (A 70-79, B 17-30), which is all a minute-long run can say about a ~1 ms difference.
 On the main thread that is one extra `renderer.render` of a one-mesh scene and one `copyTexSubImage2D` call (no per-frame allocation).
