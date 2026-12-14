@@ -8,7 +8,7 @@ the governor policy that protects 30 fps first, and the Graphics settings the pl
 
 **Verdict.** No machine of the matrix passes the full criterion yet. A (the laptop's iGPU) now passes the mean and the p95 (69 fps, p95 26 ms) and fails
 only on a dozen frames over 100 ms; B went from 3 to 21 fps and C from 1 to 3 fps, both bound by work outside this stream's files (section 7); D showed the
-cold-switch failure that `UNPROVED_START_CAP` now prevents (FINAL_D). The governor, the tiers, the start and the settings do what the requirement asks of
+cold-switch failure that `UNPROVED_START_CAP` now prevents (the final run's D switched in 0.75 s instead of 8.6 s). The governor, the tiers, the start and the settings do what the requirement asks of
 them (sections 3-5, unit-tested); what is left is main-thread and per-pixel cost in other streams' code, named with numbers in section 7.
 
 `node scripts/perf/lowspec.mjs` (section 9): a BUSY shift (level 9 Sunset Rush at Rush hour pace, the engine's bot playing, the queue kept full, rain forced
@@ -35,7 +35,18 @@ Pass = mean >= 30 fps AND p95 <= 33.3 ms AND no frame over 100 ms. Every row: `d
 | tf-after2 | D | 22.9 | 30.6 | 78.8 | 135 | 8638.2 | 640 | 248 | 44 | medium@1 -> min@0.5 (switches: low 8600 ms, min 161 ms) | 20.3 / 179.7 | 15.7 | 190 | 111 | FAIL |
 
 
-FINAL_ROWS
+**Final build** (`tf-after3`: `885a461`, with `UNPROVED_START_CAP`, run 25 minutes later on a machine that was far busier: A's LOAD took 33.1 s against
+6.9 s in `tf-after2`, and 44 of A's frames were over 250 ms):
+
+| run | M | fps | p50 | p95 | p99 | max ms | >33 | >50 | >100 | start -> end tier@scale | first 10 s fps / p95 | load s | calls | late programs | verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| tf-after3 | A | 37.5 | 10.7 | 81.4 | 376 | 768.7 | 339 | 218 | 87 | low@1 -> min@0.75 (switches: min 493 ms) | 14.7 / 238.9 | 33.1 | 188 | 1 | FAIL |
+| tf-after3 | D | 30.5 | 19.7 | 87.6 | 313.9 | 636.8 | 418 | 229 | 77 | low@1 -> min@0.5 (switches: min 753 ms) | 14.5 / 170.8 | 17.4 | 188 | 1 | FAIL |
+
+
+Read the two A rows together: the same code path (start low, one floor step) gave 69 fps / p95 26 ms in one run and 37 fps / p95 81 ms in the next; in the
+second the first floor breach came at 6.7 s with a 115 ms mean (the machine stalled) and the governor, as designed, jumped straight to min and did not
+climb back into the left tier. The p50 of both (12.6 / 10.7 ms) says what the game costs; the tails say what the shared laptop was doing.
 
 What changed, machine by machine:
 * **A (the laptop's iGPU)**: 36.3 -> **69.3 fps**, p95 47.9 -> **26.0 ms** (passes), frames over 33 ms 719 -> 80; it fails on **12 frames over 100 ms** (max
@@ -50,7 +61,9 @@ What changed, machine by machine:
   order of magnitude slower than an Intel HD 4000 on these PBR materials; the floor there needs unlit / Lambert materials on min (section 12).
 * **D (iGPU at 2560x1440)**: 31.5 -> 22.9 fps in this run, and it shows the worst case of the old start policy: no usable calibration, so the GPU class
   started it on **medium**; the floor breach switched it to low COLD (107 programs, **8.6 s held picture**) and then to min. Fixed after this run:
-  `UNPROVED_START_CAP` (an unmeasured iGPU starts no higher than low); FINAL_D.
+  `UNPROVED_START_CAP` (an unmeasured iGPU starts no higher than low). In `tf-after3` D started on low (no calibration again), the floor's slideshow rule
+  took it to min at 5.1 s with a 0.75 s switch (not 8.6 s), and it held min at half resolution at a p50 of 19.7 ms (30.5 fps mean); its tail is the
+  busy machine's (28 frames over 250 ms).
 
 
 
@@ -349,7 +362,7 @@ Outside my list (small, isolated): `scene/loader.js` (`644ea73`: `min` in the fo
 | `pic-min-A-h13-s0_5.jpg` | min at its last rung (0.5), noon: softer everywhere, the thin wires above the street break into dashes, the menu board's small text blurs but the dish names stay readable, people and the hands stay clear |
 | `pic-min-A-h19_5-s1.jpg` / `pic-min-A-h19_5-s0_5.jpg` | min at dusk: bulbs with their glow sprites, lit windows, purple sky; at 0.5 the same picture, softer, the halos a little blockier |
 | `pic-lite-A-h13-s1.jpg` / `pic-lite-A-h19_5-s1.jpg` | lite at noon / dusk: the same look as min at 1 (min is lite's picture: the differences are particles, the env refresh, the last resolution rung and the other streams' knobs) |
-HUD_SHOT
+| `hud-fps2-A.jpg` | the busy shift with the HUD and Settings > Show FPS on: "42 fps" at the bottom centre, over the dock's edge, clear of every control (a first version at the top centre was hidden under the takings plate: fixed in `885a461`) |
 
 ## 12. Open issues (honest)
 
