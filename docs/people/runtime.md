@@ -179,3 +179,20 @@ busy at times): absolute numbers move by 20-40 % between minutes, so read the pa
 | material `version` bumps a frame (`cpu-floor-mat.probe.js`), `lite` | 9.6 (cpu-floor's measure: the procedural customers among them) | **0** | `matver.probe.js` |
 | production CSP (`public/_headers`) served through CDP | - | every avatar textured; `fetch(blob:)` refused (the path the loader avoids); one console error from the bundled meshopt decoder, removed in `a9a6bac` | `csp.mjs` |
 | load (warm cache, medium) / download | 13-16 s / procedural only | 14-19 s under the same load (the files load in parallel with the stall build) / 8.4 MB hi, 4.8 MB lo | `ppl.mjs` loadMs; sizes from the manifest |
+| a minute of level 1, `medium`, render scale 0.7 (`tf-hitch.probe.js`), same lock hold | 4020 frames, 147 over 33 ms, worst 41 ms, 0 over 50 ms after 3 s, 0 programs | **5605 frames, 5 over 33 ms, worst 35 ms**, 0 over 50 ms, 0 programs | `tf-hitch.probe.js` (a customer arrival: 16 ms base, 14 ms final) |
+| feet while walking in (the staged walk-in, 318 samples of a toe within 6 cm of the ground) | the eased slide: the feet move at the body's speed | median 0.17 m/s at a body speed up to 1.29 m/s (planted; the 90th percentile 4 m/s is the swing foot skimming the ground at toe-off / heel-strike, which a 6 cm threshold also counts) | `qa-people.mjs` |
+
+## Proof (`docs/people/runtime/`, JPEG; viewed)
+
+| file | what it shows |
+|---|---|
+| `stall-h9.jpg`, `stall-h13.jpg`, `stall-h19_5.jpg`, `stall-rain13.jpg` | the cook's own view, level 1, at 09:00, 13:00, 19:30 and in the rain: the customers the game brings are Rocketbox people (a father with his son, an elder in a vest ...), each a different avatar, looking at the cook; the real hands of the hands stream in front |
+| `after/after-*.jpg` | the same fixed cameras as `baseline/base-*.jpg` (tutorial, no customers): the stall and the street unchanged |
+| `strip-walk.jpg` | a customer walking in from the street (the brain's route, the walk clip at the path's speed), slowing, turning to the counter, standing |
+| `strip-eat.jpg` | eating at the counter: the right hand from the plate to the mouth and back (two-bone IK over the clip), eyes on the plate |
+| `strip-pay.jpg` | paying: the glowing note held out over the counter, the arm by IK, from the cook's side and from the street |
+| `strip-happy.jpg` | a family leaving happy: the father waves goodbye, the son walks off first, the father turns and walks off along the street |
+| `strip-angry.jpg` | an angry customer: hands on the hips, the frown, a turn away (the brain's angry farewell is slow: he has not walked off by 6.4 s) |
+| `strip-family.jpg` | the family with the child, the rider and a student waiting at the counter, the patience rings on the ground |
+| `strip-cook.jpg` | phase B: another player's cook (frames 2-3: carrying dishes, walking, the apron in the player's teal); frame 1's camera missed her |
+| `inspector-walk.jpg`, `inspector-stand.jpg`, `inspector-fail.jpg` | the GHMC inspector's event forced on: his walk in, standing with the clipboard, the verdict (FINE) |
