@@ -12,6 +12,9 @@
 //   window: `--window` s of the game as it plays (the bot acts, the queue is kept full, rain and the festival on, HUD visible):
 //           style recalcs per second, style thread ms per second, thread ms per recalc, frames per second;
 //   micro:  `--micro` times "a HUD text node replaced + a forced style read": thread ms of style per mutation.
+// `--mode micro` skips the windows and measures only the micro loop, at each throttle rate in `--cpus` (default 1,4) and with the
+// document padded by each count in `--pad` (default 0,2500: that many extra elements in a hidden div, to show how the cost of the
+// old rules grows with the size of the document while the new page's does not).
 // Setup as scripts/perf/cpu-floor.mjs (the same page, practice level, bot and refill). Takes the bench lock unless --no-lock.
 import fs from 'node:fs';
 import { GPU_FLAGS, SOFT_FLAGS, launch } from './cdp.mjs';
@@ -37,6 +40,9 @@ const level = +(args.level ?? 12);
 const EVENTS = String(args.events ?? 'rain,festival').split(',').filter(Boolean);
 const RULE = args.rule && args.rule !== true ? String(args.rule) : 'html:has(.hub-app), body:has(.hub-app) { background: var(--cj-bg); }';
 const label = args.label && args.label !== true ? String(args.label) : 'shell-css-ab';
+const MODE = String(args.mode || 'window');
+const CPUS = String(args.cpus || '1,4').split(',').map(Number).filter((x) => x >= 1);
+const PADS = String(args.pad ?? '0,2500').split(',').map(Number).filter((x) => x >= 0);
 
 const PROGRESS = JSON.stringify({ best: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [String(i + 1), { stars: 3, earned: 2000 }])) });
 const SETUP = `(() => {
@@ -63,6 +69,8 @@ const SETUP = `(() => {
   let n = 0;
   window.__abSet = (v) => { if (v === 'old') document.head.appendChild(style); else style.remove(); return document.documentElement.className; };
   window.__abMicro = (k) => { for (let i = 0; i < k; i++) { span.textContent = String(++n); void getComputedStyle(span).color; } return n; };
+  const pad = document.createElement('div'); pad.style.display = 'none'; pad.className = 'tc-hud-ab-pad';
+  window.__abPad = (k) => { pad.replaceChildren(...Array.from({ length: k }, () => document.createElement('i'))); if (k) document.body.appendChild(pad); else pad.remove(); return document.getElementsByTagName('*').length; };
   return { tier: g.quality, elements: document.getElementsByTagName('*').length };
 })()`;
 
@@ -71,6 +79,33 @@ const med = (a) => {
   const s = a.slice().sort((x, y) => x - y);
   return s.length ? +s[Math.floor(s.length / 2)].toFixed(3) : null;
 };
+
+/** Thread ms of style per "text node replaced + forced style read", per throttle rate x document padding x variant (medians over rounds). */
+async function microOnly(c) {
+  const cells = [];
+  for (const cpu of CPUS) {
+    await c.send('Emulation.setCPUThrottlingRate', { rate: cpu });
+    for (const pad of PADS) {
+      const elements = await c.ev(`window.__abPad(${pad})`);
+      const v = { old: [], new: [] };
+      for (let r = 0; r < ROUNDS; r++) {
+        for (const k of r % 2 ? ['new', 'old'] : ['old', 'new']) {
+          await c.ev(`window.__abSet(${JSON.stringify(k)})`);
+          await c.sleep(300);
+          await c.ev('window.__abMicro(20)'); // the first recalcs after the switch (the stylesheet's own) stay out
+          const u0 = await c.send('Performance.getMetrics');
+          await c.ev(`window.__abMicro(${MICRO})`);
+          const u1 = await c.send('Performance.getMetrics');
+          v[k].push(((metric(u1, 'RecalcStyleDuration') - metric(u0, 'RecalcStyleDuration')) * 1e6) / MICRO); // microseconds
+        }
+      }
+      cells.push({ cpu, pad, elements, usPerMutation: { old: med(v.old), new: med(v.new) }, all: { old: v.old.map((x) => +x.toFixed(1)), new: v.new.map((x) => +x.toFixed(1)) } });
+    }
+    await c.ev('window.__abPad(0)');
+  }
+  await c.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  return cells;
+}
 
 async function run() {
   const c = await launch({ port, w: W, h: H, gl: args.soft ? SOFT_FLAGS : GPU_FLAGS });
@@ -92,6 +127,7 @@ async function run() {
     const setup = await c.ev(SETUP);
     await c.sleep(8000);
     await c.send('Performance.enable', { timeDomain: 'threadTicks' });
+    if (MODE === 'micro') return { label, base, mode: MODE, micro: MICRO, rounds: ROUNDS, rule: RULE, setup, cells: await microOnly(c) };
     await c.send('Emulation.setCPUThrottlingRate', { rate: CPU });
     await c.sleep(2500);
     const rows = { old: [], new: [] };
@@ -137,6 +173,11 @@ async function run() {
 
 const res = args['no-lock'] ? await run() : await withBenchLock(run, { maxWaitMs: 90 * 60 * 1000 });
 if (args.json) fs.writeFileSync(String(args.json), JSON.stringify(res, null, 1));
+if (res.mode === 'micro') {
+  console.log(`${res.label} (${res.base}, micro ${res.micro} x ${res.rounds} rounds per cell; thread microseconds of style per mutation + forced read)`);
+  for (const x of res.cells) console.log(`  cpu x${x.cpu} ${String(x.elements).padStart(5)} elements: old ${x.usPerMutation.old} us, new ${x.usPerMutation.new} us  (old ${x.all.old.join(' ')} | new ${x.all.new.join(' ')})`);
+  process.exit(0);
+}
 const f = (o) => `recalcs ${o.recalcPerS}/s, style ${o.styleThreadMsPerS} ms/s, ${o.threadMsPerRecalc} ms/recalc, task ${o.taskThreadMsPerS} ms/s, ${o.fps} fps; micro ${o.microStyleMsPerMutation} ms style per mutation`;
 console.log(`${res.label} (${res.base}, cpu x${res.cpu}, ${res.rounds} rounds x ${res.window} s, ${res.elements} elements, tier ${res.setup.tier})`);
 console.log(`  old (+ ${res.rule.split('{')[0].trim()}): ${f(res.old)}`);
