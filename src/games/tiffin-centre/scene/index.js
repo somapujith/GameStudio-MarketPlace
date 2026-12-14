@@ -8,6 +8,7 @@ import {
   CHANGE_NONE, CLEARLY_SLOW, classifyGpu, cpuFactor, createAdaptiveQuality, measureCpu, createGpuTimer, createLoop, createTierMemory, formatCensus, probeGpu, programCensus, runStandaloneCalibration, shouldCalibrate, viewportClass,
   watchDeviceHints,
 } from '../../../platform/gfx/index.js';
+import { updateVisibleWorld } from '../../../platform/gfx/batch.js';
 import { createRenderer } from './renderer.js';
 import { createLightApplier } from './light-apply.js';
 import { createLightPool } from './light-pool.js';
@@ -310,6 +311,28 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   const fontsDoc = typeof document !== 'undefined' ? document.fonts : null;
   fontsDoc?.addEventListener?.('loadingdone', repaint);
 
+  // The world-matrix walk (docs/people/floor-cpu.md): three.js walks EVERY node of the scene before each draw, hidden or not; the busy floor-tier frame
+  // walked 3,143 nodes, ~1,500 of them hidden (the parked warm-up people, culled customers, the props of events that are not on). From the first frame of
+  // play the renderer leaves the scene alone (matrixWorldAutoUpdate false) and every draw that goes through gfx.render walks only what can be drawn first
+  // (gfx batch.js updateVisibleWorld). The stall's and the street's roots never move: their own matrices are final, so the merged statics under them
+  // (matrixAutoUpdate false) are not recomputed every frame either.
+  let visibleWalk = false;
+  const renderRaw = gfx.render;
+  gfx.render = (dtR) => {
+    if (visibleWalk) updateVisibleWorld(scene);
+    return renderRaw(dtR);
+  };
+  const startVisibleWalk = () => {
+    if (visibleWalk) return;
+    for (const r of [scene, stall.root, street.root]) {
+      r.updateMatrix();
+      r.matrixAutoUpdate = false;
+    }
+    scene.matrixWorldAutoUpdate = false;
+    updateVisibleWorld(scene, true);
+    visibleWalk = true;
+  };
+
   let poolScan = 0;
   // main-thread time per section of a frame, for the benchmark tooling (scene.debug.profile): off in play, then one null check per section
   let prof = null;
@@ -420,6 +443,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       }
       return;
     }
+    if (!firstFrame) startVisibleWalk(); // (before the first frame's draw: from here on the scene is walked visible-only, see above)
     tick(dt);
     fpsMeter.frame();
     if (!firstFrame) {

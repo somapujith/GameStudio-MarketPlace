@@ -47,6 +47,7 @@ const CALLERS = String(args.callers || 'getParameters,renderBufferDirect,getBoun
 const TRACE = +(args.trace ?? 0);
 const PROBE = args.probe && args.probe !== true ? fs.readFileSync(String(args.probe), 'utf8') : ''; // an extra in-page experiment, run at the last rate
 const CAP = +(args.cap ?? 0); // a frame cap while measuring (0 = none): two builds at the same frame rate do the same frames per second, so thread time per frame compares
+const SCALE = +(args.scale ?? 0); // --scale 0.5: the render scale held while measuring (machine B's Auto run sits at min@0.5); 0 = the tier's own
 const CPUS = String(args.cpus || '4').split(',').map(Number).filter((x) => x >= 1);
 const EVENTS = String(args.events ?? 'rain,festival').split(',').filter(Boolean);
 const BOT_MS = +(args.bot ?? 1500);
@@ -375,6 +376,7 @@ const PROGRESS = JSON.stringify({ best: Object.fromEntries(Array.from({ length: 
 const SETUP = `(() => {
   const T = window.__tiffin; const s = T.session; const g = T.scene.debug.gfx;
   g.holdAdaptation(1e6);
+  if (${SCALE} > 0) g.setScale(${SCALE});
   try { T.scene.debug.loop.setMaxFps(${CAP}); } catch {}
   const W = window.__cf = { lt: [], loaf: [], botErr: null, refills: 0, botActs: 0 };
   // a player's first tap unlocks the audio (Chrome runs with --autoplay-policy=no-user-gesture-required and --mute-audio: the graph runs, nothing is heard)
