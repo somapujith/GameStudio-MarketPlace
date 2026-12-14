@@ -174,7 +174,9 @@ the one the load builds (suggested to its owner, section 5).
 
 `makeProp('glass')` built a steel-glass tool (five lathe geometries) for every chai customer: 1.3-1.9 ms warm in node, 5-14 ms cold, about 4x that
 on B, plus five geometry uploads on its first draw. The glass is built once (the load's `warmPeople` builds it) and every customer holds a clone
-sharing its geometry and materials; freed with the model cache. (`props.test.js`.)
+sharing its geometry and materials (node, after the change: the first glass 15.8 ms (the shared build, done by the load), every later one median
+0.125 ms, max 0.22 ms, and no upload); freed with the model cache. (`props.test.js`.) Its effect in the game
+was not isolated (a chai customer's spawn frame on B loses those few ms).
 
 ### 3.4 A same-family tier switch leaves the materials alone (`scene/renderer.js setQuality`)
 
