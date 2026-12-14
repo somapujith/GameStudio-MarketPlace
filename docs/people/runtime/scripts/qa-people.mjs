@@ -96,8 +96,8 @@ async function run() {
         sc.stop();
         d.rig.update = () => {};
         d.setHour(10.5);
-        sync.actors.customers.forEach((e) => { e.holder.visible = false; e.plates.visible = false; });
-        const hideGame = () => sync.actors.customers.forEach((e) => { e.holder.visible = false; e.plates.visible = false; });
+        P.root.visible = false; // the game's own customers, the inspector and the cooks: only the staged people in these pictures
+        const hideGame = () => {};
         const L = P.layout;
         const scene3 = gfx.scene;
         const G = sync.peopleDebug.root.constructor; // Group
@@ -137,7 +137,7 @@ async function run() {
             speeds.push(pp.speed);
           };
           t = 0;
-          look(sx + 3.6, 1.05, sz + 1.6, sx + 1.2, 0.75, sz - 1.2, 40);
+          look(sx - 2.6, 1.25, sz - 3.4, sx + 1.4, 0.8, sz - 0.8, 50);
           const urls = [];
           const toes = [];
           for (const at of [0.8, 1.4, 2.0, 2.6, 3.2, 3.8]) { frame(Math.round((at - t) * 60), 1 / 60, drive); urls.push(grab()); }
@@ -156,7 +156,7 @@ async function run() {
           const pp = new T(sx - 0.05, P.counterY() + 0.02, P.PLATE_Z);
           a.setMood('eating'); a.setPhase('eat'); a.setServed(1, 'good', ['masala_dosa']); a.setPoints({ plate: pp }); a.lookAt(new T(0, 1.55, 0));
           t = 0; frame(60, 1 / 60, (dt, tt) => a.update(dt, tt));
-          look(sx + 1.25, 1.45, sz + 1.55, sx, 1.25, sz + 0.4, 42);
+          look(sx + 0.9, 1.5, sz + 1.6, sx - 0.05, 1.3, sz + 0.45, 40);
           const urls = [];
           for (let i = 0; i < 6; i++) { frame(38, 1 / 60, (dt, tt) => a.update(dt, tt)); urls.push(grab()); }
           res.eat = await strip(urls);
@@ -181,9 +181,9 @@ async function run() {
           a.setMood(kind === 'angry' ? 'angry' : 'happy'); a.setPhase('leave', kind);
           const t0 = t;
           const drive = (dt, tt) => { a.update(dt, tt); h.position.set(a.pose.x, 0, a.pose.z); h.rotation.y = a.pose.yaw; };
-          look(sx - 1.2, 1.55, sz + 2.4, sx + 1.4, 1.0, sz - 1.2, 50);
+          look(sx - 2.4, 1.35, sz - 3.0, sx + 1.6, 0.9, sz - 1.0, 55);
           const urls = [];
-          for (const at of [0.5, 1.2, 2.0, 2.8, 3.6, 4.4]) { frame(Math.round((t0 + at - t) * 60), 1 / 60, drive); urls.push(grab()); }
+          for (const at of [0.6, 1.5, 2.6, 3.8, 5.0, 6.4]) { frame(Math.round((t0 + at - t) * 60), 1 / 60, drive); urls.push(grab()); }
           res[kind] = await strip(urls);
           h.removeFromParent(); a.dispose();
         }
