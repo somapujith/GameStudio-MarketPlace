@@ -142,6 +142,9 @@ export function createUpscaler(renderer) {
       tex?.dispose();
       tex = new FramebufferTexture(w, h);
       tex.format = RGBFormat; // the canvas has no alpha: an RGB copy target is valid whatever the drawing buffer's own format
+      // three r187 maps RGB + unsigned byte to the UNSIZED `RGB`, which texStorage2D refuses: the target got no storage, every copy into it failed
+      // (INVALID_VALUE) and the quad stretched black over the canvas. The sized format is named explicitly.
+      tex.internalFormat = 'RGB8';
       tex.minFilter = LinearFilter;
       tex.magFilter = LinearFilter;
       tex.generateMipmaps = false;

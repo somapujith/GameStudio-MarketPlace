@@ -63,6 +63,8 @@ describe('createUpscaler (direct tiers: a sub-rect of the canvas, stretched by o
     expect(r.log.filter((e) => e[0] === 'init')).toEqual([['init', 200, 100]]);
     const tex = up.material.uniforms.map.value;
     expect(tex.format).toBe(RGBFormat);
+    // a SIZED internal format: three maps RGB + unsigned byte to the unsized RGB, which texStorage2D refuses (no storage: every copy failed, a black picture)
+    expect(tex.internalFormat).toBe('RGB8');
     expect(tex.generateMipmaps).toBe(false);
     r.properties.get(tex).__webglTexture = undefined; // what a lost context leaves
     up.present(150, 75, 200, 100, 200, 100);
