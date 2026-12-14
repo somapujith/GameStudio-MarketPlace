@@ -7,7 +7,7 @@ import { formatINR } from '@shared/format.js';
 import DishIcon from './DishIcon.jsx';
 import HudIcon from './HudIcon.jsx';
 import { sameData, useEvent, useFrame } from './hooks.js';
-import { setText } from './domWrite.js';
+import { ringValue, setText } from './domWrite.js';
 import { activeCustomers, customerTarget, ticketFrame, ticketModel } from './hudLogic.js';
 
 const STATE_WORD = { waiting: 'waiting', eating: 'eating', paying: 'ready to pay' };
@@ -148,7 +148,7 @@ export default function OrderRail({ state, hands, spot, walking, onTarget, onLoo
       if (!rec) continue;
       const f = ticketFrame(c, st, frac);
       const { el, last } = rec;
-      const p = f.p.toFixed(3);
+      const p = ringValue(f.p); // at the precision the ring shows (domWrite.js): a finer value restyled the coin for nothing visible
       if (last.p !== p) {
         (rec.coin || el).style.setProperty('--p', p);
         if (rec.note) rec.note.style.setProperty('--p', p);

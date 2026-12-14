@@ -7,12 +7,27 @@
 //   onLeave  optional (co-op tables): shows a Leave button in the top bar's pause slot and hides the glue's own `.tc-leave` (class `tc-hud--has-leave`)
 //   onRunner(runner) optional: receives the action runner (runner.x(), runner.at(), runner.snapshot(), runner.subscribe(fn))
 // Mount it over the canvas in the game route; it is pointer-transparent except for its own controls and a canvas pick layer.
-import { useSession } from '../../session/index.js';
+import { memo, startTransition, useEffect, useReducer } from 'react';
+import { sessionSnapshot } from '../../session/index.js';
 import HudLayer from './HudLayer.jsx';
 
-export default function Hud({ session, scene, audio, onMute, muted, onRunner, onLeave }) {
-  // no clock pulses: every moving part of the HUD (rings, bars, bubbles, the walker) runs on the frame bus, so the layer renders on session notifications only
-  const snap = useSession(session, { hz: 0 });
+/**
+ * The session snapshot for the HUD, re-rendered on every notification of the session (no clock pulses: every moving part of the HUD runs on the frame bus) as a
+ * React TRANSITION: a notification's HUD render is time-sliced (React yields to the browser every ~5 ms) instead of one synchronous task inside a frame (one
+ * re-render of the whole HUD per notification was ~25 ms of main thread at 4x CPU, and a busy shift has several notifications a second: docs/people/floor-cpu.md).
+ * What the HUD shows can trail the session by a frame; input never waits for it.
+ */
+function useHudSession(session) {
+  const [, bump] = useReducer((n) => (n + 1) % 1e9, 0);
+  useEffect(() => {
+    if (!session) return undefined;
+    return session.subscribe(() => startTransition(() => bump()));
+  }, [session]);
+  return sessionSnapshot(session);
+}
+
+function Hud({ session, scene, audio, onMute, muted, onRunner, onLeave }) {
+  const snap = useHudSession(session);
   if (!session || !snap) return null;
   return (
     <HudLayer
@@ -30,3 +45,6 @@ export default function Hud({ session, scene, audio, onMute, muted, onRunner, on
     />
   );
 }
+
+// the HUD renders from its own subscription (above); the parent's re-render on the same notification is skipped while its props are unchanged
+export default memo(Hud);

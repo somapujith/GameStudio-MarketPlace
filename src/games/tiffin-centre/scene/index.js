@@ -8,6 +8,7 @@ import {
   CHANGE_NONE, CLEARLY_SLOW, classifyGpu, cpuFactor, createAdaptiveQuality, measureCpu, createGpuTimer, createLoop, createTierMemory, formatCensus, probeGpu, programCensus, runStandaloneCalibration, shouldCalibrate, viewportClass,
   watchDeviceHints,
 } from '../../../platform/gfx/index.js';
+import { updateVisibleWorld } from '../../../platform/gfx/batch.js';
 import { createRenderer } from './renderer.js';
 import { createLightApplier } from './light-apply.js';
 import { createLightPool } from './light-pool.js';
@@ -312,11 +313,35 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
 
   // text on the banner / menu board is painted with web fonts: repaint once they have loaded (and whenever more load)
   const repaint = () => {
-    if (!disposed) stall.redrawText();
+    if (disposed) return;
+    stall.redrawText();
+    street.redrawText?.(); // the flat tiers' sign atlases re-composite the repainted sign canvases
   };
   whenFontsReady().then(repaint);
   const fontsDoc = typeof document !== 'undefined' ? document.fonts : null;
   fontsDoc?.addEventListener?.('loadingdone', repaint);
+
+  // The world-matrix walk (docs/people/floor-cpu.md): three.js walks EVERY node of the scene before each draw, hidden or not; the busy floor-tier frame
+  // walked 3,143 nodes, ~1,500 of them hidden (the parked warm-up people, culled customers, the props of events that are not on). From the first frame of
+  // play the renderer leaves the scene alone (matrixWorldAutoUpdate false) and every draw that goes through gfx.render walks only what can be drawn first
+  // (gfx batch.js updateVisibleWorld). The stall's and the street's roots never move: their own matrices are final, so the merged statics under them
+  // (matrixAutoUpdate false) are not recomputed every frame either.
+  let visibleWalk = false;
+  const renderRaw = gfx.render;
+  gfx.render = (dtR) => {
+    if (visibleWalk) updateVisibleWorld(scene);
+    return renderRaw(dtR);
+  };
+  const startVisibleWalk = () => {
+    if (visibleWalk) return;
+    for (const r of [scene, stall.root, street.root]) {
+      r.updateMatrix();
+      r.matrixAutoUpdate = false;
+    }
+    scene.matrixWorldAutoUpdate = false;
+    updateVisibleWorld(scene, true);
+    visibleWalk = true;
+  };
 
   let poolScan = 0;
   // main-thread time per section of a frame, for the benchmark tooling (scene.debug.profile): off in play, then one null check per section
@@ -428,6 +453,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       }
       return;
     }
+    if (!firstFrame) startVisibleWalk(); // (before the first frame's draw: from here on the scene is walked visible-only, see above)
     tick(dt);
     fpsMeter.frame();
     if (!firstFrame) {
@@ -609,6 +635,9 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       roots: [{ name: 'stall', root: stall.root }, { name: 'street', root: street.root }],
       flatten: !!cfg.flatScenery,
       uber: !cfg.flatScenery,
+      // the flat tiers (min, lite: one program family): the flattened statics share the lossless uber material (their roughness / metalness per vertex): one
+      // draw call per side instead of one per roughness / metalness bin (the stall's 13 flat draws became 2, the street's 4 became 2: docs/people/floor-cpu.md)
+      flatUber: !!cfg.flatScenery,
       drive(i, n) {
         lightingAt(6 + (16 * i) / n, Lp);
         tp += 0.05;
@@ -894,6 +923,16 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       get tierSwitches() { return tierSwitches; },
       /** The 30 fps floor: the tiers this session has built, the tier-ups refused in play and written to tier memory for the next session, the fps counter. */
       get builtTiers() { return [...builtTiers]; },
+      /** The visible-only world-matrix walk (see startVisibleWalk); false puts three.js's own walk of the whole scene back (A/B tooling). */
+      get visibleWalk() { return visibleWalk; },
+      set visibleWalk(on) {
+        if (on) startVisibleWalk();
+        else if (visibleWalk) {
+          visibleWalk = false;
+          scene.matrixWorldAutoUpdate = true;
+          for (const r of [scene, stall.root, street.root]) r.matrixAutoUpdate = true;
+        }
+      },
       get promotions() { return promotions; },
       get fpsMeter() { return fpsMeter; },
       get switching() { return !!sw; },

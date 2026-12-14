@@ -38,7 +38,7 @@ export function GasGauge({ gas, onSwap, spotOn = false }) {
       <HudIcon name="gas" size={18} />
       <span className="tc-hud-gas-meter">
         <span className="tc-hud-gas-bar" role="img" aria-label={`${gas.pct} percent gas`}>
-          <i style={{ width: `${gas.swapping ? gas.swapFrac * 100 : gas.frac * 100}%` }} />
+          <i style={{ transform: `scaleX(${gas.swapping ? gas.swapFrac : gas.frac})` }} />
         </span>
         <small className="tc-hud-gas-label">{gas.label}</small>
       </span>
@@ -122,7 +122,7 @@ export default function StallStatus({ state, onStock, onSwap, onBoard, forceOpen
                   {g.pending > 0 && <i className="tc-hud-sb-pend" aria-hidden="true">{`+${g.pending}`}</i>}
                 </span>
                 <span className="tc-hud-sb-bar" aria-hidden="true">
-                  <i style={{ width: `${Math.max(g.tone === 'out' ? 0 : 6, g.frac * 100)}%` }} />
+                  <i style={{ transform: `scaleX(${Math.max(g.tone === 'out' ? 0 : 0.06, g.frac)})` }} />
                 </span>
                 <span className="tc-hud-sb-n" aria-hidden="true">
                   {g.count > 1 ? `${g.worst.short} ` : ''}

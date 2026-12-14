@@ -37,6 +37,7 @@ import { boardMap, boardView, dishShort, gasView, opsOn, prepView, tendHotkeyTar
 import { LOOK, createGesture, isTurned, lookKeyIntent, stepInertia } from './look.js';
 import { pickBubbles, pickSubtitle } from './dialogue.js';
 import { createProjector } from './projector.js';
+import { freeBounds } from './EdgeIndicators.jsx';
 import { usePrefs } from './prefs.js';
 import { useDialogue } from './useDialogue.js';
 import { createPointerGuard, useFullscreen, useTouchDevice } from './mobileUi.js';
@@ -762,11 +763,13 @@ export default function HudLayer({ session, scene, audio = null, state, tickAt, 
       host.style.setProperty('--tc-hud-right', `${Math.ceil(right)}px`);
       projector.size.w = root.clientWidth;
       projector.size.h = root.clientHeight;
+      // the bubbles' and edge chips' free rectangle, from here (a ResizeObserver callback: layout is clean) instead of a forced layout in a timer task
+      projector.measureNow(freeBounds, root, root.clientWidth, root.clientHeight);
     };
     measure();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     ro?.observe(root);
-    for (const sel of ['.tc-hud-top', '.tc-hud-board', '.tc-hud-coop', '.tc-hud-bottom', '.tc-hud-railbox']) {
+    for (const sel of ['.tc-hud-top', '.tc-hud-board', '.tc-hud-coop', '.tc-hud-bottom', '.tc-hud-railbox', '.tc-hud-subs']) {
       const el = root.querySelector(sel);
       if (el) ro?.observe(el);
     }

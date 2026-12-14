@@ -4,7 +4,14 @@ import { customerTarget } from './hudLogic.js';
 import { edgePlacement, fallbackSideFor, isOnScreen } from './offscreen.js';
 
 /**
- * createProjector() -> { size: {w,h}, frame(t, scene, customers, { cookX, spotXOf }) -> Map, map, inView }
+ * How often (ms) the HUD layers ask for the free rectangle as a safety net. The HUD's own ResizeObserver re-measures it whenever a panel changes size (measureNow,
+ * inside the observer: layout is clean there, nothing is forced), so the periodic task only catches what no observer sees (the coach bar of the tutorial, a panel
+ * that moved without resizing). It was every 400 ms, each one a forced style + layout of what React had committed (12 ms at 4x CPU, docs/people/floor-cpu.md).
+ */
+export const BOUNDS_EVERY_MS = 2000;
+
+/**
+ * createProjector() -> { size: {w,h}, frame(t, scene, customers, { cookX, spotXOf }) -> Map, map, inView, bounds, measureNow }
  * map: customer id -> { p: the raw projection, on: boolean, edge: { side, x, y } | null }.
  */
 export function createProjector() {
@@ -45,6 +52,12 @@ export function createProjector() {
         if (typeof setTimeout === 'function') setTimeout(run, 0);
         else run();
       }
+      return bounds;
+    },
+    /** Measure the free rectangle NOW (call it where layout is clean: a ResizeObserver callback): the next frame reads it, the periodic task is pushed back. */
+    measureNow(measure, root, w, h) {
+      if (!root) return bounds;
+      take(measure(root, size.w || w, size.h || h), Number.isFinite(lastT) ? lastT : bounds.at);
       return bounds;
     },
     frame(t, scene, customers, { cookX = 0, spotXOf = () => 0 } = {}) {

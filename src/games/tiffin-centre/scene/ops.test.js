@@ -1,7 +1,7 @@
 // The operations layer in the scene: pure view maths, turning round to the back counter, the weather look, rain, the events in the world, and the sync
 // layer's reaction to prep / tend / gas / inspector events (with stubs: no WebGL).
 import { describe, it, expect, vi } from 'vitest';
-import { PerspectiveCamera, Vector3, Group, Scene } from 'three';
+import { PerspectiveCamera, Vector3, Group, Scene, Color } from 'three';
 import { GAS, HEAT, LAYOUT, STATIONS } from '../../../../shared/tiffin-centre/catalog.js';
 import { standX, workTarget } from '../../../../shared/tiffin-centre/movement.js';
 import {
@@ -531,6 +531,41 @@ describe('rain (weather.js)', () => {
     expect(draws()).toBe(0);
     w.dispose();
     expect(scene.children).not.toContain(w.root);
+  });
+
+  it('the ripple rings are ONE instanced draw; a ring fades through its instance colour (additive: the old per-ring opacity), a dead ring has zero scale', () => {
+    const { w } = mkWeather('min');
+    let rings = null;
+    w.root.traverse((o) => {
+      if (o.name === 'rain-rings') rings = o;
+    });
+    expect(rings.isInstancedMesh).toBe(true);
+    expect(rings.count).toBe(w.stats.rings);
+    let seen = 0;
+    for (let i = 0; i < 240; i++) {
+      w.update(1 / 60, i / 60, 1);
+      if (rings.visible) seen++;
+    }
+    expect(seen).toBeGreaterThan(100); // a downpour keeps rings alive
+    const m = rings.instanceMatrix.array;
+    const c = rings.instanceColor.array;
+    const base = new Color(0xe8f2ff);
+    let live = 0;
+    for (let i = 0; i < rings.count; i++) {
+      if (m[i * 16] === 0) {
+        expect(c[i * 3]).toBe(0); // dead: no scale, no light
+        continue;
+      }
+      live++;
+      expect(m[i * 16 + 5]).toBe(1); // flat on the ground, uniform in x / z
+      expect(m[i * 16 + 10]).toBeCloseTo(m[i * 16], 9);
+      expect(c[i * 3]).toBeLessThanOrEqual(base.r * 0.7 + 1e-6);
+      expect(c[i * 3 + 2] / c[i * 3]).toBeCloseTo(base.b / base.r, 5); // the colour of the old rings, only dimmer
+    }
+    expect(live).toBeGreaterThan(0);
+    for (let i = 0; i < 30; i++) w.update(1 / 60, 5 + i / 60, 0);
+    expect(rings.visible).toBe(false);
+    w.dispose();
   });
 
   it('is allocation-free in steady state (no growth of the scene graph while it rains)', () => {

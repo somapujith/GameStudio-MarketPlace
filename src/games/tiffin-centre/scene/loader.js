@@ -148,9 +148,10 @@ export function applyModelTier(q) {
 /**
  * createBatcher({ roots: [{ name, root, noMergeUnder: [Object3D] }], drive(i, n), flatten }) -> { step(budgetMs) -> done, restore(), dispose(), stats }
  * `drive(i, n)` moves the scene's own animation to variation `i` of `n` (an hour of the day, a time) WITHOUT rendering; the batcher samples after each.
- * `flatten` (lite) bakes textured materials into vertex colours; `uber` folds every untextured standard material into one shared material (see models/merge.js).
+ * `flatten` (lite) bakes textured materials into vertex colours; `uber` folds every untextured standard material into one shared material (see models/merge.js);
+ * `flatUber` (with flatten: min, lite) puts the flattened ones on the uber material too (one draw call per side instead of one per roughness / metalness bin).
  */
-export function createBatcher({ roots, drive, flatten = false, uber = false, samples = 36, perCall = 4, minGroup = 2 }) {
+export function createBatcher({ roots, drive, flatten = false, uber = false, flatUber = false, samples = 36, perCall = 4, minGroup = 2 }) {
   let phase = 0; // 0 begin, 1 sample, 2 merge, 3 done
   let i = 0;
   let r = 0;
@@ -205,7 +206,7 @@ export function createBatcher({ roots, drive, flatten = false, uber = false, sam
             }
             const only = p.probe.finish();
             for (const o of only) statics.add(o);
-            gen = mergeStaticSteps(p.spec.root, { only, flatten, uber, minGroup, keepOriginals: true });
+            gen = mergeStaticSteps(p.spec.root, { only, flatten, uber, flatUber, minGroup, keepOriginals: true });
           }
           const step = gen.next();
           if (step.done) {

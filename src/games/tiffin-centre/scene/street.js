@@ -15,6 +15,7 @@ import { createKit, shade } from './kit.js';
 import { createVehicleKit, tintMask } from './street-vehicles.js';
 import { createTraffic } from './traffic.js';
 import { createInstanceBatch } from './street-batch.js';
+import { createSignAtlas } from './sign-atlas.js';
 import { createCrowd } from '../people/crowd.js';
 import { mulberry } from './textures.js';
 import { smoothstep, clamp } from './interp.js';
@@ -144,8 +145,23 @@ export function createStreet({ scene, art, tr, quality }) {
     emissives.push(m);
     return m;
   };
+  const bldTex = [art.building(1, '#d9b98a'), art.building(2, '#b8c8bc'), art.building(3, '#d8b4a4'), art.building(4, '#cfcfc4')];
+  // The flat tiers (min, lite: docs/people/floor-cpu.md): the shopfronts and the upper storeys are composited into ONE atlas (sign-atlas.js), one material and
+  // one draw call instead of one per face (12 materials), same paint and the same night glow; the hoardings and the blade signs share a second atlas. At half
+  // resolution (a 5 m shopfront is 120-250 px on screen on these tiers) and without the plaster micro-detail maps the other tiers add. Null in node (no canvas).
+  const shopAtlas = quality.flatScenery
+    ? createSignAtlas([...Object.keys(shopTex).map((id) => ({ key: id, map: shopTex[id].map, emis: shopTex[id].emis })), ...bldTex.map((t, i) => ({ key: `bld${i}`, map: t.map, emis: t.emis }))], { scale: 0.5 })
+    : null;
+  let shopAtlasMat = null;
+  if (shopAtlas) {
+    T(shopAtlas.map);
+    if (shopAtlas.emis) T(shopAtlas.emis);
+    shopAtlasMat = std('#ffffff', { map: shopAtlas.map, roughness: 0.85, emissive: '#ffffff', emissiveIntensity: 0 });
+    shopAtlasMat.emissiveMap = shopAtlas.emis;
+    emissives.push(shopAtlasMat);
+  }
   const shopMat = {};
-  for (const id of Object.keys(shopTex)) shopMat[id] = faceMat(shopTex[id]);
+  if (!shopAtlas) for (const id of Object.keys(shopTex)) shopMat[id] = faceMat(shopTex[id]);
   // plaster micro-detail on every facade: the same baked normal / roughness, cloned so each facade can tile it at its own scale (the GPU upload is shared)
   const plasterB = art.plaster();
   const detail = (m, rx, ry) => {
@@ -166,16 +182,37 @@ export function createStreet({ scene, art, tr, quality }) {
     return m;
   };
   for (const id of Object.keys(shopMat)) detail(shopMat[id], 2.2, 1.5);
-  const bldTex = [art.building(1, '#d9b98a'), art.building(2, '#b8c8bc'), art.building(3, '#d8b4a4'), art.building(4, '#cfcfc4')];
-  const bldMat = bldTex.map((t) => detail(faceMat(t), 2.2, 3.3));
+  const bldMat = shopAtlas ? [] : bldTex.map((t) => detail(faceMat(t), 2.2, 3.3));
+  /** A shop face or an upper storey (`key`: a shop id or 'bld<n>'): its own material, or the atlas material with its uv moved into the key's cell. */
+  const face = (batch, key, geoOrW, h, pos, o) => {
+    if (shopAtlas) return shopAtlas.remap(typeof geoOrW === 'number' ? batch.plane(shopAtlasMat, geoOrW, h, pos, o) : batch.geo(shopAtlasMat, geoOrW, pos, o), key);
+    const mat = key.startsWith('bld') ? bldMat[+key.slice(3)] : shopMat[key];
+    return typeof geoOrW === 'number' ? batch.plane(mat, geoOrW, h, pos, o) : batch.geo(mat, geoOrW, pos, o);
+  };
   const body = [M.plasterA, M.plasterB, M.plasterC, M.plasterD];
-  const hoard = [art.hoarding(0), art.hoarding(1), art.hoarding(2), art.hoarding(3)].map((t) => std('#ffffff', { map: t, roughness: 0.7, side: DoubleSide, emissive: '#ffffff', emissiveIntensity: 0, emissiveMap: t }));
+  const hoardTex = [art.hoarding(0), art.hoarding(1), art.hoarding(2), art.hoarding(3)];
+  const posterTex = new Map(); // row index -> poster texture (the blade signs on every third shop)
+  const posterFor = (idx) => {
+    if (!posterTex.has(idx)) posterTex.set(idx, art.poster(idx));
+    return posterTex.get(idx);
+  };
 
   const row = [
     [-45, 'shutter3', 2], [-40, 'shutter0', 3], [-35, 'sweets', 2], [-30, 'shutter1', 3], [-25, 'mobile', 3], [-20, 'shutter2', 2], [-15, 'kirana', 3], [-10, 'medical', 2], [-5, 'sweets', 3],
     [10.5, 'shutter3', 3], [15.5, 'mobile', 2], [20.5, 'kirana', 3], [25.5, 'shutter0', 2], [30.5, 'medical', 3], [35.5, 'shutter2', 2], [40.5, 'sweets', 3], [45.5, 'shutter1', 2],
   ];
-  const upper = k.batch();
+  // the second atlas (flat tiers): the hoardings and the blade-sign posters, whose map is also their night glow
+  if (quality.flatScenery) row.forEach((_, idx) => idx % 3 === 0 && posterFor(idx));
+  const signAtlas = quality.flatScenery
+    ? createSignAtlas([...hoardTex.map((t, i) => ({ key: `hoard${i}`, map: t })), ...[...posterTex.entries()].map(([idx, t]) => ({ key: `poster${idx}`, map: t }))], { scale: 0.5, emissive: false })
+    : null;
+  let signAtlasMat = null;
+  if (signAtlas) {
+    T(signAtlas.map);
+    signAtlasMat = std('#ffffff', { map: signAtlas.map, roughness: 0.7, side: DoubleSide, emissive: '#ffffff', emissiveIntensity: 0, emissiveMap: signAtlas.map });
+  }
+  const hoard = signAtlas ? [signAtlasMat] : hoardTex.map((t) => std('#ffffff', { map: t, roughness: 0.7, side: DoubleSide, emissive: '#ffffff', emissiveIntensity: 0, emissiveMap: t }));
+  const upper = shopAtlas ? B : k.batch(); // (with the atlas the upper storeys are the same material as the shop faces: one mesh)
   const tubeB = k.batch();
   const signB = k.batch();
   const acMat = std('#cfcfc8', { roughness: 0.6 });
@@ -186,12 +223,12 @@ export function createStreet({ scene, art, tr, quality }) {
     const totalH = 3.5 + floors * 2.5;
     // building body (hides the inside), shop face, upper storeys
     B.box(body[v], [4.96, totalH, 9], [x, totalH / 2, sz - 4.5], { tile: 3 });
-    B.plane(shopMat[shop], 5.0, 3.44, [x, 1.72, sz + 0.03], { tile: 0 });
+    face(B, shop, 5.0, 3.44, [x, 1.72, sz + 0.03], { tile: 0 });
     const g = new PlaneGeometry(5.0, floors * 2.5);
     const uv = g.attributes.uv;
     const v0 = 1 - floors / 3;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), v0 + uv.getY(i) * (1 - v0));
-    upper.geo(bldMat[v], g, [x, 3.44 + (floors * 2.5) / 2, sz + 0.03], { tile: 0 });
+    face(upper, `bld${v}`, g, 0, [x, 3.44 + (floors * 2.5) / 2, sz + 0.03], { tile: 0 });
     // floor slabs that overhang a little (shadow lines), a parapet, water tanks on the terrace
     for (let f = 0; f <= floors; f++) B.box(body[(v + 1) % 4], [5.06, 0.14, 0.7], [x, 3.5 + f * 2.5, sz + 0.34], { tile: 3 });
     B.box(body[(v + 2) % 4], [5.04, 0.55, 0.22], [x, totalH + 0.27, sz + 0.05], { tile: 3 });
@@ -216,11 +253,14 @@ export function createStreet({ scene, art, tr, quality }) {
       tubeB.box(M.galv, [1.34, 0.025, 0.12], [x + (idx % 2 ? 0.8 : -0.8), 3.32, sz + 0.28], { tile: 0 });
     }
     if (idx % 3 === 0) {
-      const bs = std('#ffffff', { map: art.poster(idx), roughness: 0.7, side: DoubleSide, emissive: '#ffffff', emissiveIntensity: 0 });
-      bs.emissiveMap = bs.map;
-      hoard.push(bs);
       B.rod(M.galv, [x + 2.45, 4.6, sz + 0.1], [x + 2.45, 4.6, sz + 1.0], 0.02, 5);
-      signB.plane(bs, 0.62, 1.1, [x + 2.45, 4.0, sz + 0.62], { rot: [0, Math.PI / 2, 0], tile: 0 });
+      if (signAtlas) signAtlas.remap(signB.plane(signAtlasMat, 0.62, 1.1, [x + 2.45, 4.0, sz + 0.62], { rot: [0, Math.PI / 2, 0], tile: 0 }), `poster${idx}`);
+      else {
+        const bs = std('#ffffff', { map: posterFor(idx), roughness: 0.7, side: DoubleSide, emissive: '#ffffff', emissiveIntensity: 0 });
+        bs.emissiveMap = bs.map;
+        hoard.push(bs);
+        signB.plane(bs, 0.62, 1.1, [x + 2.45, 4.0, sz + 0.62], { rot: [0, Math.PI / 2, 0], tile: 0 });
+      }
     }
     // awnings: a tarpaulin sloping over the footpath on some shops
     if (shop === 'kirana' || shop === 'sweets') B.plane(shop === 'kirana' ? M.tarp : M.tarpOrange, 4.6, 1.3, [x, 3.15, sz + 0.62], { rot: [-Math.PI / 2 + 0.34, 0, 0], tile: 0.5 });
@@ -239,12 +279,12 @@ export function createStreet({ scene, art, tr, quality }) {
     const zr = 10.4;
     const totalH = 3.5 + floors * 2.5;
     B.box(body[v], [4.96, totalH, 9], [x, totalH / 2, zr + 4.5], { tile: 3 });
-    B.plane(shopMat[shop], 5.0, 3.44, [x, 1.72, zr - 0.03], { rot: [0, Math.PI, 0], tile: 0 });
+    face(B, shop, 5.0, 3.44, [x, 1.72, zr - 0.03], { rot: [0, Math.PI, 0], tile: 0 });
     const g = new PlaneGeometry(5.0, floors * 2.5);
     const uv = g.attributes.uv;
     const v0 = 1 - floors / 3;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), v0 + uv.getY(i) * (1 - v0));
-    upper.geo(bldMat[v], g, [x, 3.44 + (floors * 2.5) / 2, zr - 0.03], { rot: [0, Math.PI, 0], tile: 0 });
+    face(upper, `bld${v}`, g, 0, [x, 3.44 + (floors * 2.5) / 2, zr - 0.03], { rot: [0, Math.PI, 0], tile: 0 });
   }
   // end walls of the cross lane, running back along the lane with windows
   for (const [x, ry] of [[0.5 - 0.02, 0], [7.5 + 0.02, 0]]) B.box(M.plasterA, [0.2, 11, 22], [x, 5.5, sz - 11], { tile: 3, rot: [0, ry, 0] });
@@ -259,6 +299,8 @@ export function createStreet({ scene, art, tr, quality }) {
     B.rod(M.galv, [x + hw / 2, topY + 0.3, sz - 0.4], [x + hw / 2, topY + 0.3, sz - 1.8], 0.025, 5);
     B.box(M.galv, [hw + 0.1, 0.07, 0.07], [x, topY + hh + 0.02, sz - 0.4], {});
     B.box(M.galv, [hw + 0.1, 0.07, 0.07], [x, topY + 0.02, sz - 0.4], {});
+    // (the atlas tiers: the hoarding face joins the blade signs' mesh; the other tiers build it below, one material per hoarding)
+    if (signAtlas) signAtlas.remap(signB.plane(signAtlasMat, 4.4, 2.2, [x, topY + 1.1, sz - 0.34], { tile: 0 }), `hoard${n}`);
   });
 
   // --- electric poles, tangled wires, the street light -----------------------------------------------------------------------------------------------
@@ -341,13 +383,13 @@ export function createStreet({ scene, art, tr, quality }) {
   tree(21, STREET.farKerbZ - 0.8, 9, 3.4, 15);
   tree(-19, 12, 10, 4.2, 16); // behind the stall, framing nothing, just present when the head turns
   B.build(root, { cast: true, receive: true, name: 'street-static' });
-  upper.build(root, { cast: false, receive: false, name: 'street-upper' });
+  if (upper !== B) upper.build(root, { cast: false, receive: false, name: 'street-upper' });
   tubeB.build(root, { cast: false, receive: false, name: 'shop-tubes' });
   signB.build(root, { cast: false, receive: false, name: 'blade-signs' });
   leafB.build(root, { cast: false, receive: false, name: 'street-leaves' });
 
   // hoarding faces: each takes its own texture
-  {
+  if (!signAtlas) {
     const hb = k.batch();
     hoardSpots.forEach(([x, n, topY]) => hb.plane(hoard[n], 4.4, 2.2, [x, topY + 1.1, sz - 0.34], { tile: 0 }));
     hb.build(root, { cast: false, receive: false, name: 'hoardings' });
@@ -790,5 +832,10 @@ export function createStreet({ scene, art, tr, quality }) {
     traffic.dispose();
   }
 
-  return { root, update, setLight, dispose, STREET, crowd, traffic };
+  /** The flat tiers' sign atlases are composites of the sign canvases: re-composite them after the canvases are repainted (the web fonts arrived). */
+  const redrawText = () => {
+    shopAtlas?.redraw();
+    signAtlas?.redraw();
+  };
+  return { root, update, setLight, dispose, STREET, crowd, traffic, redrawText };
 }

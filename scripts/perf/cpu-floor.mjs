@@ -47,11 +47,16 @@ const CALLERS = String(args.callers || 'getParameters,renderBufferDirect,getBoun
 const TRACE = +(args.trace ?? 0);
 const PROBE = args.probe && args.probe !== true ? fs.readFileSync(String(args.probe), 'utf8') : ''; // an extra in-page experiment, run at the last rate
 const CAP = +(args.cap ?? 0); // a frame cap while measuring (0 = none): two builds at the same frame rate do the same frames per second, so thread time per frame compares
+const AB = args.ab && args.ab !== true ? String(args.ab) : '';
+const AB_ROUNDS = +(args.rounds ?? 8);
+const AB_LEG = +(args.leg ?? 3);
+const SCALE = +(args.scale ?? 0); // --scale 0.5: the render scale held while measuring (machine B's Auto run sits at min@0.5); 0 = the tier's own
 const CPUS = String(args.cpus || '4').split(',').map(Number).filter((x) => x >= 1);
 const EVENTS = String(args.events ?? 'rain,festival').split(',').filter(Boolean);
 const BOT_MS = +(args.bot ?? 1500);
 const REFILL_MS = +(args.refill ?? 3000);
 const FULL = args.full === undefined ? true : String(args.full) !== '0';
+const ENDLESS = !!args.endless; // --endless: the counter never runs dry (copies of real schedule entries once the shift's own run out)
 const label = args.label && args.label !== true ? String(args.label) : 'cpu-floor';
 const out = process.env.PERF_OUT || path.join(os.tmpdir(), 'jalebi-perf.jsonl');
 
@@ -350,8 +355,20 @@ async function traceStyle(c, sec) {
     const k = `${e.name.replace('InvalidationTracking', '')}: ${el} ${what} ${who}`.replace(/\s+/g, ' ').trim();
     byWhy.set(k, (byWhy.get(k) || 0) + 1);
   }
+  // every complete event of the renderer's MAIN thread by name (thread ms per frame): where the frame goes besides script / style / layout (paint, pre-paint,
+  // layerize, commit, hit tests ...); nested events are counted inside their parents too, so read the list, not the sum
+  const mainTid = (events.find((e) => e.ph === 'M' && e.name === 'thread_name' && e.args?.name === 'CrRendererMain') || {}).tid;
+  const byName = new Map();
+  for (const e of events) {
+    if (e.ph !== 'X' || e.tid !== mainTid) continue;
+    const v = byName.get(e.name) || { n: 0, ms: 0 };
+    v.n++;
+    v.ms += (e.tdur ?? e.dur ?? 0) / 1000;
+    byName.set(e.name, v);
+  }
   const r = (x) => +x.toFixed(2);
   return {
+    mainByName: [...byName.entries()].sort((x, y) => y[1].ms - x[1].ms).slice(0, 28).map(([k, v]) => ({ name: k, perFrame: r(v.n / rafs), msPerFrame: r(v.ms / rafs) })),
     seconds: sec,
     frames: rafs,
     animationFrames: frames,
@@ -364,6 +381,8 @@ async function traceStyle(c, sec) {
     layoutPerFrame: r(layouts.length / rafs),
     layoutMsPerFrame: r(sum(layouts, (e) => (e.dur || 0) / 1000) / rafs),
     byForcer: [...byForcer.entries()].sort((a, b) => b[1].ms - a[1].ms).slice(0, 14).map(([k, v]) => ({ what: k, perFrame: r(v.n / rafs), msPerFrame: r(v.ms / rafs), elementsPerCall: Math.round(v.elements / Math.max(1, v.n)) })),
+    // every recalc's element count and thread ms (is a recalc a fixed cost, or a cost per element?)
+    recalcList: recalcs.slice(0, 400).map((e) => [e.args?.elementCount || 0, +((e.tdur ?? e.dur ?? 0) / 1000).toFixed(3)]),
     invalidations: [...byWhy.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => ({ why: k, perFrame: r(n / rafs) })),
   };
 }
@@ -375,6 +394,7 @@ const PROGRESS = JSON.stringify({ best: Object.fromEntries(Array.from({ length: 
 const SETUP = `(() => {
   const T = window.__tiffin; const s = T.session; const g = T.scene.debug.gfx;
   g.holdAdaptation(1e6);
+  if (${SCALE} > 0) g.setScale(${SCALE});
   try { T.scene.debug.loop.setMaxFps(${CAP}); } catch {}
   const W = window.__cf = { lt: [], loaf: [], botErr: null, refills: 0, botActs: 0 };
   // a player's first tap unlocks the audio (Chrome runs with --autoplay-policy=no-user-gesture-required and --mute-audio: the graph runs, nothing is heard)
@@ -385,12 +405,19 @@ const SETUP = `(() => {
   W.loafJson = (e) => ({ startTime: e.startTime, duration: e.duration, blockingDuration: e.blockingDuration, scripts: [...(e.scripts || [])].map((x) => ({ invoker: x.invoker, invokerType: x.invokerType, sourceURL: x.sourceURL, sourceFunctionName: x.sourceFunctionName, sourceCharPosition: x.sourceCharPosition, duration: x.duration, forcedStyleAndLayoutDuration: x.forcedStyleAndLayoutDuration })) });
   const EV = ${JSON.stringify(EVENTS)};
   const FULL = ${FULL ? 'true' : 'false'};
+  const ENDLESS = ${ENDLESS ? 'true' : 'false'};
   W.busy = setInterval(() => {
     const st = s.state; if (!st || s.status !== 'playing') return;
     if (Array.isArray(st.events)) for (const id of EV) if (!st.events.some((e) => e.id === id)) st.events.push({ id, until: 1e9 });
+    if (ENDLESS && Array.isArray(st.schedule)) {
+      // --endless: remember real schedule entries; once the shift's schedule has run dry (the refill pulls arrivals forward), queue a copy of one
+      W.saved = W.saved || [];
+      for (const e of st.schedule) if (W.saved.length < 16 && !W.saved.includes(e)) W.saved.push(e);
+      if (!st.schedule.length && W.saved.length && st.tick < st.shiftTicks - 5) { st.schedule.push({ ...JSON.parse(JSON.stringify(W.saved[W.refills % W.saved.length])), at: st.tick + 1 }); st.nextArrival = st.tick + 1; }
+    }
     if (FULL && Array.isArray(st.schedule) && st.schedule.length) {
       const active = st.customers.filter((c) => c.st !== 'left').length;
-      if (active < st.cfg.spots && st.schedule[0].at > st.tick) { st.schedule[0].at = st.tick; W.refills++; }
+      if (active < st.cfg.spots && st.schedule[0].at > st.tick) { st.schedule[0].at = st.tick; st.nextArrival = st.tick; W.refills++; }
     }
   }, ${REFILL_MS});
   ${BOT_MS > 0 ? `W.bot = setInterval(() => { try { const st = s.state; if (!st || s.status !== 'playing' || !T.bot) return; const a = T.bot(st, s.meId); if (a && s.dispatch(a) !== false) W.botActs++; } catch (e) { W.botErr = String(e); } }, ${BOT_MS});` : ''}
@@ -482,6 +509,29 @@ async function run() {
       }
       rows.push(row);
     }
+    // --ab variants.json [--rounds 8] [--leg 3]: an interleaved A/B in this busy page at the last CPU rate. Each variant { name, on?, off? } (page JS) runs for
+    // `leg` s per round (after 0.5 s to settle); per leg the frames and the main thread's THREAD time per frame (task / script / style / layout: unthrottled CPU
+    // time, insensitive to a busy machine) and the live customers; the median per variant is printed. Short legs over many rounds average the shift's phases.
+    let ab = null;
+    if (AB) {
+      const variants = JSON.parse(fs.readFileSync(AB, 'utf8'));
+      const per = {};
+      for (let r = 0; r < AB_ROUNDS; r++) {
+        for (const v of variants) {
+          if (v.on) await c.ev(`(() => { ${v.on}; return true; })()`);
+          await c.sleep(500);
+          const m0 = await c.send('Performance.getMetrics');
+          const frames = await c.ev(COUNT(AB_LEG));
+          const m1 = await c.send('Performance.getMetrics');
+          const cust = await c.ev("(() => { const st = window.__tiffin.session.state; return st ? st.customers.filter((x) => x.st !== 'left').length : -1; })()");
+          if (v.off) await c.ev(`(() => { ${v.off}; return true; })()`);
+          const d = (k) => +(((metric(m1, k) - metric(m0, k)) * 1000) / Math.max(1, frames)).toFixed(2);
+          (per[v.name] ||= []).push({ frames, fps: +(frames / AB_LEG).toFixed(1), task: d('TaskDuration'), script: d('ScriptDuration'), style: d('RecalcStyleDuration'), layout: d('LayoutDuration'), cust });
+        }
+      }
+      const med = (a) => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
+      ab = Object.fromEntries(Object.entries(per).map(([k, a]) => [k, { fps: med(a.map((x) => x.fps)), task: med(a.map((x) => x.task)), script: med(a.map((x) => x.script)), style: med(a.map((x) => x.style)), layout: med(a.map((x) => x.layout)), cust: med(a.map((x) => x.cust)), legs: a }]));
+    }
     let trace = null;
     if (TRACE > 0) trace = await traceStyle(c, TRACE);
     let probe = null;
@@ -491,7 +541,7 @@ async function run() {
     }
     await c.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     if (args.shot) await c.shot(String(args.shot));
-    return { label, viewport: `${W}x${H}@${DPR}`, tierAsked: tier, level, events: EVENTS, loadMs, setup, rows, alloc, trace, probe, errors: c.logs.filter((l) => !/GL Driver|GPU stall|ReadPixels|AudioContext|api\/(config|me)|Failed to load resource/.test(l)).slice(0, 8) };
+    return { label, viewport: `${W}x${H}@${DPR}`, tierAsked: tier, level, events: EVENTS, loadMs, setup, rows, alloc, ab, trace, probe, errors: c.logs.filter((l) => !/GL Driver|GPU stall|ReadPixels|AudioContext|api\/(config|me)|Failed to load resource/.test(l)).slice(0, 8) };
   } finally {
     c.close();
   }
@@ -527,6 +577,11 @@ if (res.trace) {
   lines.push(`-- style trace (${t.seconds} s): ${t.recalcPerFrame} recalcs, ${t.recalcMsPerFrame} ms wall / ${t.recalcThreadMs} ms thread (${t.recalcThreadMsEach} ms each), ${t.elementsPerFrame} elements; ${t.layoutPerFrame} layouts, ${t.layoutMsPerFrame} ms wall / ${t.layoutThreadMs} ms thread`);
   for (const x of t.byForcer) lines.push(`     ${String(x.msPerFrame).padStart(6)} ms ${String(x.perFrame).padStart(5)}x ${String(x.elementsPerCall).padStart(5)} el  ${x.what}`);
   for (const x of t.invalidations.slice(0, 24)) lines.push(`     inval ${String(x.perFrame).padStart(6)}/frame  ${x.why}`);
+  for (const x of t.mainByName || []) lines.push(`     main ${String(x.msPerFrame).padStart(7)} ms ${String(x.perFrame).padStart(6)}x  ${x.name}`);
+}
+if (res.ab) {
+  lines.push(`-- A/B (cpu x${res.rows[res.rows.length - 1]?.cpu}, medians of ${AB_ROUNDS} legs of ${AB_LEG} s; thread ms per frame, unthrottled)`);
+  for (const [k, v] of Object.entries(res.ab)) lines.push(`   ${k.padEnd(16)} fps ${String(v.fps).padStart(5)}  task ${String(v.task).padStart(6)}  script ${String(v.script).padStart(6)}  style ${String(v.style).padStart(5)}  layout ${String(v.layout).padStart(5)}  cust ${v.cust}   (task ${v.legs.map((x) => x.task).join(' / ')})`);
 }
 if (res.probe) lines.push('-- probe: ' + JSON.stringify(res.probe));
 if (res.errors.length) lines.push('errors: ' + res.errors.join(' | '));

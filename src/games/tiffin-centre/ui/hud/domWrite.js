@@ -21,3 +21,15 @@ export function setText(el, text) {
   if (!n && text === '') return; // already empty
   el.textContent = text;
 }
+
+/**
+ * The value written to a ring's `--p` (a conic-gradient fill, 0..1), at the precision the ring can show. The coin, the rupee note and the dock slots are
+ * 28-44 css px rings: 1/100 of a turn is ~1 px of arc at their rim, so a finer value only restyles the element (and its subtree: a custom property is
+ * inherited) for nothing a player can see. Patience then changes the coin every 0.3-0.9 s instead of on every HUD frame (floor-cpu, docs/people/floor-cpu.md).
+ * Returns the string to compare and write (`'0.42'`).
+ */
+export const RING_STEPS = 100;
+export function ringValue(p) {
+  const v = Math.round(Math.min(1, Math.max(0, Number.isFinite(p) ? p : 0)) * RING_STEPS) / RING_STEPS;
+  return v.toFixed(2);
+}

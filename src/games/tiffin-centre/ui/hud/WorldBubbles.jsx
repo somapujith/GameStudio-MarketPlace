@@ -5,6 +5,7 @@
 //   at the screen edge stands in for them).
 import { useEffect, useRef } from 'react';
 import { freeBounds } from './EdgeIndicators.jsx';
+import { BOUNDS_EVERY_MS } from './projector.js';
 import { clampBubble } from './offscreen.js';
 import { formatINR } from '@shared/format.js';
 import DishIcon from './DishIcon.jsx';
@@ -31,10 +32,10 @@ export default function WorldBubbles({ scene, state, onTarget, projector, getCoo
       const x = Math.round(at.x);
       const y = Math.round(at.y);
       if (rec.last === 'on' && x === rec.x && y === rec.y) return;
+      if (rec.last !== 'on') rec.el.dataset.hidden = '0'; // (an attribute write is a style invalidation even with the same value: only when it is shown)
       rec.last = 'on';
       rec.x = x;
       rec.y = y;
-      rec.el.dataset.hidden = '0';
       rec.el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
     };
     const sized = (rec, w, h) => {
@@ -54,7 +55,9 @@ export default function WorldBubbles({ scene, state, onTarget, projector, getCoo
               const h = Math.round(bs ? bs.blockSize : e.target.offsetHeight || 0);
               if (w === rec.w && h === rec.h) continue;
               sized(rec, w, h);
-              if (rec.last === 'on' && rec.hp && k.b) place(rec, k.b); // a visible bubble that changed size is held clear of the panels before this frame paints
+              // a visible bubble that changed size is held clear of the panels before this frame paints; a bubble that just mounted (never placed: `last` '')
+              // is placed by its first observation (after its first layout, before that frame paints), so the frame bus never reads its size (see useFrame)
+              if (rec.last !== 'off' && rec.hp && k.b) place(rec, k.b);
             }
           })
         : null;
@@ -103,15 +106,18 @@ export default function WorldBubbles({ scene, state, onTarget, projector, getCoo
     // edge arrows: projector.bounds)
     const w = projector.size.w || (typeof window !== 'undefined' ? window.innerWidth : 0);
     const h = projector.size.h || (typeof window !== 'undefined' ? window.innerHeight : 0);
-    const b = projector.bounds(t, freeBounds, rootRef?.current, w, h); // (no root: freeBounds is the whole view)
+    const b = projector.bounds(t, freeBounds, rootRef?.current, w, h, BOUNDS_EVERY_MS); // (no root: freeBounds is the whole view)
     k.b = b;
-    // a bubble that has never been measured (it mounted since the last frame) reads its size once, before any write of this frame; the observer keeps it after that
-    for (const rec of k.els.values()) {
-      // (no ResizeObserver, a very old browser: the old rule, measure again when the speech line appears or goes)
-      const say = k.ro ? '' : rec.el.dataset.say || '0';
-      if (!rec.w || say !== (rec.say ?? '')) {
-        rec.say = say;
-        k.sized(rec, rec.el.offsetWidth || 0, rec.el.offsetHeight || 0);
+    // A bubble that has never been measured (it mounted since the last frame) waits for its ResizeObserver's first observation, which places it after its
+    // first layout and before that frame paints: reading its size here forced a synchronous style + layout of everything React had committed (10-25 ms
+    // a new customer at 4x CPU, docs/people/floor-cpu.md). Without a ResizeObserver (a very old browser) the size is read here, as it always was.
+    if (!k.ro) {
+      for (const rec of k.els.values()) {
+        const say = rec.el.dataset.say || '0';
+        if (!rec.w || say !== (rec.say ?? '')) {
+          rec.say = say;
+          k.sized(rec, rec.el.offsetWidth || 0, rec.el.offsetHeight || 0);
+        }
       }
     }
     for (const [id, rec] of k.els) {
@@ -124,6 +130,10 @@ export default function WorldBubbles({ scene, state, onTarget, projector, getCoo
         continue;
       }
       rec.hp = hit.p;
+      if (!rec.w) {
+        if (rec.last === 'off') rec.last = ''; // (back in view before it was ever measured: its first observation places it)
+        continue;
+      }
       k.place(rec, b);
     }
   });
