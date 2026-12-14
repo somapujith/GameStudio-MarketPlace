@@ -31,10 +31,12 @@
     del: ['deleteTexture', 'deleteBuffer', 'deleteProgram', 'deleteShader', 'deleteFramebuffer', 'deleteRenderbuffer', 'deleteVertexArray'],
   };
   const KN = Object.keys(KINDS);
+  const SYNC = ['builds', 'lib', 'stations', 'ops', 'people', 'remove', 'cooks+hands']; // scene/sync.js profile parts (when the build has them)
+  const syncProf = d.sync && d.sync.profile ? d.sync.profile : null;
   const TIERS = ['min', 'lite', 'low', 'medium', 'high'];
   const F = {
     rs: new Float64Array(N), re: new Float64Array(N), pre: new Float32Array(N), sec: new Float32Array(N * SECT.length),
-    glk: new Float32Array(N * KN.length), glIn: new Float32Array(N), glOut: new Float32Array(N),
+    glk: new Float32Array(N * KN.length), glIn: new Float32Array(N), glOut: new Float32Array(N), syn: new Float32Array(N * SYNC.length),
     progs: new Int32Array(N), geos: new Int32Array(N), texs: new Int32Array(N), calls: new Int32Array(N), scale: new Float32Array(N), tier: new Int8Array(N),
     cust: new Int16Array(N), tick: new Int32Array(N), heap: new Float64Array(N), crowd: new Int8Array(N), switching: new Int8Array(N),
   };
@@ -159,11 +161,31 @@
   const newProgs = []; // { t, prog }
   let progCount = knownProgs.size;
   const mem = performance.memory;
+  // the session's dispatch and the scene's state application: how long each call takes (they run between frames: the "gap")
+  const timeCall = (obj, key, what) => {
+    const f = obj && obj[key];
+    if (typeof f !== 'function') return;
+    obj[key] = function (...a) {
+      const s = performance.now();
+      try {
+        return f.apply(this, a);
+      } finally {
+        const e = performance.now() - s;
+        if (e > 2 && misc.length < 4000) misc.push([+(s - t0).toFixed(1), what, +e.toFixed(1), a[0] && a[0].type ? String(a[0].type) : '']);
+      }
+    };
+  };
+  timeCall(T.scene, 'setState', 'scene.setState');
+  timeCall(T.session, 'dispatch', 'session.dispatch');
   d.profile.start();
+  if (syncProf) syncProf.start();
   const orig = G.render;
   G.render = function (...a) {
     const s = performance.now();
     const p = d.profile.stop(); // the sections of this frame's update (the profile restarts below: its own 'render' lap is not used)
+    const sp = syncProf ? syncProf.stop() : null;
+    if (syncProf) syncProf.start();
+    if (n < N && sp) for (let i = 0; i < SYNC.length; i++) F.syn[n * SYNC.length + i] = sp.ms[SYNC[i]] || 0;
     if (n < N) {
       F.rs[n] = s;
       let pre = 0;
@@ -250,6 +272,12 @@
           const v = F.sec[k * SECT.length + i];
           if (v >= 1) secs[SECT[i]] = r1(v);
         }
+        const syncParts = {};
+        for (let i = 0; i < SYNC.length; i++) {
+          const v = F.syn[k * SYNC.length + i];
+          if (v >= 1) syncParts[SYNC[i]] = r1(v);
+        }
+        if (Object.keys(syncParts).length) secs.syncParts = syncParts;
         const glk = {};
         for (let i = 0; i < KN.length; i++) {
           const v = F.glk[k * KN.length + i];
