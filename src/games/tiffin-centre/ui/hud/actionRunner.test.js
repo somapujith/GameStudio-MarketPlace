@@ -190,6 +190,22 @@ describe('action runner: walk, then work', () => {
     expect(real(r)).toHaveLength(1);
   });
 
+  it('a walk back to where we were is sent again after the server cleared `at` (resign / reconnect)', () => {
+    const r = rig();
+    r.runner.update();
+    r.runner.walkTo('chai1');
+    r.run(8000);
+    const n = moves(r).length;
+    expect(moves(r).at(-1).to).toBe('chai1');
+    r.state.players.me.at = null; // the server: a reconnect / resign cleared it
+    r.runner.update();
+    r.run(1100);
+    r.runner.walkTo('chai1');
+    r.run(100);
+    expect(moves(r).length).toBe(n + 1);
+    expect(moves(r).at(-1).to).toBe('chai1');
+  });
+
   it('follows an outside change of `at` when idle', () => {
     const r = rig();
     r.runner.update();
