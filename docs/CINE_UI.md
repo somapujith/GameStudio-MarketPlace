@@ -62,7 +62,7 @@ own headless Chrome port. Set `VIEWPORT=1` for one viewport instead of the full 
     bottom-right and the carousel auto-advances slowly (paused on hover, focus and reduced motion).
   - Then rows:
     - "Browse by Category" (tiles)
-    - "Top 10 on Jalebi today": the top players by the leaderboard API, as avatar/poster cards over outlined numerals
+    - "Top 3 on Jalebi today": the top players by the leaderboard API, as avatar/poster cards over outlined numerals
     - "Open tables" (live rooms, if any)
     - "Friends online" (when signed in)
     - "Coming soon" (posters)

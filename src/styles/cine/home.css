@@ -855,6 +855,12 @@
   .cj-home-top10 .cj-top10__num {
     font-size: 124px;
   }
+  /* three players on two columns: first place sits centred above the other two */
+  .cj-home-top10 > li:first-child:nth-last-child(3) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - 4px);
+  }
 }
 
 /* ==========================================================================
