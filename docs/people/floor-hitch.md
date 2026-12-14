@@ -293,7 +293,8 @@ functions the review-fix stream is changing (`library.js` `loadPeople` / `reques
   hold and 29.8 fps with 7 in another an hour earlier. During `fh-final-1` two other streams' Chrome instances ran at the same time as mine (debug
   ports 9874, SwiftShader without the lock, as the README allows for software runs, and 9900), the machine at 60-70 % CPU. Compare rows measured back
   to back, and the attribution's causes, not single runs.
-* **The upscale path costs GPU time below scale 1** (one copy of the scaled rectangle + one full-canvas textured triangle): measured in section 3.1.
+* **The upscale path costs GPU time below scale 1** (one copy of the scaled rectangle + one full-canvas textured triangle): modelled, not measured,
+  in section 3.1 (`tf-scale-cost.probe.js` is ready: base on 5882 vs the fixed build, `lite` and `minimum`).
   On a pixel-bound machine (D: 2560 x 1440) or software GL (C) that pass is a few ms more than the old re-sized canvas; machines C and D were not run
   by this stream (the brief's proof is A and B).
 * **B's people cost (FLOOR-CPU's measurement at 4x on min, 5-6 customers: ~7 ms of render, ~4.5 ms of update, ~1.9 ms of animation and ~25 kB a
