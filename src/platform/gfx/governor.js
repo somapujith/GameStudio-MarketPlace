@@ -350,8 +350,9 @@ export function createGovernor(rawOpts = {}) {
     // the resolution was just shown not to help and nothing else can be given: stay put (only a severe overload that is clearly WORSE than the one the pause
     // began with tries again before it is over: a steady severe load retried every window and pumped). The
     // floor does NOT skip this pause: at the lowest tier a scale step that bought nothing, retried every window, pumped the resolution 0.85 -> 0.5 -> 0.85
-    // every two seconds on the real GPU (and on a direct tier every step is a canvas re-size); the tier steps above it are taken before this check
-    if (t < futileUntil && (ratio < cfg.severeRatio || m < futileM * 1.3)) return CHANGE_NONE;
+    // every two seconds on the real GPU (and on a direct tier every step is a canvas re-size); the tier steps above it are taken before this check.
+    // Only with a floor (floorFps > 0): without one (Autowala) a steady severe load still ends the pause, exactly as before the floor work.
+    if (t < futileUntil && (ratio < cfg.severeRatio || (cfg.floorFps > 0 && m < futileM * 1.3))) return CHANGE_NONE;
     if (ladder[scaleI] > floor + 1e-6) {
       const wanted = ladder[scaleI] * Math.sqrt(Math.min(1, (budget * 0.9) / m));
       let to = nearestIndex(ladder, wanted);
