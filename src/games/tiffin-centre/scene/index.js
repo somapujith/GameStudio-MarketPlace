@@ -110,7 +110,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     } catch {
       mem = null;
     }
-    if (!mem) {
+    // (not in a hidden tab: a background tab's main thread is deprioritised, so the probe would read a fast CPU as slow and start it on the floor tier)
+    if (!mem && !(typeof document !== 'undefined' && document.hidden)) {
       try {
         cpu = measureCpu({ blocks: 8, blockMs: 15 });
         const f = cpuFactor(cpu.high);
