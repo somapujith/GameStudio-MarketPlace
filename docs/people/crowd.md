@@ -27,7 +27,17 @@ The whole branch against the base, on perf-floor's harness (`scripts/perf/lowspe
 rain, Auto graphics): this branch also carries the merged traffic, perf-floor and assets work, so these rows are the game as it will ship,
 not the crowd alone.
 
-__LOWSPEC__
+| run | M | fps | p50 | p95 | p99 | max ms | >33 | >50 | >100 | start -> end tier@scale | first 10 s fps / p95 | load s | calls | late programs | verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| perf-floor `tf-after3` (no crowd, for reference) | A | 37.5 | 10.7 | 81.4 | 376 | 768.7 | 339 | 218 | 87 | low@1 -> min@0.75 | 14.7 / 238.9 | - | 188 | 1 | FAIL |
+| perf-floor `tf-after2` (no crowd, for reference) | B | 21.1 | 23.9 | 116.6 | 162.8 | 226.1 | 475 | 416 | 162 | min@0.5 -> min@0.5 | 15.8 / 118.4 | - | 172 | 1 | FAIL |
+| **this branch** `crowd-A` | A | 45.2 | 12 | 84.9 | 182 | 443.2 | 331 | 235 | 113 | lite@1 -> min@0.6 | 30.9 / 139.4 | 12.1 | 173 | 1 | FAIL |
+| **this branch** `crowd-B` | B | 20.4 | 26.9 | 120.4 | 144.2 | 202.4 | 490 | 407 | 157 | min@0.5 -> min@0.5 | 14 / 119.6 | 15.4 | 173 | 1 | FAIL |
+
+Tiffin does not meet the 30 fps floor on machines A and B in a busy rush shift, with or without the crowd: this branch's rows sit inside
+the spread of perf-floor's own runs without the crowd (its A runs ranged from 37.5 to 69.3 fps between two runs of the same build). The one
+late program shows in perf-floor's runs too. Machines C and D were not run for this branch (the bench lock queue: each hold waited 20-40
+minutes behind the other streams). Rows: `docs/people/crowd/lowspec.jsonl`.
 
 
 ## How it works
