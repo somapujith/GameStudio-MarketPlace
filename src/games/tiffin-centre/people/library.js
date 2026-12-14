@@ -151,7 +151,7 @@ function restHeight(root) {
  * loadPeople({ tier, cfg, base, preload, fetch }) -> Promise<PeopleLib>. Rejects when the manifest or a core library cannot be had (offline, 404): the scene
  * then keeps the procedural people for the whole session.
  *   preload: 'shift' (default: one avatar per role a shift can bring, + more within `budgetBytes`), 'none', or an array of ids.
- *   maxResident: how many avatars may be loaded in all (default 10): loadRest() brings more after the reveal up to it.
+ *   maxResident: how many avatars may be loaded in all (default lo 10, hi 14): loadRest() and spawning bring more after the reveal up to it.
  */
 export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBase(), preload = 'shift', budgetBytes = 0, maxResident = 0, fetchImpl = null, onProgress } = {}) {
   const t0 = now();
@@ -304,8 +304,8 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
   const clipMetaF = clipMetaFor(manifest, 'f');
 
   const lazyQueue = [];
-  // (10 on every tier: a lite / low session stays under its 5 MB download budget: 10 lo avatars 1.5 MB + core and extra clips 3.3 MB)
-  const residentCap = maxResident > 0 ? maxResident : 10;
+  // (lite / low 10: the session stays under its 5 MB download budget: 10 lo avatars 1.5 MB + core and extra clips 3.3 MB; medium / high 14: 11 MB)
+  const residentCap = maxResident > 0 ? maxResident : variant === 'lo' ? 10 : 14;
   const shiftIds = new Set(shiftAvatars(manifest));
   let extraAsked = false;
   let extraDone = false;
@@ -321,6 +321,8 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
     isReady: (id) => !!avatars.get(id)?.ready,
     isLoaded: (id) => avatars.has(id),
     hasFailed: (id) => failed.has(id),
+    /** May another avatar be loaded (below the resident cap)? */
+    canLoad: () => avatars.size + pending.size < residentCap,
     /** Start loading avatar `id` (no-op when it is there or on its way). Resolves to its entry. */
     request: (id) => loadAvatar(id),
     /** The avatar for a role: deterministic in the seed, preferring the ones that are ready. */
@@ -332,10 +334,11 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
     /** Spawn a person: `which` = an avatar id or { role, seed, sex, avoid }. Throws when the avatar is not loaded yet (check isReady / request first). */
     spawn(which, opts = {}) {
       let id = typeof which === 'string' ? which : lib.pick(which).id;
-      if (!avatars.has(id) && typeof which !== 'string') {
+      if (!avatars.get(id)?.ready && typeof which !== 'string') {
         // nobody of that role is loaded yet: someone of the same age who is (a person now beats the right person later)
         const child = which.role === 'child';
-        const alt = [...avatars.values()].find((e) => e.ready && (e.def.age === 'child') === child) || [...avatars.values()].find((e) => e.ready);
+        const fits = (e) => e.ready && (e.def.age === 'child') === child;
+        const alt = [...avatars.values()].find((e) => fits(e) && !which.avoid?.has(e.def.id)) || [...avatars.values()].find(fits) || [...avatars.values()].find((e) => e.ready);
         if (alt) id = alt.def.id;
       }
       const entry = avatars.get(id);

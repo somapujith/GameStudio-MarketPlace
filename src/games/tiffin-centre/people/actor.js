@@ -45,7 +45,7 @@ function makeCtx(events) {
 
 let durationsFor = null;
 
-export function createActor(lib, { kind = 'office', seed = 0, role = null, brain = createBrain, ring = true, name = null } = {}) {
+export function createActor(lib, { kind = 'office', seed = 0, role = null, brain = createBrain, ring = true, name = null, avoid = null } = {}) {
   // one-shots last as long as the real takes (once per library)
   if (lib.manifest?.clips && durationsFor !== lib.manifest) {
     durationsFor = lib.manifest;
@@ -65,8 +65,9 @@ export function createActor(lib, { kind = 'office', seed = 0, role = null, brain
     people.push({ p, kid, props: {}, held: { right: null, left: null }, brain: br, ctx: makeCtx(NO_EVENTS), it: null, bite: (seed % 7) * 0.5, gid: null });
   };
   const used = new Set();
-  const main = lib.spawn({ role: r0, seed }, { seed });
+  const main = lib.spawn({ role: r0, seed, avoid }, { seed });
   used.add(main.avatar.id);
+  if (avoid) for (const id of avoid) used.add(id);
   add(main, false, r0);
   if (kind === 'family' && hasChild(lib)) {
     try {

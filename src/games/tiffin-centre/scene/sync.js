@@ -211,14 +211,17 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
    */
   function* realSteps(c, seed, wait) {
     const role = c.delivery ? 'delivery' : KINDS.has(c.kind) ? c.kind : 'office';
-    const want = people.pick({ role, seed });
-    if (wait && !people.isReady(want.id)) {
+    // nobody looks like a twin of somebody at the counter: avatars in use are avoided when another fits, and one not loaded yet is fetched (up to the cap)
+    const inUse = new Set();
+    for (const e of customers.values()) if (e.real) for (const p of e.model.people) inUse.add(p.avatar.id);
+    const want = people.pick({ role, seed, avoid: inUse });
+    if (wait && !people.isReady(want.id) && (people.isLoaded(want.id) || people.canLoad())) {
       people.request(want.id).catch(() => {});
       const t0 = clock;
       while (!people.isReady(want.id) && !people.hasFailed(want.id) && clock - t0 < 4) yield;
     }
     yield;
-    return createActor(people, { kind: c.delivery ? 'delivery' : role, role, seed, ring: !c.delivery });
+    return createActor(people, { kind: c.delivery ? 'delivery' : role, role, seed, ring: !c.delivery, avoid: inUse });
   }
   function applyCustomer(e, c) {
     e.c = c;
