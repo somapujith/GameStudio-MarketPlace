@@ -1,0 +1,253 @@
+{
+ "what": "one walker (student-cap) on the near footpath, crowd stepped by exactly 0.1 s, fixed side camera; per step: how far each foot sole centroid moved (cm) and its height (cm); a foot within 3.5 cm of the ground is planted",
+ "walker": {
+  "x": -2,
+  "z": -5.45,
+  "v": 1.339026463846676,
+  "avatar": 2
+ },
+ "steps": [
+  {
+   "step": 1,
+   "left": {
+    "moveCm": 47.19,
+    "yCm": 7.4
+   },
+   "right": {
+    "moveCm": 0.59,
+    "yCm": 1.4
+   },
+   "bodyCm": 13.4
+  },
+  {
+   "step": 2,
+   "left": {
+    "moveCm": 24.53,
+    "yCm": 5.3
+   },
+   "right": {
+    "moveCm": 0.61,
+    "yCm": 1.5
+   },
+   "bodyCm": 13.4
+  },
+  {
+   "step": 3,
+   "left": {
+    "moveCm": 2,
+    "yCm": 1.6
+   },
+   "right": {
+    "moveCm": 0.99,
+    "yCm": 2.8
+   },
+   "bodyCm": 13.4
+  },
+  {
+   "step": 4,
+   "left": {
+    "moveCm": 2.09,
+    "yCm": 1.4
+   },
+   "right": {
+    "moveCm": 17.77,
+    "yCm": 8.3
+   },
+   "bodyCm": 13.4
+  },
+  {
+   "step": 5,
+   "left": {
+    "moveCm": 2.3,
+    "yCm": 1.6
+   },
+   "right": {
+    "moveCm": 50.89,
+    "yCm": 4.8
+   },
+   "bodyCm": 13.4
+  },
+  {
+   "step": 6,
+   "left": {
+    "moveCm": 0.75,
+    "yCm": 2.2
+   },
+   "right": {
+    "moveCm": 43.69,
+    "yCm": 11.6
+   },
+   "bodyCm": 13.4
+  },
+  {
+   "step": 7,
+   "left": {
+    "moveCm": 0.26,
+    "yCm": 7.3
+   },
+   "right": {
+    "moveCm": 9.35,
+    "yCm": 5
+   },
+   "bodyCm": 13.4
+  },
+  {
+   "step": 8,
+   "left": {
+    "moveCm": 8.35,
+    "yCm": 19.4
+   },
+   "right": {
+    "moveCm": 1.7,
+    "yCm": 0.9
+   },
+   "bodyCm": 13.4
+  },
+  {
+   "step": 9,
+   "left": {
+    "moveCm": 40.63,
+    "yCm": 15.6
+   },
+   "right": {
+    "moveCm": 0.58,
+    "yCm": 1.3
+   },
+   "bodyCm": 13.4
+  },
+  {
+   "step": 10,
+   "left": {
+    "moveCm": 46.3,
+    "yCm": 7.2
+   },
+   "right": {
+    "moveCm": 0.64,
+    "yCm": 1.4
+   },
+   "bodyCm": 13.4
+  },
+  {
+   "step": 11,
+   "left": {
+    "moveCm": 19.97,
+    "yCm": 4.7
+   },
+   "right": {
+    "moveCm": 0.31,
+    "yCm": 1.5
+   },
+   "bodyCm": 13.4
+  }
+ ],
+ "avatars": [
+  {
+   "id": "uncle-kurta",
+   "V": 1670,
+   "xf": {
+    "yaw": 0,
+    "dy": 0.006210785281091756
+   },
+   "stride": {
+    "speed": 1.0095336632119154,
+    "steps": 82,
+    "spread": 0.21071738657484895
+   },
+   "soles": [
+    7,
+    7
+   ],
+   "walkSpeedUsed": 1.0117,
+   "walkSpeedFrom": "manifest",
+   "clips": [
+    "walk:24f/1.20s@1.01",
+    "idle:32f/4.00s@0.00",
+    "walk_talk:38f/2.40s@1.01",
+    "walk_umbrella:24f/1.20s@1.01",
+    "talk:32f/4.00s@0.00",
+    "look_around:38f/4.63s@0.00"
+   ],
+   "walk": {
+    "speed": 0,
+    "dir": [
+     0,
+     0,
+     1
+    ],
+    "period": 1.2
+   }
+  },
+  {
+   "id": "abaya-hijab",
+   "V": 1714,
+   "xf": {
+    "yaw": 0,
+    "dy": 0.0039373144184125415
+   },
+   "stride": {
+    "speed": 1.2113144512448926,
+    "steps": 109,
+    "spread": 0.06271291274973101
+   },
+   "soles": [
+    16,
+    12
+   ],
+   "walkSpeedUsed": 1.2138,
+   "walkSpeedFrom": "manifest",
+   "clips": [
+    "walk:24f/1.20s@1.21",
+    "idle:32f/4.00s@0.00",
+    "walk_talk:38f/2.40s@1.21",
+    "walk_umbrella:24f/1.20s@1.21",
+    "talk:32f/4.00s@0.00",
+    "look_around:37f/4.47s@0.00"
+   ],
+   "walk": {
+    "speed": 0,
+    "dir": [
+     0,
+     0,
+     1
+    ],
+    "period": 1.2
+   }
+  },
+  {
+   "id": "student-cap",
+   "V": 1686,
+   "xf": {
+    "yaw": 0,
+    "dy": 0.00732321909433023
+   },
+   "stride": {
+    "speed": 0.9571921445054951,
+    "steps": 83,
+    "spread": 0.2266654282146523
+   },
+   "soles": [
+    9,
+    6
+   ],
+   "walkSpeedUsed": 1.0117,
+   "walkSpeedFrom": "manifest",
+   "clips": [
+    "walk:24f/1.20s@1.01",
+    "idle:32f/4.00s@0.00",
+    "walk_talk:38f/2.40s@1.01",
+    "walk_umbrella:24f/1.20s@1.01",
+    "talk:32f/4.00s@0.00",
+    "look_around:38f/4.63s@0.00"
+   ],
+   "walk": {
+    "speed": 0,
+    "dir": [
+     0,
+     0,
+     1
+    ],
+    "period": 1.2
+   }
+  }
+ ]
+}
