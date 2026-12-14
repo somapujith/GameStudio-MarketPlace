@@ -192,6 +192,16 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   // instead of in one 20 to 50 ms task that is a visible hitch; they appear a handful of frames after the state says so (the walk-in takes 1.5 s anyway). The first
   // state of a scene and customers who are already standing there are built at once (the loading screen, or a late join).
   const building = new Map(); // id -> { id, gen }
+  // a real newcomer whose spot is still being left (the brain's farewell can take several seconds): built, but kept off the street until the leaver has
+  // stepped off the spot, then walks in from the other side (the leaver walks off on the side newcomers come from): two people never stand in one spot
+  const held = new Map(); // id -> { model, t0 }
+  const HOLD_CLEAR_M = 0.6;
+  const HOLD_MAX_S = 8;
+  /** Someone leaving spot `spot` who is still within HOLD_CLEAR_M of it, or null. */
+  const leaverAt = (spot) => {
+    for (const o of customers.values()) if (o.phase === 'out' && o.spot === spot && nearSpot(o, HOLD_CLEAR_M)) return o;
+    return null;
+  };
   const BUILD_SLICE_MS = 5;
   function customerSteps(c, wait = true) {
     const seed = hashSeed(`${c.id}:${c.name}`);
@@ -227,8 +237,24 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     if (c.st === 'left' && e.phase !== 'out') startLeave(e, c);
     else if (e.phase !== 'out') syncPlates(e, c);
   }
+  /** Newcomers held back while their spot is being left: in once it is clear (or after HOLD_MAX_S), gone if they left meanwhile. */
+  function releaseHeld() {
+    for (const [id, h] of held) {
+      const c = (st?.customers || []).find((x) => x.id === id);
+      if (!c || c.st === 'left') {
+        h.model.dispose?.();
+        held.delete(id);
+        continue;
+      }
+      if (leaverAt(c.spot) && clock - h.t0 < HOLD_MAX_S) continue;
+      held.delete(id);
+      const e = makeCustomer(c, false, h.model, true);
+      if (e) applyCustomer(e, c);
+    }
+  }
   /** One slice of the pending customer builds (at most ~BUILD_SLICE_MS of work): called once per frame. */
   function stepBuilds() {
+    if (held.size) releaseHeld();
     if (!building.size) return;
     const t0 = performance.now();
     for (const [id, job] of building) {
@@ -250,6 +276,10 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
             model.dispose?.(); // they were gone before they were ready
             break;
           }
+          if (model.real && leaverAt(c.spot)) {
+            held.set(id, { model, t0: clock });
+            break;
+          }
           const e = makeCustomer(c, false, model);
           if (e) applyCustomer(e, c);
           break;
@@ -260,7 +290,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     }
   }
 
-  function makeCustomer(c, snap, built = null) {
+  function makeCustomer(c, snap, built = null, otherSide = false) {
     let model = built;
     if (!model) {
       try {
@@ -295,15 +325,16 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
         model.setFlags?.({ parcel: !!c.parcel, regular: !!c.regular });
       }
     }
-    if (!snap) arriveStart(e);
+    if (!snap) arriveStart(e, otherSide);
     holder.position.set(e.x, 0, e.z);
     holder.rotation.y = e.yaw;
     customers.set(c.id, e);
     neighboursDirty = true;
     return e;
   }
-  function arriveStart(e) {
+  function arriveStart(e, otherSide = false) {
     arrivalStart(e.spot, tmpA);
+    if (otherSide) tmpA.x = 2 * e.sx - tmpA.x; // (mirrored: the leaver of this spot walks off on the usual side)
     e.phase = 'in';
     e.t0 = clock;
     e.dur = 1.5;
@@ -1074,7 +1105,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       let e = customers.get(c.id);
       if (!e) {
         if (c.st === 'left') continue; // never saw them: nothing to animate
-        if (building.has(c.id)) continue; // being built, a stage per frame (stepBuilds applies the latest state when they are ready)
+        if (building.has(c.id) || held.has(c.id)) continue; // being built, a stage per frame (stepBuilds applies the latest state when they are ready)
         const old = st.tick - (c.arrivedAt ?? st.tick) >= 2;
         if (!snap && !old) {
           building.set(c.id, { id: c.id, gen: customerSteps(c) }); // walks in: build it across the next frames
@@ -1693,6 +1724,8 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     for (const o of warmParked) o.dispose?.();
     warmParked.length = 0;
     building.clear();
+    for (const h of held.values()) h.model.dispose?.();
+    held.clear();
     if (vm) {
       camera.remove(vm.group);
       vm.dispose?.();

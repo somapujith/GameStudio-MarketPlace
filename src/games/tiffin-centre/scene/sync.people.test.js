@@ -141,3 +141,47 @@ describe('real people: tappable while they walk up', () => {
     expect(has(9e6)).toBe(true);
   });
 });
+
+describe('real people: one spot, one person', () => {
+  /** c1 walks up to spot 2 and stands; then leaves (angry / happy) and the engine gives spot 2 to c2 at once. Returns the trace. */
+  function leaveAndReplace(outcome) {
+    const P = fakePeople();
+    const { sync, frame } = mkSync(P.lib);
+    sync.setState(baseState([customer('c1', 2)], 6), 1100);
+    for (let i = 0; i < 60 * 15; i++) {
+      frame();
+      if (sync.actors.customers.get('c1')?.phase === 'stand') break;
+    }
+    const e1 = sync.actors.customers.get('c1');
+    expect(e1.phase).toBe('stand');
+    sync.setState(baseState([customer('c1', 2, { st: 'left', outcome }), customer('c2', 2, { arrivedAt: 7 })], 7), 1200);
+    let minD = Infinity;
+    let together = 0;
+    let c2Stood = false;
+    let heldWhileAtSpot = false;
+    for (let i = 0; i < 60 * 25; i++) {
+      frame();
+      const a = sync.actors.customers.get('c1');
+      const b = sync.actors.customers.get('c2');
+      if (a && !b && Math.hypot(a.x - a.sx, a.z - (LAYOUT.spotZ + 0.4)) < 0.3) heldWhileAtSpot = true;
+      if (a && b) {
+        together++;
+        minD = Math.min(minD, Math.hypot(a.x - b.x, a.z - b.z));
+      }
+      if (b?.phase === 'stand') c2Stood = true;
+      if (c2Stood && !a) break;
+    }
+    return { minD, together, c2Stood, heldWhileAtSpot, c2: sync.actors.customers.get('c2') };
+  }
+
+  for (const outcome of ['angry', 'happy']) {
+    it(`a newcomer never stands inside a customer who is still leaving the spot (${outcome})`, () => {
+      const r = leaveAndReplace(outcome);
+      expect(r.together).toBeGreaterThan(0); // both were in the picture at some point (the leaver walking off, the newcomer walking in)
+      expect(r.minD).toBeGreaterThan(0.6);
+      expect(r.heldWhileAtSpot).toBe(true); // the newcomer waited (off the street) while the leaver was still on the spot
+      expect(r.c2Stood).toBe(true);
+      expect(Math.abs(r.c2.x - r.c2.sx)).toBeLessThan(0.05); // and took the spot
+    });
+  }
+});
