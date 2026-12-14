@@ -16,4 +16,5 @@ const prof = scene.debug.profile.stop();
 const st = h.stats(dts);
 st.over33 = dts.filter((d) => d > 33.4).length; st.over100 = dts.filter((d) => d > 100).length;
 const ps = sync.peopleStats?.read?.() || null;
-return { tierEnd: gfx.quality, switches: scene.debug.tierSwitches, ...h.info(), waited, customers: count(), people: sync.actors.customers.size, frame: st, sections: prof && prof.ms, peopleStats: ps, real: !!sync.peopleLib };
+const wp = gfx.scene.getObjectByName('warm-people'); let wpDraw = 0; if (wp) wp.traverse((o) => { if (o.isMesh) { let v = true; for (let q = o; q; q = q.parent) if (!q.visible) v = false; if (v) wpDraw++; } });
+return { warmPeople: wp ? { visible: wp.visible, drawnMeshes: wpDraw } : null, tierEnd: gfx.quality, switches: scene.debug.tierSwitches, ...h.info(), waited, customers: count(), people: sync.actors.customers.size, frame: st, sections: prof && prof.ms, peopleStats: ps, real: !!sync.peopleLib };
