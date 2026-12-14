@@ -250,6 +250,32 @@ describe('a tier up the game refuses (its programs are not built: the switch wou
     expect(seen).toEqual([['medium', 'low']]);
     expect(gov.stats().counts.headroom).toBe(1);
   });
+  it('a pending promotion survives a 60 fps scale dip and its way back (onStable says so), and a floor breach on the tier cancels it', () => {
+    const stable = [];
+    const head = [];
+    const gov = mk({
+      tier: 'low', tierUpHoldMs: 5000, headroomHoldMs: 8000, stableSaveMs: 3000, canTierUp: () => false,
+      onHeadroom: (tier) => head.push(tier), onStable: (info) => stable.push({ tier: info.tier, scale: info.scale, promotion: info.promotion }),
+    });
+    simulate(gov, { seconds: 20, work: () => 3, cpu: () => 2 }); // calm: stable at 3 s (nothing pending), headroom at ~8 s
+    expect(head).toEqual(['medium']);
+    expect(stable).toEqual([{ tier: 'low', scale: 1, promotion: null }]);
+    // a busy moment the 60 fps target answers with the resolution (pixel bound, ~22 ms: under the floor's interval), then calm again
+    simulate(gov, { seconds: 4, work: (tier, s) => 2 + 20 * s * s, cpu: () => 2, t0: 20000 });
+    expect(gov.scale).toBeLessThan(1);
+    simulate(gov, { seconds: 20, work: () => 3, cpu: () => 2, t0: 24000 });
+    expect(gov.scale).toBe(1);
+    expect(stable.length).toBeGreaterThan(1);
+    for (const s of stable.slice(1)) expect(s.promotion).toBe('medium'); // the game keeps the promoted tier in memory
+    expect(gov.stats().counts.floorBreaches).toBe(0);
+    // now the tier itself misses 30 fps (pixel bound, 45 ms): the promotion is cancelled; the next stable report is plain again
+    simulate(gov, { seconds: 2, work: (tier, s) => 2 + 43 * s * s, cpu: () => 2, t0: 44000 });
+    expect(gov.stats().counts.floorBreaches).toBeGreaterThan(0);
+    const n = stable.length;
+    simulate(gov, { seconds: 15, work: () => 3, cpu: () => 2, t0: 46000 });
+    expect(stable.length).toBeGreaterThan(n);
+    expect(stable[n].promotion).toBeNull();
+  });
   it('canTierUp true: the old behaviour (a predicted tier up after the calm)', () => {
     const gov = mk({ tier: 'low', tierUpHoldMs: 5000, canTierUp: () => true });
     simulate(gov, { seconds: 40, work: () => 3, cpu: () => 2 });

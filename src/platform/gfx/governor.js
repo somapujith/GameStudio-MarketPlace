@@ -228,6 +228,9 @@ export function createGovernor(rawOpts = {}) {
   let lastBreachAt = -1e9;
   let slideRun = 0;
   let holdLeft = cfg.warmupMs; // explicit holds (warm-up, hold(), a tier change): a slideshow inside one is the load, not the machine
+  // the rung above, reported through onHeadroom on this tier (-1 none): a PENDING PROMOTION. The game remembered it for the next session; onStable says so
+  // (`info.promotion`) so a later stable report of this tier does not overwrite it (a 60 fps scale dip and its way back re-arm onStable). Cleared by any tier
+  // change and by a floor breach on this tier (the tier above would not hold the floor either: the next stable report writes this tier back)
   let headroomFired = -1;
   const clearFloor = () => {
     flKept.fill(0);
@@ -546,6 +549,10 @@ export function createGovernor(rawOpts = {}) {
       if (floorBreach) {
         counts.floorBreaches++;
         lastBreachAt = t;
+        if (headroomFired > tierI) {
+          headroomFired = -1;
+          stableSaved = false;
+        }
       }
     }
     // headroom estimate: with BOTH sides measured (cpu submit + gpu timer) the real load can be far below a vsync-pinned frame time.
@@ -635,7 +642,7 @@ export function createGovernor(rawOpts = {}) {
       stableMs += span;
       if (!stableSaved && stableMs >= cfg.stableSaveMs && !pending) {
         stableSaved = true;
-        opts.onStable?.({ tier: tiers[tierI], scale: ladder[scaleI], ratio, refreshHz: refreshHz || 60 });
+        opts.onStable?.({ tier: tiers[tierI], scale: ladder[scaleI], ratio, refreshHz: refreshHz || 60, promotion: headroomFired > tierI ? tiers[headroomFired] : null });
       }
     }
     if (calmMs >= 120000) {
