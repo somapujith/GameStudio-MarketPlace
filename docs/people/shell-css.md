@@ -10,7 +10,7 @@ WHOLE document to prove it absent, on every recalc.
 This stream replaced every one of them with a class on `<html>` that the component owning the state sets, and the stylesheets read the
 class. Nothing looks or behaves differently (proof below).
 
-**In short**: 28 selectors in 6 stylesheets, 10 JS files (one new module + its test), a guard test. Parity: 232 before / after pairs
+**In short**: 28 selectors in 6 stylesheets, 9 components that now set the flags, one new module (`docFlags.js`) with its test, a guard test. Parity: 232 before / after pairs
 (12 routes, 4 scenarios, 4 viewports, with strips, dialogs and toasts) with the computed style of every element compared: no difference
 that the old build does not also show against itself. Effect: the html / body "Affected by :has()" invalidations in a busy 4x shift
 go from 212-410 per 5 s to 0; each DOM mutation's recalc gets 26-72 us of main-thread time cheaper at the game's size (more on a bigger
