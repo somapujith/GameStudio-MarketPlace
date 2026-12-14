@@ -43,6 +43,7 @@ const label = args.label && args.label !== true ? String(args.label) : 'shell-cs
 const MODE = String(args.mode || 'window');
 const CPUS = String(args.cpus || '1,4').split(',').map(Number).filter((x) => x >= 1);
 const PADS = String(args.pad ?? '0,2500').split(',').map(Number).filter((x) => x >= 0);
+const WHERE = String(args.where || 'hud'); // where the micro loop's span lives: inside the HUD (.tc-hud) or straight under <body>
 
 const PROGRESS = JSON.stringify({ best: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [String(i + 1), { stars: 3, earned: 2000 }])) });
 const SETUP = `(() => {
@@ -65,7 +66,7 @@ const SETUP = `(() => {
   // the A/B switch and the micro loop's element
   const style = document.createElement('style'); style.textContent = ${JSON.stringify(RULE)};
   const span = document.createElement('span'); span.className = 'tc-hud-ab'; span.style.cssText = 'position:absolute;left:-9999px;top:0'; span.textContent = '0';
-  (document.querySelector('.tc-hud') || document.body).appendChild(span);
+  (${JSON.stringify(WHERE)} === 'body' ? document.body : document.querySelector('.tc-hud') || document.body).appendChild(span);
   let n = 0;
   window.__abSet = (v) => { if (v === 'old') document.head.appendChild(style); else style.remove(); return document.documentElement.className; };
   window.__abMicro = (k) => { for (let i = 0; i < k; i++) { span.textContent = String(++n); void getComputedStyle(span).color; } return n; };
@@ -127,7 +128,7 @@ async function run() {
     const setup = await c.ev(SETUP);
     await c.sleep(8000);
     await c.send('Performance.enable', { timeDomain: 'threadTicks' });
-    if (MODE === 'micro') return { label, base, mode: MODE, micro: MICRO, rounds: ROUNDS, rule: RULE, setup, cells: await microOnly(c) };
+    if (MODE === 'micro') return { label, base, mode: MODE, where: WHERE, micro: MICRO, rounds: ROUNDS, rule: RULE, setup, cells: await microOnly(c) };
     await c.send('Emulation.setCPUThrottlingRate', { rate: CPU });
     await c.sleep(2500);
     const rows = { old: [], new: [] };
@@ -174,7 +175,7 @@ async function run() {
 const res = args['no-lock'] ? await run() : await withBenchLock(run, { maxWaitMs: 90 * 60 * 1000 });
 if (args.json) fs.writeFileSync(String(args.json), JSON.stringify(res, null, 1));
 if (res.mode === 'micro') {
-  console.log(`${res.label} (${res.base}, micro ${res.micro} x ${res.rounds} rounds per cell; thread microseconds of style per mutation + forced read)`);
+  console.log(`${res.label} (${res.base}, span in ${res.where}, micro ${res.micro} x ${res.rounds} rounds per cell; thread microseconds of style per mutation + forced read)`);
   for (const x of res.cells) console.log(`  cpu x${x.cpu} ${String(x.elements).padStart(5)} elements: old ${x.usPerMutation.old} us, new ${x.usPerMutation.new} us  (old ${x.all.old.join(' ')} | new ${x.all.new.join(' ')})`);
   process.exit(0);
 }
