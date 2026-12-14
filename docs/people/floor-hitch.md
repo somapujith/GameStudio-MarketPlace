@@ -100,13 +100,14 @@ inside an A long frame), the once-per-second tick (ticks land in ordinary frames
 audio decoding (no call over 2 ms), rain / events (forced on from the reveal; their programs are the load's).
 
 **The first seconds after the reveal (outside lowspec's window, inside the governor's 3 s load hold).** Every A run has a few frames over 100 ms
-there (2-4; max 193-292 ms in the attributed runs, before and after). The base run's trace (`--trace`, which happened to cover the first 11 s)
-puts each of them on Chrome's GPU process, not on the game: at +0.7 s a 219 ms animation frame while the GPU process's main thread ran a 183 ms task
-and its thread pool a 177 ms `DawnPlatformImpl::RunWorkerTask`; at +1.6, +1.7, +2.1 and +2.9 s frames of 86-133 ms over GPU-process tasks of 55-101 ms
-and Dawn worker tasks of 31-89 ms. Dawn worker tasks are the compositor (Skia Graphite on Dawn / D3D11) compiling its own pipelines: the first
-draws of layers it has not drawn before, i.e. the DOM HUD appearing when the loading screen goes. The game's own GL calls in those frames were
-small. Suggested (HUD / loading screen owner): mount the HUD (its panels, chips, bubbles, the effects they use) under the loading screen's opaque
-layer for the last second of the load, so the compositor's pipelines exist at the reveal.
+there (2-4; max 193-292 ms in the attributed runs, before and after). In the base run's trace (`--trace`, which happened to cover the first 11 s)
+each of them coincides with work in Chrome's GPU process: at +0.7 s a 219 ms animation frame (the game's rAF callback, waiting) while the GPU
+process's main thread ran a 183 ms task and its thread pool a 177 ms `DawnPlatformImpl::RunWorkerTask`; at +1.6, +1.7, +2.1 and +2.9 s frames of
+86-133 ms over GPU-process tasks of 55-101 ms and Dawn worker tasks of 31-89 ms. Dawn worker tasks are the compositor (Skia Graphite on Dawn / D3D11)
+compiling its own pipelines: most likely the first draws of layers it has not drawn before, i.e. the DOM HUD appearing when the loading screen goes
+(a correlation from the trace; the in-page attribution of those seconds was not recorded in that run). Suggested (HUD / loading screen owner): mount
+the HUD (its panels, chips, bubbles, the effects they use) under the loading screen's opaque layer for the last second of the load, so the
+compositor's pipelines exist at the reveal.
 
 ### Machine B (CPU 4x slower: `min` at half resolution from the start; every number below is at 4x)
 
