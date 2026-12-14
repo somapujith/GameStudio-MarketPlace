@@ -29,7 +29,9 @@ describe('quality tiers', () => {
     expect(['lo', 'hi']).toContain(QUALITY.high.peopleFiles);
     // the floor tier: everything at its cheapest
     const m = QUALITY.min;
-    expect([m.peopleFiles, m.peopleShadows, m.peopleFace, m.handsReal, m.brainHz, m.vehicles, m.vehicleDetail]).toEqual(['lo', false, 0, false, 10, 0, 0]);
+    // traffic stays alive on the floor tier: the vehicles share the street's two batched draws, cost ~20 us of CPU for the pool, and detail 0 is ~1k tris each
+    expect([m.peopleFiles, m.peopleShadows, m.peopleFace, m.handsReal, m.brainHz, m.vehicleDetail]).toEqual(['lo', false, 0, false, 10, 0]);
+    expect(m.vehicles).toBeLessThanOrEqual(QUALITY.lite.vehicles);
     expect(m.peopleFarAnimHz).toBeLessThanOrEqual(15);
     expect(m.peopleMax).toBeLessThanOrEqual(6);
     expect(m.crowd).toBeLessThanOrEqual(QUALITY.lite.crowd);

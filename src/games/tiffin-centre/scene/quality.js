@@ -43,7 +43,7 @@ export const QUALITY_ORDER = ['min', 'lite', 'low', 'medium', 'high'];
 
 export const QUALITY = {
   min: {
-    pixelRatio: 1, shadow: 0, bloom: false, particles: 24, vehicles: 0, walkers: 2, lights: false, shelfDetail: 0.15, wires: false,
+    pixelRatio: 1, shadow: 0, bloom: false, particles: 24, vehicles: 6, walkers: 2, lights: false, shelfDetail: 0.15, wires: false,
     post: false, msaa: 0, nativeAA: false, fxaa: false, ao: false, dof: false, grain: false, bloomScale: 0,
     bulbLights: 0, tubeLight: false, lampLights: 0, lightPool: 0, shafts: false, clouds: 0, stars: false, reflect: 'none', heat: false,
     envSize: 32, envInterval: 24, texSize: 128, birds: 0, decor: 0.1, normalMaps: false, shadowRadius: 1,
@@ -53,7 +53,7 @@ export const QUALITY = {
     preload: true, programs: 'lite',
   },
   lite: {
-    pixelRatio: 1, shadow: 0, bloom: false, particles: 60, vehicles: 0, walkers: 2, lights: false, shelfDetail: 0.25, wires: false,
+    pixelRatio: 1, shadow: 0, bloom: false, particles: 60, vehicles: 8, walkers: 2, lights: false, shelfDetail: 0.25, wires: false,
     post: false, msaa: 0, nativeAA: false, fxaa: false, ao: false, dof: false, grain: false, bloomScale: 0,
     bulbLights: 0, tubeLight: false, lampLights: 0, lightPool: 0, shafts: false, clouds: 0, stars: false, reflect: 'none', heat: false,
     envSize: 32, envInterval: 6, texSize: 128, birds: 0, decor: 0.25, normalMaps: false, shadowRadius: 1,
@@ -64,7 +64,7 @@ export const QUALITY = {
     preload: true, programs: 'lite',
   },
   low: {
-    pixelRatio: 1, shadow: 0, bloom: false, particles: 140, vehicles: 4, walkers: 3, lights: false, shelfDetail: 0.5, wires: false,
+    pixelRatio: 1, shadow: 0, bloom: false, particles: 140, vehicles: 12, walkers: 3, lights: false, shelfDetail: 0.5, wires: false,
     post: false, msaa: 0, nativeAA: true, fxaa: false, ao: false, dof: false, grain: false, bloomScale: 0,
     bulbLights: 0, tubeLight: false, lampLights: 0, lightPool: 0, shafts: false, clouds: 0, stars: false, reflect: 'none', heat: false,
     envSize: 64, envInterval: 2.5, texSize: 128, birds: 0, decor: 0.5, normalMaps: false, shadowRadius: 1,
@@ -74,7 +74,7 @@ export const QUALITY = {
     preload: true, programs: 'low',
   },
   medium: {
-    pixelRatio: 1.25, shadow: 1024, bloom: true, particles: 320, vehicles: 8, walkers: 6, lights: true, shelfDetail: 1, wires: true,
+    pixelRatio: 1.25, shadow: 1024, bloom: true, particles: 320, vehicles: 16, walkers: 6, lights: true, shelfDetail: 1, wires: true,
     post: true, msaa: 0, nativeAA: false, fxaa: true, ao: false, dof: false, grain: true, bloomScale: 0.5,
     bulbLights: 2, tubeLight: true, lampLights: 1, lightPool: 3, shafts: true, clouds: 1, stars: true, reflect: 'fake', heat: true,
     envSize: 128, envInterval: 0.6, texSize: 256, birds: 4, decor: 1, normalMaps: true, shadowRadius: 2,
@@ -82,11 +82,11 @@ export const QUALITY = {
     // (interleaved A/B, 6 pairs by day and night: the scene pass -1.0 ms by day and -1.4 ms at night, the bloom's first pass 0.55 -> 0.26 ms)
     fpsCap: 0, scaleMin: 0.6, characters: 'medium', bakedCustomers: false, flatScenery: false, customerMeshBudget: 64, batchStatics: true, shadowEvery: 3, hdr: 'r11',
     peopleFiles: 'hi', peopleShadows: true, peopleFace: 2, peopleLookAt: 2, peopleFarAnimHz: 30, peopleMax: 14,
-    crowd: 28, crowdFrames: 15, crowdFar: 80, vehicleDetail: 2, handsReal: true, brainHz: 20, hudHz: 0,
+    crowd: 28, crowdFrames: 15, crowdFar: 80, vehicleDetail: 1, handsReal: true, brainHz: 20, hudHz: 0,
     preload: true, programs: 'medium',
   },
   high: {
-    pixelRatio: 1.75, shadow: 2048, bloom: true, particles: 640, vehicles: 12, walkers: 10, lights: true, shelfDetail: 1, wires: true,
+    pixelRatio: 1.75, shadow: 2048, bloom: true, particles: 640, vehicles: 20, walkers: 10, lights: true, shelfDetail: 1, wires: true,
     post: true, msaa: 4, nativeAA: false, fxaa: false, ao: true, dof: true, grain: true, bloomScale: 0.5,
     bulbLights: 4, tubeLight: true, lampLights: 2, lightPool: 4, shafts: true, clouds: 2, stars: true, reflect: 'planar', heat: true,
     envSize: 256, envInterval: 0.2, texSize: 512, birds: 8, decor: 1.4, normalMaps: true, shadowRadius: 3,
