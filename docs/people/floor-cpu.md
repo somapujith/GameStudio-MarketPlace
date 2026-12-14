@@ -5,7 +5,43 @@ Stream `floor-cpu`, branch `people/floor-cpu` (cut from `people/integration` 017
 the floor tier; this stream cut the main thread's work per frame. FLOOR-HITCH (`people/floor-hitch`) owns the >100 ms frames of machine A and the
 people / session / audio code.
 
-<!-- RESULTS -->
+## Results
+
+### The floor harness, before vs after (`lowspec.mjs`, level 9 Rush, the bot, rain, 60 s from 10 s after the reveal, production builds)
+
+Base = 017b3dc (port 5872), after = this branch (port 5871), each configuration interleaved base, base, after, after in one bench-lock hold per build
+(`--hold`), the same afternoon. **The laptop was loaded by the other streams' builds, tests and benchmarks** (49 % CPU outside these runs): the
+coordinator's quiet-machine base B run read 31.0 fps; here the same build read 12.1 and 26.3 fps a few minutes apart. Read each after row against the
+base rows next to it.
+
+| run | M | tier asked | fps | mean ms | p50 | p95 | p99 | max ms | >33 | >50 | >100 | start -> end tier@scale | calls | late programs | verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| fc-base-B-auto | B | auto | 12.1 | 82.61 | 63.6 | 187.4 | 446.7 | 2483.6 | 621 | 440 | 138 | min@0.5 -> min@0.5 | 188 | 1 | FAIL |
+| fc-base-B-auto | B | auto | 26.3 | 37.97 | 26.7 | 79.5 | 174.8 | 896.7 | 600 | 278 | 54 | min@0.5 -> min@0.5 | 218 | 1 | FAIL |
+| fc-after-B-auto | B | auto | 34 | 29.43 | 27.3 | 51.5 | 67.9 | 106.5 | 670 | 129 | 2 | min@0.5 -> min@0.5 | 149 | 1 | FAIL |
+| fc-after-B-auto | B | auto | 35.5 | 28.16 | 20.6 | 58.1 | 98 | 884.3 | 583 | 195 | 20 | min@0.5 -> min@0.5 | 127 | 1 | FAIL |
+| fc-base-B-min | B | min | 7.8 | 127.43 | 69 | 352.7 | 462.1 | 681.9 | 432 | 360 | 193 | min@1 -> min@0.5 | 212 | 1 | FAIL |
+| fc-base-B-min | B | min | 26.9 | 37.18 | 32.9 | 65.3 | 91.9 | 182.8 | 788 | 292 | 7 | min@1 -> min@1 | 195 | 1 | FAIL |
+| fc-after-B-min | B | min | 37.3 | 26.81 | 24.4 | 48 | 66 | 128.5 | 565 | 89 | 4 | min@1 -> min@0.6 | 157 | 1 | FAIL |
+| fc-after-B-min | B | min | 38.8 | 25.79 | 22.4 | 49.5 | 65.8 | 96.6 | 592 | 112 | 0 | min@1 -> min@0.85 | 124 | 1 | FAIL |
+| fc-base-B-lite | B | lite | 20.6 | 48.43 | 47.8 | 74.8 | 99.1 | 135.9 | 1023 | 552 | 9 | lite@1 -> lite@1 | 178 | 1 | FAIL |
+| fc-base-B-lite | B | lite | 24.8 | 40.40 | 37.8 | 73.1 | 92.7 | 128.9 | 825 | 441 | 10 | lite@1 -> lite@0.7 | 193 | 1 | FAIL |
+| fc-after-B-lite | B | lite | 38.9 | 25.70 | 16.2 | 75.2 | 165.3 | 283.3 | 366 | 223 | 80 | lite@1 -> lite@0.85 | 126 | 1 | FAIL |
+| fc-after-B-lite | B | lite | 34.5 | 28.95 | 27.2 | 51.1 | 64 | 124.6 | 856 | 118 | 1 | lite@1 -> lite@0.75 | 127 | 1 | FAIL |
+| fc-base-A-auto | A | auto | 73.1 | 13.68 | 11.9 | 25.8 | 38.3 | 387.1 | 82 | 16 | 11 | low@1 -> lite@1 | 190 | 1 | FAIL |
+| fc-after-A-auto | A | auto | 86.5 | 11.55 | 11.2 | 20 | 30.1 | 46.3 | 28 | 0 | 0 | lite@1 -> lite@1 | 151 | 1 | PASS |
+
+| machine / tier | fps (mean of runs) | p95 ms | frames > 100 ms | draw calls (end of window) | verdict |
+|---|---|---|---|---|---|
+| B Auto (starts and stays on min@0.5) | 12.1, 26.3 -> **34.0, 35.5** | 187, 80 -> **52, 58** | 138, 54 -> **2, 20** | 188, 218 -> **149, 127** | mean now passes; p95 fails |
+| B min (explicit) | 7.8, 26.9 -> **37.3, 38.8** | 353, 65 -> **48, 50** | 193, 7 -> **4, 0** | 212, 195 -> **157, 124** | mean passes, one run has no frame > 100 ms; p95 fails |
+| B lite (explicit) | 20.6, 24.8 -> **38.9, 34.5** | 75, 73 -> **75, 51** | 9, 10 -> **80, 1** | 178, 193 -> **126, 127** | mean passes; the first after run had an outside stall (80 slow frames with an emptier counter, 4 governor hitches); p95 fails |
+| A Auto | 73.1 -> **86.5** | 25.8 -> **20.0** | 11 -> **0** (max 387 -> 46 ms) | 190 -> 151 | **after PASSES** (base failed on frames > 100 ms) |
+
+The one program created after the reveal ("late programs" 1) is the same in every base and after run (perf-floor's runs show it too); the strict census
+of the after build on min is clean (below).
+
+<!-- PAIRS -->
 
 ## How it was measured
 
