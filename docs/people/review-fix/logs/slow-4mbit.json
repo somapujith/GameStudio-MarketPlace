@@ -1,0 +1,33 @@
+{
+ "mode": "csp",
+ "tier": "low",
+ "stall": "all",
+ "csp": "default-src 'self'; script-src 'self' https://accounts.googl...",
+ "kbps": 4000,
+ "startMs": 16843,
+ "marks": {
+  "peopleStepToReadyMs": 14741,
+  "peopleWaitMs": 10256,
+  "peopleSteps": 103,
+  "waitProgress": {
+   "first": 0.72,
+   "last": 0.7784716145450108,
+   "distinct": 101
+  }
+ },
+ "state": {
+  "realPeople": true,
+  "avatars": 10,
+  "allPeopleTextured": true,
+  "hands": {
+   "visible": true,
+   "map": "1024x336",
+   "normalMap": "512x168",
+   "mapType": "ImageBitmap"
+  },
+  "blobFetch": "refused",
+  "customers": 1,
+  "realCustomers": 1
+ },
+ "logs": []
+}

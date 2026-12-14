@@ -1,0 +1,111 @@
+{
+ "mode": "quit",
+ "tier": "medium",
+ "stall": "glb",
+ "csp": "default-src 'self'; script-src 'self' https://accounts.googl...",
+ "quit": {
+  "before": {
+   "canvas": true,
+   "glLost": false,
+   "label": "Calling the regulars..."
+  },
+  "after": {
+   "path": "/",
+   "canvasInDom": false,
+   "glLost": true,
+   "tiffin": "undefined",
+   "stepsAfterQuit": []
+  },
+  "stalled": 16,
+  "canceledAfterQuit": [
+   {
+    "url": "/models/tiffin/people/kid-boy.lo.glb",
+    "canceled": true,
+    "ms": 245
+   },
+   {
+    "url": "/models/tiffin/people/elder-vest.lo.glb",
+    "canceled": true,
+    "ms": 245
+   },
+   {
+    "url": "/models/tiffin/people/uncle-kurta.lo.glb",
+    "canceled": true,
+    "ms": 245
+   },
+   {
+    "url": "/models/tiffin/people/abaya-hijab.lo.glb",
+    "canceled": true,
+    "ms": 245
+   },
+   {
+    "url": "/models/tiffin/people/student-cap.lo.glb",
+    "canceled": true,
+    "ms": 245
+   },
+   {
+    "url": "/models/tiffin/people/aunty-dupatta.lo.glb",
+    "canceled": true,
+    "ms": 245
+   },
+   {
+    "url": "/models/tiffin/people/office-suit-m.glb",
+    "canceled": true,
+    "ms": 246
+   },
+   {
+    "url": "/models/tiffin/people/student-tee-f.glb",
+    "canceled": true,
+    "ms": 246
+   },
+   {
+    "url": "/models/tiffin/people/dad-henley.glb",
+    "canceled": true,
+    "ms": 246
+   },
+   {
+    "url": "/models/tiffin/people/kid-boy.glb",
+    "canceled": true,
+    "ms": 246
+   },
+   {
+    "url": "/models/tiffin/people/elder-vest.glb",
+    "canceled": true,
+    "ms": 246
+   },
+   {
+    "url": "/models/tiffin/people/autowala-young.glb",
+    "canceled": true,
+    "ms": 246
+   },
+   {
+    "url": "/models/tiffin/people/office-suit-f.glb",
+    "canceled": true,
+    "ms": 246
+   },
+   {
+    "url": "/models/tiffin/people/rider.glb",
+    "canceled": true,
+    "ms": 246
+   },
+   {
+    "url": "/models/tiffin/people/inspector.glb",
+    "canceled": true,
+    "ms": 247
+   },
+   {
+    "url": "/models/tiffin/people/cook-tee-f.glb",
+    "canceled": true,
+    "ms": 247
+   }
+  ],
+  "stalledStillOpen": []
+ },
+ "reenter": {
+  "startedMs": 23619,
+  "people": false
+ },
+ "logs": [
+  "[warning] [tiffin] real people unavailable, procedural people for this session: not in after 10 s"
+ ]
+}

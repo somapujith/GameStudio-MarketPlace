@@ -1,0 +1,38 @@
+{
+ "mode": "stall",
+ "tier": "medium",
+ "stall": "glb",
+ "csp": "default-src 'self'; script-src 'self' https://accounts.googl...",
+ "startMs": 22173,
+ "marks": {
+  "peopleStepToReadyMs": 19302,
+  "peopleWaitMs": 10070,
+  "peopleSteps": 109,
+  "waitProgress": {
+   "first": 0.72,
+   "last": 0.7348942410739466,
+   "distinct": 2
+  }
+ },
+ "state": {
+  "realPeople": false,
+  "avatars": 0,
+  "allPeopleTextured": null,
+  "hands": {
+   "visible": true,
+   "map": "1024x336",
+   "normalMap": "512x168",
+   "mapType": "ImageBitmap"
+  },
+  "blobFetch": "refused",
+  "customers": 1,
+  "realCustomers": 0
+ },
+ "stalled": {
+  "count": 16,
+  "canceled": 10
+ },
+ "logs": [
+  "[warning] [tiffin] real people unavailable, procedural people for this session: not in after 10 s"
+ ]
+}
