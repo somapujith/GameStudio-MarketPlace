@@ -278,7 +278,6 @@ functions the review-fix stream is changing (`library.js` `loadPeople` / `reques
   were is not known. More attributed minutes in a quiet hour would settle it.
 * **The first seconds after the reveal** still have 2-4 frames over 100 ms on A: the compositor compiling its own pipelines for the HUD's first
   draws (section 2); not this stream's files.
-
 * **Machine B still has frames over 100 ms.** They are main-thread composites at 4x: the scene's own frame (render 20-36 ms + update 5-10 ms) plus the
   HUD's work in the same animation frame (section 2 and 5). This stream's share of such a frame is the `sync` update (people 4-8 ms, a spawn 4-11 ms);
   the HUD's frame bus, its ResizeObserver measure, React and style are 50-120 ms of it. B cannot reach zero without the HUD changes in section 5.
