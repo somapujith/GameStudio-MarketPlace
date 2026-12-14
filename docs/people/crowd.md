@@ -60,20 +60,22 @@ cross-fade runs) baked positions + normals with texelFetch, blends them, and the
 | `people/crowd-vat.js` | texture layout, octahedral normal packing, frame pairs, speed -> playback, the GLSL |
 | `people/crowd-render.js` | the material (+ placeholder), the BatchedMesh, avatar geometry with atlas UVs, the atlas, instance matrices |
 | `people/crowd-sim.js` | behaviour (pure, seeded, allocation-free per frame) |
-| `scene/street-crossing.js` | `clearAhead(vehicles, x, z0, z1, seconds)`: the traffic interface the crowd uses |
-| `scene/street.js` | creates the crowd, mirrors the vehicles for `clearAhead`, hides the box walkers once the crowd is ready, blob shadows and umbrellas for the crowd |
+| `scene/street.js` | creates the crowd with the traffic module (`people/traffic`'s `createTraffic`), hands the traffic the people on the road every frame (`traffic.setCrossers`), hides the box walkers once the crowd is ready, blob shadows and umbrellas for the crowd |
 | `*.test.js` next to each | 51 tests (below) |
 
 ## Cost knobs per tier (for `scene/quality.js`, owned by `perf-floor`)
 
 `crowdKnobs(QUALITY[tier])` reads these keys when the tier table has them, else the defaults below (`CROWD_DEFAULTS` in `crowd.js`,
-picked by the tier's `characters` name; set `crowdTier` to borrow another tier's row). Nothing else needs to change in `quality.js`.
+picked by the tier's `characters` name; set `crowdTier` to borrow another tier's row). **perf-floor's table (merged) sets `crowd` /
+`crowdFrames` / `crowdFar`**: min 6 / 8 / 30, lite 10 / 10 / 40, low 16 / 12 / 55, medium 28 / 15 / 80, high 40 / 20 / 110; `min`
+names `characters: 'lite'`, so it takes the lite row for the other keys (2 avatars, 36 frames each). The table below is the module's
+own fallback.
 
 | key | meaning | min | lite | low | medium | high |
 |---|---|---|---|---|---|---|
 | `crowd` | VAT pedestrians; **0 = the old box walkers, nothing downloaded or baked** | **0** | 6 | 12 | 24 | 34 |
 | `crowdFrames` | baked frames a second for locomotion (idles ~40 % of it, >= 7) | 10 | 12 | 15 | 20 | 24 |
-| `crowdFar` | metres beyond which a person snaps to the nearest frame and skips cross-fades (1 texture fetch a vertex instead of 2-4) | 10 | 12 | 16 | 20 | 26 |
+| `crowdFar` | metres beyond which a person is not drawn (nor their blob shadow and umbrella); the nearest-frame LOD (1 texture fetch a vertex instead of 2-4, no cross-fade) starts at `crowdLodFar`, default `crowdFar / 4` | 30 | 40 | 55 | 80 | 110 |
 | `crowdAvatars` | different avatars baked | 0 | 2 | 4 | 6 | 8 |
 | `crowdTex` | atlas tile (px) per avatar texture (the atlas is at most 2048 px wide) | 128 | 128 | 256 | 256 | 512 |
 | `crowdFrameBudget` | most baked frames per avatar (a child: 60 %); VAT memory = avatars x frames x vertices x 16 B | 0 | 36 | 90 | 150 | 180 |
@@ -85,19 +87,15 @@ VAT memory with the final avatars (1,584-1,783 vertices each): lite ~2 MB, low ~
 load the same core libraries, so the browser cache serves one of the two). On `min` (and whenever `crowd` is 0) the crowd module builds
 nothing at all: no material, no download, no bake. If `min` reuses another tier's `characters` name, give it `crowd: 0` explicitly.
 
-## The traffic interface (the `traffic` stream owns the vehicles now)
+## The traffic (the `traffic` stream's module, merged)
 
-The crowd needs one question answered, and gives one answer back:
-
-* `traffic.clearAhead(x, z0, z1, seconds) -> boolean`: true when no active vehicle in a lane between `z0` and `z1` will be on the
-  crossing strip around `x` (+-1.3 m, widened by half the vehicle's length) at any time in the next `seconds`. A walker asks it at
-  the kerb for the near half of the road (kerb -> centre line, `seconds` = the time to walk it + 1.2 s) and again at the centre line
-  for the far half; it gives up after 35 s and walks on. Today it is `scene/street-crossing.js` over a mirror of `street.js`'s vehicle
-  list (constant speeds on an 84 m loop: an exact prediction, wrap included); any traffic model can replace it, `street.js` passes
-  `{ clearAhead }` to `createCrowd`.
-* `crowd.sim.crossers(out) -> [{ x, z, ... }]`: the people on the road now, for the traffic to yield to (the traffic does not yield
-  yet: the walkers only cross in gaps).
-
+* **Gaps**: a walker asks `traffic.clearAhead(x, z0, z1, seconds)` at the kerb for the near half of the road (kerb -> centre line,
+  `seconds` = the time to walk it + 1.2 s) and again at the centre line for the far half; it gives up after 35 s and walks on.
+* **Yielding**: `street.update` calls `traffic.setCrossers(list)` every frame with the people on the road (`{ x, z, vz, r: 0.45 }`,
+  pooled objects, one array; null while the crowd is not ready); the traffic slows or stops for them (its model, `docs/people/traffic.md`).
+* **Riders**: the traffic module still draws its own seated riders. `seatMatrix(i, 'rider' | 'pillion' | 'passenger', out)` and
+  `createTraffic({ riders: false })` exist for VAT riders; not done (no seated take in the library: a seated frame would have to be
+  synthesised, see open issues).
 
 ## Proof (files in `docs/people/crowd/`)
 
@@ -121,8 +119,7 @@ at 20 m.
 
 ## Tests
 
-`npx vitest run src/games/tiffin-centre/people src/games/tiffin-centre/scene/street-crossing.test.js` (PowerShell, `$env:CI=1`):
-51 tests in 5 files (+ the street / scene tests that already existed, unchanged and green). Full suite (`$env:CI=1; npx vitest run`, twice): 8,304 of 8,305 pass; each run one different time-dependent test elsewhere failed under machine load (`scene/webgl2.probe.test.js` 10 s timeout, `worker/solo.test.js` elapsed-seconds check), both pass alone; my commits change nothing outside `people/crowd*`, `scene/street*` and `docs/people` (the rest of the branch diff is the merged `people/assets`).
+`npx vitest run src/games/tiffin-centre/people` (PowerShell, `$env:CI=1`): 47 tests in 4 files (+ the street / scene tests that already existed, unchanged and green). Full suite (`$env:CI=1; npx vitest run`, twice): 8,304 of 8,305 pass; each run one different time-dependent test elsewhere failed under machine load (`scene/webgl2.probe.test.js` 10 s timeout, `worker/solo.test.js` elapsed-seconds check), both pass alone; my commits change nothing outside `people/crowd*`, `scene/street*` and `docs/people` (the rest of the branch diff is the merged `people/assets`).
 
 * `crowd-vat.test.js`: octahedral normals round-trip within 0.1 degree and pack to exact float32 integers; the frame layout (blocks,
   clip runs, texels, the shader's index formula); frame pairs (loop wrap, one-shot clamp, far-LOD snapping); speed -> playback
@@ -138,7 +135,7 @@ at 20 m.
   street starts thin.
 * `crowd.test.js`: knobs per tier (from the real `QUALITY` table), explicit keys win, cheaper going down, nothing built in node or on
   `min`; avatar choice; clip plans within the frame budget; loop periods.
-* `scene/street-crossing.test.js`: `clearAhead` with no traffic, other lanes, a vehicle arriving in / after the window, on the strip,
+* (`scene/street-crossing.js` and its 5 tests were the stand-in `clearAhead` until the traffic module was merged; removed.)
   past it, round the wrap of the loop, switched off.
 
 
