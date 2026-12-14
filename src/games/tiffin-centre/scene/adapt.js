@@ -1,7 +1,10 @@
 // The small pure pieces between the stall's frame loop (index.js) and the shared frame governor (src/platform/gfx/governor.js). No WebGL, no DOM: unit-tested.
 import { createCompileHold, minTier } from './quality.js';
 
-/** The frame cap to hand the loop: the tier's own (lite is 30 fps) and the device hint's (battery / data saver: 30), the lower of whichever are set; 0 = uncapped. */
+/**
+ * The lower of two frame caps, whichever are set; 0 = uncapped. index.js combines the tier's own (none since the 30 fps floor work: lite's 30 fps cap turned
+ * every hiccup into a sub-30 frame), the player's (Settings: 60 / 30) and the device hint's (battery / data saver: 30).
+ */
 export const combineFpsCap = (tierCap = 0, hintCap = 0) => (tierCap > 0 && hintCap > 0 ? Math.min(tierCap, hintCap) : tierCap > 0 ? tierCap : hintCap > 0 ? hintCap : 0);
 
 /**

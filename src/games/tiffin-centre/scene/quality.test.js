@@ -1,30 +1,66 @@
 import { describe, it, expect } from 'vitest';
-import { QUALITY, QUALITY_ORDER, KNOB_KEYS, pickQuality, lowerQuality, minTier, DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, REF_UNITS, SCALE_LADDER, SCALE_MIN, TIER_COST, TIFFIN_TIER_MODELS, estimateTierMs, recommendStart, shadowEveryFor, deviceTweaks, applyDeviceTweaks, createCompileHold } from './quality.js';
+import { UNPROVED_START_CAP, QUALITY, QUALITY_ORDER, KNOB_KEYS, STREAM_KNOBS, FLOOR_FPS, BUSY_FACTOR, knob, floorCheck, cpuCeiling, programFamily, pickQuality, lowerQuality, minTier, DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, REF_UNITS, SCALE_LADDER, SCALE_MIN, TIER_COST, TIER_REF, TIFFIN_TIER_MODELS, estimateTierMs, recommendStart, shadowEveryFor, deviceTweaks, applyDeviceTweaks, createCompileHold } from './quality.js';
 
 describe('quality tiers', () => {
-  it('has lite <= low <= medium <= high on every numeric knob and a pipeline that grows with the tier', () => {
-    expect(QUALITY_ORDER).toEqual(['lite', 'low', 'medium', 'high']);
+  it('has min <= lite <= low <= medium <= high on every numeric knob and a pipeline that grows with the tier', () => {
+    expect(QUALITY_ORDER).toEqual(['min', 'lite', 'low', 'medium', 'high']);
     const allKeys = Object.keys(QUALITY.low);
     for (const q of QUALITY_ORDER) expect(Object.keys(QUALITY[q]).sort()).toEqual(allKeys.slice().sort());
     const keys = allKeys.filter((k) => !KNOB_KEYS.includes(k));
     for (const key of keys) {
-      const [z, a, b, c] = QUALITY_ORDER.map((q) => QUALITY[q][key]);
-      if (typeof a === 'number' && key !== 'envInterval') {
-        expect(a, key).toBeGreaterThanOrEqual(z);
-        expect(b, key).toBeGreaterThanOrEqual(a);
-        expect(c, key).toBeGreaterThanOrEqual(b);
-      }
-      if (typeof a === 'boolean' && !['nativeAA', 'fxaa'].includes(key)) {
+      const vals = QUALITY_ORDER.map((q) => QUALITY[q][key]);
+      for (let i = 1; i < vals.length; i++) {
+        if (typeof vals[i] === 'number' && key !== 'envInterval') expect(vals[i], `${key} ${QUALITY_ORDER[i]}`).toBeGreaterThanOrEqual(vals[i - 1]);
         // a feature on at one tier stays on at every higher one
-        if (z) expect(a && b && c, key).toBe(true);
-        if (a) expect(b && c, key).toBe(true);
-        if (b) expect(c, key).toBe(true);
+        if (typeof vals[i] === 'boolean' && !['nativeAA', 'fxaa'].includes(key) && vals[i - 1]) expect(vals[i], `${key} ${QUALITY_ORDER[i]}`).toBe(true);
       }
     }
     // the env light is refreshed more often (smaller interval) at higher tiers
-    expect(QUALITY.high.envInterval).toBeLessThan(QUALITY.medium.envInterval);
-    expect(QUALITY.medium.envInterval).toBeLessThan(QUALITY.low.envInterval);
-    expect(QUALITY.low.envInterval).toBeLessThan(QUALITY.lite.envInterval);
+    for (let i = 1; i < QUALITY_ORDER.length; i++) expect(QUALITY[QUALITY_ORDER[i]].envInterval).toBeLessThan(QUALITY[QUALITY_ORDER[i - 1]].envInterval);
+  });
+
+  it('every tier sets every per-stream cost knob, and they never get dearer going down the ladder', () => {
+    expect(STREAM_KNOBS).toEqual(['peopleFiles', 'peopleShadows', 'peopleFace', 'peopleLookAt', 'peopleFarAnimHz', 'peopleMax', 'crowd', 'crowdFrames', 'crowdFar', 'vehicleDetail', 'handsReal', 'brainHz', 'hudHz']);
+    for (const q of QUALITY_ORDER) for (const k of [...STREAM_KNOBS, 'vehicles']) expect(QUALITY[q][k], `${q}.${k}`).not.toBeUndefined();
+    const rank = (v, k) => (typeof v === 'boolean' ? (v ? 1 : 0) : v === 'lo' ? 0 : v === 'hi' ? 1 : k === 'hudHz' && v === 0 ? Infinity : v); // hudHz 0 = every frame
+    for (const k of [...STREAM_KNOBS, 'vehicles']) {
+      for (let i = 1; i < QUALITY_ORDER.length; i++) expect(rank(QUALITY[QUALITY_ORDER[i]][k], k), `${k} ${QUALITY_ORDER[i]}`).toBeGreaterThanOrEqual(rank(QUALITY[QUALITY_ORDER[i - 1]][k], k));
+    }
+    expect(['lo', 'hi']).toContain(QUALITY.high.peopleFiles);
+    // the floor tier: everything at its cheapest
+    const m = QUALITY.min;
+    expect([m.peopleFiles, m.peopleShadows, m.peopleFace, m.handsReal, m.brainHz, m.vehicles, m.vehicleDetail]).toEqual(['lo', false, 0, false, 10, 0, 0]);
+    expect(m.peopleFarAnimHz).toBeLessThanOrEqual(15);
+    expect(m.peopleMax).toBeLessThanOrEqual(6);
+    expect(m.crowd).toBeLessThanOrEqual(QUALITY.lite.crowd);
+    expect(m.hudHz).toBe(15);
+    expect([QUALITY.lite.hudHz, QUALITY.low.hudHz, QUALITY.medium.hudHz, QUALITY.high.hudHz]).toEqual([30, 30, 0, 0]); // cpu-floor's hudRate.js: 0 = every frame
+    expect(m.envInterval).toBeGreaterThanOrEqual(24); // no env refresh in a shift on the floor tier
+  });
+
+  it('program families: min compiles lite\'s programs (a switch between them links nothing); every other tier is its own family', () => {
+    expect(programFamily('min')).toBe('lite');
+    expect(programFamily('lite')).toBe('lite');
+    for (const q of ['low', 'medium', 'high']) expect(programFamily(q)).toBe(q);
+    expect(programFamily('ultra')).toBe('ultra');
+    // what a family shares: everything three.js puts into a program key
+    for (const k of ['post', 'shadow', 'lights', 'normalMaps', 'flatScenery', 'bakedCustomers', 'characters', 'hdr', 'nativeAA', 'clouds', 'stars', 'texSize']) expect(QUALITY.min[k], k).toEqual(QUALITY.lite[k]);
+  });
+  it('knob() reads a tier\'s knob and falls back for an unknown tier or key', () => {
+    expect(knob('min', 'peopleFiles', 'hi')).toBe('lo');
+    expect(knob('high', 'brainHz', 1)).toBe(30);
+    expect(knob('ultra', 'brainHz', 20)).toBe(20);
+    expect(knob('low', 'nope', 7)).toBe(7);
+  });
+
+  it('min, the floor tier: lite\'s picture with the cheapest of everything and half resolution as its last rung; no tier caps the frame rate', () => {
+    const { min, lite } = QUALITY;
+    expect([min.post, min.shadow, min.lights, min.normalMaps, min.pixelRatio, min.msaa, min.nativeAA, min.bakedCustomers, min.flatScenery]).toEqual([false, 0, false, false, 1, 0, false, true, true]);
+    expect(min.particles).toBeLessThan(lite.particles);
+    expect(min.envInterval).toBeGreaterThan(lite.envInterval);
+    expect(SCALE_MIN.min).toBe(0.5);
+    for (const q of QUALITY_ORDER) expect(QUALITY[q].fpsCap, q).toBe(0);
+    for (const q of QUALITY_ORDER) expect(QUALITY[q].scaleMin, q).toBe(SCALE_MIN[q]);
   });
 
   it('low has no post, no real lights and no shadows; high has the full pipeline', () => {
@@ -38,12 +74,12 @@ describe('quality tiers', () => {
     expect(high.bulbLights).toBeGreaterThan(medium.bulbLights);
     expect(medium.texSize).toBeLessThanOrEqual(512);
     expect(high.texSize).toBeLessThanOrEqual(512);
-    expect(QUALITY_ORDER.map((q) => QUALITY[q].reflect)).toEqual(['none', 'none', 'fake', 'planar']);
+    expect(QUALITY_ORDER.map((q) => QUALITY[q].reflect)).toEqual(['none', 'none', 'none', 'fake', 'planar']);
   });
 
-  it('lite: no post, no shadows, no normal maps, 128 px textures, pixel ratio 1, 30 fps cap, merged customers', () => {
+  it('lite: no post, no shadows, no normal maps, 128 px textures, pixel ratio 1, NO frame cap (a cap at exactly 30 turns every hiccup into a sub-30 frame), merged customers', () => {
     const l = QUALITY.lite;
-    expect([l.post, l.shadow, l.normalMaps, l.texSize, l.pixelRatio, l.fpsCap, l.bakedCustomers]).toEqual([false, 0, false, 128, 1, 30, true]);
+    expect([l.post, l.shadow, l.normalMaps, l.texSize, l.pixelRatio, l.fpsCap, l.bakedCustomers]).toEqual([false, 0, false, 128, 1, 0, true]);
     expect([l.bloom, l.ao, l.dof, l.fxaa, l.shafts, l.clouds, l.stars, l.lights, l.wires, l.birds]).toEqual([false, false, false, false, false, 0, false, false, false, 0]);
     expect(l.customerMeshBudget).toBeLessThanOrEqual(8);
     expect([l.bakedCustomers, l.flatScenery, QUALITY.low.bakedCustomers, QUALITY.low.flatScenery, QUALITY.medium.bakedCustomers]).toEqual([true, true, true, false, false]);
@@ -65,7 +101,10 @@ describe('quality tiers', () => {
     expect(lowerQuality('high')).toBe('medium');
     expect(lowerQuality('medium')).toBe('low');
     expect(lowerQuality('low')).toBe('lite');
-    expect(lowerQuality('lite')).toBe('lite');
+    expect(lowerQuality('lite')).toBe('min');
+    expect(lowerQuality('min')).toBe('min');
+    expect(minTier('min', 'lite')).toBe('min');
+    expect(pickQuality('min')).toBe('min');
     expect(minTier('high', 'low')).toBe('low');
     expect(minTier('lite', 'medium')).toBe('lite');
     expect(pickQuality('lite')).toBe('lite');
@@ -98,20 +137,23 @@ describe('the tier cost model (estimateTierMs, recommendStart)', () => {
     expect(r.ms).toBeLessThanOrEqual((1000 / 60) * 0.9);
   });
 
-  it('a fast machine starts at full resolution, a slow one on a lower tier, a hopeless one on lite; never above the GPU class cap', () => {
+  it('a fast machine starts at full resolution, a slow one on a lower tier, a hopeless one on the floor tier; never above the GPU class cap', () => {
     const fast = recommendStart({ units: { fillNsPerPx: 0.1, callUs: 0.6 }, viewport: VP, capTier: 'high' });
     expect(fast.tier).toBe('high');
     expect(fast.scale).toBe(1);
     const capped = recommendStart({ units: { fillNsPerPx: 0.1, callUs: 0.6 }, viewport: VP, capTier: 'medium' });
     expect(capped.tier).toBe('medium');
     const slow = recommendStart({ units: { fillNsPerPx: 1.6, callUs: 9 }, viewport: VP, capTier: 'medium' });
-    expect(['lite', 'low']).toContain(slow.tier);
-    // the units are bounded (a calibration taken on a busy machine must not poison the start tier): 25 ns / px and 60 us / call read as 3x and 1.6x the reference
-    const awful = recommendStart({ units: { fillNsPerPx: 25, callUs: 60 }, viewport: VP, capTier: 'high' });
+    expect(['min', 'lite', 'low']).toContain(slow.tier);
+    // for the 60 fps choice the units are bounded (a calibration taken on a busy machine must not poison the start tier): 25 ns / px and 60 us / call read as
+    // 3x and 1.6x the reference ...
     const bounded = recommendStart({ units: { fillNsPerPx: 0.55 * 3, callUs: 3 * 1.6 }, viewport: VP, capTier: 'high' });
-    expect(['lite', 'low']).toContain(awful.tier);
-    expect(awful.tier).toBe(bounded.tier);
+    expect(['lite', 'low']).toContain(bounded.tier);
     expect(estimateTierMs({ fillNsPerPx: 25, callUs: 60 }, 'medium', VP, 1)).toBeCloseTo(estimateTierMs({ fillNsPerPx: 0.55 * 3, callUs: 3 * 1.6 }, 'medium', VP, 1), 6);
+    // ... but the 30 fps floor check believes a really slow machine: it starts on the floor tier at half resolution, not as a slideshow on lite
+    const awful = recommendStart({ units: { fillNsPerPx: 25, callUs: 60 }, viewport: VP, capTier: 'high' });
+    expect(awful.tier).toBe('min');
+    expect(awful.scale).toBe(SCALE_MIN.min);
   });
 
   it('prefers a post tier at the good-scale floor over the next tier down at full resolution, and says why', () => {
@@ -132,7 +174,7 @@ describe('the tier cost model (estimateTierMs, recommendStart)', () => {
 
 describe('draw-call budgets and the governor tables', () => {
   it('has an increasing per-tier budget below what the heavy tiers were measured at', () => {
-    expect(DRAW_CALL_BUDGET).toEqual({ lite: 250, low: 350, medium: 700, high: 1000 });
+    expect(DRAW_CALL_BUDGET).toEqual({ min: 220, lite: 250, low: 350, medium: 700, high: 1000 });
     const b = QUALITY_ORDER.map((q) => DRAW_CALL_BUDGET[q]);
     expect(b).toEqual([...b].sort((x, y) => x - y));
   });
@@ -172,7 +214,62 @@ describe('draw-call budgets and the governor tables', () => {
     expect(GOVERNOR_OPTIONS.tierDownRatio).toBeGreaterThanOrEqual(1.3); // a tier drop only for a clearly slow frame
     expect(GOVERNOR_OPTIONS.tierDownRatio).toBeLessThanOrEqual(2);
     expect(GOVERNOR_OPTIONS.loadHoldMs).toBeGreaterThanOrEqual(2000);
-    expect(GFX_GAME_KEY).toBe('tiffin-centre');
+    expect(GFX_GAME_KEY).toBe('tiffin-centre-v2'); // v2: the ladder gained min and lite lost its cap (docs/GFX_ENGINE.md 6.3)
+    expect(GOVERNOR_OPTIONS.floorFps).toBe(30);
+    expect(FLOOR_FPS).toBe(30);
+  });
+});
+
+describe('the 30 fps floor check of the start tier', () => {
+  const VP = { w: 1536, h: 864, dpr: 1.25 };
+  it('the reference machine holds the floor on every tier up to medium at its scale floor; a busy shift costs BUSY_FACTOR more than the calibrated frame', () => {
+    // the dev laptop's real reading (fill 0.34 ns/px, calls 81 us: a broken unit) still starts on low at full resolution, not on the floor tier
+    const laptop = recommendStart({ units: { fillNsPerPx: 0.338, callUs: 81.2 }, viewport: VP, capTier: 'medium' });
+    expect([laptop.tier, laptop.scale]).toEqual(['low', 1]);
+    expect(BUSY_FACTOR).toBeGreaterThan(1);
+    for (const q of ['min', 'lite', 'low', 'medium']) expect(floorCheck(REF_UNITS, q, VP).ok, q).toBe(true);
+    const f = floorCheck(REF_UNITS, 'low', VP);
+    expect(f.gpu).toBeCloseTo(estimateTierMs(REF_UNITS, 'low', VP, SCALE_MIN.low) * BUSY_FACTOR, 6);
+    expect(f.cpu).toBe(0); // no CPU reading: the GPU side alone
+    const g = floorCheck(REF_UNITS, 'low', VP, { cpuFactor: 1 });
+    expect(g.cpu).toBe(TIER_REF.low.cpuMs);
+    expect(g.ms).toBe(Math.max(g.gpu, g.cpu));
+  });
+  it('reads a slow draw-call unit a little more pessimistically than the 60 fps estimate (2x, not 1.6x: the unit is too noisy to believe more)', () => {
+    const u = { fillNsPerPx: REF_UNITS.fillNsPerPx, callUs: REF_UNITS.callUs * 4 };
+    expect(floorCheck(u, 'medium', VP).ms).toBeGreaterThan(floorCheck({ ...u, callUs: REF_UNITS.callUs * 1.6 }, 'medium', VP).ms);
+    const r = recommendStart({ units: u, viewport: VP, capTier: 'medium' });
+    expect(['min', 'lite', 'low']).toContain(r.tier);
+    expect(r.floor.medium).toBeGreaterThan(1000 / 30 * 0.9 * 0.5);
+  });
+  it('software GL (SwiftShader fills ~20x slower than the iGPU) starts on min at a reduced resolution (the floor estimate picks the scale)', () => {
+    const r = recommendStart({ units: { fillNsPerPx: 11, callUs: 6 }, viewport: { w: 1366, h: 768, dpr: 1 }, capTier: 'lite' });
+    expect(r.tier).toBe('min');
+    expect(r.scale).toBeLessThanOrEqual(0.6);
+    expect(r.scale).toBeGreaterThanOrEqual(SCALE_MIN.min);
+    expect(r.reasons.join(' ')).toMatch(/would not hold 30 fps/);
+  });
+  it('a main thread four times slower (an old dual-core laptop: cpuprobe.js) starts on the floor tier, whatever the GPU says', () => {
+    const r = recommendStart({ units: REF_UNITS, viewport: VP, capTier: 'medium', cpuFactor: 4 });
+    expect(r.tier).toBe('min');
+    expect(floorCheck(REF_UNITS, 'low', VP, { cpuFactor: 4 }).ok).toBe(false);
+    // twice as slow: the busy main thread of every tier misses 30 fps except ... none: the floor tier is still the best there is
+    expect(recommendStart({ units: REF_UNITS, viewport: VP, capTier: 'medium', cpuFactor: 1.4 }).tier).toBe('lite');
+  });
+  it('cpuCeiling: the highest tier whose busy main thread holds 30 fps on a CPU that many times slower (no GPU reading needed)', () => {
+    expect(cpuCeiling(1)).toBe('medium');
+    expect(cpuCeiling(0.5)).toBe('high');
+    expect(cpuCeiling(1.4)).toBe('lite');
+    expect(cpuCeiling(4)).toBe('min');
+  });
+  it('an unmeasured first visit on a non-discrete GPU starts no higher than low (a cold switch down from medium held the picture 8.6 s)', () => {
+    expect(UNPROVED_START_CAP).toBe('low');
+    expect(minTier('medium', UNPROVED_START_CAP)).toBe('low');
+    expect(minTier('lite', UNPROVED_START_CAP)).toBe('lite');
+  });
+  it('every tier has a reference cost, and min is the cheapest', () => {
+    for (const q of QUALITY_ORDER) expect(TIER_REF[q], q).toBeTruthy();
+    for (let i = 1; i < QUALITY_ORDER.length; i++) expect(estimateTierMs(REF_UNITS, QUALITY_ORDER[i], VP)).toBeGreaterThan(estimateTierMs(REF_UNITS, QUALITY_ORDER[i - 1], VP));
   });
 });
 
