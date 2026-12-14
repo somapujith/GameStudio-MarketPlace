@@ -147,6 +147,11 @@ Tests: TESTS_PLACEHOLDER
   new food model. Suggested: cache the slot food per (dish, state) like the plated dishes.
 * **`scene/fx.js`** (no current owner): the floating labels' sprites are created with `map: null`; a 1x1 placeholder map would make the label program
   the load's (3.2 works around it from `sync.preload`).
+* **The start tier on a loaded machine (GOV-FIX / floor-cpu: `scene/index.js` start, `cpuprobe.js`)**: in `fh-final-1` B (CPU 4x, the laptop at
+  60-70 % from other streams' SwiftShader runs) the CPU probe read 1.99x (its threshold is 2x) and the calibration did not run, so B started on `low`
+  at scale 1 instead of `min` at 0.5; the floor switched it to min at 3.7 s (a 639 ms switch: low -> min is another program family) and the slideshow
+  rule halved the scale at 9 s, both before the measured window (whose 9 fps is the machine's load: the page took 31 s to load). Repro: B on a busy
+  machine; the row's `describe` / `cpu` / `tierSwitches`. Suggested: a probe reading within ~10 % of the threshold could count as slow.
 * **The harness**: `lowspec.mjs`'s bot (`chooseAutoAction` + `dispatch` every 400 ms) costs 8-73 ms at 4x in B's long frames; the decision part
   is harness-only (a player's click costs the dispatch: 5-22 ms).
 
