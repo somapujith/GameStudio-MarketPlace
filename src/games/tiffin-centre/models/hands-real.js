@@ -98,7 +98,14 @@ export function createRealHands(root, { scale = 1 } = {}) {
   const bones = {};
   let mesh = null;
   root.traverse((o) => {
-    if (o.isBone) bones[o.name.replace(/_/g, ' ')] = o; // GLTFLoader writes 'Bip01_R_Hand' for 'Bip01 R Hand'
+    if (o.isBone) {
+      bones[o.name.replace(/_/g, ' ')] = o; // GLTFLoader writes 'Bip01_R_Hand' for 'Bip01 R Hand'
+      // the asset is cached for the session and posed by every viewmodel built on it: its rest pose is captured ONCE (the first time) and restored
+      // here, so a rebuild (Graphics "Apply now", a new shift) never takes the last posed fingers for the rest pose (the curl compounded)
+      const rest = (o.userData.tcRest ??= { q: o.quaternion.clone(), p: o.position.clone() });
+      o.quaternion.copy(rest.q);
+      o.position.copy(rest.p);
+    }
     if (o.isSkinnedMesh) mesh = o;
   });
   if (!mesh || !bones['Bip01 R Hand'] || !bones['Bip01 L Hand']) throw new Error('hands.glb: no skinned hands with Bip01 bones');
@@ -120,7 +127,7 @@ export function createRealHands(root, { scale = 1 } = {}) {
   const sides = {};
   for (const s of ['R', 'L']) {
     const b = (n) => bones[`Bip01 ${s} ${n}`];
-    const fingers = [1, 2, 3, 4, 0].map((f) => [b(`Finger${f}`), b(`Finger${f}1`), b(`Finger${f}2`)].map((bone) => ({ bone, rest: bone.quaternion.clone() })));
+    const fingers = [1, 2, 3, 4, 0].map((f) => [b(`Finger${f}`), b(`Finger${f}1`), b(`Finger${f}2`)].map((bone) => ({ bone, rest: bone.userData.tcRest.q })));
     sides[s] = {
       upper: b('UpperArm'),
       fore: b('Forearm'),
