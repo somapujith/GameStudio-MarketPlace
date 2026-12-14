@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Quaternion, Vector3, Matrix4 } from 'three';
-import { createRealHands, handsRealFor, HANDS_REAL_DEFAULT, setRealHandsAsset } from './hands-real.js';
+import { createRealHands, handsRealFor, HANDS_REAL_DEFAULT, preloadRealHands, setRealHandsAsset } from './hands-real.js';
 import { buildViewmodel } from './viewmodel.js';
 import { disposeModelCache } from './util.js';
 import { fullScript, motionMetrics, runScenario } from './viewmodel.motion.harness.js';
@@ -137,5 +137,48 @@ describe('real hands (hands.glb)', () => {
     expect(handsRealFor(null, 'medium')).toBe(true);
     expect(handsRealFor({}, 'unknown')).toBe(true);
     void Matrix4;
+  });
+});
+
+// production CSP (public/_headers: connect-src without blob:): the embedded WebP textures must not go through fetch(blob:...), or the hands draw plain
+// white without their normal map (GLTFLoader swallows the refusal)
+describe('real hands: textures under the site CSP', () => {
+  it('decodes the embedded textures with createImageBitmap(Blob): colour and normal map present, no fetch of a blob: URL', async () => {
+    const buf = fs.readFileSync('public/models/tiffin/hands.glb');
+    const urls = [];
+    const fetchStub = vi.fn(async (input) => {
+      const url = typeof input === 'string' ? input : input.url;
+      urls.push(url);
+      if (url.startsWith('blob:')) throw new TypeError('Refused to connect: Content Security Policy (connect-src)'); // what the browser does
+      return new Response(buf, { status: 200, headers: { 'Content-Type': 'model/gltf-binary' } });
+    });
+    const blobs = [];
+    vi.stubGlobal('fetch', fetchStub);
+    vi.stubGlobal('createImageBitmap', async (blob) => {
+      blobs.push(blob);
+      return { width: 8, height: 8, close() {}, fromBlob: blob instanceof Blob };
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      setRealHandsAsset(null);
+      const root = await preloadRealHands('http://test.local/models/tiffin/hands.glb');
+      expect(root).toBeTruthy();
+      let mesh = null;
+      root.traverse((o) => {
+        if (o.isSkinnedMesh) mesh = o;
+      });
+      const m = mesh.material;
+      expect(m.map?.image?.fromBlob).toBe(true);
+      expect(m.normalMap?.image?.fromBlob).toBe(true);
+      expect(blobs.length).toBeGreaterThanOrEqual(2);
+      expect(urls.filter((u) => u.startsWith('blob:'))).toEqual([]);
+      expect(urls).toEqual(['http://test.local/models/tiffin/hands.glb']);
+    } finally {
+      setRealHandsAsset(null);
+      warn.mockRestore();
+      err.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });

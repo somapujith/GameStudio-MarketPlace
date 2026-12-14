@@ -27,8 +27,14 @@ export function preloadRealHands(url = HANDS_URL) {
   if (asset) return Promise.resolve(asset);
   if (!pending) {
     pending = (async () => {
-      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-      const gltf = await new GLTFLoader().loadAsync(url);
+      const [{ GLTFLoader }, { registerBlobImages }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('../people/blob-images.js')]);
+      // the embedded WebP textures through createImageBitmap(Blob): GLTFLoader's own path fetch()es a blob: URL, which the site's CSP refuses (the hands
+      // were drawn plain white, without their normal map, in production)
+      const loader = new GLTFLoader();
+      registerBlobImages(loader);
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`hands.glb: HTTP ${r.status}`);
+      const gltf = await loader.parseAsync(await r.arrayBuffer(), url.replace(/[^/]*$/, ''));
       asset = gltf.scene;
       return asset;
     })().catch((err) => {
@@ -44,6 +50,7 @@ export const realHandsAsset = () => asset;
 /** Tests / tools: use an already parsed hands scene. */
 export function setRealHandsAsset(root) {
   asset = root || null;
+  pending = null;
 }
 
 // The Rocketbox hand bone: +x along the fingers, +y the palm side (the fingers curl towards +y about +z), +z the thumb side of the right hand

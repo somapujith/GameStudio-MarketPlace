@@ -12,8 +12,9 @@
 // Textures embedded in a GLB are decoded with createImageBitmap(Blob) directly instead of GLTFLoader's default fetch() of a blob: URL: the site's CSP
 // (`connect-src 'self'`) refuses fetch() of blob: URLs in production, which would leave every person untextured. Meshopt-compressed files need WebAssembly
 // (`script-src` without 'wasm-unsafe-eval' refuses it): they are refused with a clear error (the files are not compressed).
-import { Color, DataTexture, DoubleSide, FrontSide, LinearSRGBColorSpace, MeshStandardMaterial, NoColorSpace, RGBAFormat, SRGBColorSpace, Texture, UnsignedByteType, Vector3 } from 'three';
+import { Color, DataTexture, DoubleSide, FrontSide, LinearSRGBColorSpace, MeshStandardMaterial, NoColorSpace, RGBAFormat, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { BlobImagePlugin } from './blob-images.js';
 import { MANIFEST_PATH, SHIFT_ROLES, clipMetaFor, avatarUrl, libraryUrls, parseManifest, peopleKnobs, pickAvatar, shiftAvatars, joinUrl } from './manifest.js';
 import { hipScale, libraryClips, pelvisHeight, scalePelvis } from './clips.js';
 import { B, boneKey } from './bones.js';
@@ -47,31 +48,7 @@ export function glbInfo(buffer) {
 }
 const needsMeshopt = (info) => !!info && info.extensionsUsed.some((e) => /meshopt/i.test(e));
 
-/** GLTFLoader plugin: decode embedded images with createImageBitmap(Blob) (CSP-safe, off the main thread), keep GLTFLoader's own path otherwise. */
-class BlobImagePlugin {
-  constructor(parser) {
-    this.parser = parser;
-    this.name = 'TC_blob_images';
-    const orig = parser.loadImageSource.bind(parser);
-    const cache = parser.sourceCache;
-    parser.loadImageSource = (sourceIndex, loader) => {
-      const def = parser.json.images?.[sourceIndex];
-      if (!def || def.bufferView === undefined || typeof createImageBitmap !== 'function' || loader?.isKTX2Loader) return orig(sourceIndex, loader);
-      if (cache[sourceIndex] !== undefined) return cache[sourceIndex].then((t) => t.clone());
-      const p = parser.getDependency('bufferView', def.bufferView).then((view) => {
-        const blob = new Blob([view], { type: def.mimeType || 'image/png' });
-        return createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).then((bmp) => {
-          const t = new Texture(bmp);
-          t.needsUpdate = true;
-          t.userData.mimeType = def.mimeType;
-          return t;
-        });
-      });
-      cache[sourceIndex] = p;
-      return p;
-    };
-  }
-}
+export { BlobImagePlugin }; // (people/blob-images.js: the hands use it too)
 
 const tiny = (rgba, srgb) => {
   const t = new DataTexture(new Uint8Array(rgba), 1, 1, RGBAFormat, UnsignedByteType);
