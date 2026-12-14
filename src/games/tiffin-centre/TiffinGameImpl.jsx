@@ -209,6 +209,15 @@ export default function TiffinGame({ session, onExit, onInvite, onRetry, onNext 
         }
       };
       off = session.subscribe(push);
+      // online: the cook's own hands start when the player acts, not when the server's echo arrives (visual only; see scene predictEvents)
+      const offPredict = session.onPredict?.((p) => s.predictEvents?.(p));
+      if (offPredict) {
+        const offState = off;
+        off = () => {
+          offState?.();
+          offPredict();
+        };
+      }
       if (session.state) push({ state: session.state, events: [], tickAt: session.tickAt });
       s.start();
       setScene(s);

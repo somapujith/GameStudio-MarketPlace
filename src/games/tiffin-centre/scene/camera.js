@@ -27,8 +27,16 @@ export const AUTO_PITCH_GAIN = 0.55; // look down only part of the way at the wo
 export const MANUAL_HOLD_S = 2.4; // free look is held this long after the last input, then the head recentres on its own
 export const MANUAL_RELAX = 1.6; // 1/s, how fast it recentres
 export const FOLLOW_RATE = 26; // 1/s, how tightly the eye follows the walker (the walker itself is instant: this IS the glide)
-export const LOOK_RATE = 9; // 1/s, damping of the head
+export const LOOK_RATE = 9; // 1/s, damping of the head (stepLook)
 export const PIN_RATE = 6.5;
+// The head itself (rig.js): the auto part (towards the work / a pinned point / rest, and the turn round to the back) is a critically damped
+// spring with its speed and its change of speed capped, so it starts gently, never jumps in speed and stops without overshoot; the free-look
+// part follows the player's drag almost at once (a short exponential that only filters pointer jitter).
+export const LOOK_OMEGA = 14; // 1/s: the auto head-turn spring
+export const PIN_OMEGA = 11; // 1/s: holding / reaching a pinned point
+export const MANUAL_RATE = 30; // 1/s: free look follows the drag (95 % in 0.1 s)
+export const PITCH_SPEED = 3.5; // rad/s: the fastest nod
+export const PITCH_ACCEL = 30; // rad/s^2
 export const BOB_CYCLE = 3.4; // metres of walking per full bob cycle (two steps)
 export const BOB_Y = 0.034;
 export const BOB_X = 0.012;
@@ -130,6 +138,30 @@ export function addManual(manual, dYaw, dPitch, base, view = VIEW) {
   return manual;
 }
 
+/**
+ * One step of a head angle `s` ({ x, v }: angle, angular velocity) towards `goal`: a critically damped spring, exact in dt, then its speed is
+ * capped at `vmax` and its change of speed at `acc` * dt (a capped step moves at the mean of the old and new speed). Returns `s`.
+ */
+export function stepHead(s, goal, omega, dt, vmax, acc) {
+  if (!(dt > 0)) return s;
+  const x0 = s.x;
+  const v0 = s.v;
+  const y = x0 - goal;
+  const e = Math.exp(-omega * dt);
+  const j = v0 + omega * y;
+  let x = goal + e * (y + j * dt);
+  let v = e * (v0 - j * omega * dt);
+  const dv = acc * dt;
+  const vc = clamp(clamp(v, v0 - dv, v0 + dv), -vmax, vmax);
+  if (vc !== v) {
+    v = vc;
+    x = x0 + 0.5 * (v0 + v) * dt;
+  }
+  s.x = x;
+  s.v = v;
+  return s;
+}
+
 /** Walk-cycle phase after moving `dx` metres (phase in radians, one full cycle per BOB_CYCLE metres). */
 export const advancePhase = (phase, dx) => (phase + (Math.abs(dx) / BOB_CYCLE) * TAU) % TAU;
 
@@ -143,9 +175,11 @@ export function walkBob(phase, speed01, dir, reduced, out = { x: 0, y: 0, roll: 
     return out;
   }
   const s = clamp(speed01, 0, 1);
-  out.y = -Math.abs(Math.sin(phase)) * BOB_Y * s + BOB_Y * 0.5 * s;
-  out.x = Math.sin(phase) * BOB_X * s;
-  out.roll = Math.sin(phase) * BOB_ROLL * s - dir * LEAN_ROLL * s;
+  // two bobs a stride as a smooth wave: the head is highest over the standing foot and lowest as the feet change (the old |sin| put a cusp at
+  // the top of every step, a jolt 3 times a second); the side sway and the roll peak over the standing foot too, one side per step
+  out.y = Math.cos(2 * phase) * BOB_Y * 0.5 * s;
+  out.x = Math.cos(phase) * BOB_X * s;
+  out.roll = Math.cos(phase) * BOB_ROLL * s - dir * LEAN_ROLL * s;
   return out;
 }
 

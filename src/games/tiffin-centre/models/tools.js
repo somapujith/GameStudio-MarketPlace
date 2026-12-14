@@ -44,12 +44,14 @@ export const TM = {
   brass: () => pbrMaterial('brass', { rough: 1, metal: 1, key: 'tool-brass' }),
   leaf: () => pbrMaterial('leaf', { rough: 1, metal: 0, side: DoubleSide, key: 'leaf', sheen: 0.4, sheenColor: '#bfe39a' }),
   paper: () => pbrMaterial('newspaper', { rough: 1, metal: 0, side: DoubleSide, key: 'news' }),
-  bottle: () => plainMaterial('bottle', { color: '#dfe9ee', roughness: 0.12, metalness: 0, transparent: true, opacity: 0.4, clearcoat: 1, clearcoatRoughness: 0.1, side: DoubleSide, depthWrite: false, envMapIntensity: 1.6 }),
+  bottle: () => plainMaterial('bottle', { color: '#dfe9ee', roughness: 0.12, metalness: 0, transparent: true, opacity: 0.4, clearcoat: 1, clearcoatRoughness: 0.1, side: DoubleSide, depthWrite: false, envMapIntensity: 1.6, forceSinglePass: true }), // see glass
   oil: () => plainMaterial('oil', { color: '#e8a012', roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#7a4a00', emissiveIntensity: 0.14, envMapIntensity: 1.4 }),
   oilStream: () => plainMaterial('oilstream', { color: '#f0b020', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.75, emissive: '#7a4a00', emissiveIntensity: 0.2, clearcoat: 1 }),
   cap: () => plainMaterial('capblue', { color: '#1b5fb4', roughness: 0.35, metalness: 0, clearcoat: 0.4 }),
   black: () => plainMaterial('rubberblack', { color: '#0c0c0d', roughness: 0.55, metalness: 0 }),
-  glass: () => plainMaterial('glassclear', { color: '#e8f4f4', roughness: 0.03, metalness: 0, transparent: true, opacity: 0.22, clearcoat: 1, clearcoatRoughness: 0.02, side: DoubleSide, depthWrite: false, envMapIntensity: 2.2, ior: 1.5 }),
+  // forceSinglePass: three.js draws a transparent double-sided material in two passes by flipping `side` with needsUpdate = true, which bumped this
+  // material's version (and re-resolved its program) twice on every draw of every glass, every frame; a thin 22 % shell looks the same in one pass
+  glass: () => plainMaterial('glassclear', { color: '#e8f4f4', roughness: 0.03, metalness: 0, transparent: true, opacity: 0.22, clearcoat: 1, clearcoatRoughness: 0.02, side: DoubleSide, depthWrite: false, envMapIntensity: 2.2, ior: 1.5, forceSinglePass: true }),
   porcelain: () => plainMaterial('porcelain', { color: '#f3efe6', roughness: 0.18, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.08 }),
   porcelainBlue: () => plainMaterial('porcelainblue', { color: '#2a62ae', roughness: 0.2, metalness: 0, clearcoat: 0.8 }),
   chai: () => plainMaterial('chai', { color: '#b8742f', roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#5a2a08', emissiveIntensity: 0.25 }),
