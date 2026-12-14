@@ -6,6 +6,17 @@ laptop's integrated AMD Radeon, 1536x864 @ 1.25, Auto) and B (A + the page's CPU
 
 ## 1. Verdict
 
+**Machine A: the frames over 100 ms had two causes in this stream's files and both are gone.** Every render-scale step on the direct tiers (min /
+lite / low) froze one frame for 180-742 ms (11 of the 12 frames over 100 ms of an attributed base minute; 24 of 24 steps in `tf-scale-step`), and one
+shader program (the floating "+₹" label's) was linked at the first payment (a 209-329 ms frame and a ~120 ms first draw). After the fixes a scale
+step costs one ordinary frame (worst 35 ms over 24 steps) and no program is created after the reveal. In the attributed after-minute on A
+(`after2-attrib`) **no frame was over 100 ms** (max 77 ms, 4 over 50 ms, 0 programs after the reveal); the frames over 100 ms left in some
+unattributed after-runs measured while other streams' Chromes shared the GPU are attributed in VERDICT_ATTRIB_PLACEHOLDER.
+
+**Machine B: not at zero.** Its frames over 100 ms are main-thread composites at 4x where the HUD (frame bus, a ResizeObserver forced layout,
+React, style: 50-120 ms) is the largest part; this stream's parts are the people update (4-8 ms) and a spawn (4-11 ms). Named with numbers and fixes
+for their owners in section 5.
+
 PROOF_TABLE_PLACEHOLDER
 
 ## 2. What made the long frames (attribution)
@@ -88,6 +99,18 @@ held the main thread for 180-742 ms, every time. Now every tier keeps its canvas
 * point sprites and the steam shader follow the picture scale on every tier (`viewScale` = scale), as the post tiers already did: a halo keeps its
   size on screen; `pixelRatio` (picture pixels per css pixel) is unchanged for every caller.
 
+One step, measured (`tf-scale-step.probe.js`: `lite` pinned, level 1, the governor held, the scale alternated 1 <-> 0.85 every 1.5 s, 12 steps a
+run, base and after interleaved in one lock hold):
+
+| run | the 4 frames after a step: worst, median of the 12 steps | worst of the 12 |
+|---|---|---|
+| base 1 | 717 ms | 742 ms |
+| after 1 | 11.9 ms | 35 ms |
+| base 2 | 699 ms | 738 ms |
+| after 2 | 9.6 ms | 17.5 ms |
+
+(The steady cost per scale is measured separately below: the frames between steps of this probe follow what the level-1 customers do.)
+
 Cost: at scale 1 nothing; below 1 one copy of the scaled rectangle and one full-canvas textured triangle: COST_PLACEHOLDER
 
 Picture check (`tf-upscale-check.probe.js`, the real iGPU, level 1, 13:00, HUD hidden; `docs/people/floor-hitch/upscale-*.jpg`): UPCHECK_PLACEHOLDER
@@ -109,7 +132,7 @@ sharing its geometry and materials; freed with the model cache. (`props.test.js`
 
 Every tier switch marked every material of the scene `needsUpdate`, so the next frame re-evaluated every material's program parameters and cache key
 (no compile when the family is built, but hundreds of `getParameters` / key strings in one frame: the floor's usual step, lite -> min, did that
-mid-shift in two of the proof runs). The forced update is now done only when the renderer-level state a lit program's key carries and three does not
+mid-shift in every A row of `lowspec.jsonl`). The forced update is now done only when the renderer-level state a lit program's key carries and three does not
 watch by itself changes (shadow map on / off and type, tone mapping, output colour space); a changed light set is still noticed by three through the
 lights' state version. min <-> lite change none of them.
 
