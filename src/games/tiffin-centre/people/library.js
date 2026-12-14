@@ -11,7 +11,7 @@
 //
 // Textures embedded in a GLB are decoded with createImageBitmap(Blob) directly instead of GLTFLoader's default fetch() of a blob: URL: the site's CSP
 // (`connect-src 'self'`) refuses fetch() of blob: URLs in production, which would leave every person untextured. Meshopt-compressed files need WebAssembly
-// (`script-src` without 'wasm-unsafe-eval' refuses it): the decoder is imported only when a file asks for it.
+// (`script-src` without 'wasm-unsafe-eval' refuses it): they are refused with a clear error (the files are not compressed).
 import { Color, DataTexture, DoubleSide, FrontSide, LinearSRGBColorSpace, MeshStandardMaterial, NoColorSpace, RGBAFormat, SRGBColorSpace, Texture, UnsignedByteType, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MANIFEST_PATH, SHIFT_ROLES, clipMetaFor, avatarUrl, libraryUrls, parseManifest, peopleKnobs, pickAvatar, shiftAvatars, joinUrl } from './manifest.js';
@@ -176,14 +176,10 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
 
   const loader = new GLTFLoader();
   loader.register((parser) => new BlobImagePlugin(parser));
-  let meshopt = null;
   const parse = async (buf, url) => {
-    if (needsMeshopt(glbInfo(buf)) && !meshopt) {
-      const mod = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
-      await mod.MeshoptDecoder.ready; // throws where the CSP refuses WebAssembly: the caller falls back
-      meshopt = mod.MeshoptDecoder;
-      loader.setMeshoptDecoder(meshopt);
-    }
+    // meshopt needs a WebAssembly decoder, which the site's CSP refuses (no 'wasm-unsafe-eval' in script-src) and which the bundler would evaluate at
+    // start-up even behind a dynamic import (an error in every page's console): the people files are not compressed, a file that is fails cleanly here
+    if (needsMeshopt(glbInfo(buf))) throw new Error(`people: ${url} is meshopt-compressed (no decoder: see docs/people/runtime.md, CSP)`);
     const p0 = now();
     const gltf = await loader.parseAsync(buf, url.replace(/[^/]*$/, ''));
     stats.parseMs.push(Math.round((now() - p0) * 10) / 10);
