@@ -1,0 +1,156 @@
+{
+ "label": "ab-cpufloor-plus-shellcss",
+ "base": "http://127.0.0.1:5851",
+ "cpu": 4,
+ "rounds": 6,
+ "window": 4,
+ "micro": 200,
+ "rule": "html:has(.hub-app), body:has(.hub-app) { background: var(--cj-bg); }",
+ "setup": {
+  "tier": "lite",
+  "elements": 665
+ },
+ "elements": 1205,
+ "old": {
+  "recalcPerS": 13.128,
+  "styleThreadMsPerS": 28.232,
+  "threadMsPerRecalc": 2.747,
+  "taskThreadMsPerS": 179.927,
+  "fps": 12.223,
+  "microStyleMsPerMutation": 0.432
+ },
+ "new": {
+  "recalcPerS": 13.418,
+  "styleThreadMsPerS": 26.202,
+  "threadMsPerRecalc": 2.128,
+  "taskThreadMsPerS": 181.194,
+  "fps": 13.183,
+  "microStyleMsPerMutation": 0.262
+ },
+ "rows": {
+  "old": [
+   {
+    "recalcPerS": 8.140108534780463,
+    "styleMsPerS": 27.797237296497286,
+    "msPerRecalc": 3.414848484848485,
+    "taskMsPerS": 119.77898371978296,
+    "fps": 6.906758756783423,
+    "microMsPerMutation": 0.2689950000000002,
+    "microRecalcs": 201,
+    "html": ""
+   },
+   {
+    "recalcPerS": 15.14023330851328,
+    "styleMsPerS": 45.706378754033246,
+    "msPerRecalc": 3.0188688524590157,
+    "taskMsPerS": 227.2752544055597,
+    "fps": 14.892032762472077,
+    "microMsPerMutation": 0.25560000000000027,
+    "microRecalcs": 201,
+    "html": ""
+   },
+   {
+    "recalcPerS": 13.128112267994567,
+    "styleMsPerS": 28.232458125848808,
+    "msPerRecalc": 2.1505344827586215,
+    "taskMsPerS": 179.92666364870976,
+    "fps": 12.222725215029424,
+    "microMsPerMutation": 0.43204999999999943,
+    "microRecalcs": 202,
+    "html": ""
+   },
+   {
+    "recalcPerS": 16.794270190170412,
+    "styleMsPerS": 30.55668066189186,
+    "msPerRecalc": 1.8194705882352964,
+    "taskMsPerS": 195.15238330451965,
+    "fps": 15.806371943689799,
+    "microMsPerMutation": 0.465025,
+    "microRecalcs": 201,
+    "html": ""
+   },
+   {
+    "recalcPerS": 11.480214948705422,
+    "styleMsPerS": 27.386174890083012,
+    "msPerRecalc": 2.3855106382978692,
+    "taskMsPerS": 161.13263312164148,
+    "fps": 10.014655593551538,
+    "microMsPerMutation": 0.2673749999999997,
+    "microRecalcs": 201,
+    "html": ""
+   },
+   {
+    "recalcPerS": 9.580838323353294,
+    "styleMsPerS": 26.315928143712625,
+    "msPerRecalc": 2.7467250000000054,
+    "taskMsPerS": 151.23497005987986,
+    "fps": 8.622754491017965,
+    "microMsPerMutation": 0.5358649999999998,
+    "microRecalcs": 202,
+    "html": ""
+   }
+  ],
+  "new": [
+   {
+    "recalcPerS": 3.690888119953864,
+    "styleMsPerS": 13.037370242214529,
+    "msPerRecalc": 3.532312499999999,
+    "taskMsPerS": 69.78800461361018,
+    "fps": 3.4602076124567476,
+    "microMsPerMutation": 0.19028000000000017,
+    "microRecalcs": 202,
+    "html": ""
+   },
+   {
+    "recalcPerS": 14.503441494591938,
+    "styleMsPerS": 26.201819075712894,
+    "msPerRecalc": 1.8065932203389838,
+    "taskMsPerS": 184.87684365781718,
+    "fps": 14.25762045231072,
+    "microMsPerMutation": 0.27197000000000027,
+    "microRecalcs": 201,
+    "html": ""
+   },
+   {
+    "recalcPerS": 10.903804216137631,
+    "styleMsPerS": 21.896292706566555,
+    "msPerRecalc": 2.0081333333333373,
+    "taskMsPerS": 143.39811000726914,
+    "fps": 10.661497455779017,
+    "microMsPerMutation": 0.32651499999999944,
+    "microRecalcs": 201,
+    "html": ""
+   },
+   {
+    "recalcPerS": 13.418079096045197,
+    "styleMsPerS": 27.128060263653484,
+    "msPerRecalc": 2.0217543859649125,
+    "taskMsPerS": 181.19350282485894,
+    "fps": 13.182674199623351,
+    "microMsPerMutation": 0.15245500000000023,
+    "microRecalcs": 201,
+    "html": ""
+   },
+   {
+    "recalcPerS": 13.879408418657567,
+    "styleMsPerS": 29.536063708759986,
+    "msPerRecalc": 2.1280491803278707,
+    "taskMsPerS": 184.93014789533527,
+    "fps": 13.42434584755404,
+    "microMsPerMutation": 0.17589499999999922,
+    "microRecalcs": 201,
+    "html": ""
+   },
+   {
+    "recalcPerS": 9.349858664927158,
+    "styleMsPerS": 23.048053924766165,
+    "msPerRecalc": 2.465069767441851,
+    "taskMsPerS": 125.44422700587104,
+    "fps": 8.697542944118286,
+    "microMsPerMutation": 0.26233000000000173,
+    "microRecalcs": 202,
+    "html": ""
+   }
+  ]
+ }
+}

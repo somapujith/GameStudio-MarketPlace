@@ -88,7 +88,8 @@ const FREEZE = `(async () => {
       if (t && Number.isFinite(t.endTime)) a.finish(); else { a.pause(); a.currentTime = 0; }
     } catch { try { a.pause(); a.currentTime = 0; } catch {} }
   }
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  // two frames, or 1 s: a game held upright freezes every rAF loop of the page (platform/game/orientationFreeze.js)
+  await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise((r) => setTimeout(r, 1000))]);
   return true;
 })()`;
 

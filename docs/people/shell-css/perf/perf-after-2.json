@@ -1,0 +1,343 @@
+{
+ "label": "shellcss-after-2",
+ "viewport": "1536x864@1.25",
+ "tierAsked": "lite",
+ "level": 12,
+ "events": [
+  "rain",
+  "festival"
+ ],
+ "loadMs": 9290,
+ "setup": {
+  "tier": "lite",
+  "scale": 1,
+  "cap": 30,
+  "audio": true
+ },
+ "rows": [
+  {
+   "cpu": 4,
+   "frames": 16,
+   "fps": 1.3,
+   "meanMs": 784.5,
+   "p50": 812.3,
+   "p95": 1222.7,
+   "p99": 1222.7,
+   "maxMs": 1222.7,
+   "over33": 16,
+   "over50": 16,
+   "over100": 16,
+   "ticks": 14,
+   "tickFrameMs": 838.94,
+   "afterTickMs": 768.47,
+   "otherFrameMs": 0,
+   "sections": {
+    "light": 0.918,
+    "setLight": 0.465,
+    "stall": 0.394,
+    "street": 0.547,
+    "rig": 0.882,
+    "sync": 85.618,
+    "fx": 0.594,
+    "highlight": 0.059,
+    "lightPool": 0.024,
+    "render": 151.165
+   },
+   "sectionFrames": 17,
+   "longTasks": [
+    675,
+    60,
+    336,
+    733,
+    538,
+    110,
+    720,
+    102,
+    865,
+    52,
+    587,
+    1090,
+    333,
+    275,
+    466,
+    81,
+    988,
+    785,
+    66,
+    178,
+    825,
+    161,
+    549,
+    741,
+    132,
+    894
+   ],
+   "state": {
+    "tick": 29,
+    "customers": 6,
+    "spots": 6,
+    "events": [
+     "rain",
+     "festival"
+    ],
+    "status": "playing",
+    "money": 143
+   },
+   "botActs": 15,
+   "refills": 7,
+   "botErr": null,
+   "tier": "lite",
+   "scale": 1,
+   "perFrame": {
+    "taskMs": 101.04,
+    "scriptMs": 46.61,
+    "styleMs": 36.55,
+    "layoutMs": 5.59,
+    "styleCount": 4.06,
+    "layoutCount": 1.94
+   },
+   "perSecond": {
+    "taskMs": 134.7,
+    "scriptMs": 62.1,
+    "styleMs": 48.7,
+    "layoutMs": 7.4
+   },
+   "heapMB": 41.6,
+   "nodes": 2225,
+   "listeners": 697,
+   "loafTop": [
+    {
+     "script": "user-callback:FrameRequestCallback tick src/platform/gfx/loop.js:141",
+     "ms": 3630,
+     "n": 16,
+     "forcedLayoutMs": 0
+    },
+    {
+     "script": "user-callback:FrameRequestCallback loop src/games/tiffin-centre/ui/hud/frameBus.js:10",
+     "ms": 1500,
+     "n": 16,
+     "forcedLayoutMs": 1218
+    },
+    {
+     "script": "event-listener:MessagePort.onmessage performWorkUntilDeadline node_modules/scheduler/cjs/scheduler.production.js:121",
+     "ms": 796,
+     "n": 12,
+     "forcedLayoutMs": 0
+    },
+    {
+     "script": "user-callback:TimerHandler:setInterval",
+     "ms": 406,
+     "n": 6,
+     "forcedLayoutMs": 0
+    },
+    {
+     "script": "user-callback:FrameRequestCallback src/games/tiffin-centre/session/localSession.js:48",
+     "ms": 249,
+     "n": 11,
+     "forcedLayoutMs": 0
+    },
+    {
+     "script": "user-callback:TimerHandler:setInterval tick src/games/tiffin-centre/audio/opsAudio.js:280",
+     "ms": 223,
+     "n": 6,
+     "forcedLayoutMs": 0
+    },
+    {
+     "script": "user-callback:TimerHandler:setInterval tick src/games/tiffin-centre/audio/ambience.js:132",
+     "ms": 34,
+     "n": 2,
+     "forcedLayoutMs": 0
+    },
+    {
+     "script": "user-callback:TimerHandler:setTimeout src/games/tiffin-centre/ui/hud/HudLayer.jsx:105",
+     "ms": 13,
+     "n": 2,
+     "forcedLayoutMs": 0
+    },
+    {
+     "script": "event-listener:DIV#root.ontransitionend dispatchEvent node_modules/react-dom/cjs/react-dom-client.production.js:17907",
+     "ms": 11,
+     "n": 1,
+     "forcedLayoutMs": 0
+    },
+    {
+     "script": "event-listener:DIV#root.onanimationiteration dispatchEvent node_modules/react-dom/cjs/react-dom-client.production.js:17907",
+     "ms": 10,
+     "n": 1,
+     "forcedLayoutMs": 0
+    },
+    {
+     "script": "user-callback:TimerHandler:setTimeout src/games/tiffin-centre/session/localSession.js:235",
+     "ms": 8,
+     "n": 1,
+     "forcedLayoutMs": 0
+    },
+    {
+     "script": "event-listener:DIV#root.onanimationend dispatchEvent node_modules/react-dom/cjs/react-dom-client.production.js:17907",
+     "ms": 8,
+     "n": 1,
+     "forcedLayoutMs": 0
+    },
+    {
+     "script": "event-listener:AudioNode.onended src/lib/soundscape/synth.js:39",
+     "ms": 6,
+     "n": 1,
+     "forcedLayoutMs": 0
+    }
+   ],
+   "loafCount": 16
+  }
+ ],
+ "alloc": null,
+ "trace": {
+  "seconds": 5,
+  "frames": 1,
+  "animationFrames": 112,
+  "recalcPerFrame": 82,
+  "recalcMsPerFrame": 2178.93,
+  "recalcThreadMs": 525.24,
+  "recalcThreadMsEach": 6.41,
+  "layoutThreadMs": 28.95,
+  "elementsPerFrame": 12002,
+  "layoutPerFrame": 48,
+  "layoutMsPerFrame": 120.06,
+  "byForcer": [
+   {
+    "what": "UpdateLayoutTree <- (rendering)",
+    "perFrame": 82,
+    "msPerFrame": 2178.93,
+    "elementsPerCall": 146
+   },
+   {
+    "what": "Layout <- (rendering)",
+    "perFrame": 48,
+    "msPerFrame": 120.06,
+    "elementsPerCall": 0
+   }
+  ],
+  "invalidations": [
+   {
+    "why": "StyleRecalc: LI.tc-hud-chit Inline CSS style declaration was mutated (anon) src/games/tiffin-centre/ui/hud/OrderRail.jsx:140",
+    "perFrame": 215
+   },
+   {
+    "why": "Layout: #text Added to layout",
+    "perFrame": 146
+   },
+   {
+    "why": "StyleRecalc: BUTTON.tc-hud-slot Inline CSS style declaration was mutated (anon) src/games/tiffin-centre/ui/hud/StationsDock.jsx:150",
+    "perFrame": 120
+   },
+   {
+    "why": "ScheduleStyle: SPAN.tc-hud-slot-secs pseudo empty (anon) src/games/tiffin-centre/ui/hud/StationsDock.jsx:160",
+    "perFrame": 99
+   },
+   {
+    "why": "StyleInvalidator: SPAN.tc-hud-slot-secs Invalidation set invalidates self",
+    "perFrame": 99
+   },
+   {
+    "why": "StyleRecalc: SPAN.tc-hud-slot-secs Related style rule (anon) src/games/tiffin-centre/ui/hud/StationsDock.jsx:160",
+    "perFrame": 99
+   },
+   {
+    "why": "Layout: #text Removed from layout (anon) src/games/tiffin-centre/ui/hud/OrderRail.jsx:154",
+    "perFrame": 96
+   },
+   {
+    "why": "ScheduleStyle: SECTION.tc-hud-railbox pseudo has (anon) src/games/tiffin-centre/ui/hud/OrderRail.jsx:154",
+    "perFrame": 96
+   },
+   {
+    "why": "StyleRecalc: #text Node was inserted into tree (anon) src/games/tiffin-centre/ui/hud/OrderRail.jsx:154",
+    "perFrame": 96
+   },
+   {
+    "why": "StyleRecalc: DIV.tc-hud-anchor Inline CSS style declaration was mutated (anon) src/games/tiffin-centre/ui/hud/WorldBubbles.jsx:53",
+    "perFrame": 56
+   },
+   {
+    "why": "Layout: #text Text changed setTextContent node_modules/react-dom/cjs/react-dom-client.production.js:1429",
+    "perFrame": 54
+   },
+   {
+    "why": "Layout: #text Removed from layout (anon) src/games/tiffin-centre/ui/hud/StationsDock.jsx:160",
+    "perFrame": 49
+   },
+   {
+    "why": "StyleRecalc: #text Node was inserted into tree (anon) src/games/tiffin-centre/ui/hud/StationsDock.jsx:160",
+    "perFrame": 48
+   },
+   {
+    "why": "StyleRecalc: SPAN.tc-hud-shiftbar-fill Animation",
+    "perFrame": 30
+   },
+   {
+    "why": "Layout: SPAN.tc-hud-shiftbar-fill Style changed",
+    "perFrame": 17
+   },
+   {
+    "why": "StyleInvalidator: SECTION.tc-hud-railbox Element has pending invalidation list",
+    "perFrame": 16
+   },
+   {
+    "why": "StyleInvalidator: DIV.tc-hud-railwire Invalidation set matched class",
+    "perFrame": 16
+   },
+   {
+    "why": "StyleRecalc: DIV.tc-hud-railwire Related style rule",
+    "perFrame": 16
+   },
+   {
+    "why": "Layout: ellipse Removed from layout commitDeletionEffectsOnFiber node_modules/react-dom/cjs/react-dom-client.production.js:10285",
+    "perFrame": 16
+   },
+   {
+    "why": "Layout: #text Removed from layout commitDeletionEffectsOnFiber node_modules/react-dom/cjs/react-dom-client.production.js:10285",
+    "perFrame": 13
+   },
+   {
+    "why": "Layout: #text Added to layout (anon) src/games/tiffin-centre/ui/hud/WorldBubbles.jsx:41",
+    "perFrame": 13
+   },
+   {
+    "why": "StyleRecalc: SPAN.tc-hud-gauge Inline CSS style declaration was mutated setValueForStyle node_modules/react-dom/cjs/react-dom-client.production.js:1456",
+    "perFrame": 11
+   },
+   {
+    "why": "Layout: SPAN.tc-hud-shiftbar-fill Style changed freeBounds src/games/tiffin-centre/ui/hud/EdgeIndicators.jsx:18",
+    "perFrame": 9
+   },
+   {
+    "why": "Layout: DIV.tc-hud-say Added to layout (anon) src/games/tiffin-centre/ui/hud/WorldBubbles.jsx:41",
+    "perFrame": 9
+   },
+   {
+    "why": "StyleInvalidator: BUTTON.tc-hud-hand is-empty Invalidation set invalidates self",
+    "perFrame": 9
+   },
+   {
+    "why": "StyleRecalc: SPAN.tc-hud-stars-fill Animation",
+    "perFrame": 8
+   },
+   {
+    "why": "Layout: SPAN.tc-hud-shiftbar-fill Style changed (anon) src/games/tiffin-centre/ui/hud/WorldBubbles.jsx:41",
+    "perFrame": 8
+   },
+   {
+    "why": "StyleRecalc: DIV.tc-hud-subs Animation",
+    "perFrame": 7
+   },
+   {
+    "why": "StyleInvalidator: BUTTON.tc-hud-tendbtn is-tend is-dock Invalidation set invalidates self",
+    "perFrame": 7
+   },
+   {
+    "why": "StyleRecalc: BUTTON.tc-hud-tendbtn is-tend is-dock Related style rule setValueForAttribute node_modules/react-dom/cjs/react-dom-client.production.js:1143",
+    "perFrame": 7
+   }
+  ]
+ },
+ "probe": null,
+ "errors": []
+}
