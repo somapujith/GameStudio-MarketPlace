@@ -119,6 +119,9 @@ export function useActionRunner(session, scene, { selectedHandRef, onRefused, on
         now: () => performance.now(),
         getState: () => session?.state ?? null,
         meId: session?.meId,
+        // A second walk used to wait up to 1 s here, in solo too: the walk felt laggy. Solo has no rate limit at all; online, the room
+        // session's own limiter (session/roomCore.js createActionLimiter) already coalesces `move` and spaces it 150 ms apart within budget.
+        minMoveMs: session?.mode === 'online' ? 150 : 0,
         dispatch: (a) => (session?.dispatch ? session.dispatch(a) !== false : false),
         refine: (a, s) => refineAction(a, s, session?.meId, selectedHandRef?.current ?? 0),
         onArrive: (info) => {
