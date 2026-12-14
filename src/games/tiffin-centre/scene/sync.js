@@ -2,8 +2,8 @@
 // looking at the cook (the camera) with mood / patience / speech, dishes on the counter in front of them, the OTHER cooks as full avatars
 // on the line, station slots + emitters, the local cook's own walker (the camera follows it) and viewmodel, and the one-shot animations
 // that events trigger. Thin: the maths lives in interp.js / camera.js. Objects and animation outside the view are skipped.
-import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, Frustum, Matrix4, Sphere } from 'three';
-import { DISH_IDS, LAYOUT, STATIONS } from '../../../../shared/tiffin-centre/catalog.js';
+import { BackSide, BufferGeometry, DoubleSide, Float32BufferAttribute, FrontSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, Frustum, Matrix4, Sphere } from 'three';
+import { DISHES, DISH_IDS, LAYOUT, STATIONS } from '../../../../shared/tiffin-centre/catalog.js';
 import { WORK_MS, standX } from '../../../../shared/tiffin-centre/movement.js';
 import { buildDish, buildAvatar } from '../models/index.js';
 import { buildCustomerSteps } from '../models/customers.js';
@@ -23,6 +23,11 @@ import {
 } from './ops-view.js';
 import { createEventsFx, makeLevels, stepLevels } from './events-fx.js';
 import { createWeather } from './weather.js';
+import { createActor, createBasicBrain } from '../people/actor.js';
+import { createWalk } from '../people/walkpath.js';
+import { createCook } from '../people/cook.js';
+import { PROP_NAMES, makeProp } from '../people/props.js';
+import { PEOPLE_STATS } from '../people/person.js';
 
 const PI = Math.PI;
 const PRELOAD_DISH_QUALITIES = ['perfect', 'good']; // see preload()
@@ -38,8 +43,17 @@ const PRED_MOVE_S = 3; // online: how long a predicted walk waits for the server
 const CULL_STEP = 0.25; // an off-screen character still advances this often
 const TEND_S = 0.8; // how long the pad, skimmer or jug of a `tend` beat works
 const INSPECT_LINGER_S = 1.1; // the inspector shows his verdict this long before he leaves
+// real people (people/): a customer steps this far up to the counter to eat and pay (the plate is within an arm's reach there)
+const STEP_IN = 0.4;
+const KINDS = new Set(['office', 'student', 'family', 'uncle', 'autowala', 'techie']);
 
-export function createSync({ scene, camera, stall, fx, art, tr, quality, reducedMotion, onShake }) {
+export function createSync({ scene, camera, stall, fx, art, tr, quality, reducedMotion, onShake, people = null }) {
+  // `people`: the loaded Rocketbox library (people/library.js) or null. With it EVERY person at the counter (customers, the family's child, the rider, the
+  // inspector) is a real, motion-captured one who walks, eats and pays; without it (the files did not load: offline, a 404) every one is the procedural
+  // person, as before. The two are never mixed in one crowd.
+  const real = !!people;
+  const FAR_M = 12;
+  const farStep = real ? 1 / Math.max(1, people.knobs?.peopleFarAnimHz || 30) : 1;
   const root = new Group();
   root.name = 'actors';
   scene.add(root);
@@ -179,8 +193,9 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   // state of a scene and customers who are already standing there are built at once (the loading screen, or a late join).
   const building = new Map(); // id -> { id, gen }
   const BUILD_SLICE_MS = 5;
-  function customerSteps(c) {
+  function customerSteps(c, wait = true) {
     const seed = hashSeed(`${c.id}:${c.name}`);
+    if (real) return realSteps(c, seed, wait);
     // the tiffin delivery rider has his own model (a red company tee, a big red bag); everybody else is a customer of their kind
     if (c.delivery) {
       return (function* rider() {
@@ -189,6 +204,25 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       })();
     }
     return buildCustomerSteps(c.kind, seed);
+  }
+  /**
+   * A real person for customer `c`: the avatar the role picks (one already on the GPU when there is one), spawned in one step (a clone and a mixer: well
+   * under a millisecond); when the avatar it wants is still downloading it waits for it up to 4 s, then takes anyone loaded. `wait` false (the first state,
+   * a late join): at once, with whoever is loaded.
+   */
+  function* realSteps(c, seed, wait) {
+    const role = c.delivery ? 'delivery' : KINDS.has(c.kind) ? c.kind : 'office';
+    // nobody looks like a twin of somebody at the counter: avatars in use are avoided when another fits, and one not loaded yet is fetched (up to the cap)
+    const inUse = new Set();
+    for (const e of customers.values()) if (e.real) for (const p of e.model.people) inUse.add(p.avatar.id);
+    const want = people.pick({ role, seed, avoid: inUse });
+    if (wait && !people.isReady(want.id) && (people.isLoaded(want.id) || people.canLoad())) {
+      people.request(want.id).catch(() => {});
+      const t0 = clock;
+      while (!people.isReady(want.id) && !people.hasFailed(want.id) && clock - t0 < 4) yield;
+    }
+    yield;
+    return createActor(people, { kind: c.delivery ? 'delivery' : role, role, seed, ring: !c.delivery, avoid: inUse });
   }
   function applyCustomer(e, c) {
     e.c = c;
@@ -233,7 +267,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     let model = built;
     if (!model) {
       try {
-        model = runSteps(customerSteps(c));
+        model = runSteps(customerSteps(c, false));
       } catch (err) {
         console.error('[tiffin] buildCustomer failed', err);
         return null;
@@ -241,7 +275,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     }
     const holder = new Group();
     holder.add(model.group);
-    shade(model.group);
+    if (!model.real) shade(model.group); // (real people carry their own shadow flags: the tier's peopleShadows)
     addBlob(holder, 0.9);
     const plates = new Group();
     root.add(holder, plates);
@@ -250,11 +284,25 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       id: c.id, c, model, holder, plates, platesKey: '', spot: c.spot, sx, side: c.spot % 2 === 0 ? -1 : 1,
       phase: 'stand', t0: clock, dur: 1, fx0: sx, fz0: LAYOUT.spotZ, fx1: sx, fz1: LAYOUT.spotZ, x: sx, z: LAYOUT.spotZ,
       mood: '', pat: -1, yaw: 0, leave: null, stompDone: false, acc: 0, seen: true, bag: null, star: null,
+      real: !!model.real, path: null, hold: 0, step: 0, stepPath: null, stepT0: 0, stepTo: 0, cruise: 1.05 + (hashSeed(c.id) % 100) / 400,
     };
+    if (e.real) {
+      if (c.kind === 'uncle') e.cruise = 0.85;
+      model.setEvents?.(world);
+      // the brain walks them: where they stand (a step nearer the counter than the procedural people: the plate is within an arm's reach) and where they
+      // leave to (far enough along the street to be out of the picture); someone already there (the first state, a late join) starts on the spot
+      if (model.drives) {
+        const side = c.spot % 2 === 0 ? -1 : 1;
+        model.setPlaces({ self: { x: sx, z: LAYOUT.spotZ + STEP_IN, yaw: 0 }, spot: { x: sx, z: LAYOUT.spotZ + STEP_IN }, exit: { x: sx + side * 7.5, z: LAYOUT.spotZ - 3.4 } });
+        e.z = LAYOUT.spotZ + STEP_IN;
+        model.setFlags?.({ parcel: !!c.parcel, regular: !!c.regular });
+      }
+    }
     if (!snap) arriveStart(e);
     holder.position.set(e.x, 0, e.z);
     holder.rotation.y = e.yaw;
     customers.set(c.id, e);
+    neighboursDirty = true;
     return e;
   }
   function arriveStart(e) {
@@ -266,9 +314,23 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     e.fx1 = e.sx; e.fz1 = LAYOUT.spotZ;
     e.x = e.fx0; e.z = e.fz0;
     e.yaw = Math.atan2(e.fx1 - e.fx0, e.fz1 - e.fz0);
+    if (e.real && e.model.drives) {
+      // the brain's walk (people/locomotion.js): in from the street behind the line of customers, up to the spot, a turn to the counter
+      e.model.setPlaces({ self: { x: e.fx0, z: e.fz0, yaw: e.yaw } });
+      e.x = e.fx0;
+      e.z = e.fz0;
+      e.dur = Infinity;
+      e.model.setPhase('arrive');
+    } else if (e.real) {
+      // a real walk: accelerate, cruise, slow into the spot, turn to the counter; it lasts as long as the walk does (the HUD does not wait for it)
+      e.path = createWalk({ from: { x: e.fx0, z: e.fz0, yaw: e.yaw }, to: { x: e.fx1, z: e.fz1 }, endYaw: 0, cruise: e.cruise });
+      e.dur = e.path.duration;
+      e.model.setPhase('arrive');
+    }
   }
 
   function startLeave(e, c) {
+    neighboursDirty = true;
     const outcome = c?.outcome || null;
     const kind = outcome === 'angry' ? 'angry' : outcome === 'unpaid' ? 'unpaid' : 'happy';
     e.phase = 'out';
@@ -280,6 +342,26 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     e.dur = kind === 'angry' ? 2.6 : kind === 'unpaid' ? 1.6 : 2.2;
     e.stompDone = false;
     e.plates.visible = false;
+    if (e.real && e.model.drives) {
+      // the brain says goodbye (a wave, a nod, a headshake ...) and walks to the exit; they are removed when it says it is done
+      e.dur = Infinity;
+      e.model.setPhase('leave', kind);
+      e.model.setMood(kind === 'angry' ? 'angry' : kind === 'happy' ? 'happy' : 'walkaway');
+      if (kind === 'angry') {
+        fx.burst('angry', e.x, 1.75, e.z + 0.2, 1);
+        onShake?.(0.12);
+      }
+    } else if (e.real) {
+      // a wave goodbye / a headshake where they stand, then they turn and walk off along the street until they are out of the picture
+      e.hold = kind === 'happy' ? 1.25 : kind === 'angry' ? 1.35 : 0.15;
+      const side = e.spot % 2 === 0 ? -1 : 1;
+      const cruise = kind === 'unpaid' ? 2.0 : kind === 'angry' ? 1.45 : e.cruise;
+      e.path = createWalk({ from: { x: e.x, z: e.z, yaw: e.yaw }, to: { x: e.x + side * 7.5, z: LAYOUT.spotZ - 3.4 }, cruise, accel: kind === 'unpaid' ? 2.2 : 1.1 });
+      e.dur = e.hold + e.path.duration;
+      e.stepPath = null;
+      e.model.setPhase('leave', kind);
+      e.model.setMood(kind === 'angry' ? 'angry' : kind === 'happy' ? 'happy' : 'walkaway');
+    }
     if (kind === 'unpaid') {
       fx.burst('nopay', e.x, 1.0, e.z + 0.3, 1);
       fx.floatText('No pay!', '#ff6a5a', e.x, 2.15, e.z + 0.3, { life: 1.6, rise: 0.7 });
@@ -290,7 +372,9 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   /** A packed bag in the hand of a customer who is taking away, a gold star over a regular's head (created the first time they are asked for). */
   function syncMarks(e, c) {
     customerMarks(c, marks);
-    if (marks.parcel && !e.bag) {
+    if (marks.parcel && e.real) {
+      e.model.carry?.('left', 'bag'); // a real person carries the parcel in the left hand
+    } else if (marks.parcel && !e.bag) {
       try {
         e.bag = buildParcelBag(e.id);
         // hung from the right hand at the hip: on the holder, so it does not ride along when that hand lifts a bite
@@ -325,7 +409,121 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     }
   }
 
+  const smp = { x: 0, z: 0, yaw: 0, speed: 0, turning: 0, done: false };
+  const plateP = new Vector3();
+  const payP = new Vector3();
+  /** A real person: walks its path (the walk clip matched to the ground speed), steps up to the counter to eat and pay, walks off. */
+  function updateReal(e, dt, t, frac, vis) {
+    const m = e.model;
+    const c = e.c;
+    const cfg = st?.cfg;
+    if (m.drives) {
+      // the brain walks and turns them; the game state says what they are doing
+      if (e.phase !== 'out' && c) {
+        setMood(e, moodOf(c));
+        setPat(e, c.st === 'paying' ? payFrac(c, frac, cfg) : c.st === 'eating' ? 1 : patienceFrac(c, frac, cfg));
+        m.setPhase(c.st === 'eating' ? 'eat' : c.st === 'paying' ? 'pay' : e.phase === 'in' ? 'arrive' : 'wait');
+        m.setServed(c.got?.length || 0, (c.qs && c.qs[c.qs.length - 1]) || 'good', c.got);
+        const n = c.got?.length || 0;
+        if (n) plateP.set(e.sx - ((n - 1) / 2) * 0.4, counterY() + 0.02, PLATE_Z);
+        payP.set(e.sx - 0.12, counterY() + 0.24, LAYOUT.counterZ + 0.04);
+        m.setPoints({ plate: n ? plateP : null, pay: payP });
+        // a chai / coffee is drunk from the glass in the hand: the one on the counter is that glass
+        const sipping = m.holding('right') === 'glass';
+        const kids = e.plates.children;
+        for (let i = 0; i < kids.length && i < n; i++) {
+          const v = !(sipping && DISHES[c.got[i]]?.tag === 'drink');
+          if (kids[i].visible !== v) kids[i].visible = v;
+        }
+      }
+      const ps = m.pose;
+      e.x = ps.x;
+      e.z = ps.z;
+      e.yaw = ps.yaw;
+      if (e.phase === 'in' && ps.arrived) e.phase = 'stand';
+      e.holder.position.set(e.x, 0, e.z);
+      e.holder.rotation.y = e.yaw;
+      if (e.star && vis) e.star.update(dt, t);
+      return;
+    }
+    if (e.phase === 'in') {
+      e.path.sample(clock - e.t0, smp);
+      e.x = smp.x;
+      e.z = smp.z;
+      e.yaw = smp.yaw;
+      m.setMotion(smp.speed, smp.turning);
+      setMood(e, 'waiting');
+      if (c) setPat(e, patienceFrac(c, frac, cfg));
+      if (smp.done) {
+        e.phase = 'stand';
+        m.setMotion(0, 0);
+      }
+    } else if (e.phase === 'stand') {
+      const want = c && (c.st === 'eating' || c.st === 'paying') ? STEP_IN : 0;
+      if (!e.stepPath && want > e.step + 0.01) {
+        e.stepPath = createWalk({ from: { x: e.sx, z: LAYOUT.spotZ + e.step, yaw: 0 }, to: { x: e.sx, z: LAYOUT.spotZ + want }, endYaw: 0, cruise: 0.55, accel: 1.4 });
+        e.stepT0 = clock;
+        e.stepTo = want;
+      }
+      if (e.stepPath) {
+        e.stepPath.sample(clock - e.stepT0, smp);
+        e.x = smp.x;
+        e.z = smp.z;
+        m.setMotion(smp.speed, 0);
+        if (smp.done) {
+          e.step = e.stepTo;
+          e.stepPath = null;
+          m.setMotion(0, 0);
+        }
+      } else {
+        e.x = e.sx;
+        e.z = LAYOUT.spotZ + e.step;
+      }
+      // facing the cook: the body turns a little towards the camera (the head and eyes do the rest)
+      const goal = vis ? Math.atan2(camPos.x - e.x, camPos.z - e.z) * 0.35 : 0;
+      e.yaw = angleDamp(e.yaw, goal, 4, dt);
+      if (c) {
+        setMood(e, moodOf(c));
+        setPat(e, c.st === 'paying' ? payFrac(c, frac, cfg) : c.st === 'eating' ? 1 : patienceFrac(c, frac, cfg));
+        m.setPhase(c.st === 'eating' ? 'eat' : c.st === 'paying' ? 'pay' : c.delivery ? 'idle' : 'wait');
+        m.setServed(c.got?.length || 0, (c.qs && c.qs[c.qs.length - 1]) || 'good');
+        // the plate on the counter nearest the right hand (plates sit left to right in x; a person facing the cook has the right hand at lower x)
+        const n = c.got?.length || 0;
+        if (n) plateP.set(e.sx - ((n - 1) / 2) * 0.4, counterY() + 0.02, PLATE_Z);
+        payP.set(e.sx - 0.12, counterY() + 0.24, LAYOUT.counterZ + 0.04);
+        m.setPoints({ plate: n ? plateP : null, pay: payP });
+      }
+      m.setRingOffset(e.step);
+    } else {
+      // leaving: the goodbye where they stand, then the walk off
+      const el = clock - e.t0;
+      if (el < e.hold) {
+        m.setMotion(0, 0);
+        e.yaw = angleDamp(e.yaw, 0, 6, dt);
+        if (e.leave === 'angry' && !e.stompDone && el > 0.35) {
+          e.stompDone = true;
+          fx.burst('angry', e.x, 1.75, e.z + 0.2, 1);
+          onShake?.(0.12);
+        }
+      } else {
+        e.path.sample(el - e.hold, smp);
+        e.x = smp.x;
+        e.z = smp.z;
+        e.yaw = smp.yaw;
+        m.setMotion(smp.speed, smp.turning);
+      }
+      setPat(e, e.leave === 'angry' ? 0 : 1);
+    }
+    e.holder.position.set(e.x, 0, e.z);
+    e.holder.rotation.y = e.yaw;
+    if (e.star && vis) e.star.update(dt, t);
+  }
+
   function updateCustomer(e, dt, t, frac, vis) {
+    if (e.real) {
+      updateReal(e, dt, t, frac, vis);
+      return;
+    }
     const h = e.holder;
     const cfg = st?.cfg;
     if (e.phase === 'in') {
@@ -427,17 +625,21 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     let acc = 0;
     const pos = { x: 0, z: 0 };
     const from = { x: 0, z: 0 };
+    let path = null; // real people: the walk in / off
+    const ism = { x: 0, z: 0, yaw: 0, speed: 0, turning: 0, done: false };
     const make = () => {
       if (model) return true;
       try {
-        model = buildInspector(7);
+        // (real: one person for every visit, walked by this block's own paths, so the stand-in brain: the brain's visitor life cycle ends at the exit)
+        model = real ? createActor(people, { kind: 'inspector', role: 'inspector', seed: 7, ring: false, brain: createBasicBrain }) : buildInspector(7);
       } catch (err) {
         console.error('[tiffin] buildInspector failed', err);
         return false;
       }
       holder = new Group();
       holder.add(model.group);
-      shade(model.group);
+      if (!model.real) shade(model.group);
+      else model.setEvents?.(world);
       addBlob(holder, 0.9);
       root.add(holder);
       return true;
@@ -486,7 +688,12 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
           x = x0;
           z = z0;
           yaw = Math.atan2(x1 - x0, z1 - z0);
+          if (model.real) {
+            path = createWalk({ from: { x: x0, z: z0, yaw }, to: { x: x1, z: z1 }, endYaw: 0, cruise: 1.1 });
+            dur = path.duration;
+          }
         }
+        if (model.real) model.setPhase(snap ? 'idle' : 'walk');
         holder.visible = true;
         holder.position.set(x, 0, z);
       },
@@ -495,6 +702,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
         if (!model || phase === 'none' || phase === 'out') return;
         verdict = pass ? 'pass' : 'fail';
         model.setMood(pass ? 'happy' : 'angry');
+        model.verdict?.(pass); // real: a nod and a smile, or a headshake and a frown
         phase = 'verdict';
         t0 = clock;
       },
@@ -509,9 +717,50 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
         x1 = x + 3.4;
         z1 = LAYOUT.spotZ - 3.0;
         model.setMood('walkaway');
+        if (model.real) {
+          x1 = x + 8;
+          z1 = LAYOUT.spotZ - 3.2;
+          path = createWalk({ from: { x, z, yaw }, to: { x: x1, z: z1 }, cruise: 1.15 });
+          dur = path.duration;
+          model.setPhase('walk');
+        }
       },
       update(dt, t, vis) {
         if (!model || phase === 'none') return;
+        if (model.real) {
+          // the walk in, standing with the clipboard (writing, looking the stall over), the verdict, the walk off
+          if (phase === 'in' || phase === 'out') {
+            path.sample(clock - t0, ism);
+            x = ism.x;
+            z = ism.z;
+            yaw = ism.yaw;
+            model.setMotion(ism.speed, ism.turning);
+            if (ism.done) {
+              model.setMotion(0, 0);
+              if (phase === 'out') {
+                phase = 'none';
+                holder.visible = false;
+                return;
+              }
+              phase = 'stand';
+              model.setPhase('idle');
+            }
+          } else {
+            model.setPhase('idle');
+            const goal = vis ? Math.atan2(camPos.x - x, camPos.z - z) * 0.5 : 0;
+            yaw = angleDamp(yaw, goal, 4, dt);
+            if (phase === 'verdict' && clock - t0 > INSPECT_LINGER_S * 3.2) phase = 'stand';
+          }
+          holder.position.set(x, 0, z);
+          holder.rotation.y = yaw;
+          model.lookAt(camPos);
+          acc += dt;
+          if (vis || acc > CULL_STEP) {
+            model.update(acc, t, vis);
+            acc = 0;
+          }
+          return;
+        }
         if (phase === 'in') {
           const u = clamp((clock - t0) / dur, 0, 1);
           const k = easeInOut(u);
@@ -638,14 +887,15 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     if (e.model) return;
     let model;
     try {
-      model = buildAvatar({ color: avatarColor(p, e.idx), name: p?.name || 'Cook' });
+      // real people: the cook is a Rocketbox person with an apron in the player's colour (people/cook.js); otherwise the procedural one
+      model = real ? createCook(people, { color: avatarColor(p, e.idx), name: p?.name || 'Cook' }) : buildAvatar({ color: avatarColor(p, e.idx), name: p?.name || 'Cook' });
     } catch (err) {
       console.error('[tiffin] buildAvatar failed', err);
       return;
     }
     const holder = new Group();
     holder.add(model.group);
-    shade(model.group);
+    if (!model.real) shade(model.group);
     addBlob(holder, 1.0);
     root.add(holder);
     holder.position.set(e.w.x, 0, e.z);
@@ -721,8 +971,8 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       e.model.setHands?.(hands);
     }
     e.acc += dt;
-    if (vis || e.acc > CULL_STEP) {
-      e.model.update?.(e.acc, t);
+    if (e.model.real ? drawn || e.acc > CULL_STEP : vis || e.acc > CULL_STEP) {
+      e.model.update?.(e.acc, t, vis);
       e.acc = 0;
     }
   }
@@ -933,9 +1183,32 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
 
   const meHands = [];
   /** Per frame, AFTER the camera rig: positions, animation of what is in view, the viewmodel. `look` = the head's change this frame. */
+  let restAsked = false;
+  // the brains of the people at the next spots know each other (they chat, they never fidget in step): rebuilt only when somebody arrives or leaves
+  let neighboursDirty = false;
+  const bySpot = [];
+  function rebuildNeighbours() {
+    neighboursDirty = false;
+    bySpot.length = 0;
+    for (const e of customers.values()) if (e.real && e.model.drives && e.phase !== 'out') bySpot[e.spot] = e;
+    for (const e of customers.values()) {
+      if (!e.real || !e.model.drives || e.phase === 'out') continue;
+      e.model.setNeighbours([bySpot[e.spot - 1]?.model.brain, bySpot[e.spot + 1]?.model.brain]);
+    }
+  }
   function update(dt, t, now, look) {
     refreshView();
     stepBuilds();
+    if (real) {
+      // the people library's background work: one texture upload of a freshly downloaded avatar per frame, then the next lazy download; the avatars and
+      // clips the loading screen did not hold are asked for a few seconds into play
+      people.tick(2);
+      if (neighboursDirty) rebuildNeighbours();
+      if (!restAsked && clock > 5) {
+        restAsked = true;
+        people.loadRest();
+      }
+    }
     const frac = tickFrac(now, tickAt);
     const tickF = (st?.tick || 0) + frac;
     updateStations(dt, tickF);
@@ -947,6 +1220,27 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       if (e.holder.visible !== drawn) e.holder.visible = drawn;
       updateCustomer(e, dt, t, frac, vis);
       e.acc += dt;
+      if (e.real) {
+        // a real person is animated EVERY frame while they (or their shadow) can be seen: a reduced rate in view is stutter; off screen 4 times a second.
+        // `vis` also runs the look-at, the IK and the face, which nobody sees otherwise.
+        // (beyond FAR_M, someone walking off down the street: the tier's peopleFarAnimHz; nearer people every frame, always)
+        const far = drawn && (e.x - camPos.x) ** 2 + (e.z - camPos.z) ** 2 > FAR_M * FAR_M;
+        if ((drawn && (!far || e.acc >= farStep)) || e.acc > CULL_STEP) {
+          e.model.lookAt(camPos);
+          e.model.update(e.acc, t, vis);
+          e.acc = 0;
+          if (e.model.drives) {
+            // the brain moved them this frame: the holder follows now, not a frame late (the feet stay planted on the ground they walk)
+            const ps = e.model.pose;
+            e.x = ps.x;
+            e.z = ps.z;
+            e.yaw = ps.yaw;
+            e.holder.position.set(e.x, 0, e.z);
+            e.holder.rotation.y = e.yaw;
+          }
+        }
+        continue;
+      }
       if (vis || e.acc > CULL_STEP) {
         if (vis && e.phase !== 'out') e.model.lookAt?.(camPos);
         e.model.update?.(e.acc, t);
@@ -954,7 +1248,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       }
     }
     for (const [id, e] of customers) {
-      if (e.phase === 'out' && clock - e.t0 >= e.dur) {
+      if (e.phase === 'out' && (e.real && e.model.drives ? e.model.pose.done || clock - e.t0 > 30 : clock - e.t0 >= e.dur)) {
         root.remove(e.holder, e.plates);
         e.bag?.dispose?.();
         e.star?.dispose?.();
@@ -1127,6 +1421,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
         }
         case 'combo':
           if (!(ev.combo >= 2)) break;
+          if (real) for (const e of customers.values()) if (e.real && e.phase === 'stand') e.model.cheer?.();
           fx.burst('sparkle', meE ? meE.w.x : 0, 1.9, LAYOUT.counterZ + 0.2, 2);
           fx.floatText(`COMBO x${ev.combo}`, '#ff9a3a', meE ? meE.w.x : 0, 2.2, LAYOUT.counterZ - 0.3, { life: 1.6, rise: 0.8, scale: 1.2 });
           break;
@@ -1276,6 +1571,70 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   warmPark.visible = false;
   const warmParked = [];
   /** A generator of build steps (one per yield, with a label): run it through the loader's slicing driver. */
+  /**
+   * Real people only: one person of every loaded avatar, an actor (the patience ring, the angry steam) and every prop, parked out of sight for the loading
+   * screen's compile and first draw (the one people program, its skinned depth program, the props' programs, every avatar's geometry and textures on the
+   * GPU). Returns { group, dispose } (scene/index.js parks it like the procedural customers it replaces), or null.
+   */
+  function warmPeople() {
+    if (!real) return null;
+    const group = new Group();
+    group.name = 'warm-people';
+    const owned = [];
+    try {
+      let i = 0;
+      for (const id of people.loaded()) {
+        const p = people.spawn(id, { seed: i });
+        p.group.position.x = (i++ - 3) * 0.8;
+        p.update(0.016, 0);
+        group.add(p.group);
+        owned.push(p);
+      }
+      const ck = createCook(people, { color: '#ff8a1f', name: 'Cook' });
+      ck.setPose('work-chai');
+      ck.update(0.016, 0);
+      ck.group.position.set(-3, 0, -1);
+      group.add(ck.group);
+      owned.push(ck);
+      const a = createActor(people, { kind: 'office', seed: 1 });
+      a.setPatience(0.5);
+      a.setMood('angry');
+      a.update(0.016, 0);
+      group.add(a.group);
+      owned.push(a);
+      // the shadow pass's position-only variants (the static casters' shadow proxy is drawn like these: models/merge.js createShadowProxy): the procedural
+      // customers this replaces happened to draw them behind the loading screen; without them one depth program was linked ~3 s into play
+      for (const side of [FrontSide, BackSide, DoubleSide]) {
+        const g = new BufferGeometry();
+        g.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], 3));
+        const m = new Mesh(g, new MeshBasicMaterial({ side, colorWrite: false, depthWrite: false }));
+        m.castShadow = true;
+        m.position.set(side * 0.3, 0.5, 2);
+        group.add(m);
+        owned.push({ dispose: () => (g.dispose(), m.material.dispose()) });
+      }
+      for (const [k, name] of PROP_NAMES.entries()) {
+        const pr = makeProp(name, { seed: k });
+        if (!pr) continue;
+        pr.group.position.set(k * 0.5, 1, 1.5);
+        group.add(pr.group);
+        owned.push(pr);
+      }
+      group.traverse((o) => {
+        o.visible = true; // compile() only sees what is visible (the caller hides the whole group afterwards)
+      });
+    } catch (err) {
+      console.error('[tiffin] warm people failed', err);
+    }
+    return {
+      group,
+      dispose() {
+        for (const o of owned) o.dispose?.();
+        group.removeFromParent();
+      },
+    };
+  }
+
   function* preload() {
     root.add(warmPark); // (only the load pays for it: a scene that never preloads has exactly the actors it has)
     ensureWorldFx(false);
@@ -1284,16 +1643,30 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     bike.set(true);
     bike.set(false);
     yield 'inspector';
-    for (const [name, make] of [['rider', () => buildDeliveryBoy(11)], ['bag', () => buildParcelBag(1)], ['star', () => buildRegularStar()]]) {
+    // (real people: the rider is a real person too, warmed with the others by warmPeople)
+    for (const [name, make] of [['rider', () => (real ? null : buildDeliveryBoy(11))], ['bag', () => buildParcelBag(1)], ['star', () => buildRegularStar()]]) {
       try {
         const o = make();
-        warmPark.add(o.group);
-        warmParked.push(o);
+        if (o) {
+          warmPark.add(o.group);
+          warmParked.push(o);
+        }
       } catch (err) {
         console.error(`[tiffin] preload ${name} failed`, err);
       }
       yield name;
     }
+    yield* preloadDishes();
+    vm?.warmTools?.();
+    yield 'tools';
+  }
+
+  /**
+   * One plate of every dish (and one 'perfect' plate: the wisp shader), parked out of sight, for the loading screen's compile. The lite / low tiers call
+   * this alone (programs only, nothing drawn: no geometry upload), so no dish program is linked mid-shift there either.
+   */
+  function* preloadDishes() {
+    if (!warmPark.parent) root.add(warmPark);
     for (const id of DISH_IDS) {
       // 'perfect' is the one with the steam wisp (its own shader), 'good' the plain one; ok / burnt / broken differ by uniforms and geometry only (same programs), and
       // a plate of those is built (3 to 8 ms, no compile) when somebody is first served one: preloading all five tripled the geometry count (910) for nothing
@@ -1307,8 +1680,6 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       }
       yield `dish ${id}`;
     }
-    vm?.warmTools?.();
-    yield 'tools';
   }
 
   function dispose() {
@@ -1352,6 +1723,26 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     buildProxies,
     dispose,
     preload,
+    preloadDishes,
+    warmPeople,
+    /** The real people's library (null: procedural people). */
+    peopleLib: people,
+    /** Tooling (screenshots, the proof strips): build actors / cooks / walks outside the game state. Null with procedural people. */
+    peopleDebug: real ? { createActor: (o) => createActor(people, o), createCook: (o) => createCook(people, o), createWalk, root, layout: LAYOUT, counterY, PLATE_Z, dish: (id, q = 'good') => dishClone(id, q) } : null,
+    /** Main-thread cost of the real people (Person.update: mixer, IK, look-at, face), for the perf probes: reset() starts it, read() -> { ms, calls }. */
+    peopleStats: {
+      reset() {
+        PEOPLE_STATS.reset();
+        PEOPLE_STATS.on = true;
+      },
+      read() {
+        PEOPLE_STATS.on = false;
+        const n = Math.max(1, PEOPLE_STATS.calls);
+        const parts = {};
+        for (const [k, v] of Object.entries(PEOPLE_STATS.parts)) parts[k] = +(v / n).toFixed(4);
+        return { ms: +PEOPLE_STATS.ms.toFixed(2), calls: PEOPLE_STATS.calls, msPerCall: PEOPLE_STATS.calls ? +(PEOPLE_STATS.ms / PEOPLE_STATS.calls).toFixed(4) : 0, perCall: parts };
+      },
+    },
     setSun,
     setMe(id) {
       meId = id || null;

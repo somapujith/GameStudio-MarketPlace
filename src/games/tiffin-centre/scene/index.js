@@ -34,6 +34,7 @@ import { hourAt, tickFrac } from './interp.js';
 import * as models from '../models/index.js';
 import { SHADOW_LAYER, createShadowProxy, disposeFlatMaterials, disposeUberMaterials } from '../models/merge.js';
 import { disposeBakedMaterials } from '../models/baked.js';
+import { loadPeople } from '../people/library.js';
 import { handsRealFor, preloadRealHands } from '../models/hands-real.js';
 
 export { QUALITY, QUALITY_ORDER, pickQuality } from './quality.js';
@@ -184,6 +185,19 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   }
   applyModelTier(q0);
   builtTiers.add(programFamily(q0));
+  // the real people (people/library.js): the manifest, the animation libraries and the avatars download and parse WHILE the stall and the street are built
+  // (the async build only; the synchronous one, for tests and tooling, keeps the procedural people). A failure (offline, a 404) is not an error: the
+  // procedural people stay for the whole session. `?tcpeople=0` forces the procedural ones (A/B and screenshots).
+  const peopleOff = typeof location !== 'undefined' && /[?&]tcpeople=0\b/.test(location.search);
+  // `?tcpeoplebase=/some/dir/` (dev tooling) loads the people files from another folder of the same origin
+  const peopleBase = typeof location !== 'undefined' ? /[?&]tcpeoplebase=(\/[\w\-./]*)/.exec(location.search)?.[1] : null;
+  const peopleP = isAsync && !peopleOff
+    ? loadPeople({ tier: q0, cfg: QUALITY[q0], ...(peopleBase ? { base: peopleBase } : {}) }).catch((err) => {
+      console.warn('[tiffin] real people unavailable, procedural people instead:', err?.message || err);
+      return null;
+    })
+    : null;
+  let people = null;
   // an aborted or failed build gives back what it already made (generator return() runs this finally)
   const undo = [];
   let built = false;
@@ -234,7 +248,18 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   undo.push(() => fx.dispose());
   const highlight = createHighlight({ scene, art, tr });
   undo.push(() => highlight.dispose());
-  const sync = createSync({ scene, camera, stall, fx, art, tr, quality: cfg, reducedMotion: reduced, onShake: (a) => rig.shake(a) });
+  if (peopleP) {
+    yield step('people', 0.72);
+    yield peopleP.then((lib) => {
+      people = lib;
+    });
+    if (people) {
+      undo.push(() => people.dispose());
+      people.setRenderer(gfx.renderer);
+      people.uploadAll(); // behind the loading screen: no texture upload is left for the first frames of play
+    }
+  }
+  const sync = createSync({ scene, camera, stall, fx, art, tr, quality: cfg, reducedMotion: reduced, onShake: (a) => rig.shake(a), people });
 
   // the stall's small lights (station flames, candles, the prep lamp) are served by a few proxy lights: see light-pool.js. They are pooled BEFORE anything compiles, so
   // the shaders are built for the pooled light count, and again whenever the stall rebuilds its stations / spots (the new lights must not show up in a shader).
@@ -613,9 +638,10 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   const revealWatch = createRevealWatch(() => gfx.renderer.info.programs);
   let settledAtLoad = false; // the scene itself was compiled behind the loading screen (settleFirstFrame): only the extras (one of each dish) are left
   let preloadedAtLoad = false; // medium / high: the load also built and drew one of everything (sync.preload, withEverythingDrawn): nothing is left to warm in play
+  let dishesAtLoad = false; // lite / low: one plate of every dish was compiled behind the loading screen (programs only, nothing drawn)
   const warmShaders = () => {
     // the load built, compiled and DREW everything behind the loading screen (settleFirstFrame, sync.preload): nothing is left to warm in play
-    if (!stateSeen || (batcher && !batcher.done) || disposed || (settledAtLoad && preloadedAtLoad)) return;
+    if (!stateSeen || (batcher && !batcher.done) || disposed || (settledAtLoad && (preloadedAtLoad || dishesAtLoad))) return;
     if (!warmer) {
       if (++warmFrames < 30) return;
       warmStartedAt = performance.now();
@@ -686,7 +712,9 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       out.visible = false;
       out.edge.side = null;
       if (!sync.resolve(target, projBase, projTop)) return out;
-      camera.updateMatrixWorld();
+      // the camera's own matrix only: updateMatrixWorld() also walked the viewmodel under it (the hands and their tools) for every customer the HUD
+      // projects, every frame (0.35-0.42 ms a frame at 4x CPU, docs/people/cpu-floor.md)
+      camera.updateWorldMatrix(true, false);
       projector.project(projTop, projOut);
       out.x = projOut.x;
       out.y = projOut.y;
@@ -775,6 +803,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       batcher?.dispose();
       for (const a of parked) a.dispose?.();
       sync.dispose();
+      people?.dispose();
       scene.remove(camera);
       highlight.dispose();
       fx.dispose();
@@ -880,6 +909,8 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       stall,
       street,
       sync,
+      /** The real people's library (people/library.js), or null when the procedural people are in use. */
+      get people() { return people; },
       fx,
       rig,
       camera,
@@ -928,6 +959,15 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
     // (the 30 fps floor, docs/people/perf-floor.md: every tier now preloads (QUALITY[t].preload): on a weak machine a program linked in play is a 100 ms to
     // several-second frame, the dishes' warm-up after the reveal and the first rain were exactly those; a longer loading screen is the better trade)
     preloadedAtLoad = gfx.cfg.preload ?? (gfx.cfg.shadow || 0) > 0;
+    if (!preloadedAtLoad && sync.preloadDishes) {
+      // lite / low: compile the dish programs now (linked in parallel with the rest), draw nothing: a dish served for the first time mid-shift used to link
+      // its program then (a 25-120 ms frame, docs/people/cpu-floor.md); the old post-reveal warm-up built them one a frame after the reveal instead
+      for (const label of sync.preloadDishes()) {
+        void label;
+        yield step('shaders', 0.9);
+      }
+      dishesAtLoad = true;
+    }
     if (preloadedAtLoad && sync.preload) {
       for (const label of sync.preload()) {
         void label;
@@ -1016,7 +1056,14 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   // compile every shader the first frames will need now (stall, street, a customer, a cook, the post passes), not when the first customer walks up
   try {
     // one of every kind of customer and a cook, parked out of sight: their programs (skin, eyes, hair, cloth variants) compile now, not mid-shift
-    const kinds = models.CUSTOMER_KIND_IDS || ['office'];
+    // (real people: one of every loaded avatar, the ring, the steam and every prop instead: sync.warmPeople; the cook's avatar is still procedural)
+    const warm = people ? sync.warmPeople() : null;
+    if (warm) {
+      warm.group.position.set(0, -40, 0);
+      scene.add(warm.group);
+      parked.push(warm);
+    }
+    const kinds = warm ? [] : models.CUSTOMER_KIND_IDS || ['office'];
     for (let i = 0; i < kinds.length + 1; i++) {
       const m = i < kinds.length ? models.buildCustomer(kinds[i], 7 + i) : models.buildAvatar({ color: '#ff8a1f', name: 'x' });
       m.group.position.set(0, -40, 0);

@@ -56,7 +56,7 @@ const flat = (key, make) => sharedGeo(`official:${key}`, make);
 const mat = (key, color, rough = 0.7, extra = {}) => sharedMat(`official:${key}`, () => new MeshStandardMaterial({ color, roughness: rough, metalness: 0, ...extra }));
 
 /** A clipboard seen from the front: a brown board, a steel clip, a sheet with ruled lines. Held by the grip. */
-function clipboard() {
+export function clipboard() {
   const g = new Group();
   g.name = 'clipboard';
   const board = new Mesh(flat('cb', () => new BoxGeometry(0.235, 0.32, 0.012)), mat('cbBoard', '#8a6a42', 0.8));
@@ -79,7 +79,7 @@ function clipboard() {
 }
 
 /** The big red insulated delivery bag (generic: a bowl-and-steam mark, no real brand). */
-function deliveryBag() {
+export function deliveryBag() {
   const g = new Group();
   g.name = 'delivery-bag';
   const red = mat('bagRed', '#d3281c', 0.55);
