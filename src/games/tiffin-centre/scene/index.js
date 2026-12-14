@@ -22,6 +22,7 @@ import { makeArt } from './art.js';
 import { createTracker } from './tracker.js';
 import { whenFontsReady } from './textures.js';
 import { DRAW_CALL_BUDGET, GFX_GAME_KEY, GOVERNOR_OPTIONS, QUALITY, QUALITY_ORDER, SCALE_LADDER, SCALE_MIN, TIER_COST, TIFFIN_TIER_MODELS, UNPROVED_START_CAP, cpuCeiling, minTier, pickQuality, programFamily, recommendStart } from './quality.js';
+import { migrateGfxMemory } from './quality.js';
 import { MEMORY_EVENT, combineFpsCap, createGovernorFeed, memoryResponse, startTier, usableCalibration } from './adapt.js';
 import { DISPLAY_EVENT, describeCaps, getFpsCapPref, getGfxPref, getShowFps, probeBrowser, resolveTier, setGfxPref } from './capabilities.js';
 import { createFpsMeter } from './fps-meter.js';
@@ -101,6 +102,7 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
   // the start-up benchmark (~250 ms on a throw-away context, the loading screen keeps animating): only when nothing is remembered for this GPU + viewport and the
   // player did not choose a tier; the async build only (the synchronous build is for tests and screenshot tooling)
   let calibration = null;
+  migrateGfxMemory(); // a returning player's v1 tier memory (low / medium / high) carries into GFX_GAME_KEY once, before anything reads it
   let cpu = null; // the main thread's speed (gfx cpuprobe.js): the busy frame of a weak laptop is bound by it, and the GPU benchmark cannot see it
   let cpuF = null;
   let mem = null;
