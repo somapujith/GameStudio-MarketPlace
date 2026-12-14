@@ -459,17 +459,26 @@ describe('POST /api/solo/:gameId/finish: rejections', () => {
   });
 
   it('too short, too long, and more seconds than have passed are refused', async () => {
-    const t = await tokenFor(ME, { ago: 600 });
-    expect((await finish(t.token, { seconds: 29, earned: 0, distance: 0 })).status).toBe(422);
-    expect((await finish(t.token, { seconds: 606 })).status).toBe(422); // 600 s have passed (+5 slack)
-    const long = await tokenFor(ME, { now: nowSec() - 3 * 3600 + 60 });
-    expect((await finish(long.token, { seconds: 7201, earned: 0, distance: 0 })).status).toBe(422); // over maxSeconds
-    const fresh = await tokenFor(ME, { ago: 0 });
-    const res = await finish(fresh.token); // 120 s claimed right after /start
-    expect(res.status).toBe(422);
-    expect(res.json.error).toMatch(/passed/);
-    expect(wrote()).toBe(0);
-    expect((await finish(t.token, { seconds: 605 })).status).toBe(200); // the slack boundary
+    // The 600 s / +5 s slack boundaries are exact to the second, and the test and the handler both read Date.now(): on a loaded
+    // machine the clock could cross a second between issuing the token and the check, so 606 fell inside the slack (a flaky
+    // failure in full-suite runs). Freeze the wall clock (Date only: promises and crypto keep running) for this test.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now());
+    try {
+      const t = await tokenFor(ME, { ago: 600 });
+      expect((await finish(t.token, { seconds: 29, earned: 0, distance: 0 })).status).toBe(422);
+      expect((await finish(t.token, { seconds: 606 })).status).toBe(422); // 600 s have passed (+5 slack)
+      const long = await tokenFor(ME, { now: nowSec() - 3 * 3600 + 60 });
+      expect((await finish(long.token, { seconds: 7201, earned: 0, distance: 0 })).status).toBe(422); // over maxSeconds
+      const fresh = await tokenFor(ME, { ago: 0 });
+      const res = await finish(fresh.token); // 120 s claimed right after /start
+      expect(res.status).toBe(422);
+      expect(res.json.error).toMatch(/passed/);
+      expect(wrote()).toBe(0);
+      expect((await finish(t.token, { seconds: 605 })).status).toBe(200); // the slack boundary
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('too much distance and too many quests are refused', async () => {
