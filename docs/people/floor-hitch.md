@@ -41,6 +41,10 @@ of the scaled rectangle, so their frame-time attribution stands; the `fixed` row
 | after1-attrib | B | 21.3 | 46.5 | 74.1 | 104.3 | 169.6 | 949 | 531 | 16 | min@0.5 -> min@0.5 | 26.7 / 66.7 | 15.0 | 209 | 1 | FAIL |
 | after2-attrib | A | 78.6 | 12 | 22 | 34.1 | 77.2 | 50 | 4 | **0** | lite@1 -> lite@1 | 69.1 / 29.4 | 8.1 | 162 | **0** | **PASS** |
 | after2-attrib | B | 17.4 | 51.1 | 85.9 | 463.2 | 1050.7 | 749 | 539 | 30 | min@0.5 -> min@0.5 | 20.5 / 90.9 | 15.4 | 187 | 0 | FAIL |
+| final-attrib | A | 75.4 | 12.9 | 21.8 | 32.5 | 60.3 | 42 | 1 | **0** | low@0.95 -> low@1 | 63.1 / 32.1 | 7.9 | 179 | **0** | **PASS** |
+| final-attrib | B | 29 | 29.9 | 64.9 | 79.9 | 124 | 728 | 352 | 8 | min@0.5 -> min@0.5 | 22.8 / 73.7 | 14.4 | 172 | 0 | FAIL |
+| **fixed-attrib** | A | 71 | 13 | 25.1 | 36.4 | 98.5 | 74 | 8 | **0** | lite@1 -> min@1 (switches: min (warm)) | 62.3 / 33.8 | 9.6 | 172 | **0** | **PASS** |
+| **fixed-attrib** | B | 26.8 | 30.8 | 70 | 90.9 | 130.8 | 744 | 432 | 10 | min@0.5 -> min@0.5 | 23 / 73.1 | 14.9 | 195 | 0 | FAIL (all 10: the HUD and other tasks between frames) |
 
 **Plain proof runs** (`--machine A,B --hold`, base and after interleaved; `docs/people/floor-hitch/lowspec.jsonl`; the laptop was shared with other
 streams' benchmarks and SwiftShader runs throughout, section 7):
