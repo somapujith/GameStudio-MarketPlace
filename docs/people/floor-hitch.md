@@ -50,6 +50,11 @@ PROOF_TABLE_PLACEHOLDER
 | render (draw submission waiting on the GPU / driver) | 1-7 frames of 50-88 ms, one of 122 ms (the first draw above) | 4-8 frames of 49-77 ms (GPU waits at scale 1, not the upscale path) |
 | GC, autosave (`localStorage`), speech, audio decoding, the session tick | none over 50 ms in any A run (no storage write, speak or decode over 2 ms; no GC over 0.3 ms in a long frame) | same |
 
+Reproduce (a production build served on 5881):
+`node scripts/perf/lowspec.mjs --game tiffin --base http://127.0.0.1:5881 --machine A --port 9881 --label x --inject scripts/perf/tf-floor-hitch.probe.js --out runs.jsonl`
+then `node scripts/perf/lowspec-hitch.mjs runs.jsonl x A` (the classes and every frame over 100 ms); one scale step alone:
+`node scripts/perf/tf-probe.mjs --base http://127.0.0.1:5881 --port 9883 --tier lite --level 1 --warm 12 --js scripts/perf/tf-scale-step.probe.js`.
+
 Candidates from the brief that the attribution ruled out on A (none of them in any frame over 50 ms of the attributed runs): the crowd's VAT bake and
 row-range uploads (the crowd was `ready` before the window opened in every run; no texture upload over 4 ms but the bone textures below), avatar texture
 uploads (none after the reveal: the library uploads behind the loading screen), the first draw of a newly spawned person (one bone texture, `texSubImage2D`
