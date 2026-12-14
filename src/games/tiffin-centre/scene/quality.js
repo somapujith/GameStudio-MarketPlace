@@ -375,7 +375,22 @@ export function recommendStart({ units, viewport, capTier = 'high', budgetMs = 1
   }
   if (anyFit) return { tier: anyFit.tier, scale: anyFit.scale, ms: anyFit.ms, estimates: est, floor, reasons, confident };
   const t = anySafe ? anySafe.tier : QUALITY_ORDER[0];
-  const sc = anySafe ? anySafe.scale : SCALE_MIN[t];
+  let sc = anySafe ? anySafe.scale : SCALE_MIN[t];
+  if (!anySafe) {
+    // nothing holds the floor: the floor tier. At its lowest scale only when the PIXELS are what is slow; when the main thread is (a slow CPU: the busy frame
+    // is its cpuMs x the factor), a lower resolution buys nothing and costs the picture every session (resolution never climbs on a CPU-bound frame): the
+    // highest scale whose GPU side stays under the CPU side (or under the floor)
+    const cpuSide = floorCheck(units, t, viewport, { floorFps, cpuFactor }).cpu;
+    const limit = Math.max(cpuSide, (1000 / floorFps) * 0.9);
+    for (const s of ladder) {
+      if (s < SCALE_MIN[t] - 1e-6) continue;
+      if (floorCheck(units, t, viewport, { floorFps, scale: s }).gpu <= limit) {
+        sc = s;
+        break;
+      }
+    }
+    if (cpuSide > 0 && sc > SCALE_MIN[t]) reasons.push(`${t}: the main thread is the limit (busy frame ~${cpuSide.toFixed(0)} ms), not the pixels: scale ${sc}`);
+  }
   return { tier: t, scale: sc, ms: estimateTierMs(units, t, viewport, sc), estimates: est, floor, reasons, confident };
 }
 

@@ -258,6 +258,22 @@ describe('the 30 fps floor check of the start tier', () => {
     // twice as slow: the busy main thread of every tier misses 30 fps except ... none: the floor tier is still the best there is
     expect(recommendStart({ units: REF_UNITS, viewport: VP, capTier: 'medium', cpuFactor: 1.4 }).tier).toBe('lite');
   });
+  it('a slow main thread starts the floor tier at FULL resolution (the pixels are not what is slow: a lower scale only blurs, every session)', () => {
+    for (const f of [2, 3, 4]) {
+      const r = recommendStart({ units: REF_UNITS, viewport: VP, capTier: 'medium', cpuFactor: f });
+      expect([r.tier, r.scale], `cpu x${f}`).toEqual(['min', 1]);
+      expect(r.reasons.join(' ')).toMatch(/main thread is the limit/);
+    }
+    // the laptop's real (broken-call-unit) reading with a 4x slower CPU: the same
+    expect(recommendStart({ units: { fillNsPerPx: 0.338, callUs: 81.2 }, viewport: VP, capTier: 'medium', cpuFactor: 4 }).scale).toBe(1);
+    // slow pixels AND a slow CPU: only as low as the pixels stop mattering (the GPU side under the CPU side), not the floor tier's last rung
+    const both = recommendStart({ units: { fillNsPerPx: 11, callUs: 6 }, viewport: { w: 1366, h: 768, dpr: 1 }, capTier: 'lite', cpuFactor: 2 });
+    expect(both.tier).toBe('min');
+    expect(both.scale).toBeGreaterThan(SCALE_MIN.min);
+    expect(floorCheck({ fillNsPerPx: 11, callUs: 6 }, 'min', { w: 1366, h: 768, dpr: 1 }, { scale: both.scale }).gpu).toBeLessThanOrEqual(TIER_REF.min.cpuMs * 2);
+    // slow pixels alone (software GL, no CPU reading): the floor tier's reduced scale, as before
+    expect(recommendStart({ units: { fillNsPerPx: 11, callUs: 6 }, viewport: { w: 1366, h: 768, dpr: 1 }, capTier: 'lite' }).scale).toBeLessThanOrEqual(0.6);
+  });
   it('cpuCeiling: the highest tier whose busy main thread holds 30 fps on a CPU that many times slower (no GPU reading needed)', () => {
     expect(cpuCeiling(1)).toBe('medium');
     expect(cpuCeiling(0.5)).toBe('high');

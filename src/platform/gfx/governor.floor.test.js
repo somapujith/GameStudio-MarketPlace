@@ -194,13 +194,14 @@ describe('the floor: no oscillation', () => {
 });
 
 describe('the floor: nothing left to give', () => {
-  it('on the floor tier, CPU bound under 30 fps: one scale step is tried and restored, then the resolution is left alone (no pumping; 60 s)', () => {
+  it('on the floor tier, CPU bound under 30 fps: the sharpness comes back (the main thread fills the frame), one scale step down is tried and restored, then the resolution is left alone (no pumping; 60 s)', () => {
     const gov = mk({ tier: 'min', scale: 0.85 });
     const r = simulate(gov, { seconds: 60, work: () => 40, cpu: () => 38 });
     expect(gov.tier).toBe('min');
     const scaleSteps = r.changes.filter((c) => c.code === CHANGE_SCALE);
-    expect(scaleSteps.length).toBeLessThanOrEqual(2); // down once, restored once
-    expect(gov.scale).toBe(0.85);
+    expect(scaleSteps.length).toBeLessThanOrEqual(5); // 0.85 -> 0.9 -> 0.95 -> 1 (sharpened), down once, restored once
+    expect(r.changes.filter((c) => c.t > 15)).toEqual([]);
+    expect(gov.scale).toBe(1);
     expect(gov.stats().counts.floorBreaches).toBeGreaterThan(10); // it keeps seeing the breach ...
   });
   it('... and a spiky, mostly-fine floor tier (p50 14 ms, every 4th frame 45 ms) is not pumped either', () => {
@@ -208,6 +209,45 @@ describe('the floor: nothing left to give', () => {
     let i = 0;
     const r = simulate(gov, { seconds: 60, work: () => (++i % 4 === 0 ? 45 : 14), cpu: () => 12 });
     expect(r.changes.filter((c) => c.code === CHANGE_SCALE).length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('a frame bound by the main thread: the resolution comes back, and the settled rung is remembered', () => {
+  // machine B (a CPU 4x slower): 40 ms of main thread whatever the resolution; the GPU part is small. vsync 60 Hz: 50 ms frames (the frame minus the main thread
+  // is the wait for the edge, not GPU work)
+  const work = (tier, s) => Math.max(40, 2 + 6 * s * s) + 1;
+  it('started on the floor tier at half resolution (the old start for a slow CPU), it climbs back to full resolution and reports the rung as settled', () => {
+    const stable = [];
+    const gov = mk({ tier: 'min', scale: 0.5, stableSaveMs: 30000, onStable: (i) => stable.push(i) });
+    const r = simulate(gov, { seconds: 90, work, cpu: () => 40, vsync: true });
+    expect(gov.tier).toBe('min');
+    expect(gov.scale).toBe(1);
+    expect(r.changes.find((c) => c.scale === 1).t).toBeLessThan(20);
+    expect(gov.stats().counts.sharpen).toBeGreaterThan(0);
+    // over budget and under the floor all along (nothing left to give), yet remembered: the next session starts here instead of probing and blurring again
+    expect(stable.length).toBeGreaterThan(0);
+    expect(stable[0]).toMatchObject({ tier: 'min', scale: 1, settled: true });
+  });
+  it('a sharper rung that costs frame time is undone and not retried (no pumping)', () => {
+    // 30 ms of main thread, the GPU grows with the pixels: fine up to 0.7 (31 ms), 0.75 makes the frame 50 ms on 60 Hz
+    const gov = mk({ tier: 'min', scale: 0.5 });
+    const r = simulate(gov, { seconds: 60, work: (tier, s) => Math.max(30, 2 + 60 * s * s) + 1, cpu: () => 30, vsync: true });
+    expect(gov.scale).toBe(0.7);
+    expect(r.changes.filter((c) => c.t > 15).length).toBeLessThanOrEqual(1);
+  });
+  it('a pixel-bound frame is not sharpened (the main thread is a small part of it)', () => {
+    const gov = mk({ tier: 'min', scale: 0.5 });
+    simulate(gov, { seconds: 30, work: (tier, s) => 2 + 120 * s * s, cpu: () => 4, vsync: true }); // 0.5: 32 ms
+    expect(gov.scale).toBe(0.5);
+    expect(gov.stats().counts.sharpen).toBe(0);
+  });
+  it('without a floor (Autowala) nothing of this happens: the scale stays where the start put it and nothing is reported over budget', () => {
+    const stable = [];
+    const gov = mk({ tier: 'min', scale: 0.5, floorFps: 0, onStable: (i) => stable.push(i) });
+    simulate(gov, { seconds: 90, work, cpu: () => 40, vsync: true });
+    expect(gov.scale).toBe(0.5);
+    expect(gov.stats().counts.sharpen).toBe(0);
+    expect(stable).toEqual([]);
   });
 });
 

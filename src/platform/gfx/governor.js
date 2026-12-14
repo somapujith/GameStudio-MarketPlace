@@ -147,6 +147,11 @@ export function createGovernor(rawOpts = {}) {
     floorQuietMs: 60000, // no tier up within this long after a breach
     floorUpRatio: 0.75, // a tier up must be predicted under this share of the floor interval too
     slideshowFrames: 3, // this many frames over maxDtMs in a row is not a tab switch: it is a machine far too slow for the tier (floor on only)
+    // ---- a frame bound by the MAIN THREAD (floor on only): when no tier step is taken for it, the resolution it lost is given back rung by rung (a slow CPU
+    // started at a low scale, or walked there, never climbed: the frame never got faster, so no up-step ever looked possible), and a rung that holds for
+    // stableSaveMs is reported through onStable even over the budget (`settled`): a CPU-bound session is remembered, the next one starts there
+    sharpenCpuShare: 0.85, // the main thread is at least this share of the frame
+    sharpenCostRatio: 1.05, // a sharper rung that makes the frame this much slower (plus half a ms) is undone and not tried again for futileMs
     ...opts,
   };
   const costOf = (i) => (opts.tierCost && opts.tierCost[tiers[i]]) ?? Math.pow(1.7, i);
@@ -204,6 +209,8 @@ export function createGovernor(rawOpts = {}) {
   let baseScaleI = scaleI; // the scale before a run of no-gain steps
   let stableMs = 0;
   let stableSaved = false;
+  let settledMs = 0; // windows judged at this rung since the last change, whatever their ratio (the `settled` report)
+  let sharpenUntil = -1e9; // a sharper rung cost frame time: not tried again until then
   let callOver = 0;
   let lastUpAt = -1e9;
   let lastUpRef = 0; // the mean frame time at the stable rung just before the last up-step
@@ -216,7 +223,7 @@ export function createGovernor(rawOpts = {}) {
   const probeFail = new Uint8Array(ladder.length);
   const tierFail = new Uint8Array(tiers.length);
   if (opts.failedTiers) for (const f of opts.failedTiers) if (tiers.indexOf(f) >= 0) tierFail[tiers.indexOf(f)] = cfg.maxTierFailures;
-  const counts = { scaleDown: 0, scaleUp: 0, tierDown: 0, tierUp: 0, reverts: 0, hitches: 0, discontinuities: 0, windows: 0, floorBreaches: 0, slideshows: 0, headroom: 0 };
+  const counts = { scaleDown: 0, scaleUp: 0, tierDown: 0, tierUp: 0, reverts: 0, hitches: 0, discontinuities: 0, windows: 0, floorBreaches: 0, slideshows: 0, headroom: 0, sharpen: 0 };
   // ---- the floor: the slow-frame share over the last ~floorWindowMs (a ring of per-window counts), the last breach, the run of slideshow frames
   const FL = 16;
   const flSpan = new Float32Array(FL);
@@ -312,6 +319,7 @@ export function createGovernor(rawOpts = {}) {
     okMs = 0;
     stableMs = 0;
     stableSaved = false;
+    settledMs = 0;
     callOver = 0;
     prevRatio = 0;
     log(kind === 'up' ? 'scale-up' : 'scale-down', from, ladder[i], reason, ratio);
@@ -334,6 +342,7 @@ export function createGovernor(rawOpts = {}) {
     noGain = 0;
     stableMs = 0;
     stableSaved = false;
+    settledMs = 0;
     callOver = 0;
     probeFail.fill(0);
     failRef = 0;
@@ -373,6 +382,26 @@ export function createGovernor(rawOpts = {}) {
     return setTierIndex(next, to, 'down', reason, ratio);
   }
 
+  /**
+   * One rung of resolution back for a frame the MAIN THREAD fills (floor on only): `sharpenCpuShare` of the frame or more on the main thread, and (with a GPU
+   * timer) the GPU at the sharper rung still under it. Verified by the next window (sharpenCostRatio): a rung that costs frame time is undone.
+   */
+  function sharpen(m, ratio, cpuMean, gpuMean) {
+    if (!(cfg.floorFps > 0) || scaleI === 0 || t < sharpenUntil) return CHANGE_NONE;
+    // the main thread fills the frame: its share, or (vsync: a 40 ms main thread is a 50 ms frame on 60 Hz) all but at most one refresh interval of it
+    // (unknown: the longest common one, 48 Hz). A frame that only looks so (a GPU-bound tail inside that interval) is caught by the verification
+    const R = refreshMsNow() || 1000 / 48;
+    if (!(cpuMean >= m * cfg.sharpenCpuShare || (cpuMean >= m * 0.5 && m - cpuMean <= R + 0.5))) return CHANGE_NONE;
+    const up = scaleI - 1;
+    if (gpuMean > 0 && gpuMean * cfg.gpuTimerBias * (ladder[up] / ladder[scaleI]) ** 2 > cpuMean * 0.9) return CHANGE_NONE;
+    pending = { kind: 'sharpen', from: scaleI, preMean: m };
+    baseScaleI = up;
+    noGain = 0;
+    counts.sharpen++;
+    counts.scaleUp++;
+    return setScaleIndex(up, 'up', `cpu bound (cpu ${cpuMean.toFixed(1)} ms of ${m.toFixed(1)} ms): fewer pixels buy nothing, sharpness back`, ratio);
+  }
+
   function stepDown(m, ratio, cpuMean, gpuMean, windowDur, force = false) {
     // a down step soon after a probe up means that rung does not hold: remember it (and the load it failed under)
     if (t - lastUpAt < 30000 && scaleI > 0) {
@@ -388,6 +417,9 @@ export function createGovernor(rawOpts = {}) {
       // With no lower tier to give (locked / lowest) fall through and try the scale anyway: the cpu reading is only a hint, the no-gain check decides.
       const r = tierDown(`${force ? 'floor: ' : ''}cpu bound (cpu ${cpuMean.toFixed(1)} ms of ${m.toFixed(1)} ms)`, ratio, noGain > 0 ? baseScaleI : scaleI, force, m);
       if (r) return r;
+      // no tier step for it (the lowest tier, a locked one, or tierDownRatio kept it): a lower resolution only blurs a main-thread-bound frame. Give it back
+      const s = sharpen(m, ratio, cpuMean, gpuMean);
+      if (s) return s;
     }
     // far under the floor (under half of it: a machine at 12 fps): the tier, not a few rungs of resolution, is the lever
     const floorMs = floorMsNow();
@@ -513,6 +545,7 @@ export function createGovernor(rawOpts = {}) {
     resetWindow();
     if (!k) return CHANGE_NONE;
     counts.windows++;
+    settledMs += span;
     const m = sum / k;
     const ratio = m / budget;
     steadyRatio = Math.min(ratio, prevRatio);
@@ -583,6 +616,14 @@ export function createGovernor(rawOpts = {}) {
           const r = setTierIndex(p.from, 0, 'down', `tier up did not hold (${ratio.toFixed(2)} x budget): reverted`, ratio);
           return r;
         }
+      } else if (p.kind === 'sharpen') {
+        if (m > p.preMean * cfg.sharpenCostRatio + 0.5) {
+          // the pixels did cost: back to the rung it came from, and no more sharpening for a while
+          sharpenUntil = t + cfg.futileMs;
+          baseScaleI = p.from;
+          counts.reverts++;
+          return setScaleIndex(p.from, 'down', `sharper rung cost frame time (${p.preMean.toFixed(1)} -> ${m.toFixed(1)} ms): reverted`, ratio);
+        }
       } else if (p.kind === 'down') {
         const gain = (p.preMean - m) / p.preMean;
         if (ratio > cfg.downRatio && gain < Math.max(cfg.noGainMin, p.expected * 0.3)) {
@@ -628,8 +669,14 @@ export function createGovernor(rawOpts = {}) {
       stableMs = 0;
       if (cool > 0) return CHANGE_NONE;
       const severe = ratio >= cfg.severeRatio && slowFrac >= 0.7;
-      if (severe || floorBreach || badWindows >= cfg.downWindows) return stepDown(m, ratio, cpuMean, gpuMean, span, floorBreach);
-      return CHANGE_NONE;
+      const r = severe || floorBreach || badWindows >= cfg.downWindows ? stepDown(m, ratio, cpuMean, gpuMean, span, floorBreach) : CHANGE_NONE;
+      // nothing left to change for it (the lowest tier at a scale that buys nothing, a futile pause): the rung is SETTLED, over budget or not. Reported once
+      // (floor on only), so a slow machine's session is remembered and the next one starts here instead of probing and starting blurry again
+      if (r === CHANGE_NONE && cfg.floorFps > 0 && !stableSaved && settledMs >= cfg.stableSaveMs && !pending) {
+        stableSaved = true;
+        opts.onStable?.({ tier: tiers[tierI], scale: ladder[scaleI], ratio, refreshHz: refreshHz || 60, promotion: headroomFired > tierI ? tiers[headroomFired] : null, settled: true });
+      }
+      return r;
     }
     badWindows = 0;
 
@@ -815,7 +862,9 @@ export function createGovernor(rawOpts = {}) {
       probeFail.fill(0);
       futileUntil = -1e9;
       futileCount = 0;
+      sharpenUntil = -1e9;
       headroomFired = -1;
+      settledMs = 0;
       holdLeft = Math.max(holdLeft, cfg.tierWarmupMs);
       discontinuity(cfg.tierWarmupMs);
     },
