@@ -204,11 +204,29 @@ describe('the floor: nothing left to give', () => {
     expect(gov.scale).toBe(1);
     expect(gov.stats().counts.floorBreaches).toBeGreaterThan(10); // it keeps seeing the breach ...
   });
+  it('two hitches among the first frames of a fresh record (after a change) are not a breach; the same share kept up for a second is', () => {
+    const gov = mk({ tier: 'low', warmupMs: 0 });
+    gov.vsync(1000 / 60); // (the first 100 ms after a new refresh interval are skipped)
+    for (let i = 0; i < 6; i++) gov.frame(1000 / 60, 12);
+    for (let i = 0; i < 12; i++) gov.frame(1000 / 60, 12);
+    gov.frame(60, 12);
+    gov.frame(60, 12); // 2 of the window's 20 frames over (10 %), its mean 21 ms: "breached" before (a 47 fps machine dropped its tier cold on the real GPU)
+    for (let i = 0; i < 6; i++) gov.frame(1000 / 60, 12);
+    expect(gov.stats().counts.windows).toBe(1);
+    expect(gov.stats().counts.floorBreaches).toBe(0);
+    // a real spiky load: every 6th frame 50 ms (17 %), for two seconds
+    for (let i = 0; i < 120; i++) gov.frame(i % 6 === 0 ? 50 : 1000 / 60, 12);
+    expect(gov.stats().counts.floorBreaches).toBeGreaterThan(0);
+  });
   it('... and a spiky, mostly-fine floor tier (p50 14 ms, every 4th frame 45 ms) is not pumped either', () => {
     const gov = mk({ tier: 'min', scale: 0.85 });
     let i = 0;
     const r = simulate(gov, { seconds: 60, work: () => (++i % 4 === 0 ? 45 : 14), cpu: () => 12 });
-    expect(r.changes.filter((c) => c.code === CHANGE_SCALE).length).toBeLessThanOrEqual(2);
+    // (two tries and the restore in the first 3 s: the slow-frame share needs a second of frames before it speaks, so the 60 fps target tries first; then
+    // nothing for the rest of the minute)
+    expect(r.changes.filter((c) => c.code === CHANGE_SCALE).length).toBeLessThanOrEqual(3);
+    expect(r.changes.filter((c) => c.t > 5)).toEqual([]);
+    expect(gov.scale).toBe(0.85);
   });
 });
 

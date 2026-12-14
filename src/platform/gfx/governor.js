@@ -586,7 +586,10 @@ export function createGovernor(rawOpts = {}) {
       const meanBreach = meanOnly
         ? m > floorMs * cfg.floorCapMeanSlack || (sp >= cfg.floorWindowMs * 0.75 && kk > 0 && ss / kk > floorMs * cfg.floorMeanSlack)
         : m > floorMs * cfg.floorMeanSlack;
-      floorBreach = meanBreach || (kk >= 15 && oo / kk > cfg.floorSlowFrac && m > floorMs * cfg.floorHeavyRatio);
+      // the slow-frame share needs a sample worth the name: at least half the floor window of frames (the record restarts at every change) and three frames over
+      // (measured with vsync on: two 50 ms hitches among the 15 frames right after a scale step were "13 %", and dropped a 47 fps tier cold)
+      const slowShare = kk >= 15 && sp >= cfg.floorWindowMs * 0.5 && oo >= 3 && oo / kk > cfg.floorSlowFrac;
+      floorBreach = meanBreach || (slowShare && m > floorMs * cfg.floorHeavyRatio);
       if (floorBreach) {
         counts.floorBreaches++;
         lastBreachAt = t;
