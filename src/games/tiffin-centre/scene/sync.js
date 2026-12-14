@@ -1522,6 +1522,12 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   // --- picking ---------------------------------------------------------------------------------------------------------------------------------------
   let proxyCache = null;
   let proxyAt = -1e9;
+  const TAP_NEAR_M = 1.5;
+  /** Is customer `e` within `r` metres of where they will stand (the brain's spot: STEP_IN nearer the counter)? */
+  const nearSpot = (e, r) => {
+    const tz = e.real && e.model.drives ? LAYOUT.spotZ + STEP_IN : e.fz1;
+    return (e.x - e.sx) ** 2 + (e.z - tz) ** 2 <= r * r;
+  };
   /** Invisible hit proxies in world metres (see picking.js) + big boxes for the raycast fallback. Cached for a moment: pointer-move picks are frequent. */
   function buildProxies(now = performance.now()) {
     if (proxyCache && now - proxyAt < 120) return proxyCache;
@@ -1542,7 +1548,10 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       boxes.push({ target: { kind: 'station', station: sid }, box: boxAt(g.x, 0.7, g.z, 0.68, 0.7, 0.5) });
     }
     for (const e of customers.values()) {
-      if (e.phase !== 'stand' || !e.c || e.c.st === 'left') continue;
+      if (!e.c || e.c.st === 'left') continue;
+      // a real person's walk-in takes the brain ~5 s (the engine counts them as waiting from the start): tappable for the last TAP_NEAR_M of it, so the
+      // tutorial's "tap the customer" never waits on the walk
+      if (e.phase !== 'stand' && !(e.phase === 'in' && e.real && nearSpot(e, TAP_NEAR_M))) continue;
       out.push({ kind: 'customer', target: { kind: 'customer', id: e.id }, a: { x: e.x, y: 0.95, z: e.z }, b: { x: e.x, y: 1.7, z: e.z }, radius: 0.3 });
       boxes.push({ target: { kind: 'customer', id: e.id }, box: boxAt(e.x, 0.9, e.z, 0.4, 0.9, 0.35) });
     }

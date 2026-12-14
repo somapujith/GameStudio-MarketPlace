@@ -110,3 +110,34 @@ describe('real people: the customer build queue never waits for a download', () 
     expect(P.requests).toEqual([]);
   });
 });
+
+describe('real people: tappable while they walk up', () => {
+  it('a customer walking in is a pick target for the last 1.5 m of the walk, not before; standing, always', () => {
+    const P = fakePeople();
+    const { sync, frame } = mkSync(P.lib);
+    sync.setState(baseState([customer('c1', 2)], 6), 1100);
+    for (let i = 0; i < 3 && !sync.actors.customers.has('c1'); i++) frame();
+    const e = sync.actors.customers.get('c1');
+    expect(e.phase).toBe('in');
+    const has = (k) => sync.buildProxies(1e7 + k).some((p) => p.kind === 'customer' && p.target.id === 'c1');
+    const spotZ = LAYOUT.spotZ + 0.4; // (sync's STEP_IN: where the brain stands them)
+    let farSeen = false;
+    let nearIn = false;
+    for (let i = 0; i < 60 * 12 && e.phase !== 'stand'; i++) {
+      frame();
+      if (e.phase !== 'in') continue;
+      const d = Math.hypot(e.x - e.sx, e.z - spotZ);
+      const tappable = has(i * 200);
+      if (d > 1.6) {
+        expect(tappable).toBe(false);
+        farSeen = true;
+      }
+      if (d < 1.4 && tappable) nearIn = true;
+      if (d < 1.4) expect(tappable).toBe(true);
+    }
+    expect(farSeen).toBe(true); // it did walk in from the street
+    expect(nearIn).toBe(true); // and could be tapped before it stood still
+    expect(e.phase).toBe('stand');
+    expect(has(9e6)).toBe(true);
+  });
+});
