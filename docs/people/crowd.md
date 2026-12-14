@@ -6,7 +6,29 @@ The street's pedestrians were a box torso and two swinging box legs on two strai
 animated entirely on the GPU, walking at a speed that keeps their feet planted, stopping at shops and carts, chatting in pairs, waiting at
 the kerb and crossing at the zebra when the traffic leaves a gap, with umbrellas in their hands in the rain.
 
-__NUMBERS__
+## Numbers (dev laptop, integrated AMD Radeon, Chrome / ANGLE D3D11, production builds; raw rows in `docs/people/crowd/numbers.json`)
+
+What the crowd itself costs (the solid part):
+
+| | before (box walkers) | after (VAT crowd) | how |
+|---|---|---|---|
+| draw calls of the pedestrians, main pass / shadow pass | 0 / 0 (sub-draws of the traffic batch) | **1 / 0** (`street/street-crowd`, one multi-draw for everyone) | `tf-who.probe.js`, tutorial, medium: 150 -> 151 calls, 122 -> 123 drawn objects |
+| shader programs | - | **+1** (112 -> 113 at the reveal, level 1, medium; 115 -> 116 in the tutorial) | `tf-census.mjs --strict` (exit 0), `scene.debug.reveal` |
+| programs created after the reveal | 0 | **0** | same, 45 s of level 1; every SwiftShader dev run too |
+| main-thread ms a frame, street section (crowd sim + instance writes + umbrellas + shadows) | - | **0.13-0.16 ms** medium; 0.64-0.71 ms at 4x CPU throttle on lite | `scene.debug.profile`; in-page on / off: 0.16 vs 0.08 ms |
+| download (background, after the street is built) | 0 | medium 2.65 MB in 2.0 s (6 lo avatars + m / f core); lite 2.0 MB | `crowd.stats` |
+| bake (main thread, sliced) | 0 | medium 775 frames, **484 ms CPU in total, <= 3 ms a frame**, ready ~8 s after the reveal; lite 72 frames, 75-100 ms, ready 2-5 s after the street is built | `crowd.stats` (bakeMs, readyAt) |
+| VAT texture / atlas | 0 | medium 21 MB (RGBA32F) + 2048 x 512 atlas; lite 2 MB + 512 x 128 | `crowd.stats` |
+| largest single main-thread step of the loader | - | ~6 ms (a core library's JSON), 3-7 ms (an avatar's rig + clip binding) | node timing of the same code (`parse-time2`) |
+
+__AB__
+
+The whole branch against the base, on perf-floor's harness (`scripts/perf/lowspec.mjs`, level 9 Sunset Rush at rush pace, the bot playing,
+rain, Auto graphics): this branch also carries the merged traffic, perf-floor and assets work, so these rows are the game as it will ship,
+not the crowd alone.
+
+__LOWSPEC__
+
 
 ## How it works
 
