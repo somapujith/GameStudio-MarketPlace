@@ -32,10 +32,10 @@ export default function WorldBubbles({ scene, state, onTarget, projector, getCoo
       const x = Math.round(at.x);
       const y = Math.round(at.y);
       if (rec.last === 'on' && x === rec.x && y === rec.y) return;
+      if (rec.last !== 'on') rec.el.dataset.hidden = '0'; // (an attribute write is a style invalidation even with the same value: only when it is shown)
       rec.last = 'on';
       rec.x = x;
       rec.y = y;
-      rec.el.dataset.hidden = '0';
       rec.el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
     };
     const sized = (rec, w, h) => {
