@@ -192,7 +192,9 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
   let finish = null; // what to do once the bake is done
   let disposed = false;
   const t0 = nowMs();
-  const fetcher = fetchImpl || ((u) => fetch(u));
+  // the downloads are cut when the street goes (a quit while they are still coming: a stalled request would otherwise stay open)
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const fetcher = fetchImpl ? (u) => fetchImpl(u, ctl ? { signal: ctl.signal } : undefined) : (u) => fetch(u, ctl ? { signal: ctl.signal } : undefined);
   const baseUrl = base || ASSET_BASE();
   const get = async (rel, kind) => {
     const r = await fetcher(baseUrl + rel);
@@ -382,6 +384,7 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
   let dataRef = null;
 
   function fail(e) {
+    if (disposed) return; // (the downloads were cut by dispose(): not a failure)
     api.failed = true;
     api.state = 'failed';
     api.stats.error = String(e && e.message ? e.message : e);
@@ -600,6 +603,7 @@ export function createCrowd({ root, quality = {}, traffic = null, base = null, f
     if (disposed) return; // (idempotent: the scene's undo list and its dispose() may both reach here)
     disposed = true;
     job = null;
+    ctl?.abort();
     dropPlaceholder();
     if (api.mesh) {
       api.mesh.parent?.remove(api.mesh);

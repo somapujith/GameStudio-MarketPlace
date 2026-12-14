@@ -156,6 +156,26 @@ describe('dispose after the crowd is ready (the quit crash)', () => {
     expect(root.children).toHaveLength(0);
   }, 30000);
 
+  it('dispose cuts the downloads still in flight (a stalled request does not outlive the street), quietly', async () => {
+    stubBrowser();
+    const signals = [];
+    const held = (url, opts) => {
+      signals.push(opts?.signal);
+      return new Promise((_, reject) => opts?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))));
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const c = createCrowd({ root: new Group(), quality: { characters: 'lite', crowd: 2, crowdAvatars: 1 }, base: 'mem/', fetchImpl: held });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(signals.length).toBe(1);
+    expect(signals[0].aborted).toBe(false);
+    c.dispose();
+    expect(signals[0].aborted).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(c.failed).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('a crowd disposed while it loads frees the placeholder once and never finishes', async () => {
     stubBrowser();
     const root = new Group();
