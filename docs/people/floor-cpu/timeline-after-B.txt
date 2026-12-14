@@ -1,0 +1,73 @@
+# the same, the after build (this branch)
+2 n50 mean 20.5 max 48 c2 calls 114 s 0.5 {"street":0.6,"rig":0.4,"sync":2.1,"render":11.2} | user-callback:F=15
+3 n36 mean 28.3 max 70 c3 calls 131 s 0.5 {"street":0.5,"rig":0.4,"sync":2.7,"render":12.9} | user-callback:F=32 event-listener:S=14
+4 n35 mean 28.4 max 73 c4 calls 155 s 0.5 {"street":0.6,"rig":0.4,"sync":3.2,"render":14} | user-callback:F=23 event-listener:S=7
+5 n35 mean 28.6 max 54 c5 calls 156 s 0.5 {"street":0.5,"rig":0.4,"sync":3.5,"render":14.3} | 
+6 n35 mean 28 max 48 c6 calls 151 s 0.5 {"street":0.7,"rig":0.4,"sync":3.8,"render":14.4} | 
+7 n36 mean 28 max 54 c6 calls 161 s 0.5 {"street":0.6,"rig":0.4,"sync":3.7,"render":14.8} | 
+8 n29 mean 34.9 max 67 c6 calls 167 s 0.5 {"street":0.6,"rig":0.4,"sync":4.2,"render":16.5} | user-callback:F=21 event-listener:S=7
+9 n33 mean 30.2 max 69 c6 calls 167 s 0.5 {"street":0.5,"rig":0.4,"sync":3.7,"render":15.6} | 
+10 n29 mean 35 max 52 c6 calls 182 s 0.5 {"light":0.3,"street":0.6,"rig":0.5,"sync":4.2,"render":18.1} | 
+11 n23 mean 43.5 max 107 c5 calls 181 s 0.5 {"street":0.7,"rig":0.5,"sync":4.9,"render":18.9} | 
+12 n23 mean 40.6 max 69 c6 calls 182 s 0.5 {"street":0.8,"rig":0.5,"sync":4.3,"render":18.7} | user-callback:F=107 event-listener:S=20 user-callback:TimerHandler:setInterval=11
+13 n27 mean 38.9 max 56 c6 calls 198 s 0.5 {"street":0.6,"rig":0.5,"sync":4.1,"render":19.1} | user-callback:F=25 event-listener:S=8
+14 n27 mean 37.3 max 58 c6 calls 198 s 0.5 {"street":0.6,"rig":0.5,"sync":4.3,"render":20.1} | user-callback:F=25
+15 n23 mean 44.4 max 59 c6 calls 203 s 0.5 {"street":0.6,"rig":0.5,"sync":5,"render":20.5} | 
+16 n28 mean 34.4 max 54 c6 calls 203 s 0.5 {"street":0.5,"rig":0.4,"sync":4.2,"render":18.3} | 
+17 n28 mean 36 max 118 c5 calls 195 s 0.5 {"street":0.5,"rig":0.4,"sync":4.1,"render":17.6} | user-callback:F=24 event-listener:S=5
+18 n26 mean 39.2 max 68 c4 calls 186 s 0.5 {"street":0.5,"rig":0.4,"sync":4.3,"render":17.6} | user-callback:F=73 user-callback:TimerHandler:setInterval=46 event-listener:S=13
+19 n25 mean 39.6 max 69 c5 calls 198 s 0.5 {"street":0.5,"rig":0.4,"sync":4.7,"render":18.6} | user-callback:F=61 event-listener:S=7
+20 n22 mean 45.6 max 68 c6 calls 195 s 0.5 {"street":0.7,"rig":0.4,"sync":5.1,"render":21.6} | user-callback:F=35 event-listener:S=7
+21 n20 mean 48.8 max 81 c6 calls 199 s 0.5 {"street":0.8,"rig":0.6,"sync":6.2,"render":24.5} | user-callback:F=101 event-listener:S=22
+22 n22 mean 45.7 max 65 c6 calls 201 s 0.5 {"street":0.8,"rig":0.4,"sync":5.5,"render":21.6} | user-callback:F=65 event-listener:S=17
+23 n28 mean 35.6 max 45 c6 calls 203 s 0.5 {"street":0.6,"rig":0.3,"sync":5.1,"render":17.2} | 
+24 n30 mean 34 max 54 c6 calls 196 s 0.5 {"street":0.6,"rig":0.4,"sync":4.8,"render":17.2} | 
+25 n28 mean 35.7 max 76 c6 calls 209 s 0.5 {"street":0.8,"rig":0.4,"sync":4.4,"render":16.4} | user-callback:F=45 event-listener:S=32
+26 n32 mean 31.4 max 58 c5 calls 216 s 0.5 {"street":0.7,"rig":0.4,"sync":4,"render":16.6} | user-callback:F=26
+27 n28 mean 34.8 max 58 c6 calls 221 s 0.5 {"street":0.6,"rig":0.3,"sync":4.2,"render":17.2} | user-callback:F=24
+28 n31 mean 32.6 max 50 c6 calls 217 s 0.5 {"street":0.6,"rig":0.3,"sync":4.3,"render":17.9} | 
+29 n31 mean 32.3 max 50 c6 calls 210 s 0.5 {"street":0.6,"rig":0.4,"sync":4.1,"render":17.9} | 
+30 n29 mean 34.5 max 48 c6 calls 220 s 0.5 {"street":0.6,"rig":0.4,"sync":3.7,"render":18} | 
+31 n29 mean 34.7 max 54 c6 calls 202 s 0.5 {"street":0.5,"rig":0.4,"sync":3.7,"render":17.8} | 
+32 n30 mean 33.8 max 48 c6 calls 220 s 0.5 {"street":0.5,"rig":0.4,"sync":4.4,"render":17.6} | 
+33 n27 mean 37.2 max 59 c5 calls 205 s 0.5 {"street":0.4,"rig":0.4,"sync":4.2,"render":17} | 
+34 n29 mean 34.2 max 54 c6 calls 209 s 0.5 {"street":0.4,"rig":0.4,"sync":4.2,"render":16.7} | 
+35 n25 mean 39.7 max 73 c5 calls 203 s 0.5 {"street":0.5,"rig":0.4,"sync":4,"render":19.4} | user-callback:F=25 user-callback:TimerHandler:setInterval=9
+36 n25 mean 40 max 73 c6 calls 227 s 0.5 {"street":0.5,"rig":0.4,"sync":4.5,"render":20.2} | user-callback:F=84 event-listener:S=7
+37 n22 mean 46.1 max 72 c5 calls 209 s 0.5 {"street":0.6,"rig":0.4,"sync":4.6,"render":21.1} | user-callback:F=55 event-listener:S=14 user-callback:TimerHandler:setInterval=9
+38 n25 mean 39.8 max 76 c6 calls 225 s 0.5 {"street":0.5,"rig":0.4,"sync":4.8,"render":19.6} | user-callback:F=65 event-listener:S=13
+39 n23 mean 42.7 max 60 c6 calls 218 s 0.5 {"street":0.5,"rig":0.4,"sync":4.2,"render":19.7} | 
+40 n27 mean 36.3 max 48 c6 calls 222 s 0.5 {"street":0.5,"rig":0.4,"sync":4.4,"render":20.1} | 
+41 n22 mean 47.5 max 81 c5 calls 208 s 0.5 {"street":0.5,"rig":0.4,"sync":5.2,"render":22.9} | user-callback:F=35 event-listener:S=5
+42 n22 mean 45.1 max 64 c5 calls 198 s 0.5 {"street":0.5,"rig":0.5,"sync":5.4,"render":20.8} | user-callback:F=181 event-listener:S=31 user-callback:TimerHandler:setInterval=9
+43 n23 mean 43.7 max 68 c5 calls 197 s 0.5 {"street":0.6,"rig":0.5,"sync":5.5,"render":21.6} | 
+44 n22 mean 43.8 max 84 c5 calls 210 s 0.5 {"street":0.6,"rig":0.4,"sync":5.1,"render":23.2} | user-callback:F=221 event-listener:S=39
+45 n26 mean 39.6 max 62 c4 calls 210 s 0.5 {"street":0.5,"rig":0.4,"sync":4.6,"render":19.5} | user-callback:F=49 event-listener:S=13 user-callback:TimerHandler:setInterval=9
+46 n24 mean 41.3 max 55 c4 calls 217 s 0.5 {"street":0.5,"rig":0.4,"sync":5.2,"render":22} | 
+47 n26 mean 38.5 max 53 c4 calls 209 s 0.5 {"street":0.4,"rig":0.4,"sync":4.5,"render":21.5} | 
+48 n28 mean 35.9 max 54 c4 calls 209 s 0.5 {"street":0.4,"rig":0.4,"sync":4.3,"render":20.6} | 
+49 n28 mean 35.3 max 59 c4 calls 211 s 0.5 {"street":0.5,"rig":0.4,"sync":4.3,"render":20.1} | 
+50 n22 mean 44.6 max 67 c3 calls 203 s 0.5 {"street":0.5,"rig":0.4,"sync":4.7,"render":21.6} | user-callback:F=126 event-listener:S=20
+51 n27 mean 37.5 max 56 c2 calls 178 s 0.5 {"street":0.5,"rig":0.4,"sync":3.9,"render":17.6} | user-callback:F=23 user-callback:TimerHandler:setInterval=8 event-listener:S=7
+52 n36 mean 28.1 max 53 c2 calls 162 s 0.5 {"street":0.4,"rig":0.4,"sync":3.1,"render":15.3} | 
+53 n37 mean 26.5 max 43 c1 calls 167 s 0.5 {"street":0.4,"rig":0.4,"sync":3.1,"render":14.9} | user-callback:TimerHandler:setInterval=26 user-callback:F=21
+54 n41 mean 24.5 max 37 c1 calls 160 s 0.5 {"street":0.4,"rig":0.4,"sync":3.1,"render":15.2} | 
+55 n41 mean 24.2 max 37 c0 calls 130 s 0.5 {"street":0.4,"rig":0.3,"sync":3,"render":14.2} | 
+56 n49 mean 20.5 max 28 c0 calls 123 s 0.5 {"street":0.4,"rig":0.4,"sync":2.5,"render":12.8} | 
+57 n53 mean 18.8 max 29 c0 calls 118 s 0.5 {"street":0.4,"rig":0.4,"sync":2.5,"render":12.7} | 
+58 n52 mean 19.3 max 29 c0 calls 160 s 0.5 {"street":0.4,"rig":0.4,"sync":2.3,"render":13.1} | 
+59 n56 mean 18 max 29 c0 calls 159 s 0.5 {"street":0.3,"rig":0.4,"sync":2.1,"render":12.7} | 
+60 n54 mean 18.4 max 25 c0 calls 159 s 0.5 {"street":0.4,"rig":0.3,"sync":2.2,"render":13} | 
+61 n50 mean 20 max 27 c0 calls 159 s 0.5 {"street":0.4,"rig":0.4,"sync":2.2,"render":14.3} | 
+62 n52 mean 19.4 max 25 c0 calls 159 s 0.5 {"street":0.4,"rig":0.4,"sync":2.2,"render":14} | 
+63 n52 mean 19 max 25 c0 calls 147 s 0.5 {"street":0.4,"rig":0.4,"sync":2.1,"render":13.6} | 
+64 n52 mean 19.5 max 24 c0 calls 147 s 0.5 {"street":0.4,"rig":0.5,"sync":2.1,"render":14.2} | 
+65 n53 mean 18.8 max 29 c0 calls 145 s 0.5 {"street":0.4,"rig":0.4,"sync":2,"render":13.5} | 
+66 n58 mean 17.3 max 24 c0 calls 148 s 0.5 {"street":0.3,"rig":0.4,"sync":1.8,"render":12.3} | 
+67 n55 mean 18.1 max 25 c0 calls 138 s 0.5 {"street":0.3,"rig":0.4,"sync":2.2,"render":12.9} | 
+68 n60 mean 16.5 max 24 c0 calls 137 s 0.5 {"street":0.3,"rig":0.4,"sync":1.8,"render":12} | 
+69 n62 mean 16.3 max 22 c0 calls 134 s 0.5 {"street":0.3,"rig":0.4,"sync":1.8,"render":11.7} | 
+70 n70 mean 14.2 max 19 c0 calls 125 s 0.6 {"street":0.3,"rig":0.4,"sync":0.8,"render":10.6} | 
+71 n65 mean 15.3 max 22 c0 calls 125 s 0.6 {"street":0.3,"rig":0.4,"sync":0.7,"render":11.6} | 
+72 n50 mean 20.2 max 134 c1 calls 152 s 0.6 {"street":0.3,"rig":0.4,"sync":0.9,"render":12} | user-callback:n=61 user-callback:F=40 event-listener:S=6
+

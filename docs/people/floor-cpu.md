@@ -5,6 +5,13 @@ Stream `floor-cpu`, branch `people/floor-cpu` (cut from `people/integration` 017
 the floor tier; this stream cut the main thread's work per frame. FLOOR-HITCH (`people/floor-hitch`) owns the >100 ms frames of machine A and the
 people / session / audio code.
 
+**Verdict.** Machine B on `min` / Auto now passes the MEAN (34-39 fps against 8-27 for the base under the same load) and, in one run, the
+no-frame-over-100-ms rule; it still fails p95 (48-58 ms against the 33.3 ms bar). With a counter that never empties the main thread does 19-28 % less
+work per frame (thread time 14.1 -> 10.8 ms on average). Machine A passes (86.5 fps, p95 20 ms, no frame over 100 ms; the base failed on 11). The biggest
+single cost on the floor tier was the DOM HUD (as much main thread as the whole 3D frame), then the world-matrix walk over hidden nodes, then the
+draw calls; what is left is mostly the people (their skinned draws and bones: ~7 ms of render and ~4.5 ms of `sync` per frame at 4x with six
+customers), in FLOOR-HITCH's files: details and numbers in "What still blocks the floor" and "Hotspots in other streams' files".
+
 ## Results
 
 ### The floor harness, before vs after (`lowspec.mjs`, level 9 Rush, the bot, rain, 60 s from 10 s after the reveal, production builds)
@@ -41,7 +48,29 @@ base rows next to it.
 The one program created after the reveal ("late programs" 1) is the same in every base and after run (perf-floor's runs show it too); the strict census
 of the after build on min is clean (below).
 
-<!-- PAIRS -->
+### Main-thread time with a counter that never empties (`cpu-floor.mjs`, level 12, six customers all the time, rain, the bot, min@0.5, 4x)
+
+Thread time is the main thread's own CPU time per frame (unthrottled, `Performance.getMetrics` in `threadTicks`); rows in `docs/people/floor-cpu/cpu-pairs.jsonl`.
+Pair 1 is void (its base run overlapped my own full test run: 58 ms of thread time a frame, so thread time is not immune to a saturated CPU either; its
+after run never started: a Chrome port still closing).
+
+| pair | build | task / script / style / layout ms per frame (thread) | fps at 4x | mean / p95 ms | frames > 100 ms | render / sync ms per frame (wall, 4x) | long tasks |
+|---|---|---|---|---|---|---|---|
+| 2 | base | **14.33** / 9.27 / 2.30 / 0.31 | 16.9 | 59.3 / 94.2 | 9 | 25.0 / 6.0 | 220 |
+| 2 | after | **10.32** / 7.44 / 0.70 / 0.24 | 23.4 | 42.8 / 65.6 | 0 | 19.3 / 4.7 | 47 |
+| 3 | base | **13.86** / 8.47 / 2.44 / 0.30 | 17.5 | 57.3 / 88.6 | 7 | 23.3 / 4.9 | 197 |
+| 3 | after | **11.20** / 8.14 / 0.68 / 0.29 | 20.4 | 49.0 / 74.2 | 10 (one 416 ms task) | 22.4 / 5.6 | 56 |
+
+So: **-19 to -28 % of the main thread's work per frame** in the busiest steady state, style recalculation a third of what it was, long tasks a quarter.
+
+### Per second of the harness's window (`docs/people/floor-cpu/timeline-base-B.txt`, `timeline-after-B.txt`, machine B Auto, min@0.5)
+
+| | base | after |
+|---|---|---|
+| a second with 5-6 customers: mean frame | 45-62 ms (render 21-27, sync 4.7-7.6) | 32-48 ms (render 16-24, sync 3.7-6.2) |
+| a second with an empty counter | 18-26 ms | 14-20 ms |
+| long-animation-frame script time per second, busy | 50-385 ms (game loop) + 13-65 ms (React) | 0-221 ms + 0-39 ms |
+
 
 ## How it was measured
 
@@ -144,7 +173,7 @@ The flat tiers' new behaviour rides on the existing `flatScenery` knob (rows 9 a
   behind the loading screen.
 * **Draw calls** (`scripts/perf/fc/statics.probe.js`, SwiftShader, `min`, level 1, the same quiet frame): **112 -> 74** in total, the stall and the
   street 92 -> 59 (the batcher's uber folds 118 stall meshes into one draw; shopfronts + upper storeys 1 draw, hoardings + posters 1 draw).
-* **Tests**: `$env:CI=1; npx vitest run` (PowerShell): see the end of this file. New: `batch.test.js` (the visible walk against three's own walk: world
+* **Tests**: `$env:CI=1; npx vitest run` (PowerShell) on the final code: **511 files, 8,566 tests passed, 1 skipped**. New: `batch.test.js` (the visible walk against three's own walk: world
   matrices, view matrix, bind matrix; hidden subtrees skipped and current when shown; no cascade from a frozen root), `merge.test.js` (flatUber),
   `sign-atlas.test.js` (row packing, the uv flip, no DOM), `ops.test.js` (the instanced ripple rings), `cpuFloor.test.js` (`ringValue`),
   `quality.test.js` (min's hands).
@@ -161,3 +190,25 @@ Outside the list, small and isolated (no owner in this wave, none of FLOOR-HITCH
 
 Tooling: `scripts/perf/cpu-floor.mjs` (`--ab`, `--endless`, `--scale`, the trace's main-thread breakdown and per-recalc element counts),
 `scripts/perf/fc/` (census, who-draws, statics, timeline, variants, what-if, table).
+
+## What still blocks the floor on machine B (honest)
+
+* **p95 is ~48-58 ms at 4x on min** (the mean passes: 34-39 fps; the spike rule passes in one min run). The per-second timeline says why: a second
+  with an empty counter averages 14-20 ms frames, a second with 5-6 customers 32-48 ms; the customers alone add ~7 ms to `render` (their skinned draws,
+  bone walks and uploads, the plates) and ~4.5 ms of `sync` at 4x. With a counter that never empties (the
+  cpu-floor pairs: level 12, six customers all the time) the after build is 10.3 ms of main thread a frame (23 fps at 4x): to hold p95 at 33 ms at 4x
+  the busy frame must be ~8 ms. What is left in that frame (V8 profile and trace of the after build): three.js `renderer.render` ~19 ms at 4x (the people's
+  skinned draws and bone uploads, ~125-157 draws, uniform uploads), `sync` ~4.7 ms (the people: mixers, brains, IK: FLOOR-HITCH's files, above), the
+  rendering pipeline of the DOM ~2.7 ms of thread time (style 0.7, paint, layerize, commit), React work spread over frames.
+* **The first ~30 s after the reveal** carry the people's lazy loading (above): inside the harness's window.
+* **Machine contention**: every 4x number on this laptop moves 2x with what the other streams run; a quiet-machine run of `lowspec.mjs --machine B`
+  is the number to quote for the merge.
+* Not attempted here: a canvas-drawn HUD for the per-frame parts (bubbles, rings, edge chips), or a min-only HUD with fewer live elements; the
+  remaining HUD cost is now small next to the people's.
+
+## Skills used
+
+`performance-optimization` (a number first, then the one bottleneck: the timeline and the interleaved thread-time A/B found the HUD before the draw calls,
+where the brief's list started), `three-best-practices` (`render-update-matrix-manual` taken further: walk only what can be drawn; `draw-call-optimization`:
+batching by material, atlases, instancing; no allocation per frame in the new code), `game-ui-ux` (an event-driven HUD: per-frame values written to the DOM
+only when they change, layout reads only where layout is clean, transitions on the compositor, React updates off the frame's critical path).
