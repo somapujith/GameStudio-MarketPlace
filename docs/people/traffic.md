@@ -185,9 +185,25 @@ absolute numbers move by 2-3x with the load, the ratios hold.
 **In the page, with `Emulation.setCPUThrottlingRate`** (`scripts/perf/tf-traffic.mjs`: street.update and traffic.update wrapped and timed every frame,
 plus a 600-call loop, before and after interleaved):
 
-- The real-GPU pairs (medium at 1x / 4x, lite at 1x / 4x) were queued behind the machine-wide bench lock for over 40 minutes (five streams measuring)
-  and had not run when this report was written. To repeat: serve the two builds and run
-  `node scripts/perf/tf-traffic.mjs --base <build> --port 9820 --tier medium --level 1 --throttle 1,4` for each, in turns.
+- **Real GPU** (the pairs ran after the report was first written; Chrome / ANGLE D3D11 on the iGPU, 1536x864 @ 1.25, practice level 1, 18:00,
+  tier and scale held, 8-10 s per rate, one page per build, interleaved; one "before" medium run failed on a debug-port collision):
+
+  | run | rate | fps (mean ms, p95) before | fps (mean ms, p95) after | street.update per frame before / after | traffic.update per frame after |
+  |---|---|---|---|---|---|
+  | medium | 1x | 32.9 (30.4, 56) | 32.1 / 30.1 (31.2 / 33.2, 59 / 66) | 0.07 ms / 0.22-0.25 ms | 0.17-0.18 ms |
+  | medium | 4x | 22.5 (44.4, 65) | 17.7 / 14.6 (56.3 / 68.6, 118 / 156) | 0.21 ms / 0.81-0.83 ms | 0.48-0.59 ms |
+  | lite | 1x | 264 (3.8, 17) | 189 (5.3, 28) | 0.10 ms / 0.61 ms | 0.49 ms |
+  | lite | 4x | 25.8 (38.7, 153) | 11.4 (87.6, 395) | 0.21 ms / 0.90 ms | 0.79 ms |
+
+  **Read with care, and re-run before merging.** One page per build and rate on a machine five streams were loading (the lite x4 after-run has a
+  p95 of 395 ms and a 731 ms frame: stalls from outside). But the direction is consistent: the after build is slower in every pair, and the
+  traffic's per-frame cost measured inside the page (0.17-0.8 ms) is 10-80x what the same page measures for the same call in a tight loop
+  (6-95 us) and what node measures. Allocation is not it (~190 bytes a frame, `node --trace-gc`). Unexplained so far: an in-page CPU profile
+  (`bench.mjs --profile` style) of `traffic.update` is the next step; candidates are polymorphic property access in the driver (lamp / lit /
+  seat objects whose shape changes after creation) and the BatchedMesh texture uploads (the matrices texture is re-uploaded whole every frame
+  because some instance moved: 110 + 67 instances, 21 x 21 and 17 x 17 RGBA32F = 7 KB + 4.6 KB a frame, plus the indirect texture). Whatever the
+  cause, at medium x4 the traffic's own share is under 1 ms of a frame that was already over 33 ms before this branch; the frame-rate drop in
+  the table is larger than that and is partly load.
 - SwiftShader runs (no GPU, no lock), before / after interleaved, two pairs each: medium at 640x360 with 1x and 4x throttling, and the PLAN's
   machine C (lite, 1366x768 @ 1, CPU 2x): **both builds run at 1-3 fps** on this laptop's SwiftShader (frame time 0.4-0.9 s, raster-bound), the
   after build no slower than the before one within the noise (C: 1.6 / 1.4 fps before, 1.9 / 1.1 after). The traffic is invisible in those frame
@@ -241,6 +257,10 @@ touched here), passes alone (36 / 36): load on the machine.
 - **`events-fx.js`**: the cricket crowd keeps the old no-op tint patch (faces tinted by the shirt): `tintMask()` fixes it (cpu-floor's file).
 - **The 30 fps floor harness** (perf-floor's `lowspec*.mjs`) did not exist on this branch: the CPU / frame numbers above are this stream's own runner
   on machines A and B (and a SwiftShader run like C), before against after, on a laptop shared with the other streams (frame rates move by 20-40 %
-  between runs; the per-call costs are what to compare).
+  between runs).
+- **Possible frame-time regression on the real GPU, unexplained** (section 6): every real-GPU pair read slower after (medium 1x within noise,
+  medium 4x 22.5 -> 15-18 fps, lite 1x 264 -> 189, lite 4x 25.8 -> 11.4 in single runs), and the in-page per-frame traffic cost (0.2-0.8 ms) is
+  far above its tight-loop cost. Needs repeated interleaved runs and an in-page CPU profile before the merge; until then lowering `vehicles` /
+  `vehicleDetail` on lite / min (e.g. 6 / 0) is the safe knob setting.
 - **Load time**: building the shapes of one detail level takes 35-160 ms at load (the old shapes ~90 ms); the traffic model's 8 s warm-up adds
   ~5-10 ms.
