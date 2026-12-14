@@ -625,6 +625,9 @@ function* buildScene(canvas, { quality = 'auto', reducedMotion = false, onContex
       roots: [{ name: 'stall', root: stall.root }, { name: 'street', root: street.root }],
       flatten: !!cfg.flatScenery,
       uber: !cfg.flatScenery,
+      // the flat tiers (min, lite: one program family): the flattened statics share the lossless uber material (their roughness / metalness per vertex): one
+      // draw call per side instead of one per roughness / metalness bin (the stall's 13 flat draws became 2, the street's 4 became 2: docs/people/floor-cpu.md)
+      flatUber: !!cfg.flatScenery,
       drive(i, n) {
         lightingAt(6 + (16 * i) / n, Lp);
         tp += 0.05;
