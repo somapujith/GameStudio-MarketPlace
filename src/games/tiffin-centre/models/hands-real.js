@@ -22,26 +22,32 @@ export const handsRealFor = (cfg, tier) => (cfg && typeof cfg.handsReal === 'boo
 let asset = null;
 let pending = null;
 
-/** Fetch and parse hands.glb once (GLTFLoader is loaded on demand). Resolves to the scene root, or null when it cannot load (offline, a 404). */
-export function preloadRealHands(url = HANDS_URL) {
+/**
+ * Fetch and parse hands.glb once (GLTFLoader is loaded on demand). Resolves to the scene root, or null when it cannot load (offline, a 404) or `signal`
+ * aborted it (the loading screen's deadline, a quit): an aborted load caches nothing, so the session keeps the procedural hands and the next one retries.
+ */
+export function preloadRealHands(url = HANDS_URL, { signal = null } = {}) {
   if (asset) return Promise.resolve(asset);
+  if (signal?.aborted) return Promise.resolve(null);
   if (!pending) {
-    pending = (async () => {
+    const mine = (async () => {
       const [{ GLTFLoader }, { registerBlobImages }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('../people/blob-images.js')]);
       // the embedded WebP textures through createImageBitmap(Blob): GLTFLoader's own path fetch()es a blob: URL, which the site's CSP refuses (the hands
       // were drawn plain white, without their normal map, in production)
       const loader = new GLTFLoader();
       registerBlobImages(loader);
-      const r = await fetch(url);
+      const r = await fetch(url, signal ? { signal } : undefined);
       if (!r.ok) throw new Error(`hands.glb: HTTP ${r.status}`);
       const gltf = await loader.parseAsync(await r.arrayBuffer(), url.replace(/[^/]*$/, ''));
+      if (signal?.aborted) throw Object.assign(new Error('hands.glb: aborted'), { name: 'AbortError' });
       asset = gltf.scene;
       return asset;
     })().catch((err) => {
-      console.warn('[tiffin] hands.glb did not load: the procedural hands stay', err);
-      pending = null;
+      if (err?.name !== 'AbortError') console.warn('[tiffin] hands.glb did not load: the procedural hands stay', err);
+      if (pending === mine) pending = null;
       return null;
     });
+    pending = mine;
   }
   return pending;
 }
