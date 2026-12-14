@@ -96,14 +96,15 @@ const FREEZE = `(async () => {
 const SNAP = `(() => {
   const pathOf = (el) => { const parts = []; for (let e = el; e && e.nodeType === 1; e = e.parentElement) { let i = 1; for (let s = e.previousElementSibling; s; s = s.previousElementSibling) i++; parts.push(e.tagName.toLowerCase() + ':' + i); } return parts.reverse().join('/'); };
   // sorted: Chrome lists custom properties in an order that differs between two builds of the same CSS
-  const text = (cs, pre = '') => { const o = []; for (let i = 0; i < cs.length; i++) { const p = cs[i]; o.push(pre + p + ':' + cs.getPropertyValue(p) + ';'); } return o.sort().join('').replace(/url\\("#[^"]*"\\)/g, 'url("#ref")'); };
+  const text = (cs, pre = '') => { const o = []; for (let i = 0; i < cs.length; i++) { const p = cs[i]; o.push(pre + p + ':' + cs.getPropertyValue(p) + '\\u0001'); } return o.sort().join('').replace(/url\\("#[^"]*"\\)/g, 'url("#ref")').split(location.origin).join(''); };
+  // (the two builds are served from two origins: absolute URLs (images) are compared without it)
   // (SVG paint servers are referenced by ids built from React's useId, a mount-order counter: which lazy chunk lands first
   // shifts them between two builds, so a reference to a paint server inside the page counts as the same value)
   const fnv = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   const full = new Map(); const out = [];
   for (const el of document.querySelectorAll('*')) {
     let s = text(getComputedStyle(el));
-    for (const pe of ['::before', '::after']) { const c = getComputedStyle(el, pe); if (c.content && c.content !== 'none' && c.content !== 'normal') s += text(c, pe + ' '); }
+    for (const pe of ['::before', '::after']) { const c = getComputedStyle(el, pe); if (c.content && c.content !== 'none' && c.content !== 'normal') s += text(c, pe.slice(2) + '/'); }
     // the element's classes are part of its identity, except <html>, whose new flags are the point of the change
     const k = pathOf(el) + ' ' + (el === document.documentElement ? '' : (el.getAttribute('class') || '').trim().replace(/\\s+/g, '.'));
     full.set(k, s); out.push([k, fnv(s)]);
@@ -184,7 +185,8 @@ async function styleDiff(ca, cb, sa, sb) {
   const changed = [...ma.keys()].filter((k) => mb.has(k) && ma.get(k) !== mb.get(k));
   const details = [];
   const propCounts = {}; // property -> how many elements differ in it (over every changed element, not just the examples)
-  const split = (t) => Object.fromEntries(t.split(';').filter(Boolean).map((x) => [x.slice(0, x.indexOf(':')), x.slice(x.indexOf(':') + 1)]));
+  // properties are separated by U+0001: a value can hold ';' (a data: URL)
+  const split = (t) => Object.fromEntries(t.split('\u0001').filter(Boolean).map((x) => [x.slice(0, x.indexOf(':')), x.slice(x.indexOf(':') + 1)]));
   for (let i = 0; i < Math.min(changed.length, 3000); i += 150) {
     const keys = JSON.stringify(changed.slice(i, i + 150));
     const q = `(() => { const f = window.__parityFull; return ${keys}.map((k) => f.get(k) || ''); })()`;
