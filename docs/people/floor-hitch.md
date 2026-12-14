@@ -255,7 +255,10 @@ build and one glass put down frees nothing; the shared glass goes with the model
   rule halved the scale at 9 s, both before the measured window (whose 9 fps is the machine's load: the page took 31 s to load). Repro: B on a busy
   machine; the row's `describe` / `cpu` / `tierSwitches`. Suggested: a probe reading within ~10 % of the threshold could count as slow.
 * **The harness**: `lowspec.mjs`'s bot (`chooseAutoAction` + `dispatch` every 400 ms) costs 8-73 ms at 4x in B's long frames; the decision part
-  is harness-only (a player's click costs the dispatch: 5-22 ms).
+  is harness-only (a player's click costs the dispatch: 5-22 ms). And the bench lock (`scripts/perf/lock.mjs`) is a `mkdir` race with a 1-2 s
+  random backoff: a script that chains runs re-takes it within milliseconds of releasing it, so its series runs back to back while every other waiter
+  keeps losing (this stream's runs waited 40+ minutes behind another stream's series of B runs). Suggested: a ticket queue (one file per waiter,
+  served oldest first) instead of the race.
 
 ## 6. Files touched
 
