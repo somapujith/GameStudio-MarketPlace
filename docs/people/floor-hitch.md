@@ -8,7 +8,7 @@ laptop's integrated AMD Radeon, 1536x864 @ 1.25, Auto) and B (A + the page's CPU
 
 **Machine A: the frames over 100 ms had two causes in this stream's files and both are gone.** Every render-scale step on the direct tiers (min /
 lite / low) froze one frame for 180-742 ms (11 of the 12 frames over 100 ms of an attributed base minute; 24 of 24 steps in `tf-scale-step`), and one
-shader program (the floating "+₹" label's) was linked at the first payment (a 209-329 ms frame and a ~120 ms first draw). After the fixes a scale
+shader program (the floating "+â‚¹" label's) was linked at the first payment (a 209-329 ms frame and a ~120 ms first draw). After the fixes a scale
 step costs one ordinary frame (worst 35 ms over 24 steps) and no program is created after the reveal. In the attributed after-minute on A
 (`after2-attrib`) **no frame was over 100 ms** (max 77 ms, 4 over 50 ms, 0 programs after the reveal); the frames over 100 ms left in some
 unattributed after-runs measured while other streams' Chromes shared the GPU are attributed in VERDICT_ATTRIB_PLACEHOLDER.
@@ -17,7 +17,35 @@ unattributed after-runs measured while other streams' Chromes shared the GPU are
 React, style: 50-120 ms) is the largest part; this stream's parts are the people update (4-8 ms) and a spawn (4-11 ms). Named with numbers and fixes
 for their owners in section 5.
 
-PROOF_TABLE_PLACEHOLDER
+`lowspec.mjs` (level 9 Rush, the bot, rain, 60 s from 10 s after the reveal, Auto; pass = mean >= 30 fps AND p95 <= 33.3 ms AND no frame over
+100 ms). Base = `people/integration` 017b3dc; after = `fh-dist2` (fixes 3.1 + 3.2); final = `89b9eb7` (3.1-3.4).
+
+**Attributed runs** (`--inject tf-floor-hitch.probe.js`; slim rows with every long frame's anatomy in `docs/people/floor-hitch/attributed.jsonl`,
+`node scripts/perf/lowspec-hitch.mjs docs/people/floor-hitch/attributed.jsonl <label> <machine>`; `after1` = 3.1 only):
+
+| run | M | fps | p50 | p95 | p99 | max ms | >33 | >50 | >100 | start -> end tier@scale | first 10 s fps / p95 | load s | calls | late programs | verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| base-attrib | A | 96.2 | 9.2 | 18.2 | 28 | 226 | 20 | 2 | 2 | low@1 -> low@1 | 93.7 / 22.3 | 7.0 | 179 | 1 | FAIL |
+| base-attrib2 | A | 85.5 | 10.4 | 21.1 | 37.8 | 448.5 | 67 | 19 | 12 | lite@1 -> lite@1 | 77.2 / 28.2 | 7.6 | 167 | 1 | FAIL |
+| base-attrib2 | B | 29.8 | 26.5 | 66.4 | 86 | 128 | 618 | 351 | 7 | min@0.5 -> min@0.5 | 23.4 / 77.8 | 14.9 | 170 | 1 | FAIL |
+| after1-attrib | A | 70.3 | 13 | 28.4 | 44.1 | 100.1 | 120 | 26 | 1 | lite@1 -> min@0.6 (switches: min (warm)) | 64.4 / 29.2 | 7.8 | 170 | 1 | FAIL |
+| after1-attrib | B | 21.3 | 46.5 | 74.1 | 104.3 | 169.6 | 949 | 531 | 16 | min@0.5 -> min@0.5 | 26.7 / 66.7 | 15.0 | 209 | 1 | FAIL |
+| after2-attrib | A | 78.6 | 12 | 22 | 34.1 | 77.2 | 50 | 4 | **0** | lite@1 -> lite@1 | 69.1 / 29.4 | 8.1 | 162 | **0** | **PASS** |
+| after2-attrib | B | 17.4 | 51.1 | 85.9 | 463.2 | 1050.7 | 749 | 539 | 30 | min@0.5 -> min@0.5 | 20.5 / 90.9 | 15.4 | 187 | 0 | FAIL |
+
+**Plain proof runs** (`--machine A,B --hold`, base and after interleaved; `docs/people/floor-hitch/lowspec.jsonl`; the laptop was shared with other
+streams' benchmarks and SwiftShader runs throughout, section 7):
+
+| run | M | fps | p50 | p95 | p99 | max ms | >33 | >50 | >100 | start -> end tier@scale | first 10 s fps / p95 | load s | calls | late programs | verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| fh-base-1 | A | 61.3 | 13.9 | 27 | 53.2 | 484.7 | 102 | 40 | 17 | low@0.95 -> min@0.5 (switches: lite 75 ms, min (warm)) | 40.3 / 49.2 | 10.0 | 185 | 1 | FAIL |
+| fh-base-1 | B | 16 | 49.3 | 121 | 190 | 1269.2 | 817 | 474 | 115 | min@0.5 -> min@0.5 | 9.4 / 486 | 30.8 | 172 | 1 | FAIL |
+| fh-after-1 | A | 68.5 | 12.3 | 25.8 | 43.1 | 353.3 | 95 | 34 | 9 | lite@1 -> min@0.95 (switches: min (warm)) | 58.2 / 40 | 8.4 | 171 | 0 | FAIL |
+| fh-after-1 | B | 27.2 | 28.2 | 74.6 | 109.8 | 364.8 | 654 | 381 | 27 | min@1 -> min@0.5 | 13.2 / 136.2 | 44.5 | 171 | 0 | FAIL |
+| fh-base-2 | A | 74.9 | 10.8 | 24.3 | 41.7 | 506.3 | 91 | 30 | 13 | lite@1 -> min@1 (switches: min (warm)) | 44.8 / 58.4 | 8.8 | 169 | 1 | FAIL |
+| fh-base-2 | B | 26.9 | 27.4 | 80.9 | 113.1 | 207.2 | 648 | 421 | 28 | min@1 -> min@1 | 18.7 / 95.8 | 18.9 | 168 | 1 | FAIL |
+| fh-final-1 | A | 52.1 | 14.3 | 46.8 | 82.6 | 151.2 | 357 | 135 | 12 | lite@0.85 -> min@0.5 (switches: min (warm)) | 53.9 / 44.5 | 10.2 | 189 | 0 | FAIL |
+| fh-final-1 | B | 9.2 | 49.7 | 372.4 | 1073.3 | 2027.3 | 488 | 268 | 120 | low@1 -> min@0.5 (switches: min 639 ms) | 9.3 / 256.6 | 31.1 | 222 | 0 | FAIL |
 
 ## 2. What made the long frames (attribution)
 
@@ -46,7 +74,7 @@ PROOF_TABLE_PLACEHOLDER
 | cause | before | after |
 |---|---|---|
 | **render-scale step on a direct tier (min / lite / low)**: `gfx.setScale` re-sized the canvas's drawing buffer (deferred to the start of the next render), and THAT render took 180-449 ms, every step (the GPU process re-allocating the canvas's buffers; no JS, no GL call of ours over 4 ms: the main thread waited inside the first draw). The governor steps the scale 6-14 times a minute in the busy shift on A (it aims at 60 fps; Tiffin's `downRatio` 1.04) | `base-attrib2`: **11 of the 12 frames over 100 ms** (180-449 ms); the brief's quiet integration run: 12 scale changes, 13 frames over 100 ms, 9 "discontinuities" (frames over 250 ms). `tf-scale-step` on `lite`, level 1: **24 of 24 steps (two runs) cost one 210-742 ms frame** | **0**: the canvas is never re-sized (section 3.1). `after1-attrib`: 14 steps, the worst frame next to one 76 ms; `after2-attrib`: 6 steps, none over 50 ms. `tf-scale-step`: worst frame after a step 35 ms (median 11.9 ms) |
-| **one shader program linked in play**: the fx floating label ("+₹40", "No pay!"): its `SpriteMaterial` gets a `map` only when the first label shows (the first payment, 8-12 s into play): another program than the map-less one the load drew. `getProgramParameter` (the link) 209-293 ms, then the first draw of it ~116-122 ms one second later (ANGLE / D3D11 builds the executable on first use) | 1 program after the reveal in every run; frames of 226-329 ms + 122 ms | **0 programs after the reveal** (`after2-attrib`, `tf-census --strict`): the variant is linked and drawn behind the loading screen (section 3.2) |
+| **one shader program linked in play**: the fx floating label ("+â‚¹40", "No pay!"): its `SpriteMaterial` gets a `map` only when the first label shows (the first payment, 8-12 s into play): another program than the map-less one the load drew. `getProgramParameter` (the link) 209-293 ms, then the first draw of it ~116-122 ms one second later (ANGLE / D3D11 builds the executable on first use) | 1 program after the reveal in every run; frames of 226-329 ms + 122 ms | **0 programs after the reveal** (`after2-attrib`, `tf-census --strict`): the variant is linked and drawn behind the loading screen (section 3.2) |
 | render (draw submission waiting on the GPU / driver) | 1-7 frames of 50-88 ms, one of 122 ms (the first draw above) | 4-8 frames of 49-77 ms (GPU waits at scale 1, not the upscale path) |
 | GC, autosave (`localStorage`), speech, audio decoding, the session tick | none over 50 ms in any A run (no storage write, speak or decode over 2 ms; no GC over 0.3 ms in a long frame) | same |
 
@@ -137,7 +165,7 @@ UPCHECK_PLACEHOLDER
 
 ### 3.2 The floating label's program is built behind the loading screen (`scene/sync.js`)
 
-`preload()` / `preloadDishes()` show one label ("₹") parked 60 m below the street before the load's compile and warm frame, so the label variant of
+`preload()` / `preloadDishes()` show one label ("â‚¹") parked 60 m below the street before the load's compile and warm frame, so the label variant of
 the fx sprites' program (`SpriteMaterial` with a `map`) is linked, primed and drawn with everything else. The root cause is in `scene/fx.js` (not
 this stream's file): the eight label sprites are made with `map: null`; giving them a 1x1 placeholder map would make the one program they ever use
 the one the load builds (suggested to its owner, section 5).
