@@ -886,6 +886,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   let vmOn = true;
   const actions = createActionPlayer();
   const predictor = createHandPredictor(); // online: the local cook's hands start on dispatch (predictEvents), the server's echo is not replayed
+  let predPlay = 0; // the predictor's token of the hands now running for the local cook (0: started by the server's echo, not a prediction)
 
   function makeAvatar(p, idx) {
     const e = {
@@ -1324,7 +1325,19 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       return;
     }
     if (p.refused) {
-      if (predictor.refuse() && actions.cancel(meId)) vm?.setAction?.(null, 0);
+      // only the refused action is let go (the oldest still waiting: see createHandPredictor.refuse): a walk the server never made goes back at once,
+      // hands go to rest only when they are that action's (a later action's hands, still on their way to the server, keep playing)
+      const serverAt = st?.players?.[meId]?.at ?? null;
+      const walkWaits = !!meE && meE.predT !== undefined && serverAt !== meE.predAt;
+      if (walkWaits && meE.predT <= predictor.oldestAt(clock)) {
+        meE.predT = undefined;
+        return;
+      }
+      const tok = predictor.refuse(clock);
+      if (tok && tok === predPlay && actions.cancel(meId)) {
+        vm?.setAction?.(null, 0);
+        predPlay = 0;
+      }
       return;
     }
     for (const ev of p.events || []) {
@@ -1332,8 +1345,8 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       if (!w || w.by !== meId) continue;
       const seq = actionSeqFor(ev);
       if (!seq) continue;
-      predictor.add(ev, clock);
-      actions.start(seq, w.by, w.station ?? null, ev.slot ?? 0);
+      const tok = predictor.add(ev, clock);
+      if (actions.start(seq, w.by, w.station ?? null, ev.slot ?? 0)) predPlay = tok;
       if (meE) meE.aimT = AIM_HOLD;
     }
   }
@@ -1349,7 +1362,10 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
           else startWork(a, w.kind);
         }
         const seq = actionSeqFor(ev);
-        if (seq && !(w.by === meId && predictor.confirm(ev, clock))) actions.start(seq, w.by, w.station ?? null, ev.slot ?? 0);
+        if (seq && !(w.by === meId && predictor.confirm(ev, clock))) {
+          actions.start(seq, w.by, w.station ?? null, ev.slot ?? 0);
+          if (w.by === meId) predPlay = 0; // (the hands now running are the server's, not a prediction)
+        }
       }
       switch (ev.type) {
         case 'cook-start': {

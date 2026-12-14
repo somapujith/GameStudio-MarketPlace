@@ -54,3 +54,53 @@ describe('room session: predicted events for the scene', () => {
     expect(core.session.onPredict(null)()).toBeUndefined();
   });
 });
+
+describe('room session: a walk back to the same place is never dropped', () => {
+  function clocked() {
+    const sent = [];
+    const clock = { t: 0 };
+    const core = createRoomSessionCore({ meId: ME, send: (msg) => (sent.push(msg), true), leave: vi.fn(), now: () => clock.t, setTimer: () => 1, clearTimer: () => {} });
+    core.setConnection('open');
+    core.setRoom(room);
+    const s0 = newState();
+    s0.players[ME].at = 'tawa1';
+    core.handleState({ state: s0, events: [], seq: 1, fresh: true });
+    let seq = 1;
+    const serverAt = (at) => {
+      const s = structuredClone(core.session.state);
+      s.players[ME].at = at;
+      clock.t += 1000;
+      core.handleState({ state: s, events: [], seq: ++seq });
+    };
+    const moves = () => sent.filter((m) => (m.action || m).type === 'move').map((m) => (m.action || m).to);
+    return { core, sent, clock, serverAt, moves };
+  }
+
+  it('after the server cleared `at` (resign / reconnect), a move to where we were is sent again', () => {
+    const { core, serverAt, moves } = clocked();
+    core.session.dispatch({ type: 'move', to: 'chai1' });
+    expect(moves()).toEqual(['chai1']);
+    serverAt('chai1'); // the echo
+    serverAt(null); // a reconnect / resign clears it
+    core.session.dispatch({ type: 'move', to: 'chai1' });
+    expect(moves()).toEqual(['chai1', 'chai1']);
+  });
+
+  it('after the server refused a walk, the same walk again is sent', () => {
+    const { core, clock, moves } = clocked();
+    core.session.dispatch({ type: 'move', to: 'chai1' });
+    core.setError('You cannot go there.');
+    clock.t += 1000;
+    core.session.dispatch({ type: 'move', to: 'chai1' });
+    expect(moves()).toEqual(['chai1', 'chai1']);
+  });
+
+  it('still drops a real duplicate (the server has us where we asked)', () => {
+    const { core, serverAt, clock, moves } = clocked();
+    core.session.dispatch({ type: 'move', to: 'chai1' });
+    serverAt('chai1');
+    clock.t += 1000;
+    core.session.dispatch({ type: 'move', to: 'chai1' });
+    expect(moves()).toEqual(['chai1']);
+  });
+});
