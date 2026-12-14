@@ -131,6 +131,21 @@ node scripts/perf/lowspec.mjs --game tiffin --machine A --tier min --pics docs/p
 ```
 Options: `--tier` (a fixed tier through the Graphics pref; default Auto), `--cap 30|60` (the player's frame cap), `--level`, `--pace`, `--no-rain`, `--no-bot`,
 `--settle` / `--seconds`, `--profile` (V8 CPU profile in the window), `--ab file.json` (each variant `{ name, on, off }` of page JS; per leg the frame stats and
-the main thread's ms per second by kind: task, script, style, layout), `--pics dir`, `--shot dir`, `--nohud` (what-if: the HUD hidden), `--showfps`. The bench
+the main thread's ms per second by kind: task, script, style, layout), `--pics dir`, `--shot dir`, `--nohud` (what-if: the HUD hidden), `--showfps`,
+`--inject file.js` (page JS run right after the recorder; `tf-floor-hitch.probe.js` is the long-frame attributor, see below), `--trace` (a filtered Chrome trace
+merged into each long frame; `--trace-out f.json` keeps it). The bench
 lock is taken per machine (a run is 2 to 5 minutes; C loads for ~100 s); `--hold` takes it once for all the machines asked for (A,B,D fit in one 8 minute
 hold). Ports: vite preview 5815, Chrome debug 9815-9818 (two alternate per invocation). `lowspec-table.mjs file.jsonl [label ...]` prints the markdown table.
+
+### Why a frame was long (floor-hitch, docs/people/floor-hitch.md)
+```powershell
+node scripts/perf/lowspec.mjs --game tiffin --base http://127.0.0.1:5881 --machine A,B --hold --port 9881 --label x --inject scripts/perf/tf-floor-hitch.probe.js [--trace] --out runs.jsonl
+node scripts/perf/lowspec-hitch.mjs runs.jsonl x A [--over 50] [--list 100]     # the frames over 50 ms grouped by cause; every frame over 100 ms with its anatomy
+```
+The attributor records every rendered frame without allocating: the render before it, the gap after it (other tasks: the HUD's frame bus, React, style,
+timers, GC), the update sections (`scene.debug.profile`) and the parts of `sync.update` (`sync.profile`), GL uploads / links / blocking calls, `renderer.info`
+deltas, the tier and scale, customers, the tick, LoAF scripts (map their `file:position` with a `vite build --sourcemap` copy of the same code), long tasks,
+storage writes, speech, audio decodes, `scene.setState` / `session.dispatch` calls; every program created after the reveal is named with the objects drawing
+with it. Probes for one question each (`tf-probe.mjs --js`): `tf-scale-step.probe.js` (what one render-scale step costs), `tf-scale-cost.probe.js` (steady
+frame / GPU ms per fixed scale), `tf-upscale-check.probe.js` (the direct tiers' upscale path: GL errors, sizes, `--shot`), `tf-spawn.probe.js` (a real
+customer's spawn / first update / dispose).

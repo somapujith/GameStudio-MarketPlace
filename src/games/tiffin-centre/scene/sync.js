@@ -1225,9 +1225,22 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       e.model.setNeighbours([bySpot[e.spot - 1]?.model.brain, bySpot[e.spot + 1]?.model.brain]);
     }
   }
+  // main-thread ms per part of update() for the perf probes (sync.profile, scripts/perf/tf-floor-hitch.probe.js): off in play, one null check per part
+  let sp = null;
+  const spLap = (i) => {
+    if (!sp) return;
+    const n = performance.now();
+    sp.ms[i] += n - sp.t;
+    sp.t = n;
+  };
   function update(dt, t, now, look) {
+    if (sp) {
+      sp.t = performance.now();
+      sp.frames++;
+    }
     refreshView();
     stepBuilds();
+    spLap(0);
     if (real) {
       // the people library's background work: one texture upload of a freshly downloaded avatar per frame, then the next lazy download; the avatars and
       // clips the loading screen did not hold are asked for a few seconds into play
@@ -1238,11 +1251,14 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
         people.loadRest();
       }
     }
+    spLap(1);
     const frac = tickFrac(now, tickAt);
     const tickF = (st?.tick || 0) + frac;
     updateStations(dt, tickF);
+    spLap(2);
     actions.update(dt, onActionFrame);
     updateOps(dt, t, frac);
+    spLap(3);
     for (const e of customers.values()) {
       const vis = inView(e.x, 0.95, e.z, 1.25);
       const drawn = vis || personDrawn(e.x, e.z);
@@ -1276,6 +1292,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
         e.acc = 0;
       }
     }
+    spLap(4);
     for (const [id, e] of customers) {
       if (e.phase === 'out' && (e.real && e.model.drives ? e.model.pose.done || clock - e.t0 > 30 : clock - e.t0 >= e.dur)) {
         root.remove(e.holder, e.plates);
@@ -1285,6 +1302,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
         customers.delete(id);
       }
     }
+    spLap(5);
     xsTmp.length = 0;
     for (const e of avatars.values()) if (e !== meE) xsTmp.push(e.w.x);
     let i = 0;
@@ -1304,7 +1322,9 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
       vm.setLookDelta?.(look ? look.yaw : 0, look ? look.pitch : 0);
       vm.update?.(dt, t);
     }
+    spLap(6);
   }
+  const SP_NAMES = ['builds', 'lib', 'stations', 'ops', 'people', 'remove', 'cooks+hands'];
 
   const slotPos = new Vector3();
   const customerPos = (id) => customers.get(id) || null;
@@ -1623,6 +1643,19 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   warmPark.position.set(0, -55, 0);
   warmPark.visible = false;
   const warmParked = [];
+  // The floating labels ("+₹40", "No pay!": scene/fx.js) are sprites whose material gets its map only when the first label shows: that is another program than
+  // the map-less one the warm frame drew, linked at the first payment ~10 s into play (a 209-329 ms frame on the dev laptop's iGPU, then a ~120 ms first draw;
+  // docs/people/floor-hitch.md). One label, parked far below the street, is shown now: the load's compile and warm frame build and draw that program.
+  let labelWarmed = false;
+  const warmLabel = () => {
+    if (labelWarmed) return;
+    labelWarmed = true;
+    try {
+      fx.floatText?.('₹', '#ffd166', 0, -60, 0, { life: 0.5, rise: 0 });
+    } catch (err) {
+      console.error('[tiffin] label warm-up failed', err);
+    }
+  };
   /** A generator of build steps (one per yield, with a label): run it through the loader's slicing driver. */
   /**
    * Real people only: one person of every loaded avatar, an actor (the patience ring, the angry steam) and every prop, parked out of sight for the loading
@@ -1690,6 +1723,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
 
   function* preload() {
     root.add(warmPark); // (only the load pays for it: a scene that never preloads has exactly the actors it has)
+    warmLabel();
     ensureWorldFx(false);
     yield 'weather and events';
     inspector.prepare();
@@ -1720,6 +1754,7 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
    */
   function* preloadDishes() {
     if (!warmPark.parent) root.add(warmPark);
+    warmLabel();
     for (const id of DISH_IDS) {
       // 'perfect' is the one with the steam wisp (its own shader), 'good' the plain one; ok / burnt / broken differ by uniforms and geometry only (same programs), and
       // a plate of those is built (3 to 8 ms, no compile) when somebody is first served one: preloading all five tripled the geometry count (910) for nothing
@@ -1784,6 +1819,24 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
     peopleLib: people,
     /** Tooling (screenshots, the proof strips): build actors / cooks / walks outside the game state. Null with procedural people. */
     peopleDebug: real ? { createActor: (o) => createActor(people, o), createCook: (o) => createCook(people, o), createWalk, root, layout: LAYOUT, counterY, PLATE_Z, dish: (id, q = 'good') => dishClone(id, q) } : null,
+    /**
+     * Main-thread ms per part of update() for the perf probes: start(), later stop() -> { frames, ms: { builds, lib, stations, ops, people, remove,
+     * 'cooks+hands' } } (mean per frame; stop() right after one frame gives that frame's split).
+     */
+    profile: {
+      start() {
+        sp = { t: 0, frames: 0, ms: new Float64Array(SP_NAMES.length) };
+      },
+      stop() {
+        const p = sp;
+        sp = null;
+        if (!p) return null;
+        const ms = {};
+        const n = Math.max(1, p.frames);
+        for (let i = 0; i < SP_NAMES.length; i++) ms[SP_NAMES[i]] = +(p.ms[i] / n).toFixed(3);
+        return { frames: p.frames, ms };
+      },
+    },
     /** Main-thread cost of the real people (Person.update: mixer, IK, look-at, face), for the perf probes: reset() starts it, read() -> { ms, calls }. */
     peopleStats: {
       reset() {
