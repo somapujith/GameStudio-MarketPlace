@@ -166,6 +166,7 @@ run, base and after interleaved in one lock hold):
 (The steady cost per scale is measured separately below: the frames between steps of this probe follow what the level-1 customers do.)
 
 Cost: at scale 1 nothing; below 1 one copy of the scaled rectangle and one full-canvas textured triangle: COST_PLACEHOLDER
+On the main thread that is one extra `renderer.render` of a one-mesh scene and one `copyTexSubImage2D` call (no per-frame allocation).
 
 The multisampled canvas of `low` (`nativeAA`): a copy from an antialiased default framebuffer is valid in WebGL (the implementation resolves it
 before the read; the GLES 3 rule against multisampled read framebuffers applies to the page's own framebuffers). Checked on a bare WebGL2 page in
