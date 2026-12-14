@@ -167,16 +167,21 @@ interleaved; `performance.now()` around `vm.update`, which Chrome rounds to 0.1 
 
 | ms per frame in `vm.update` | old | new, procedural | new, real hands |
 |---|---|---|---|
-| CPU x1: mean (p95) | 0.429 (0.6) | 0.351 (0.6) | 0.265 (0.4) |
+| CPU x1, run 1 (04:33, quiet machine, ~1 100-1 300 frames each): mean (p95) | 0.429 (0.6) | 0.351 (0.6) | 0.265 (0.4) |
+| CPU x1, run 2 (05:31, after `aa4ff3b`, a LOADED machine: 25 % fewer frames, 20-57 ms spikes): median / mean (p95) | 0.3 / 0.420 (0.5) | 0.3 / 0.584 (1.2) | 0.2 / 0.517 (1.4) |
 | CPU throttled x4 (`Emulation.setCPUThrottlingRate`): mean (p95) | 1.194 (1.5) | 1.114 (1.6) | 0.873 (1.2) |
 
 The x4 row is from after `aa4ff3b` ([trace-cpu4.json](hands/trace-cpu4.json)). The first x4 run (before that commit: old 1.153, procedural 1.240,
 real 0.985 ms) showed the procedural variant 8 % DEARER: with the real hands loaded but switched off, their 36 hidden bones were still walked by
 `pack.update()`'s `updateMatrixWorld` every frame. They are now detached from the rig while off.
 
-Wrist speed in the same real loop ([speed.svg](hands/speed.svg), [speed.md](hands/speed.md), [trace.json](hands/trace.json)): the old hands peak at
-20-25 m/s (p99 12-13 m/s, 12-21 frames over 3.5 m/s per round of cook + flip/take + serve + chai); the new ones at 3.05 m/s (p99 2.6-2.9,
-none over 3.5), the real hands the same (3.03).
+Run 2's medians agree with everything else, but its means and p95 are dominated by preemption spikes (the old viewmodel's max was 57 ms):
+read the CPU verdict from run 1, the x4 row and the node A/B (same process, 24 062 frames each, median equal, trimmed mean -12 %, real hands
+-34 %). Re-measuring x1 on a quiet machine with `tf-hands.mjs --cmd trace` is listed under open issues.
+
+Wrist speed in the same real loop ([speed.svg](hands/speed.svg), [speed.md](hands/speed.md), [trace.json](hands/trace.json), from run 2): the old
+hands peak at 11-16 m/s (run 1: 20-25 m/s; 14-21 frames over 3.5 m/s per round of cook + flip/take + serve + chai); the new ones at 2.55-2.64
+m/s, the real hands at 2.93-3.01 (none over 3.5 in either run).
 
 ### Programs (`tf-census.mjs --strict`, medium, practice level 1, 45 s, SwiftShader: program counts do not depend on the GPU)
 With the real hands loaded: 114 programs at the reveal, 0 created after it (`late: []`): the skinned program links behind the loading screen.
@@ -236,5 +241,7 @@ node scripts/perf/tf-census.mjs --base http://127.0.0.1:5812 --port 9812 --tier 
   keeps its red thread next to it; the steel kada stays on the right wrist, so nothing covers it). The elbow end of the mesh is cut (it stays below the picture; the procedural sleeve and cuff cover it when it shows); the
   finger flexion gains, the 1.6 cm tray lift and the thumb are tuned by eye on the frame strips, not measured against reference poses;
   `--strict` census verified on medium only (lite / low keep their post-reveal warm-up flow by design, see `scene/index.js`).
+- vm CPU at x1 should be re-measured on a quiet machine: the second x1 run was taken under heavy load (see Results); x4 and node agree that
+  the procedural path is not slower and the real hands are 25-35 % cheaper.
 - The station props (dosa, lid, kettle) play predicted beats online too; on a server refusal they lapse after 0.9 s (`stations.js`).
 
