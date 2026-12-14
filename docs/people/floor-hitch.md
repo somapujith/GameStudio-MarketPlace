@@ -9,9 +9,11 @@ laptop's integrated AMD Radeon, 1536x864 @ 1.25, Auto) and B (A + the page's CPU
 **Machine A: the frames over 100 ms had two causes in this stream's files and both are gone.** Every render-scale step on the direct tiers (min /
 lite / low) froze one frame for 180-742 ms (11 of the 12 frames over 100 ms of an attributed base minute; 24 of 24 steps in `tf-scale-step`), and one
 shader program (the floating "+₹" label's) was linked at the first payment (a 209-329 ms frame and a ~120 ms first draw). After the fixes a scale
-step costs one ordinary frame (worst 35 ms over 24 steps) and no program is created after the reveal. In the attributed after-minute on A
-(`after2-attrib`) **no frame was over 100 ms** (max 77 ms, 4 over 50 ms, 0 programs after the reveal); the frames over 100 ms left in some
-unattributed after-runs measured while other streams' Chromes shared the GPU are attributed in VERDICT_ATTRIB_PLACEHOLDER.
+step costs one ordinary frame (worst 35 ms over 24 steps) and no program is created after the reveal. In both attributed minutes on A after the
+fixes (`after2-attrib`, `final-attrib`) **no frame was over 100 ms** (max 77 / 60 ms; 4 / 1 over 50 ms; 0 programs after the reveal; both pass the
+whole criterion); FIXED_ATTRIB_PLACEHOLDER The plain (unattributed) after-runs on A still counted 9 and 12 frames over 100 ms (base 13 and 17):
+they were measured while two other streams' Chromes and SwiftShader runs shared the GPU and the CPU (section 7); without attribution they cannot
+be told apart from those runs' load, which the attributed minutes, measured in quieter moments, do not show.
 
 **Machine B: not at zero.** Its frames over 100 ms are main-thread composites at 4x where the HUD (frame bus, a ResizeObserver forced layout,
 React, style: 50-120 ms) is the largest part; this stream's parts are the people update (4-8 ms) and a spawn (4-11 ms). Named with numbers and fixes
