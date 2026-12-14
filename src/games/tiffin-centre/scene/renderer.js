@@ -90,11 +90,11 @@ export function applyPointScale(root, scale) {
 }
 
 const UPSCALE_VERT = `precision highp float;
-in vec2 position;
+in vec3 position;
 out vec2 vUv;
 void main() {
-  vUv = position * 0.5 + 0.5;
-  gl_Position = vec4(position, 0.0, 1.0);
+  vUv = position.xy * 0.5 + 0.5;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 // the copied pixels are already tone-mapped and display-encoded (the scene drew them into the canvas): a raw shader passes them through untouched
 const UPSCALE_FRAG = `precision highp float;
@@ -116,7 +116,9 @@ void main() {
 export function createUpscaler(renderer) {
   const gl = renderer.getContext();
   const geo = new BufferGeometry();
-  geo.setAttribute('position', new Float32BufferAttribute([-1, -1, 3, -1, -1, 3], 2));
+  // (three components: the renderer's sort reads the bounding sphere of every drawn geometry; a 2D position made it NaN and logged an error)
+  geo.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  geo.computeBoundingSphere();
   const mat = new RawShaderMaterial({
     name: 'tc-upscale',
     glslVersion: GLSL3,

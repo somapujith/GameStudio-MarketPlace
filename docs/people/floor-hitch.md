@@ -1,7 +1,145 @@
 # floor-hitch: no frame over 100 ms after the reveal
 
 Stream `floor-hitch`, branch `people/floor-hitch` (cut from `people/integration` 017b3dc). Owner's hard requirement (docs/people/PLAN.md): never under
-30 fps on any PC, which includes no frame over 100 ms in play. This stream attributes every long frame of the busy shift on machines A (the laptop's
-iGPU) and B (A + CPU 4x slower) and fixes the causes in its files.
+30 fps on any PC, which includes **no frame over 100 ms in play**. This stream attributed every long frame of the busy shift on machines A (the
+laptop's integrated AMD Radeon, 1536x864 @ 1.25, Auto) and B (A + the page's CPU throttled 4x) and fixed the causes in its files.
 
-(DRAFT: numbers filled in below as the runs land.)
+## 1. Verdict
+
+PROOF_TABLE_PLACEHOLDER
+
+## 2. What made the long frames (attribution)
+
+### How
+
+`lowspec.mjs` gained two options (README "The 30 fps floor"):
+
+* `--inject scripts/perf/tf-floor-hitch.probe.js`: an in-page attributor installed at the reveal. For EVERY rendered frame, in typed arrays (no
+  allocation per frame): when the render call started and ended (so an interval between two renders splits into the render before it, the **gap**
+  after it: the rest of the rAF callback and every other task, and this frame's **update**), the main-thread ms of each update section
+  (`scene.debug.profile`, read every frame) and of each part of `sync.update` (`sync.profile`, new), the GL calls that upload, link, re-size or block
+  (texImage / texSubImage / texStorage, bufferData, link / compile / program queries, renderbuffer storage, readPixels / getError / getParameter /
+  queries: ms per kind inside and outside the render, every single call over 4 ms with its size), `renderer.info` deltas (programs, geometries,
+  textures), the tier and the render scale, live customers, the session tick, the crowd's state, long animation frames (LoAF: the scripts inside
+  every frame over 50 ms with their source position) and long tasks, `localStorage` writes, `speechSynthesis.speak`, `decodeAudioData`,
+  `scene.setState` and `session.dispatch` calls over 2 ms, and the JS heap. Every program created after the install is named with the objects that
+  draw with it.
+* `--trace`: a filtered Chrome trace (main-thread and GPU-process tasks over 3 ms, every GC over 0.3 ms) merged into each long frame.
+* `scripts/perf/lowspec-hitch.mjs file.jsonl label [machine]` classifies the attributed frames by their dominant cause and lists each with its
+  anatomy; LoAF source positions were mapped to source files with a source-mapped build of the same code (`vite build --sourcemap`).
+* `tf-scale-step.probe.js` (one render-scale step's cost), `tf-scale-cost.probe.js` (steady frame and GPU time per fixed scale),
+  `tf-upscale-check.probe.js` (the new upscale path: GL errors, sizes, a picture), `tf-spawn.probe.js` (a customer's spawn / dispose cost).
+
+### Machine A (the base build = `people/integration` 017b3dc)
+
+| cause | before | after |
+|---|---|---|
+| **render-scale step on a direct tier (min / lite / low)**: `gfx.setScale` re-sized the canvas's drawing buffer (deferred to the start of the next render), and THAT render took 180-449 ms, every step (the GPU process re-allocating the canvas's buffers; no JS, no GL call of ours over 4 ms: the main thread waited inside the first draw). The governor steps the scale 6-14 times a minute in the busy shift on A (it aims at 60 fps; Tiffin's `downRatio` 1.04) | `base-attrib2`: **11 of the 12 frames over 100 ms** (180-449 ms); the brief's quiet integration run: 12 scale changes, 13 frames over 100 ms, 9 "discontinuities" (frames over 250 ms). `tf-scale-step` on `lite`, level 1: **12 of 12 steps cost one 680-742 ms frame** | **0**: the canvas is never re-sized (section 3.1). `after1-attrib`: 14 steps, the worst frame next to one 76 ms; `after2-attrib`: 6 steps, none over 50 ms. `tf-scale-step`: worst frame after a step 35 ms (median 11.9 ms) |
+| **one shader program linked in play**: the fx floating label ("+₹40", "No pay!"): its `SpriteMaterial` gets a `map` only when the first label shows (the first payment, 8-12 s into play): another program than the map-less one the load drew. `getProgramParameter` (the link) 209-293 ms, then the first draw of it ~116-122 ms one second later (ANGLE / D3D11 builds the executable on first use) | 1 program after the reveal in every run; frames of 226-329 ms + 122 ms | **0 programs after the reveal** (`after2-attrib`, `tf-census --strict`): the variant is linked and drawn behind the loading screen (section 3.2) |
+| render (draw submission waiting on the GPU / driver) | 1-7 frames of 50-88 ms, one of 122 ms (the first draw above) | 4-8 frames of 49-77 ms (GPU waits at scale 1, not the upscale path) |
+| GC, autosave (`localStorage`), speech, audio decoding, the session tick | none over 50 ms in any A run (no storage write, speak or decode over 2 ms; no GC over 0.3 ms in a long frame) | same |
+
+### Machine B (CPU 4x slower: `min` at half resolution from the start; every number below is at 4x)
+
+B's frames over 100 ms are main-thread composites: the scene's own rAF callback (render 20-36 ms + update 5-10 ms) PLUS, in the same animation
+frame, the HUD and the page's other tasks (the "gap": 55-125 ms in the frames over 100 ms against 10-22 ms on average):
+
+| part of a B frame over 100 ms | ms at 4x | whose file | measured how |
+|---|---|---|---|
+| HUD frame bus (`ui/hud/frameBus.js:17 loop`, a second rAF callback; `hudHz` 15 on min) | 17-52 | floor-cpu (`ui/hud/**`) | LoAF scripts (`c@TiffinGameImpl:44340`, source-mapped) |
+| HUD `ResizeObserver` (`ui/hud/HudLayer.jsx:736 measure`: `getBoundingClientRect`, a forced layout) | 53-65 | floor-cpu | LoAF (`n@TiffinGameImpl:110672`) |
+| HUD projector `setTimeout` (`ui/hud/projector.js:41 run`) | 5-164 | floor-cpu | LoAF (`l@TiffinGameImpl:96737`) |
+| React render + commit of the HUD after a session notification (`MessagePort` task of React's scheduler) | 5-100 | floor-cpu (the HUD components); the notification comes from `session/useSession.js` | LoAF (`S@vendor-react`) |
+| style recalculation / layout / paint of the HUD layer | 8-28 + 3-7 | floor-cpu | trace (`UpdateLayoutTree`, `Layout`, `Paint`) |
+| the harness's bot (`lowspec.mjs` setInterval: `chooseAutoAction` + `session.dispatch`) | 8-73 | harness (a player's click costs the dispatch part: 5-22 ms, `session.dispatch` timed) | LoAF `TimerHandler:setInterval` |
+| first-person hands (`vm.update`, the `cooks+hands` part of `sync.update`) on an action start (`prep`, `take`) | 15-44 | hands stream (`models/viewmodel.js`, `scene/vm.js`) | `sync.profile` per frame |
+| `sync.update` people (brain, mixer, IK, face of 6-8 people) | 4-8 every frame | runtime / this stream (`people/**`) | `sync.profile` |
+| a customer's build step (`stepBuilds` -> `createActor`) | 6-9 | this stream | `sync.profile` `builds` |
+| a station slot changing what it shows (`updateStations` -> the stall's `setSlot` building the food model) | up to 27 | stall / models (`models/stations.js`) | `sync.profile` `stations` |
+| GC (MajorGC "finalize incremental marking") | 20-22, two a minute | everyone (allocation) | trace |
+
+SPAWN_PLACEHOLDER
+
+## 3. Fixes (this stream's files)
+
+### 3.1 A render-scale step never re-sizes the canvas (`scene/renderer.js`)
+
+The direct tiers (min / lite / low, no post pipeline) used to express the render scale as the canvas's pixel ratio: `setScale` -> `build()` ->
+`renderer.setPixelRatio` / `setSize` at the start of the next render. On the dev laptop's iGPU (Chrome / ANGLE D3D11) the render after a re-size
+held the main thread for 180-742 ms, every time. Now every tier keeps its canvas at the tier's full size for the whole session:
+
+* at scale 1 a direct tier draws straight to the canvas, as before;
+* below 1 it draws the scene into the bottom-left `subW x subH` pixels of the canvas (a viewport), copies only that rectangle into one RGB texture
+  the size of the drawing buffer (`copyTexSubImage2D`), and stretches it over the whole canvas with one triangle (`createUpscaler`: a
+  `RawShaderMaterial`, bilinear, no depth test; the copied pixels are already tone-mapped and display-encoded, so the raw shader passes them through);
+* the quad's program is linked with the scene's at creation (`rawCompile`), and the first render of a direct tier goes through the path once (the
+  copy target is made and the quad drawn behind the loading screen; the picture is the same);
+* point sprites and the steam shader follow the picture scale on every tier (`viewScale` = scale), as the post tiers already did: a halo keeps its
+  size on screen; `pixelRatio` (picture pixels per css pixel) is unchanged for every caller.
+
+Cost: at scale 1 nothing; below 1 one copy of the scaled rectangle and one full-canvas textured triangle: COST_PLACEHOLDER
+
+Picture check (`tf-upscale-check.probe.js`, the real iGPU, level 1, 13:00, HUD hidden; `docs/people/floor-hitch/upscale-*.jpg`): UPCHECK_PLACEHOLDER
+
+### 3.2 The floating label's program is built behind the loading screen (`scene/sync.js`)
+
+`preload()` / `preloadDishes()` show one label ("₹") parked 60 m below the street before the load's compile and warm frame, so the label variant of
+the fx sprites' program (`SpriteMaterial` with a `map`) is linked, primed and drawn with everything else. The root cause is in `scene/fx.js` (not
+this stream's file): the eight label sprites are made with `map: null`; giving them a 1x1 placeholder map would make the one program they ever use
+the one the load builds (suggested to its owner, section 5).
+
+### 3.3 Every customer's chai glass is one build (`people/props.js`)
+
+`makeProp('glass')` built a steel-glass tool (five lathe geometries) for every chai customer: 1.3-1.9 ms warm in node, 5-14 ms cold, about 4x that
+on B, plus five geometry uploads on its first draw. The glass is built once (the load's `warmPeople` builds it) and every customer holds a clone
+sharing its geometry and materials; freed with the model cache. (`props.test.js`.)
+
+### 3.4 Tooling in the game (off in play)
+
+`sync.profile` (`start()` / `stop()`): the main-thread ms of each part of `sync.update` (builds, lib, stations, ops, people, remove,
+cooks+hands), one null check per part when off. `gfx.upscaler` exposes the upscaler (its program, its copy target's size) to the probes.
+
+## 4. Proof
+
+CENSUS_PLACEHOLDER
+
+Tests: TESTS_PLACEHOLDER
+
+## 5. Causes outside this stream's files (cause, ms, how to reproduce, suggested fix)
+
+* **Governor (GOV-FIX stream, `src/platform/gfx/governor.js`, with Tiffin's `GOVERNOR_OPTIONS` in `scene/quality.js`)**: in the busy shift on A the
+  governor chases the 60 fps budget with `downRatio` 1.04 and re-tries the higher rungs every ~3.5 s (`after1-attrib`: 14 scale steps in a minute,
+  0.5 <-> 0.95; the "forgive" rule clears the failed rungs whenever the window's mean falls under 0.75 x the failed reference, which a noisy busy
+  shift does constantly). Before 3.1 each step was a 180-742 ms freeze on the direct tiers; after it a step costs nothing on any tier, but the
+  picture's sharpness still changes every few seconds. Repro: `node scripts/perf/lowspec.mjs --game tiffin --machine A --inject
+  scripts/perf/tf-floor-hitch.probe.js` then `lowspec-hitch.mjs`; the row's `history`. Suggested: when the floor is not at risk (frames well under
+  33 ms), back off scale-ups exponentially per rung and do not let the forgive rule reset a rung that failed in the last ~30 s; or aim at the
+  floor's interval instead of 60 fps on the direct tiers when the scale has already pumped twice.
+* **The HUD (floor-cpu, `ui/hud/**`)**, the dominant cause of B's frames over 100 ms (table in section 2): `HudLayer.jsx:736 measure` reads
+  `getBoundingClientRect` in a `ResizeObserver` callback (53-65 ms at 4x: a forced layout of what React just committed); `frameBus.js` loop 17-52 ms
+  per run at 15 Hz; `projector.js:41 run` up to 164 ms in a disturbed minute; React commits 5-100 ms per notification. Repro: `lowspec.mjs --machine B
+  --inject scripts/perf/tf-floor-hitch.probe.js` (the LoAF lines of each frame over 100 ms). Suggested: measure in the frame bus's own read phase
+  (or from the ResizeObserver entry's `contentRect`, no `getBoundingClientRect`), and run the bus's consumers in alternate frames (half of them per
+  frame) so a 15 Hz bus never puts all of its work into one animation frame.
+* **First-person hands (hands stream, `models/viewmodel.js`, `scene/vm.js`)**: `vm.update` 15-44 ms at 4x in the frame an action starts (`prep`,
+  `take`). Repro: the same B run, `sync.profile` part `cooks+hands`. Suggested: build / attach the action's tool on the warm-up (as `warmTools`) and
+  spread the first frame's work.
+* **The stall's station props (`models/stations.js` `setSlot`, called from `sync.updateStations`)**: up to 27 ms at 4x when a slot starts showing a
+  new food model. Suggested: cache the slot food per (dish, state) like the plated dishes.
+* **`scene/fx.js`** (no current owner): the floating labels' sprites are created with `map: null`; a 1x1 placeholder map would make the label program
+  the load's (3.2 works around it from `sync.preload`).
+* **The harness**: `lowspec.mjs`'s bot (`chooseAutoAction` + `dispatch` every 400 ms) costs 8-73 ms at 4x in B's long frames; the decision part
+  is harness-only (a player's click costs the dispatch: 5-22 ms).
+
+## 6. Files touched
+
+`src/games/tiffin-centre/scene/renderer.js` (+ `upscale.test.js`), `scene/sync.js` (label warm-up, `sync.profile`), `people/props.js` (+
+`props.test.js`), `scripts/perf/lowspec.mjs` (`--inject`, `--trace`, late programs named), new `scripts/perf/tf-floor-hitch.probe.js`,
+`lowspec-hitch.mjs`, `tf-scale-step.probe.js`, `tf-scale-cost.probe.js`, `tf-upscale-check.probe.js`, `tf-spawn.probe.js`, this report and
+`docs/people/floor-hitch/`. Not touched: the governor (`src/platform/gfx/**`, now GOV-FIX's), floor-cpu's files, `scene/fx.js`, `models/**`; the
+functions the review-fix stream is changing (`library.js` `loadPeople` / `request` / `loadAvatar`, `sync.js` `realSteps` / `buildProxies`, `loader.js`
+`runAsync`, `cook.js` dispose).
+
+## 7. Open (honest)
+
+OPEN_PLACEHOLDER

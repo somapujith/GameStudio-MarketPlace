@@ -80,6 +80,11 @@ describe('createUpscaler (direct tiers: a sub-rect of the canvas, stretched by o
     expect(up.material.glslVersion).toBe(GLSL3);
     expect(up.material.depthTest).toBe(false);
     expect(up.material.depthWrite).toBe(false);
+    // the renderer's sort reads the bounding sphere of every drawn geometry: it must be finite (a 2D position made it NaN and logged an error)
+    const quad = up.scene.children[0].geometry;
+    expect(quad.getAttribute('position').itemSize).toBe(3);
+    quad.computeBoundingSphere();
+    expect(Number.isFinite(quad.boundingSphere.radius)).toBe(true);
     let got = null;
     up.compile((scene, camera) => {
       got = [scene, camera];
