@@ -154,6 +154,19 @@ describe('a healthy 40-55 fps machine keeps its tier on a vsync display (frames 
   }
 });
 
+describe('a tier the player locked (Graphics: Medium) under the 30 cap', () => {
+  for (const hz of [48, 50, 75, 100]) {
+    it(`${hz} Hz: its resolution is not sunk to the floor by the cap's own pace (no breach, full resolution after 60 s)`, () => {
+      const gov = mkGov({ lockTier: true });
+      // pixel bound this time (the scale WOULD move if the governor believed a breach): 6 + 12 s^2 ms
+      const r = runDisplay({ hz, seconds: 60, cap: 30, gov, work: (tier, s, ts, rr) => ({ w: (6 + 12 * s * s) * (0.9 + 0.2 * rr()), cpu: 4 }), seed: hz });
+      expect(gov.stats().counts.floorBreaches).toBe(0);
+      expect(gov.scale).toBe(1);
+      expect(holds(r.frames, 3)).toBe(true);
+    });
+  }
+});
+
 describe('a machine truly under 30 fps still drops fast and then holds the floor', () => {
   for (const hz of RATES) {
     for (const cap of [0, 30]) {
