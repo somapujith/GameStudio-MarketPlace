@@ -139,9 +139,9 @@ sharing its geometry and materials; freed with the model cache. (`props.test.js`
 
 Every tier switch marked every material of the scene `needsUpdate`, so the next frame re-evaluated every material's program parameters and cache key
 (no compile when the family is built, but hundreds of `getParameters` / key strings in one frame: the floor's usual step, lite -> min, did that
-mid-shift in every A row of `lowspec.jsonl`). The forced update is now done only when the renderer-level state a lit program's key carries and three does not
-watch by itself changes (shadow map on / off and type, tone mapping, output colour space); a changed light set is still noticed by three through the
-lights' state version. min <-> lite change none of them.
+mid-shift in every A row of `lowspec.jsonl`). The forced update is now done only when the renderer-level state a lit program's key carries changes:
+the shadow map (on / off, type: three does not watch it), plus tone mapping and the output colour space (three watches those itself; kept to stay on
+the safe side); a changed light set is still noticed by three through the lights' state version. min <-> lite change none of them.
 
 ### 3.5 Tooling in the game (off in play)
 

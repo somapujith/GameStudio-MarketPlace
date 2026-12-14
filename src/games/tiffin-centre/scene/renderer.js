@@ -330,7 +330,10 @@ export function createRenderer(canvas, { quality = 'medium', onQuality, onScale,
     build(true);
   };
 
-  /** The renderer-level state every lit program's key carries (three does not notice a change of these by itself). */
+  /**
+   * The renderer-level state a lit program's key carries: three does not notice a change of the shadow map's (on / off, type) by itself; tone mapping and
+   * the output colour space it does, they are included to stay on the safe side.
+   */
   const programState = () => `${renderer.shadowMap.enabled ? 1 : 0}|${renderer.shadowMap.type}|${renderer.toneMapping}|${renderer.outputColorSpace}`;
 
   /**
