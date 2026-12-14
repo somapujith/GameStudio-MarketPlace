@@ -306,6 +306,7 @@ export function createCook(lib, { color = '#ff8a1f', name = '', brain = createBr
       skirt?.geometry.dispose();
       bib?.geometry.dispose();
       apronMat.dispose();
+      tagMat.map?.dispose(); // the name tag's canvas texture is this cook's own (nameTagTexture makes one per call)
       tagMat.dispose();
       p.dispose();
       group.removeFromParent();
