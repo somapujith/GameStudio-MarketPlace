@@ -168,7 +168,9 @@ The multisampled canvas of `low` (`nativeAA`): a copy from an antialiased defaul
 before the read; the GLES 3 rule against multisampled read framebuffers applies to the page's own framebuffers). Checked on a bare WebGL2 page in
 Chrome (SwiftShader, `antialias: true`, 4 samples): `copyTexSubImage2D` into an RGB8 texture raised no error and copied the cleared colour exactly
 (51, 153, 230). Picture check in the game (`tf-upscale-check.probe.js`, the real iGPU, level 1, 13:00, HUD hidden; `docs/people/floor-hitch/upscale-*.jpg`):
-UPCHECK_PLACEHOLDER
+the first check (on `fh-dist2`) found the bug above: at scale 1 the pictures were right and free of GL errors on `lite` and `low` (4 samples), at
+0.7 every frame raised GL error 1281 (`INVALID_VALUE`, the copy into a target without storage) and the picture was black. With `77dd982`:
+UPCHECK2_PLACEHOLDER
 
 ### 3.2 The floating label's program is built behind the loading screen (`scene/sync.js`)
 
