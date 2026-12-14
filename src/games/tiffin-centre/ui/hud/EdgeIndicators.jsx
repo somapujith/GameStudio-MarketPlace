@@ -7,6 +7,7 @@ import HudIcon from './HudIcon.jsx';
 import { useFrame } from './hooks.js';
 import { activeCustomers, chitUrgency, needsOf, tokenOf } from './hudLogic.js';
 import { CHIP_H, CHIP_W, layoutEdgeChips } from './offscreen.js';
+import { BOUNDS_EVERY_MS } from './projector.js';
 
 const SIDE_WORD = { left: 'on your left', right: 'on your right', behind: 'behind you' };
 
@@ -58,7 +59,7 @@ export default function EdgeIndicators({ scene, state, projector, rootRef, getCo
     const w = projector.size.w || (typeof window !== 'undefined' ? window.innerWidth : 0);
     const h = projector.size.h || (typeof window !== 'undefined' ? window.innerHeight : 0);
     // the free rectangle is measured once per 400 ms for both layers (projector.bounds: shared with the head bubbles, read before their writes)
-    const b = projector.bounds(t, freeBounds, rootRef?.current, w, h);
+    const b = projector.bounds(t, freeBounds, rootRef?.current, w, h, BOUNDS_EVERY_MS);
     items.length = 0;
     for (const [id, rec] of els.current) {
       const hit = map.get(id);

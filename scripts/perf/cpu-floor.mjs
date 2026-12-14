@@ -355,8 +355,20 @@ async function traceStyle(c, sec) {
     const k = `${e.name.replace('InvalidationTracking', '')}: ${el} ${what} ${who}`.replace(/\s+/g, ' ').trim();
     byWhy.set(k, (byWhy.get(k) || 0) + 1);
   }
+  // every complete event of the renderer's MAIN thread by name (thread ms per frame): where the frame goes besides script / style / layout (paint, pre-paint,
+  // layerize, commit, hit tests ...); nested events are counted inside their parents too, so read the list, not the sum
+  const mainTid = (events.find((e) => e.ph === 'M' && e.name === 'thread_name' && e.args?.name === 'CrRendererMain') || {}).tid;
+  const byName = new Map();
+  for (const e of events) {
+    if (e.ph !== 'X' || e.tid !== mainTid) continue;
+    const v = byName.get(e.name) || { n: 0, ms: 0 };
+    v.n++;
+    v.ms += (e.tdur ?? e.dur ?? 0) / 1000;
+    byName.set(e.name, v);
+  }
   const r = (x) => +x.toFixed(2);
   return {
+    mainByName: [...byName.entries()].sort((x, y) => y[1].ms - x[1].ms).slice(0, 28).map(([k, v]) => ({ name: k, perFrame: r(v.n / rafs), msPerFrame: r(v.ms / rafs) })),
     seconds: sec,
     frames: rafs,
     animationFrames: frames,
@@ -565,6 +577,7 @@ if (res.trace) {
   lines.push(`-- style trace (${t.seconds} s): ${t.recalcPerFrame} recalcs, ${t.recalcMsPerFrame} ms wall / ${t.recalcThreadMs} ms thread (${t.recalcThreadMsEach} ms each), ${t.elementsPerFrame} elements; ${t.layoutPerFrame} layouts, ${t.layoutMsPerFrame} ms wall / ${t.layoutThreadMs} ms thread`);
   for (const x of t.byForcer) lines.push(`     ${String(x.msPerFrame).padStart(6)} ms ${String(x.perFrame).padStart(5)}x ${String(x.elementsPerCall).padStart(5)} el  ${x.what}`);
   for (const x of t.invalidations.slice(0, 24)) lines.push(`     inval ${String(x.perFrame).padStart(6)}/frame  ${x.why}`);
+  for (const x of t.mainByName || []) lines.push(`     main ${String(x.msPerFrame).padStart(7)} ms ${String(x.perFrame).padStart(6)}x  ${x.name}`);
 }
 if (res.ab) {
   lines.push(`-- A/B (cpu x${res.rows[res.rows.length - 1]?.cpu}, medians of ${AB_ROUNDS} legs of ${AB_LEG} s; thread ms per frame, unthrottled)`);

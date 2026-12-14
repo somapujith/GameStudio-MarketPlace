@@ -5,6 +5,7 @@
 //   at the screen edge stands in for them).
 import { useEffect, useRef } from 'react';
 import { freeBounds } from './EdgeIndicators.jsx';
+import { BOUNDS_EVERY_MS } from './projector.js';
 import { clampBubble } from './offscreen.js';
 import { formatINR } from '@shared/format.js';
 import DishIcon from './DishIcon.jsx';
@@ -105,7 +106,7 @@ export default function WorldBubbles({ scene, state, onTarget, projector, getCoo
     // edge arrows: projector.bounds)
     const w = projector.size.w || (typeof window !== 'undefined' ? window.innerWidth : 0);
     const h = projector.size.h || (typeof window !== 'undefined' ? window.innerHeight : 0);
-    const b = projector.bounds(t, freeBounds, rootRef?.current, w, h); // (no root: freeBounds is the whole view)
+    const b = projector.bounds(t, freeBounds, rootRef?.current, w, h, BOUNDS_EVERY_MS); // (no root: freeBounds is the whole view)
     k.b = b;
     // A bubble that has never been measured (it mounted since the last frame) waits for its ResizeObserver's first observation, which places it after its
     // first layout and before that frame paints: reading its size here forced a synchronous style + layout of everything React had committed (10-25 ms
