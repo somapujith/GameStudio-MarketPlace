@@ -277,6 +277,7 @@ export async function loadPeople({ tier = 'medium', cfg = null, base = defaultBa
   const loadAvatar = (id) => {
     if (avatars.has(id)) return Promise.resolve(avatars.get(id));
     if (pending.has(id)) return pending.get(id);
+    if (failed.has(id)) return Promise.reject(new Error(`people: ${id} failed to load before`)); // (a 404 is not fetched again for every customer)
     const def = manifest.avatars.find((a) => a.id === id);
     if (!def) return Promise.reject(new Error(`people: no avatar ${id}`));
     const url = avatarUrl(def, variant, base);

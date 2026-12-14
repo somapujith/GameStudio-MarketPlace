@@ -119,3 +119,20 @@ describe('loadPeople: abort (the loading screen deadline, a quit)', () => {
     expect(fetchImpl.calls.length).toBeLessThanOrEqual(1);
   });
 });
+
+describe('loadPeople: a failed avatar', () => {
+  it('is not fetched again for every later customer of its role (request() rejects at once)', async () => {
+    stubImages();
+    const restore = quiet();
+    const fetchImpl = diskFetch((url) => (/abaya-hijab/.test(url) ? Promise.reject(new Error('net::ERR_FAILED')) : null));
+    const lib = await loadPeople({ tier: 'lite', base: 'mem/', preload: PRELOAD, maxResident: 6, fetchImpl });
+    expect(lib.hasFailed('abaya-hijab')).toBe(true);
+    const n = () => fetchImpl.calls.filter((c) => /abaya-hijab/.test(c.url)).length;
+    expect(n()).toBe(1);
+    await expect(lib.request('abaya-hijab')).rejects.toThrow(/failed to load before/);
+    await expect(lib.request('abaya-hijab')).rejects.toThrow();
+    expect(n()).toBe(1);
+    lib.dispose();
+    restore();
+  }, 30000);
+});

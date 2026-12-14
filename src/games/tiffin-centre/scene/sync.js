@@ -207,20 +207,17 @@ export function createSync({ scene, camera, stall, fx, art, tr, quality, reduced
   }
   /**
    * A real person for customer `c`: the avatar the role picks (one already on the GPU when there is one), spawned in one step (a clone and a mixer: well
-   * under a millisecond); when the avatar it wants is still downloading it waits for it up to 4 s, then takes anyone loaded. `wait` false (the first state,
-   * a late join): at once, with whoever is loaded.
+   * under a millisecond). Never waits for a download: when the avatar it wants is not on the GPU, whoever is (the same age) plays this customer and the
+   * wanted one is fetched in the background for the next (`fetch`, up to the resident cap; never an avatar whose file failed before). The old wait (up to
+   * 4 s, the build queue spinning 5 ms a frame on it) held every customer queued behind one whose avatar had failed.
    */
-  function* realSteps(c, seed, wait) {
+  function* realSteps(c, seed, fetch) {
     const role = c.delivery ? 'delivery' : KINDS.has(c.kind) ? c.kind : 'office';
-    // nobody looks like a twin of somebody at the counter: avatars in use are avoided when another fits, and one not loaded yet is fetched (up to the cap)
+    // nobody looks like a twin of somebody at the counter: avatars in use are avoided when another fits
     const inUse = new Set();
     for (const e of customers.values()) if (e.real) for (const p of e.model.people) inUse.add(p.avatar.id);
     const want = people.pick({ role, seed, avoid: inUse });
-    if (wait && !people.isReady(want.id) && (people.isLoaded(want.id) || people.canLoad())) {
-      people.request(want.id).catch(() => {});
-      const t0 = clock;
-      while (!people.isReady(want.id) && !people.hasFailed(want.id) && clock - t0 < 4) yield;
-    }
+    if (fetch && !people.isReady(want.id) && !people.hasFailed(want.id) && (people.isLoaded(want.id) || people.canLoad())) people.request(want.id).catch(() => {});
     yield;
     return createActor(people, { kind: c.delivery ? 'delivery' : role, role, seed, ring: !c.delivery, avoid: inUse });
   }
