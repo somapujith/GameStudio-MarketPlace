@@ -22,7 +22,8 @@ numbers and fixes for their owners in section 5; the people / crowd items the co
 
 `lowspec.mjs` (level 9 Rush, the bot, rain, 60 s from 10 s after the reveal, Auto; pass = mean >= 30 fps AND p95 <= 33.3 ms AND no frame over
 100 ms). Base = `people/integration` 017b3dc; after = `fh-dist2` (fixes 3.1 + 3.2); final = `89b9eb7` (3.1-3.4); fixed = `77dd982` (the same + the
-copy target's sized format, 3.1).
+copy target's sized format, 3.1). The fixed build passes `tf-census --strict` at levels 1 and 9 (0 programs after the reveal), and its upscale
+pass costs 0.1-0.6 ms of GPU below scale 1 on A (measured, section 3.1).
 
 **A bug of this stream's, found and fixed during the proof:** in the `after` and `final` builds the upscale copy target had no storage (three r187
 maps RGB + unsigned byte to an unsized format that `texStorage2D` refuses), so every copy failed and a direct tier BELOW SCALE 1 drew a black
@@ -174,7 +175,25 @@ run, base and after interleaved in one lock hold):
 (base / after interleaved in one lock hold; the fixed run alone, later. The frames between steps of this probe follow what the level-1 customers
 do, so the steady cost per scale is a separate question, below.)
 
-Cost: at scale 1 nothing; below 1 one copy of the scaled rectangle and one full-canvas textured triangle: NOT MEASURED on the fixed build: `tf-scale-cost.probe.js` (frame and GPU ms at 1 / 0.7 / 0.5, base vs fixed, lite and min) did not get the bench lock before this report. A model from the laptop's calibration (0.27-0.55 ns a pixel of fill): the quad over the 1536 x 864 buffer is ~0.4-0.7 ms of GPU and the copy 0.1-0.2 ms, against the scene's pixels saved (49 % of them at 0.7); the fixed build's attributed minutes (A 71.0 fps, B 26.8) sit inside the run-to-run spread of the earlier builds' (A 70-79, B 17-30), which is all a minute-long run can say about a ~1 ms difference.
+Cost: at scale 1 nothing (the same draw as before); below 1 one copy of the scaled rectangle and one full-canvas textured triangle. Measured with
+`tf-scale-cost.probe.js` (the real iGPU, level 1, the tier held, the governor held; per scale 4 s of uncapped rAF frames and the median GPU time of
+the whole frame from timer queries; two passes, the second in reverse order) on the base build (5882) and the fixed build (5884), one lock hold
+for lite + min and a second hold re-running min (fixed, base, fixed). Rows: `docs/people/floor-hitch/scale-cost.jsonl`.
+
+| tier, scale | base: frame ms / GPU ms | fixed: frame ms / GPU ms | upscale pass |
+|---|---|---|---|
+| lite, 1 | 4.85-4.92 / 4.15-4.16 | 4.67-5.11 / 3.75-3.89 | none (same path) |
+| lite, 0.7 | 3.08-3.24 / 2.93-2.95 | 3.73-3.87 / 3.01-3.03 | GPU +0.1 ms |
+| lite, 0.5 | 3.11-3.18 / 0.98-1.00 | 2.95-3.00 / 2.33-2.37 | GPU +1.4 ms (the base's 1.0 is far below every other 0.5 reading: 1.9-2.65) |
+| min, 1 | 5.25-5.97 / 3.64-4.64 (2 runs) | 4.88-5.64 / 4.35-4.54 (run 3); 5.6-8.3 / 4.6-7.4 (runs 1, 2) | none (same path) |
+| min, 0.7 | 3.44-4.00 / 2.88-3.10 | 3.44-3.71 / 3.30-3.50 (run 3) | GPU +0.3-0.5 ms |
+| min, 0.5 | 2.55-3.61 / 1.90-2.45 | 2.68-2.86 / 2.59-2.65 (run 3) | GPU +0.2-0.6 ms |
+
+So the pass costs 0.1-0.6 ms of GPU at 0.5-0.7 (one lite reading 1.4 ms), the frame times are inside the run-to-run noise (the same fixed build
+read 4.6 and 7.2 ms of GPU at scale 1 in two passes of one run: its first two min runs drifted, which is why min was run again), and a step
+down still pays on this machine: from 1 to 0.7 the fixed build saves 0.8-1.1 ms of GPU net of the pass (the base 1.2-1.3), from 1 to 0.5 1.5-1.8
+(the base 2-3). That matches the model from the laptop's calibration (0.27-0.55 ns a pixel of fill: quad ~0.4-0.7 ms, copy 0.1-0.2 ms). The
+frame times hardly follow the GPU here (the uncapped frame is mostly CPU at these sizes).
 On the main thread that is one extra `renderer.render` of a one-mesh scene and one `copyTexSubImage2D` call (no per-frame allocation).
 
 The multisampled canvas of `low` (`nativeAA`): a copy from an antialiased default framebuffer is valid in WebGL (the implementation resolves it
@@ -224,7 +243,8 @@ cooks+hands), one null check per part when off. `gfx.upscaler` exposes the upsca
 | after (`fh-dist2`: 3.1 + 3.2) | 1 | min@0.5 | 108 (incl. `tc-upscale`) | 0 | pass |
 | after (`fh-dist2`) | 9 | lite@1 | 108 | 0 | pass |
 | base (017b3dc) | 9 | min@0.85 | 106 | 0 | pass |
-| fixed (`77dd982`) | - | - | not run (the bench lock queue); the fixed build differs from `fh-dist2` by the copy target's format, the glass and the switch skip: no program; its attributed minutes report 0 programs after the reveal | | |
+| **fixed** (`77dd982`) | 1 | lite@1 | 105 (incl. `tc-upscale`) | 0 | pass |
+| **fixed** (`77dd982`) | 9 | lite@1 | 108 | 0 | pass |
 
 tf-census plays without a bot, so nobody pays in its minute and the label never shows: the base passes it too. The busy lowspec shift (the bot
 serves, customers pay) is what exposes the label: `lateProgramsAfterReveal` is 1 in every base row of `lowspec.jsonl` (the `SpriteMaterial` named
@@ -278,7 +298,7 @@ build and one glass put down frees nothing; the shared glass goes with the model
 `src/games/tiffin-centre/scene/renderer.js` (the upscaler, `setScale`, `setQuality`'s same-family skip; + `upscale.test.js`), `scene/sync.js`
 (label warm-up, `sync.profile`), `people/props.js` (+ `props.test.js`), `scripts/perf/lowspec.mjs` (`--inject`, `--trace`, `attribFirst`, late
 programs named), `scripts/perf/README.md` (a section), new `scripts/perf/tf-floor-hitch.probe.js`, `lowspec-hitch.mjs`, `tf-scale-step.probe.js`,
-`tf-scale-cost.probe.js`, `tf-upscale-check.probe.js`, `tf-spawn.probe.js`, this report and `docs/people/floor-hitch/` (`lowspec.jsonl`, pictures). Not touched: the governor (`src/platform/gfx/**`, now GOV-FIX's), floor-cpu's files, `scene/fx.js`, `models/**`; the
+`tf-scale-cost.probe.js`, `tf-upscale-check.probe.js`, `tf-spawn.probe.js`, this report and `docs/people/floor-hitch/` (`lowspec.jsonl`, `attributed.jsonl`, `scale-cost.jsonl`, pictures). Not touched: the governor (`src/platform/gfx/**`, now GOV-FIX's), floor-cpu's files, `scene/fx.js`, `models/**`; the
 functions the review-fix stream is changing (`library.js` `loadPeople` / `request` / `loadAvatar`, `sync.js` `realSteps` / `buildProxies`, `loader.js`
 `runAsync`, `cook.js` dispose).
 
@@ -296,10 +316,9 @@ functions the review-fix stream is changing (`library.js` `loadPeople` / `reques
   hold and 29.8 fps with 7 in another an hour earlier. During `fh-final-1` two other streams' Chrome instances ran at the same time as mine (debug
   ports 9874, SwiftShader without the lock, as the README allows for software runs, and 9900), the machine at 60-70 % CPU. Compare rows measured back
   to back, and the attribution's causes, not single runs.
-* **The upscale path costs GPU time below scale 1** (one copy of the scaled rectangle + one full-canvas textured triangle): modelled, not measured,
-  in section 3.1 (`tf-scale-cost.probe.js` is ready: base on 5882 vs the fixed build, `lite` and `minimum`).
-  On a pixel-bound machine (D: 2560 x 1440) or software GL (C) that pass is a few ms more than the old re-sized canvas; machines C and D were not run
-  by this stream (the brief's proof is A and B).
+* **The upscale path costs GPU time below scale 1** (one copy of the scaled rectangle + one full-canvas textured triangle): 0.1-0.6 ms on A's iGPU
+  (section 3.1, measured). On a pixel-bound machine (D: 2560 x 1440) or software GL (C) that pass costs more (it scales with the canvas's pixels,
+  not the scaled ones); machines C and D were not run by this stream (the brief's proof is A and B).
 * **B's people cost (FLOOR-CPU's measurement at 4x on min, 5-6 customers: ~7 ms of render, ~4.5 ms of update, ~1.9 ms of animation and ~25 kB a
   frame of allocation inside three's `AnimationAction._update`; the crowd's asset loading in the first ~30 s: 37-62 ms of main thread a frame in
   their A/B) was looked at, not changed, in this stream:**
