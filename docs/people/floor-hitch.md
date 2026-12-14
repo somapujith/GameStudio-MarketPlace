@@ -8,7 +8,7 @@ laptop's integrated AMD Radeon, 1536x864 @ 1.25, Auto) and B (A + the page's CPU
 
 **Machine A: the frames over 100 ms had two causes in this stream's files and both are gone.** Every render-scale step on the direct tiers (min /
 lite / low) froze one frame for 180-742 ms (11 of the 12 frames over 100 ms of an attributed base minute; 24 of 24 steps in `tf-scale-step`), and one
-shader program (the floating "+â‚¹" label's) was linked at the first payment (a 209-329 ms frame and a ~120 ms first draw). After the fixes a scale
+shader program (the floating "+₹" label's) was linked at the first payment (a 209-329 ms frame and a ~120 ms first draw). After the fixes a scale
 step costs one ordinary frame (worst 35 ms over 24 steps) and no program is created after the reveal. In the attributed after-minute on A
 (`after2-attrib`) **no frame was over 100 ms** (max 77 ms, 4 over 50 ms, 0 programs after the reveal); the frames over 100 ms left in some
 unattributed after-runs measured while other streams' Chromes shared the GPU are attributed in VERDICT_ATTRIB_PLACEHOLDER.
@@ -74,7 +74,7 @@ streams' benchmarks and SwiftShader runs throughout, section 7):
 | cause | before | after |
 |---|---|---|
 | **render-scale step on a direct tier (min / lite / low)**: `gfx.setScale` re-sized the canvas's drawing buffer (deferred to the start of the next render), and THAT render took 180-449 ms, every step (the GPU process re-allocating the canvas's buffers; no JS, no GL call of ours over 4 ms: the main thread waited inside the first draw). The governor steps the scale 6-14 times a minute in the busy shift on A (it aims at 60 fps; Tiffin's `downRatio` 1.04) | `base-attrib2`: **11 of the 12 frames over 100 ms** (180-449 ms); the brief's quiet integration run: 12 scale changes, 13 frames over 100 ms, 9 "discontinuities" (frames over 250 ms). `tf-scale-step` on `lite`, level 1: **24 of 24 steps (two runs) cost one 210-742 ms frame** | **0**: the canvas is never re-sized (section 3.1). `after1-attrib`: 14 steps, the worst frame next to one 76 ms; `after2-attrib`: 6 steps, none over 50 ms. `tf-scale-step`: worst frame after a step 35 ms (median 11.9 ms) |
-| **one shader program linked in play**: the fx floating label ("+â‚¹40", "No pay!"): its `SpriteMaterial` gets a `map` only when the first label shows (the first payment, 8-12 s into play): another program than the map-less one the load drew. `getProgramParameter` (the link) 209-293 ms, then the first draw of it ~116-122 ms one second later (ANGLE / D3D11 builds the executable on first use) | 1 program after the reveal in every run; frames of 226-329 ms + 122 ms | **0 programs after the reveal** (`after2-attrib`, `tf-census --strict`): the variant is linked and drawn behind the loading screen (section 3.2) |
+| **one shader program linked in play**: the fx floating label ("+₹40", "No pay!"): its `SpriteMaterial` gets a `map` only when the first label shows (the first payment, 8-12 s into play): another program than the map-less one the load drew. `getProgramParameter` (the link) 209-293 ms, then the first draw of it ~116-122 ms one second later (ANGLE / D3D11 builds the executable on first use) | 1 program after the reveal in every run; frames of 226-329 ms + 122 ms | **0 programs after the reveal** (`after2-attrib`, `tf-census --strict`): the variant is linked and drawn behind the loading screen (section 3.2) |
 | render (draw submission waiting on the GPU / driver) | 1-7 frames of 50-88 ms, one of 122 ms (the first draw above) | 4-8 frames of 49-77 ms (GPU waits at scale 1, not the upscale path) |
 | GC, autosave (`localStorage`), speech, audio decoding, the session tick | none over 50 ms in any A run (no storage write, speak or decode over 2 ms; no GC over 0.3 ms in a long frame) | same |
 
@@ -165,7 +165,7 @@ UPCHECK_PLACEHOLDER
 
 ### 3.2 The floating label's program is built behind the loading screen (`scene/sync.js`)
 
-`preload()` / `preloadDishes()` show one label ("â‚¹") parked 60 m below the street before the load's compile and warm frame, so the label variant of
+`preload()` / `preloadDishes()` show one label ("₹") parked 60 m below the street before the load's compile and warm frame, so the label variant of
 the fx sprites' program (`SpriteMaterial` with a `map`) is linked, primed and drawn with everything else. The root cause is in `scene/fx.js` (not
 this stream's file): the eight label sprites are made with `map: null`; giving them a 1x1 placeholder map would make the one program they ever use
 the one the load builds (suggested to its owner, section 5).
