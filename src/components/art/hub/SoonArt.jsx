@@ -387,7 +387,7 @@ function MysteryCover({ u }) {
 }
 
 const COVERS = { 'ludo-lanes': LudoCover, 'carrom-club': CarromCover, 'tambola-night': TambolaCover, 'word-rush': WordCover };
-const NAMES = { 'ludo-lanes': 'Ludo Lanes', 'carrom-club': 'Carrom Club', 'tambola-night': 'Tambola Night', 'word-rush': 'Word Rush' };
+const NAMES = { 'ludo-lanes': 'Ludo Lanes', 'carrom-club': 'Carrom Club', 'tambola-night': 'Tambola Night', 'word-rush': 'Word Rush', 'eternal-wars': 'Eternal Wars' };
 
 function ComingSoonCoverBase({ id, className, title, animated = true }) {
   const u = useUid();
