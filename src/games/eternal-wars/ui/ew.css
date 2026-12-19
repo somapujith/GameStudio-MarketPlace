@@ -1,0 +1,7 @@
+.ew-title, .ew-pause { position: fixed; inset: 0; display: grid; place-content: center; gap: 1rem; text-align: center; color: #ffe998; background: #18152fcc; font-family: 'Bricolage Grotesque Variable', system-ui, sans-serif; }
+.ew-title button, .ew-pause button { font: inherit; font-size: 1.2rem; padding: 0.6rem 1.6rem; border: 0; border-radius: 2rem; background: #ffce94; color: #18152f; cursor: pointer; }
+.ew-ui { position: fixed; inset: 0; pointer-events: none; color: #ffe998; font-family: 'Bricolage Grotesque Variable', system-ui, sans-serif; }
+.ew-ui button { pointer-events: auto; }
+.ew-hud { position: absolute; left: 1rem; bottom: 1rem; display: flex; gap: 1rem; font-weight: 700; text-shadow: 0 1px 2px #000; }
+.ew-prompt { position: absolute; left: 50%; bottom: 4rem; transform: translateX(-50%); padding: 0.4rem 1rem; border-radius: 1rem; background: #18152fcc; }
+.ew-prompt kbd { padding: 0 0.4rem; border-radius: 0.3rem; background: #ffce94; color: #18152f; }

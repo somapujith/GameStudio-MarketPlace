@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CATEGORIES, GAMES, comingSoonGames, featuredGame, getCategory, getGame, liveGames } from './registry.js';
 
 describe('game registry', () => {
-  it('lists the live game first, then the teasers (Eternal Wars and the four _soon placeholders), with unique ids', () => {
+  it('lists the live game first, then the teasers (the four _soon placeholders), with unique ids', () => {
     const ids = GAMES.map((g) => g.id);
     expect(ids[0]).toBe('hyderabad-tycoon');
     expect(new Set(ids).size).toBe(ids.length);
@@ -23,8 +23,8 @@ describe('game registry', () => {
     expect(live.length + soon.length).toBe(GAMES.length);
     expect(live.every((g) => g.status !== 'coming_soon')).toBe(true);
     expect(soon.every((g) => g.status === 'coming_soon')).toBe(true);
-    expect(soon).toHaveLength(5);
-    expect(getGame('eternal-wars')?.status).toBe('coming_soon'); // a placeholder: nothing playable until it goes live
+    expect(soon).toHaveLength(4);
+    expect(getGame('eternal-wars')?.solo).toBe(true); // a solo game at /play/eternal-wars
   });
 
   it('every game uses a known category and has the required teaser fields', () => {

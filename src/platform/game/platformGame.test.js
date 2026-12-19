@@ -151,7 +151,7 @@ describe('related games', () => {
   it('same category first, live before soon, never itself', () => {
     const tycoon = getGame('hyderabad-tycoon');
     const ids = relatedGames(tycoon).map((g) => g.id);
-    expect(ids.slice(0, 2)).toEqual(['eternal-wars', 'ludo-lanes']); // the other board games (both teasers), in catalogue order
+    expect(ids[0]).toBe('ludo-lanes'); // the other board game (a teaser) comes first
     expect(ids).not.toContain('hyderabad-tycoon');
     const carrom = relatedGames(getGame('carrom-club')).map((g) => g.id);
     expect(carrom[0]).toBe('hyderabad-tycoon'); // live games beat same-category teasers only within a category: carrom has no live peer

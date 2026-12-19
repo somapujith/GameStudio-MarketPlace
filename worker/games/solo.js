@@ -21,6 +21,19 @@ export const SOLO_GAMES = Object.freeze({
     maxDistancePerSecond: 60,
     maxQuests: 200,
   }),
+  // Eternal Wars: earned = run score, quests = chambers cleared, fares = enemies defeated, distance = metres run,
+  // style = deepest realm reached (1..3). A win = a run that beat Indra (victory bonus 5000).
+  'eternal-wars': Object.freeze({
+    id: 'eternal-wars',
+    name: 'Eternal Wars',
+    minSeconds: 20,
+    maxSeconds: 7200,
+    maxEarnPerSecond: 60,
+    earnGrace: 6000,
+    winEarned: 5000,
+    maxDistancePerSecond: 25,
+    maxQuests: 200,
+  }),
 });
 
 /** The solo game for an id, or null for anything unknown (including non-strings and prototype keys). */
