@@ -11,12 +11,14 @@ import * as THREE from 'three';
 import { rotYFor } from '../../game/config.js';
 import { B, NB, makeSkeleton } from './rig.js';
 import { DESIGNS, designKindFor } from './designs.js';
-import { DUR, HERO_SPECIAL_WINDUP, HERO_SWING, PL, R_P, R_ROLL, R_S, R_Y, R_YAW, R_Z, addLayers, blendPose, clipOf, clipPose, clamp01, createChain, familyOf, heroSwingU, runPhaseRate, smooth, updateChain } from './pose.js';
+import { DUR, HERO_SPECIAL_WINDUP, HERO_SWING, PL, R_P, R_ROLL, R_S, R_Y, R_YAW, R_Z, addLayers, blendPose, clipDur, clipOf, clipPose, clamp01, createChain, familyOf, heroSwingU, runPhaseRate, smooth, updateChain } from './pose.js';
 import { createFlash, createInk, createInkLevels, createShadows, createShellLevels, recoilAt, shellLevel } from './shells.js';
 import { createGhosts } from './ghosts.js';
 import { createGallery } from './gallery.js';
-import { instantiateModel, modelNow } from './glb.js';
-import { attachHeld, disposeHeld } from './held.js';
+import { instantiateModel, modelNow, preloadModels } from './glb.js';
+import { ARMS, attachHeld, disposeHeld, heldShown, heldTip, loadWeapon, setHeldModel, weaponNow } from './held.js';
+import { createToonKit } from './toon.js';
+import { createLean, updateLean } from './lean.js';
 import { npcsForChamber, sharedFor } from './shared.js';
 import { createRack } from './rack.js';
 
@@ -28,7 +30,8 @@ const SIM_TIMED = new Set(['strike1', 'strike2', 'strike3', 'dash', 'cast', 'hur
 // the prince's facing: shown at once for these actions; a run turns at PLAYER_TURN rad/s (180 degrees in 26 ms: one in-between frame)
 const SNAP_ACTIONS = new Set(['strike', 'dash', 'cast', 'special', 'hurt']);
 const PLAYER_TURN = 120;
-const SHADOW_R = { brute: 0.75, yama: 0.42, dummy: 0.4 };
+// contact shadow radii (m): a little wider than the feet so the dark ellipse frames them
+const SHADOW_R = { brute: 1.0, yama: 0.55, dummy: 0.4, prince: 0.7, player: 0.7, spear: 0.62, dancer: 0.6 };
 // cloth chain tuning per family: rest angle, swing gain, parent compensation and which parents carry it
 const CHAIN = {
   hero: { rest: 0.14, gain: 0.12, max: 1.35, comp: [B.hips, B.spine, B.chest] },
@@ -41,22 +44,24 @@ const CHAIN = {
   dummy: { rest: 0, gain: 0, max: 0, comp: [] },
 };
 
-// the painted look of a real model: its own texture carries the detail, so no world-space brush (it would swim over a moving body)
-// and a lighter halftone; the stand-ins' rim and grazing ink stay
-const GLB_PAINT = { brush: 0, halftone: 0.25, rim: 2.2, ink: 0.4 };
-// the generated textures are darker than the stand-ins' picked colours: lift them so the hero pops off the floor (Yama stays dark)
-const GLB_GAIN = { prince: 1.5, yama: 1.15, default: 1.4 };
+// the look of every character: the toon kit (toon.js: hard cel bands, the realm's shade, a hard warm rim, interior ink), per-kind
+// texture gain / chroma in toon.js LOOK so the prince pops off the plates and Yama stays dark
 // a model's size over its stand-in's (the models are built at the sheets' heights; Yama fills his giant's throne)
 const GLB_SCALE = { yama: 1.25 };
-// the models' ink hull (metres along the normals): a little bolder than the stand-ins' so a detailed texture still reads as one shape
-const GLB_INK = 0.055;
+// the ink outlines, in screen pixels at 1080p (the hull is pushed by the width in metres that the orthographic view's zoom gives those
+// pixels, every frame, so the line holds at every zoom and resolution): the prince boldest, the weapons thin (a blade is 2 cm thick)
+const INK_PX = { hero: 2.6, model: 2.2, standin: 2.0, held: 1.4 };
+const GLB_INK = 0.045; // (metres, until a camera is known)
+const HELD_INK = 0.016;
 
-function createLibrary(materials) {
+function createLibrary(materials, toon) {
   const designs = new Map();
   const glbMats = new Map();
   let vc;
   let own = null;
   return {
+    /** The stand-ins' and fallback props' toon material (vertex colours). */
+    toonVertex: () => toon.material({ vertexColors: true, look: 'standin' }),
     design(kind) {
       if (!designs.has(kind)) designs.set(kind, DESIGNS[kind]());
       return designs.get(kind);
@@ -84,15 +89,14 @@ function createLibrary(materials) {
       }
       return vc;
     },
-    /** The painted material for a model's own (PBR) material: the paint shader with its colour texture, one per texture. */
+    /** The toon material for a model's own (PBR) material: its colour texture in the character look, one per texture and kind. */
     glbMaterial(src, kind) {
       const map = src?.map || null;
-      const key = map ? map.uuid : `c:${src?.color?.getHexString?.() || 'fff'}`;
+      const key = `${kind}:${map ? map.uuid : `c:${src?.color?.getHexString?.() || 'fff'}`}`;
       if (!glbMats.has(key)) {
         let m = null;
         try {
-          m = materials.paint({ color: map ? '#ffffff' : `#${src?.color?.getHexString?.() || 'ffffff'}`, map, ...GLB_PAINT });
-          if (m?.color && map) m.color.setScalar(GLB_GAIN[kind] ?? GLB_GAIN.default);
+          m = map ? toon.material({ map, look: kind }) : toon.material({ color: `#${src?.color?.getHexString?.() || 'ffffff'}`, look: kind });
         } catch {
           m = null;
         }
@@ -100,7 +104,8 @@ function createLibrary(materials) {
       }
       return glbMats.get(key);
     },
-    glbMaterials: () => [...glbMats.values()],
+    /** A held weapon's material: its painted texture, or the fallback's vertex colours. */
+    heldMaterial: (w) => (w?.map ? toon.material({ map: w.map, look: 'weapon' }) : toon.material({ vertexColors: true, look: 'standin' })),
     dispose() {
       glbMats.clear();
       own?.dispose();
@@ -122,9 +127,17 @@ function skinned(geometry, material, skeleton) {
 
 export function createActors({ scene, materials, ctx }) {
   const shared = sharedFor(ctx);
-  const lib = createLibrary(materials);
+  const toon = createToonKit({ materials, anisotropy: 8 });
+  // every character and weapon model starts loading now (a kind's first entrance is its model, never its stand-in); in a browser only
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    preloadModels(['prince', 'spear', 'brute', 'dancer', 'vishasura', 'yama', 'chitragupta']);
+    for (const list of Object.values(ARMS)) for (const w of list) loadWeapon(w.id);
+  }
+  const lib = createLibrary(materials, toon);
   const ink = createInk();
-  const inkGlb = createInk(undefined, GLB_INK);
+  const inkGlb = createInk(undefined, GLB_INK, { smooth: true });
+  const inkHero = createInk(undefined, GLB_INK, { smooth: true });
+  const inkHeld = createInk(undefined, HELD_INK);
   const flashLv = createShellLevels('#b8b0a8', 4);
   const emberLv = createInkLevels('#0e0816', 4); // a death floods the body with ink
   const flashWhite = createFlash('#ffffff');
@@ -224,7 +237,7 @@ export function createActors({ scene, materials, ctx }) {
     for (const b of bones) b.rotation.order = 'YXZ';
     body.add(root);
     const meshes = [];
-    const vc = lib.vertexMaterial();
+    const vc = lib.toonVertex();
     if (vc) meshes.push(skinned(d.geo.all, vc, skeleton));
     else for (const s of d.geo.slots) meshes.push(skinned(s.geometry, materials.paint({ color: s.color }), skeleton));
     for (const m of meshes) body.add(m);
@@ -246,7 +259,7 @@ export function createActors({ scene, materials, ctx }) {
       riseT: -1, releaseT: -1, local: null, localN: 0, kick: 0, wobble: { x: 0, v: 0 }, wobbleZ: { x: 0, v: 0 },
       flashT: 9, flashDur: 0, flashMat: null, recoilT: 9, recoilX: 0, recoilZ: 0, recoilAmp: 0,
       spawnT: npc || id === 'player' ? 9 : 0, spawnMode: null, lastSpawn: null,
-      talkW: 0, look: 0, ghostT: 0, glb: null, glbState: 'pending', held: null, ghostSkeleton: skeleton, ghostGeo: d.geo.all, anchor: { x: 0, y: 0, z: 0 }, frame: 0,
+      talkW: 0, look: 0, ghostT: 0, glb: null, glbState: 'pending', held: [], heldPending: false, lean: createLean(), postMixer: [], postMixerN: 0, ghostSkeleton: skeleton, ghostGeo: d.geo.all, anchor: { x: 0, y: 0, z: 0 }, frame: 0,
       view: { action: 'idle', combo: 1, speed: 0, alive: true, rising: false, releasing: false, spawning: false, talking: false },
     };
     a.out[R_S] = 1;
@@ -287,14 +300,18 @@ export function createActors({ scene, materials, ctx }) {
       a.body.add(glb.root);
       a.glb = glb;
       a.meshes = glb.skinned;
-      a.inkMesh = twin(src, inkGlb);
+      a.inkMesh = twin(src, a.dk === 'prince' ? inkHero : inkGlb);
       a.shell = twin(src, flashLv[0]);
       a.shell.visible = false;
       a.shell.renderOrder = 3;
       a.ghostSkeleton = src.skeleton;
       a.ghostGeo = src.geometry;
-      // the prince's Khadga in his right hand (the model carries only the scabbard)
-      if (a.dk === 'prince') a.held = attachHeld(glb.bones.handR, glb.sockets.handR, 'khadga', lib.vertexMaterial(), inkGlb);
+      // the weapons in the hands (the models are made without them): ARMS in held.js
+      for (const spec of ARMS[a.dk] || []) {
+        const h = attachHeld(glb.bones[`hand${spec.hand}`], glb.sockets[`hand${spec.hand}`], spec, lib.heldMaterial, inkHeld);
+        if (h) a.held.push(h);
+      }
+      a.heldPending = a.held.some((h) => !h.painted);
       a.glbState = 'glb';
     } catch (err) {
       console.warn('[eternal-wars] model swap failed, keeping the stand-in', err);
@@ -437,10 +454,24 @@ export function createActors({ scene, materials, ctx }) {
       a.phase = (a.phase + runPhaseRate(speed, a.scale) * dt) % TAU;
       if (!Number.isFinite(a.phase)) a.phase = 0;
       a.glb.play(clip, key, FADE[clip] || 0.12);
-      a.glb.update(dt, glbProgress(clip, t, a.phase, e));
+      // bones turned after the mixer last frame (lean, look) go back first: a clip that does not key a bone (its channel was
+      // constant and dropped at export) would otherwise let the turns pile up frame after frame
+      for (const [bone, q] of a.postMixer) bone.quaternion.copy(q);
+      a.postMixerN = 0;
+      a.glb.update(dt, glbProgress(clip, t, a.phase, e, a.family));
+      for (const n of ['spine', 'chest', 'head']) {
+        const bone = a.glb.bones[n];
+        if (!bone) continue;
+        const slot = a.postMixer[a.postMixerN++] || (a.postMixer[a.postMixerN - 1] = [bone, new THREE.Quaternion()]);
+        slot[0] = bone;
+        slot[1].copy(bone.quaternion);
+      }
+      a.postMixer.length = a.postMixerN;
       if ((a.npc || v.talking) && playerPos.ok && a.id !== 'player') lookAt(a, x, z, dt, true);
+      const ln = leanFor(a, e, clip, dt);
+      leanBones(a, ln);
       a.body.position.set(0, 0, 0);
-      a.body.rotation.set(0, 0, 0);
+      a.body.rotation.set(0, 0, ln.bank * 0.5);
       a.body.scale.setScalar(GLB_SCALE[a.dk] || 1);
       finishActor(a, e, x, z, clip, t, tier, dt);
       return;
@@ -474,6 +505,13 @@ export function createActors({ scene, materials, ctx }) {
 
     // bones
     const o = a.out;
+    // the locomotion lean on top of the clip (lean.js): pitch in the spine and chest, the bank half from the feet
+    const ln = leanFor(a, e, clip, dt);
+    o[B.spine * 3] += ln.pitch * 0.55;
+    o[B.chest * 3] += ln.pitch * 0.45;
+    o[B.spine * 3 + 2] += ln.bank * 0.3;
+    o[B.chest * 3 + 2] += ln.bank * 0.2;
+    o[R_ROLL] += ln.bank * 0.5;
     const bones = a.bones;
     for (let i = 1; i < NB; i++) bones[i].rotation.set(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]);
     // cloth: velocity in the actor's local frame
@@ -512,14 +550,52 @@ export function createActors({ scene, materials, ctx }) {
   }
 
   const poseExtras = { charge: 0, telegraphT: null, dur: null, gather: 1 };
+  let leanOn = true;
+  const NO_LEAN = Object.freeze({ pitch: 0, bank: 0 });
+
+  /** This frame's lean of an actor (lean.js): from its smoothed velocity and turn rate (a gallery run: its facing x its speed). */
+  function leanFor(a, e, clip, dt) {
+    if (!leanOn) return NO_LEAN;
+    let vx = a.vx;
+    let vz = a.vz;
+    if ((e.galleryClip === 'run' || e.galleryClip === 'dash') && !e.motionLean) {
+      const sp = e.galleryClip === 'dash' ? 20 : e.speed || 0;
+      vx = Math.sin(a.yaw) * sp;
+      vz = Math.cos(a.yaw) * sp;
+    }
+    return updateLean(a.lean, { vx, vz, yaw: a.yaw, turn: a.turn, dt, family: a.family, clip });
+  }
+
+  // a model's lean: turn the spine and chest about the body's own right axis (pitch) and facing axis (bank), after the mixer
+  const AXIS_X = new THREE.Vector3(1, 0, 0);
+  const AXIS_Z = new THREE.Vector3(0, 0, 1);
+  const _lqb = new THREE.Quaternion();
+  const _lqp = new THREE.Quaternion();
+  const _lqr = new THREE.Quaternion();
+  function leanBones(a, ln) {
+    if (Math.abs(ln.pitch) < 1e-4 && Math.abs(ln.bank) < 1e-4) return;
+    const bones = a.glb.bones;
+    bodyTurn(a, bones.spine, ln.pitch * 0.55, ln.bank * 0.3);
+    bodyTurn(a, bones.chest, ln.pitch * 0.45, ln.bank * 0.2);
+  }
+  // local' = P^-1 . R . P . local, P = the bone's parent in the body frame (the actor's yaw cancels out: no stale-matrix error)
+  function bodyTurn(a, bone, pitch, bank) {
+    if (!bone?.parent) return;
+    a.body.getWorldQuaternion(_lqb).invert();
+    bone.parent.getWorldQuaternion(_lqp).premultiply(_lqb);
+    _lqr.setFromAxisAngle(AXIS_X, pitch);
+    _lqb.setFromAxisAngle(AXIS_Z, bank);
+    _lqr.multiply(_lqb);
+    bone.quaternion.premultiply(_lqp).premultiply(_lqr).premultiply(_lqp.invert());
+  }
   let rdtNow = 0; // this frame's screen seconds (update() sets it)
   const layerOpts = { phase: 0, amount: 0, time: 0, talk: 0, hurt: 0 };
 
   /** The 0..1 progress of a driven model clip (null: let it loop on the mixer). The stand-in's own u = t / dur, so both match. */
-  function glbProgress(clip, t, phase, e) {
+  function glbProgress(clip, t, phase, e, family) {
     if (clip === 'run') return phase / TAU;
     if (clip === 'idle' || clip === 'talk' || clip === 'special' || clip === 'block') return null;
-    const dur = (SIM_TIMED.has(clip) && e.actionDur) || DUR[clip] || 0.4;
+    const dur = (SIM_TIMED.has(clip) && e.actionDur) || clipDur(family, clip);
     if (clip === 'windup' && e.telegraph && typeof e.telegraph.t === 'number') return clamp01(e.telegraph.t);
     return clamp01((t || 0) / dur);
   }
@@ -595,7 +671,22 @@ export function createActors({ scene, materials, ctx }) {
     a.shell.visible = !!shellMat;
     if (shellMat) a.shell.material = shellMat;
     a.inkMesh.visible = tier !== 'low' && a.group.visible && !(e.alive === false && (e.dying || 0) > 0.6);
-    if (a.held) a.held.inkMesh.visible = a.inkMesh.visible;
+    if (a.heldPending) {
+      // a weapon model that has arrived since replaces its fallback (or appears)
+      let pending = false;
+      for (const h of a.held) {
+        if (h.painted) continue;
+        const w = weaponNow(h.id);
+        if (w) setHeldModel(h, w, lib.heldMaterial, inkHeld);
+        else if (w === undefined) pending = true;
+      }
+      a.heldPending = pending;
+    }
+    const shown = a.held.length ? heldShown(a.dk, clip, clamp01((t || 0) / clipDur(a.family, clip))) : true;
+    for (const h of a.held) {
+      h.group.visible = shown;
+      if (h.inkMesh) h.inkMesh.visible = a.inkMesh.visible;
+    }
     // the dash after-images (player only)
     if (a.id === 'player' || e.galleryClip === 'dash') {
       a.ghostT -= dt;
@@ -605,7 +696,7 @@ export function createActors({ scene, materials, ctx }) {
         a.ghostT = 0.045;
       }
     }
-    if (a.group.visible) shadows.add(x, z, (SHADOW_R[a.kind] ?? 0.5) * (a.kind === 'brute' ? 1 : a.scale), shadowK);
+    if (a.group.visible) shadows.add(x, z, (SHADOW_R[a.kind] ?? SHADOW_R[a.dk] ?? 0.55) * (a.glb || a.kind === 'brute' ? 1 : a.scale), shadowK);
     const an = a.anchor;
     an.x = x;
     an.z = z;
@@ -654,32 +745,73 @@ export function createActors({ scene, materials, ctx }) {
         };
       },
       stats: () => stats(),
-      /** Tune the models' painted look live: look({ gain, rim, ink, halftone, outline }) (gain: texture brightness, outline: ink metres). */
+      /** Tune the characters' look live: look({ gain, sat, lift, rim, ink, mid, outline, heldOutline }) (toon.js; outlines in metres). */
       look(o = {}) {
-        for (const m of lib.glbMaterials()) {
-          if (!m?.uniforms) continue;
-          if (o.gain != null) m.uniforms.uColor.value.setScalar(o.gain);
-          if (o.rim != null) m.uniforms.uRim.value = o.rim;
-          if (o.ink != null) m.uniforms.uInk.value = o.ink;
-          if (o.halftone != null) m.uniforms.uHalftone.value = o.halftone;
+        toon.tune(o);
+        if (o.outline != null) {
+          outlineK = o.outline; // a multiplier of the screen-space widths (INK_PX)
+          inkScale = -1;
         }
-        if (o.outline != null) inkGlb.userData.push.value = o.outline;
-        return { outline: inkGlb.userData.push.value };
+        return { outlineK, hero: inkHero.userData.push.value, model: inkGlb.userData.push.value, held: inkHeld.userData.push.value };
       },
+      /** The locomotion lean layer on / off (lean.js), for before / after comparisons: lean(false). */
+      lean(on = true) {
+        leanOn = !!on;
+        return leanOn;
+      },
+      /** The world position of an actor's weapon tip and grip: weaponTip('player') -> { x, y, z, gx, gy, gz } | null. */
+      weaponTip: (id = 'player') => weaponTip(id),
     };
   }
+
+  // the visible weapon's tip and grip in world space, this frame (the actor's world matrices are brought up to date first)
+  const _tip = new THREE.Vector3();
+  const _grip = new THREE.Vector3();
+  function weaponTip(id = 'player', out = {}) {
+    const a = actors.get(id);
+    const h = a?.held?.[0];
+    if (!a || !h || !a.group.visible) return null;
+    a.group.updateMatrixWorld(true);
+    heldTip(h, _tip);
+    h.inner.getWorldPosition(_grip);
+    out.x = _tip.x;
+    out.y = _tip.y;
+    out.z = _tip.z;
+    out.gx = _grip.x;
+    out.gy = _grip.y;
+    out.gz = _grip.z;
+    return out;
+  }
+  shared.weaponTip = weaponTip;
+
+  // the outlines' widths in metres for this frame's view (see INK_PX)
+  let inkScale = -1;
+  function inkWidths() {
+    const cam = ctx?.view?.camera;
+    if (!cam?.isOrthographicCamera) return;
+    const m = (cam.top - cam.bottom) / (cam.zoom || 1) / 1080; // metres per 1080p pixel
+    if (!(m > 0) || Math.abs(m - inkScale) < 1e-6) return;
+    inkScale = m;
+    inkHero.userData.push.value = INK_PX.hero * m * outlineK;
+    inkGlb.userData.push.value = INK_PX.model * m * outlineK;
+    ink.userData.push.value = INK_PX.standin * m * outlineK;
+    inkHeld.userData.push.value = INK_PX.held * m * outlineK;
+  }
+  let outlineK = 1;
 
   function stats() {
     let calls = 1;
     for (const a of actors.values()) {
       if (!a.group.visible) continue;
-      calls += a.meshes.length + (a.inkMesh.visible ? 1 : 0) + (a.shell.visible ? 1 : 0) + (a.held ? 1 + (a.held.inkMesh.visible ? 1 : 0) : 0);
+      calls += a.meshes.length + (a.inkMesh.visible ? 1 : 0) + (a.shell.visible ? 1 : 0);
+      for (const h of a.held) if (h.mesh) calls += 1 + (h.inkMesh.visible ? 1 : 0);
     }
     return { actors: actors.size, drawCalls: calls, vertexColours: !!lib.vertexMaterial(), kinds: [...new Set([...actors.values()].map((a) => a.kind))] };
   }
 
   return {
     update(state, alpha = 1, dtIn = 1 / 60) {
+      inkWidths();
       // screen time for flashes and recoil; the presentation time-scale (hit-stop, slow motion) for the animation
       const rdt = Math.min(Math.max(dtIn || 0, 0), 0.1);
       const ts = ctx?.feel?.scale ?? 1;
@@ -724,6 +856,7 @@ export function createActors({ scene, materials, ctx }) {
     anchor(id) {
       return shared.anchors.get(id) || null;
     },
+    weaponTip,
     stats,
     dispose() {
       for (const off of offs) off();
@@ -735,6 +868,10 @@ export function createActors({ scene, materials, ctx }) {
       shadows.dispose();
       ink.dispose();
       inkGlb.dispose();
+      inkHero.dispose();
+      inkHeld.dispose();
+      toon.dispose();
+      if (shared.weaponTip === weaponTip) shared.weaponTip = null;
       for (const m of [...flashLv, ...emberLv, ...spawnLv, flashWhite, flashBrass, flashCoral]) m.dispose();
       lib.dispose();
       disposeHeld();

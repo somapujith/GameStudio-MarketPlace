@@ -1,0 +1,45 @@
+/* Eternal Wars (lead): the menus on small screens - nothing is ever cut off.
+   Short screens (a phone in landscape, under 500 px tall): a panel pins near the top, never taller than the screen, and scrolls inside;
+   the flourishes that only decorate (the smith's quote, the seal stamp) step aside. Narrow screens (a phone upright): the rack stacks. */
+@media (max-height: 500px) {
+  .ew-ui.is-compact .ew-menu .ew-rack-panel.ew-frame {
+    top: 0.5em;
+    max-height: calc(100vh - 1em);
+    max-height: calc(100dvh - 1em);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(50%);
+    animation-name: ew-fade-in;
+  }
+  .ew-ui.is-compact .ew-rack-quote,
+  .ew-ui.is-compact .ew-end-stamp {
+    display: none;
+  }
+  .ew-ui.is-compact .ew-menu .ew-end-main {
+    top: 0.5em;
+    max-height: calc(100vh - 1em);
+    max-height: calc(100dvh - 1em);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(-50%);
+  }
+  .ew-ui.is-compact .ew-menu .ew-settings-panel.ew-frame,
+  .ew-ui.is-compact .ew-menu .ew-mpanel {
+    max-height: calc(100vh - 1em);
+    max-height: calc(100dvh - 1em);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 760px) {
+  .ew-ui .ew-rack-panel.ew-frame {
+    width: calc(100vw - 1.5em);
+    padding: 1.1em 1.2em 1.2em;
+  }
+  .ew-ui .ew-rack-body {
+    grid-template-columns: 1fr;
+  }
+  .ew-ui .ew-rack-grid {
+    justify-content: center;
+  }
+}

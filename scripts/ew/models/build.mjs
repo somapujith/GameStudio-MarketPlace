@@ -21,6 +21,8 @@ const opt = (n, d) => {
 const src = opt('src', null);
 const blender = opt('blender', 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe');
 const debug = opt('debug', null);
+// the hand-painted colour textures (scripts/ew/models/paint_project.py): <kind>-color.png, used when models.json says "painted": true
+const paintDir = opt('paint', 'A:/Coding/Projects/GameHub/assets-source/eternal-wars/characters/painted');
 if (!src) throw new Error('--src <dir with final/ and final2/> is required');
 const cfgPath = path.join(here, 'models.json');
 const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
@@ -34,8 +36,9 @@ for (const kind of kinds) {
   const input = path.join(src, k.src);
   const mid = path.join(tmp, `${kind}.glb`);
   const out = path.join(outDir, `${kind}.glb`);
-  const log = execFileSync(blender, ['-b', '-P', path.join(here, 'bl_web.py'), '--', input, mid, cfgPath, kind, ...(debug ? [debug] : [])], { encoding: 'utf8', maxBuffer: 64 << 20 });
-  for (const line of log.split('\n')) if (/^(WELD|DECIMATE|PROP|CLEAN|STRETCH|TEXTURE|EXPORTED|EXPORT option)/.test(line)) console.log(`  ${kind}: ${line.trim()}`);
+  const paint = k.painted ? [path.join(paintDir, `${kind}-color.png`)] : [];
+  const log = execFileSync(blender, ['-b', '-P', path.join(here, 'bl_web.py'), '--', input, mid, cfgPath, kind, debug || '-', ...paint], { encoding: 'utf8', maxBuffer: 64 << 20 });
+  for (const line of log.split('\n')) if (/^(WELD|DECIMATE|PROP|CLEAN|STRETCH|TEXTURE|PAINTED|EXPORTED|EXPORT option)/.test(line)) console.log(`  ${kind}: ${line.trim()}`);
   execFileSync('npx', ['-y', '@gltf-transform/cli@4.5.1', 'meshopt', mid, out, '--level', 'medium'], { stdio: 'inherit', shell: true });
   console.log(execFileSync('node', [path.join(here, 'inspect-glb.mjs'), out], { encoding: 'utf8' }).split('\n').filter((l) => /KiB|mesh /.test(l)).join('\n'));
 }

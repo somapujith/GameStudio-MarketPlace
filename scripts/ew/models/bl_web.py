@@ -9,7 +9,8 @@
 #    A prop is a "column" (a line fitted through the slices of a rough cylinder: shaft radius r, head radius headR above headZ), a "line"
 #    (a capsule between two points) or a box.
 # 4. One material, the colour texture only: 1024 px, a light unsharp mask and a saturation lift (TRELLIS bakes are soft and greyish),
-#    exported as WEBP. Clips are kept as they are (60 fps samples).
+#    exported as WEBP. Clips are kept as they are (60 fps samples). With a painted texture (the hand-painted pass, same UVs) it
+#    replaces the generated one before that step (models.json "texture" settings per kind: a painted map wants no sharpening).
 # 5. debug-dir: <kind>-sel.png (red = rigid prop, cyan = arm weights removed) and <kind>-pose.png (idle, run, strike2, cast, hurt).
 import bpy, sys, json, math, os, bmesh
 import numpy as np
@@ -17,7 +18,8 @@ from mathutils import Vector, Matrix
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 SRC, DST, CFG, KIND = argv[0], argv[1], argv[2], argv[3]
-DBG = argv[4] if len(argv) > 4 else None
+DBG = argv[4] if len(argv) > 4 and argv[4] != "-" else None
+PAINT = argv[5] if len(argv) > 5 else None  # the hand-painted colour texture (paint_project.py) that replaces the generated one
 cfg_all = json.load(open(CFG))
 cfg = cfg_all["kinds"][KIND]
 tex_cfg = {**cfg_all.get("texture", {}), **cfg.get("texture", {})}
@@ -237,6 +239,14 @@ for m in mats:
     for nd in list(nt.nodes):
         if nd.type == "TEX_IMAGE" and nd.image is not base_img: nt.nodes.remove(nd)
 while len(me.materials) > 1: me.materials.pop()
+if base_img and PAINT:
+    pimg = bpy.data.images.load(PAINT)
+    pimg.colorspace_settings.name = base_img.colorspace_settings.name
+    for m in mats:
+        for nd in m.node_tree.nodes:
+            if nd.type == "TEX_IMAGE" and nd.image is base_img: nd.image = pimg
+    base_img = pimg
+    print("PAINTED texture", PAINT, tuple(pimg.size))
 if base_img:
     size = int(tex_cfg.get("size", 1024))
     if base_img.size[0] != size: base_img.scale(size, size)

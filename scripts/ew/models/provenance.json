@@ -1,0 +1,19 @@
+{
+  "note": "Provenance of the shipped Eternal Wars character and weapon models (public/models/eternal-wars). All derive from the approved, Codex-generated design sheets in assets-source/eternal-wars/characters/final (licence: the Baahubali: The Eternal War game licence held by the studio). source.kind: generated = made by an AI model during development and shipped (Steam Content Survey: pre-generated content).",
+  "characters": {
+    "prince": { "ref": "assets-source/eternal-wars/3d-refs/prince-hq.png (Codex, from sheet-hero.png + portrait-hero.png)", "mesh": "TRELLIS.2 1536 cascade, pod take a-prince-hq seed 2", "rig": "scripts/ew/pod/bl_rig.py (19 bones, heat weights), clips scripts/ew/bake-clips.mjs", "texture": "Codex line-and-paint repaints of 6 views projected back (scripts/ew/models/paint_project.py) -> assets-source/eternal-wars/characters/painted/prince-color.png", "source": { "kind": "generated" } },
+    "brute": { "ref": "3d-refs/brute-hq.png (Codex, from sheet-enemies-paataala.png)", "mesh": "TRELLIS.2 1536, brute-hq seed 3", "texture": "Codex repaints of 5 views projected back -> painted/brute-color.png", "source": { "kind": "generated" } },
+    "dancer": { "ref": "3d-refs/dancer-hq.png (Codex, from sheet-enemies-paataala.png)", "mesh": "TRELLIS.2 1536, dancer-hq seed 2", "texture": "paint_procedural.py (palette + ink lines from the model's own texture) or Codex repaints when present -> painted/dancer-color.png", "source": { "kind": "generated" } },
+    "spear": { "ref": "3d-refs/spear-hq.png (Codex, from sheet-enemies-paataala.png)", "mesh": "TRELLIS.2 1536, spear-hq seed 2", "texture": "paint_procedural.py or Codex repaints when present -> painted/spear-color.png", "source": { "kind": "generated" } },
+    "vishasura": { "mesh": "TRELLIS.2 1024, r02-vishasura seed 1 (earlier pass)", "source": { "kind": "generated" } },
+    "yama": { "mesh": "TRELLIS (v1), r03-yama seed 2 (earlier pass)", "source": { "kind": "generated" } },
+    "chitragupta": { "mesh": "TRELLIS (v1), r04-chitragupta seed 1 (earlier pass)", "source": { "kind": "generated" } }
+  },
+  "weapons": {
+    "note": "Cut out of the approved sheets and inflated into meshes by scripts/ew/models/weapon_mesh.py (no further generation): the weapon's texture IS the sheet's drawing.",
+    "khadga": "characters/final/w01-weapons.png", "gada": "characters/final/w01-weapons.png",
+    "spear": "characters/final/sheet-enemies-paataala.png", "mace": "characters/final/sheet-enemies-paataala.png",
+    "shield": "characters/final/sheet-enemies-paataala.png", "crescent": "characters/final/sheet-enemies-paataala.png",
+    "source": { "kind": "generated" }
+  }
+}

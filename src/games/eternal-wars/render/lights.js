@@ -2,6 +2,7 @@
 // a fixed array of point lights (materials.shared.uPointPos / uPointCol); each frame the `n` sources that matter most near the camera's look
 // point are packed into it, with a candle flicker. Sources are registered by the arena (braziers, molten gold, lamps, the pool, the veils).
 import * as THREE from 'three';
+import { flameSeed, flicker } from './vfx/flames.js';
 
 /** Pick the indices of the `n` best sources for a look point: the strongest after distance (a pure helper, unit-tested). */
 export function pickLights(sources, lx, lz, n, out = []) {
@@ -34,7 +35,8 @@ export function createLightRig(shared) {
     sources,
     /** { x, y, z, r (reach m), color, intensity, flicker (0..1) } */
     add(s) {
-      const src = { y: 1, r: 5, intensity: 1, flicker: 0, ...s, col: new THREE.Color(s.color || '#ffb060'), phase: Math.random() * 100 };
+      // a light at a flame breathes with it: the same seed as the flame's (vfx/flames.js)
+      const src = { y: 1, r: 5, intensity: 1, flicker: 0, ...s, col: new THREE.Color(s.color || '#ffb060'), seed: flameSeed(s.x ?? 0, s.z ?? 0) };
       sources.push(src);
       return src;
     },
@@ -56,7 +58,7 @@ export function createLightRig(shared) {
           col[i].setRGB(0, 0, 0);
           continue;
         }
-        const f = s.flicker ? 1 - s.flicker * (0.5 + 0.5 * Math.sin(time * 9.1 + s.phase) * Math.sin(time * 5.3 + s.phase * 1.7)) * 0.6 : 1;
+        const f = s.flicker ? flicker(time, s.seed, s.flicker * 0.75) : 1;
         pos[i].set(s.x, s.y, s.z, s.r);
         col[i].copy(tmp.copy(s.col).multiplyScalar(s.intensity * f));
       }

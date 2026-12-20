@@ -14,7 +14,7 @@
 }
 .ew-end-keeper {
   position: absolute;
-  right: 1.5vw; /* fully on screen: the portrait art is a complete figure */
+  right: 1.5vw; /* the figure rises from the bottom edge of the screen: its waist cut sits on the edge */
   bottom: 0;
   height: 82%;
   width: auto;
@@ -22,8 +22,6 @@
   object-fit: contain;
   object-position: bottom right;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%);
-  mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%); /* the waist fades instead of ending in a straight cut */
   animation: ew-keeper-in 420ms 300ms var(--ew-ease-out) backwards;
 }
 @keyframes ew-keeper-in {

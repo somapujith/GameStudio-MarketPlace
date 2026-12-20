@@ -9,7 +9,7 @@
 import { FX_ATLAS, FX_RECTS } from './atlas-index.js';
 
 export const FAMILIES = Object.freeze(['slash', 'impact', 'fire', 'lightning', 'water', 'shadow', 'dust', 'decal']);
-export const PRIMS = Object.freeze(['shard', 'drop', 'ember', 'chip', 'flake', 'twinkle', 'puff']);
+export const PRIMS = Object.freeze(['shard', 'drop', 'ember', 'chip', 'flake', 'twinkle', 'puff', 'blot']);
 
 /** Hand annotations: family -> index -> { dir, pivot: [u, v], oblique }. */
 const NOTES = {
@@ -20,7 +20,7 @@ const NOTES = {
   shadow: { 1: { pivot: [0.5, 0.9] }, 2: { pivot: [0.45, 0.95] }, 3: { pivot: [0.5, 0.08] }, 4: { dir: 18 }, 5: { oblique: 0.56 }, 7: { pivot: [0.5, 0.95] } },
   dust: { 0: { dir: 0 }, 2: { dir: 30 }, 5: { pivot: [0.5, 0.86] }, 6: { dir: 30 }, 7: { dir: 35 } },
   decal: { 2: { oblique: 0.62 } },
-  prim: { shard: { dir: 0 }, drop: { dir: 0 }, ember: { dir: 90 } },
+  prim: { shard: { dir: 0 }, drop: { dir: 0 }, ember: { dir: 90 }, blot: { dir: 0, pivot: [0.36, 0.5] } },
 };
 
 /** The flat element table: one entry per element, in a fixed order (the id is the index). */

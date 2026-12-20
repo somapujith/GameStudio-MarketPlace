@@ -362,7 +362,7 @@ export function createView({ canvas, ctx }) {
       lights.update(rig.pose.x, rig.pose.z, time);
       backdrop?.update?.(toView(rig.pose.x, rig.pose.z, CAM.yaw, lookUV)); // the painting's parallax
       try {
-        arena?.update(dt, time, ctx.run?.state);
+        arena?.update(dt, time, ctx.run?.state, p ? playerAt : null);
       } catch (err) {
         console.error('[eternal-wars] arena update failed', err);
         arena.update = () => {};
@@ -428,6 +428,8 @@ export function createView({ canvas, ctx }) {
       capture: (on = true) => view.plate.capture(on),
       pose: () => view.plate.pose(),
       off: (v = true) => view.plate.off(v),
+      grade: (g) => plates.setGrade(g),
+      projection: () => plates.projection,
       get active() {
         return view.plate.active;
       },

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { prng } from '../textures.js';
 import { centroid, offsetPolygon, pointsAlong, wallRuns } from './geometry.js';
 import { STONE, createBuilder, gateFrame, kitShapes, pillar, place, urn } from './kit.js';
+import { veilMaterial } from './gate-fx.js';
 import { buildFloor, createFlames, createLamps, ribbon, smoothPath } from './common.js';
 import { propPlacer } from './props.js';
 
@@ -140,7 +141,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
       for (const p of pointsAlong(run, d > 5 ? 4.2 : 3.6, 0.8)) {
         cols.push({ x: p.x, z: p.z, y: -0.1, h: d > 5 ? 11 : 8.5, w: d > 5 ? 2.3 : 1.8, r: d > 5 ? 0.85 : 0.65, far: d > 5 });
         // a lamp bracket on each near pillar
-        if (d < 5) flames.add(p.x - run.nx * 0.75, 2.6, p.z - run.nz * 0.75, 0.2);
+        if (d < 5) flames.add(p.x - run.nx * 0.75, 2.6, p.z - run.nz * 0.75, 0.2, { tone: 'candle' });
       }
     }
   }
@@ -455,7 +456,10 @@ function rack(stone, brass, cloth, s, c) {
 function greatGate(stone, s, c, { rnd, hull, flames, lights, lamps, materials, group, body = true }) {
   const sc = 1.45;
   const f = body ? gateFrame(stone, s.x, s.z - 0.6, { w: 2.6, oh: 3.4, pal: STONE.hall, rnd, s: sc, hull }) : { opening: { w: 2.6 * sc, h: 3.4 * sc } };
-  const veil = new THREE.Mesh(new THREE.PlaneGeometry(f.opening.w - 0.1, f.opening.h - 0.1), materials.veilRaw('#7fd0e8'));
+  // the same painted doorway light as the chambers' gates (a deep passage, banded light beyond, rising wisps), always open
+  const vm = veilMaterial(materials.shared, '#7fd0e8');
+  vm.uniforms.uOpen.value = 1;
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(f.opening.w - 0.1, f.opening.h - 0.1), vm);
   veil.position.set(s.x, f.opening.h / 2, s.z - 0.7);
   veil.name = 'portal';
   veil.userData.dynamic = true;

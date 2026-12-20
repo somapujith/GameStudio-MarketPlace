@@ -311,7 +311,8 @@ export function gateFrame(b, x, z, { w = 2.4, oh = 3.3, pal = STONE.paataala, rn
   b.add(S.kalasha, { parent: P, y: y + ww * 0.42, s: 0.55, color: pal.trim, jitter: 0.03 });
   // a lotus medallion on the lintel
   b.add(S.ball, { parent: P, y: oh + 0.32, z: dep / 2 + 0.1, sx: 0.55, sy: 0.4, sz: 0.12, color: pal.trim, jitter: 0.02 });
-  return { opening: { w: w * s, h: oh * s, y: (oh * s) / 2, z }, top: (y + ww * 0.42 + 0.55) * s };
+  // disc: the lotus medallion on the lintel, which the painted plates show as the door's round emblem frame (the reward icon sits in it)
+  return { opening: { w: w * s, h: oh * s, y: (oh * s) / 2, z }, top: (y + ww * 0.42 + 0.55) * s, disc: { y: (oh + 0.62) * s, r: 0.58 * s } };
 }
 
 /** A hanging cloth banner (double sided; added to a separate cloth builder by the caller). */

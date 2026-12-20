@@ -16,6 +16,16 @@ export function oldest(p) {
   return o;
 }
 
+/**
+ * The oldest live entry (lowest birth number) that still has more than `left` of its life to run (fields `age` and `life`), or -1: the one
+ * to start fading next (entries already fading are skipped).
+ */
+export function oldestLasting(p, left) {
+  let o = -1;
+  for (let k = 0; k < p.n; k++) if (p.life[k] - p.age[k] > left && (o < 0 || p.born[k] < p.born[o])) o = k;
+  return o;
+}
+
 /** A new slot (zeroed), or the oldest one recycled when full. */
 export function alloc(p) {
   let i = p.n;

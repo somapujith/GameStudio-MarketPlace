@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { prng } from '../textures.js';
 import { kitShapes } from './kit.js';
 import { borderBand, floorOrnaments, tileFloor } from './surfaces.js';
+import { buildFlameField } from '../vfx/flames.js';
 
 /**
  * The walkable floor: the painted tile floor (arena/surfaces.js), the ornamental border band along its edges, the mandala medallion, inset
@@ -37,33 +38,22 @@ export function buildFloor(ch, materials, cfg, { realm = 'paataala', size = 2.2,
 }
 
 /**
- * Instanced painted flames: add(x, y, z, size) then build() -> InstancedMesh (one draw call) or null. Flicker is in the flame shader
- * (per-instance phase from its position).
+ * The room's painted fire (render/vfx/flames.js, VFX agent): add(x, y, z, size, opts) then build() -> ONE mesh (one draw call) or null:
+ * every flame with its halo, embers, sparks, smoke, coal bed and floor glow, all animated on the GPU from the shared clock. size: 0.85 a big
+ * brazier, 0.62 a brazier, 0.17-0.25 a lamp (>= 0.45 roars, below is a calm lamp flame). opts: { tone: 'fire' | 'violet' | 'teal' |
+ * 'candle', kind: 'lamp' | 'brazier', floor: y of the floor under it (draws the warm glow on it), embers: false, coals: false }.
  */
 export function createFlames(materials) {
   const list = [];
   return {
-    add(x, y, z, s = 0.35) {
-      list.push([x, y, z, s]);
+    add(x, y, z, s = 0.35, opts = null) {
+      list.push({ x, y, z, s, ...(opts || {}) });
     },
     get count() {
       return list.length;
     },
     build() {
-      if (!list.length) return null;
-      const S = kitShapes();
-      const mesh = new THREE.InstancedMesh(S.flame, materials.flame(), list.length);
-      const m = new THREE.Matrix4();
-      list.forEach(([x, y, z, s], i) => {
-        m.makeScale(s * 0.75, s * 1.6, s * 0.75).setPosition(x, y, z);
-        mesh.setMatrixAt(i, m);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingSphere();
-      mesh.name = 'flames';
-      mesh.userData.sharedGeometry = true;
-      mesh.userData.dynamic = true; // they flicker
-      return mesh;
+      return buildFlameField(list, { shared: materials.shared, tier: () => materials.quality });
     },
   };
 }
@@ -126,7 +116,7 @@ export function createLamps(materials, flames) {
       keep.forEach(([x, y, z, s], i) => {
         m.makeScale(s, s, s).setPosition(x, y, z);
         mesh.setMatrixAt(i, m);
-        flames.add(x, y + 0.6 * s, z, 0.17 * s);
+        flames.add(x, y + 0.6 * s, z, 0.17 * s, { tone: 'candle' });
       });
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();

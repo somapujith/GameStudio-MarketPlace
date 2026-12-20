@@ -75,18 +75,62 @@ uniform sampler2D uPlate;
 uniform mat4 uPlateMat;
 uniform float uExposure;
 uniform vec3 uOutside;
+uniform vec4 uGrade; // x: the room's own light (low key), y: saturation, z: the point lights' gain, w: vignette (times uVignette)
+uniform vec3 uShade; // the colour the unlit stone sinks toward (cool, so the warm lights read)
+uniform vec2 uGlow; // the painting's self-lit parts (lava, flames, glowing crystals, polished gold) keep their light: max channel lo..hi
+uniform vec2 uResolution;
+uniform float uVignette;
+#if POINTS > 0
+uniform vec4 uPointPos[POINTS];
+uniform vec3 uPointCol[POINTS];
+#endif
 varying vec3 vWorld;
 void main() {
   vec4 c = uPlateMat * vec4(vWorld, 1.0);
   vec2 uv = c.xy / c.w * 0.5 + 0.5;
   vec3 col = (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) ? uOutside : texture2D(uPlate, uv).rgb;
-  gl_FragColor = vec4(col * uExposure, 1.0);
+  // the grade: the painting sinks into a low-key room, a little less saturated; light comes back from the sources
+  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  float mx = max(col.r, max(col.g, col.b));
+  float sat = mx > 1e-4 ? (mx - min(col.r, min(col.g, col.b))) / mx : 0.0;
+  float glow = smoothstep(uGlow.x, uGlow.y, mx) * smoothstep(0.25, 0.55, sat);
+  vec3 g = mix(vec3(l), col, uGrade.y);
+  vec3 N = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+  if (dot(N, cameraPosition - vWorld) < 0.0) N = -N;
+  vec3 light = uShade * uGrade.x;
+  #if POINTS > 0
+  for (int i = 0; i < POINTS; i++) {
+    vec4 pp = uPointPos[i];
+    vec3 d = pp.xyz - vWorld;
+    float dl = length(d);
+    float f = clamp(1.0 - dl / max(pp.w, 1e-3), 0.0, 1.0);
+    f *= f;
+    float nd = clamp(dot(N, d / max(dl, 1e-3)) * 0.55 + 0.45, 0.0, 1.0);
+    light += uPointCol[i] * (f * nd * uGrade.z);
+  }
+  #endif
+  vec3 outc = mix(g * min(light, vec3(1.45)), col * 1.08, glow);
+  vec2 q = gl_FragCoord.xy / uResolution - 0.5;
+  outc *= 1.0 - dot(q, q) * uVignette * uGrade.w;
+  gl_FragColor = vec4(outc * uExposure, 1.0);
   #include <colorspace_fragment>
 }
 `;
 
-/** The projection material for one plate (shares the scene exposure so transitions still fade it). */
-export function plateMaterial(map, matrix, shared) {
+/**
+ * The grade of each realm's plates (the reference's low-key rooms: dark stone, the light sources paint pools of colour, the figures pop):
+ * ambient = the room's own light, sat = saturation kept, gain = the point lights, vignette = times the realm's vignette, shade = the colour
+ * the unlit stone sinks toward, glow = the max channel above which the painting's own light (lava, flames, crystals) is kept.
+ */
+export const PLATE_GRADE = Object.freeze({
+  paataala: Object.freeze({ ambient: 0.46, sat: 0.74, gain: 1.5, vignette: 0.85, shade: '#bcb6ec', glow: [0.55, 0.92] }),
+  hall: Object.freeze({ ambient: 0.54, sat: 0.78, gain: 1.4, vignette: 0.85, shade: '#c2bce8', glow: [0.55, 0.92] }),
+});
+
+/** The projection material for one plate (shares the scene exposure so transitions still fade it, and the point lights). */
+export function plateMaterial(map, matrix, shared, realm = 'paataala') {
+  const gr = PLATE_GRADE[realm] || PLATE_GRADE.paataala;
+  const points = shared?.uPointPos?.value?.length || 0;
   return new THREE.ShaderMaterial({
     name: 'ew-plate',
     uniforms: {
@@ -94,7 +138,14 @@ export function plateMaterial(map, matrix, shared) {
       uPlateMat: { value: matrix },
       uExposure: shared?.uExposure || { value: 1 },
       uOutside: { value: new THREE.Color('#07050c') },
+      uGrade: { value: new THREE.Vector4(gr.ambient, gr.sat, gr.gain, gr.vignette) },
+      uShade: { value: new THREE.Color(gr.shade) },
+      uGlow: { value: new THREE.Vector2(gr.glow[0], gr.glow[1]) },
+      uResolution: shared?.uResolution || { value: new THREE.Vector2(1920, 1080) },
+      uVignette: shared?.uVignette || { value: 1 },
+      ...(points ? { uPointPos: shared.uPointPos, uPointCol: shared.uPointCol } : {}),
     },
+    defines: { POINTS: points },
     vertexShader: VERT,
     fragmentShader: FRAG,
   });
@@ -174,7 +225,7 @@ export function createPlates({ scene, shared, tier = () => 'medium' }) {
     if (!plate || want !== id || disabled) return false;
     const cam = plateCamera(plate.pose, plate.aspect);
     const matrix = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    const mat = plateMaterial(plate.tex, matrix, shared);
+    const mat = plateMaterial(plate.tex, matrix, shared, chamber?.realm || (id === 'hall' ? 'hall' : 'paataala'));
     const swaps = [];
     arena?.group?.traverse((o) => {
       if (takesPlate(o)) {
@@ -207,6 +258,22 @@ export function createPlates({ scene, shared, tier = () => 'medium' }) {
     load,
     get active() {
       return active?.id || null;
+    },
+    /** The active plate's projection (world -> clip of the plate camera) and its image size, for tools. */
+    get projection() {
+      if (!active?.mat) return null;
+      const img = active.mat.uniforms.uPlate.value?.image;
+      return { matrix: active.mat.uniforms.uPlateMat.value.elements.slice(), width: img?.width || 0, height: img?.height || 0 };
+    },
+    /** Tune the active plate's grade live (debug): { ambient, sat, gain, vignette, shade, glow: [lo, hi] }. */
+    setGrade(g = {}) {
+      const u = active?.mat?.uniforms;
+      if (!u) return false;
+      const v = u.uGrade.value;
+      v.set(g.ambient ?? v.x, g.sat ?? v.y, g.gain ?? v.z, g.vignette ?? v.w);
+      if (g.shade) u.uShade.value.set(g.shade);
+      if (g.glow) u.uGlow.value.set(g.glow[0], g.glow[1]);
+      return true;
     },
     /** Off: the code-built room shows (plate capture, comparisons). */
     setDisabled(v) {

@@ -14,6 +14,7 @@ import { ArtIcon, Divider, Frame, Pips, Plate } from '../kit/Kit.jsx';
 import { iconUrl } from '../kit/icons.js';
 import { uiSound } from '../kit/sound.js';
 import './rack.css';
+import './fit.css';
 
 const STATE_LABEL = {
   equipped: 'Equipped',

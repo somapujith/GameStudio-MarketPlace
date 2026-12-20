@@ -69,10 +69,45 @@ export function createGallery({ ctx, shared, emitFx = null }) {
     if (clip === 'dead' && ENEMY.has(e.kind)) emitFx?.('kill', { id: e.id, kind: e.kind, x: e.x, z: e.z, boss: false, gallery: true });
   }
 
+  // the locomotion test track (gallery({ motion: true })): a full-speed circle, a sudden stop, a straight run into a dash, a stop
+  const MOTION = [['circle', 2.4], ['stop', 0.9], ['straight', 0.5], ['dash', 0.22], ['straight', 0.3], ['stop', 1.2]];
+  function moveOn(e, dt) {
+    e.mt = (e.mt || 0) + dt;
+    let t = e.mt;
+    let seg = MOTION.length - 1;
+    for (let i = 0; i < MOTION.length; i++) {
+      if (t < MOTION[i][1]) {
+        seg = i;
+        break;
+      }
+      t -= MOTION[i][1];
+      if (i === MOTION.length - 1) e.mt = 0; // loop
+    }
+    const kind = MOTION[seg][0];
+    const sp = kind === 'circle' || kind === 'straight' ? (e.kind === 'brute' ? 2.6 : e.kind === 'prince' ? 6.5 : 4.5) : kind === 'dash' ? 20 : 0;
+    if (kind === 'circle') {
+      const w = sp / 2.2; // a 2.2 m radius, turning left
+      const a = Math.atan2(e.fx, e.fz) + w * dt;
+      e.fx = Math.sin(a);
+      e.fz = Math.cos(a);
+    }
+    e.x += e.fx * sp * dt;
+    e.z += e.fz * sp * dt;
+    e.speed = sp;
+    e.galleryClip = kind === 'dash' ? 'dash' : sp > 0 ? 'run' : 'idle';
+    e.galleryT = kind === 'dash' ? t : e.mt;
+    e.action = e.galleryClip === 'run' ? (e.kind === 'prince' ? 'run' : 'move') : e.galleryClip;
+    e.motionLean = true;
+  }
+
   function step(dt) {
     for (const e of shared.gallery) {
       e.px = e.x;
       e.pz = e.z;
+      if (e.motion) {
+        moveOn(e, dt);
+        continue;
+      }
       const fz = e.hold || freeze;
       if (fz) {
         e.galleryClip = fz.clip;
@@ -180,14 +215,17 @@ export function createGallery({ ctx, shared, emitFx = null }) {
   }
 
   return {
-    start({ x = null, z = null, facing = 'front', kinds = KINDS, poses = null } = {}) {
+    start({ x = null, z = null, facing = 'front', kinds = KINDS, poses = null, motion = false } = {}) {
       const p = ctx?.sim?.state?.player;
       const cx = x ?? 0;
       const cz = z ?? (p ? p.z - 3 : 0);
       shared.gallery.length = 0;
       if (poses) poses.forEach(([clip, t], i) => shared.gallery.push(make(kinds[0], i, poses.length, cx, cz, facing, { clip, t })));
       else kinds.forEach((k, i) => shared.gallery.push(make(k, i, kinds.length, cx, cz, facing)));
-      for (const e of shared.gallery) setStep(e, 0);
+      for (const e of shared.gallery) {
+        setStep(e, 0);
+        if (motion) e.motion = true;
+      }
       shared.galleryOn = true;
       freeze = null;
       return shared.gallery.map((e) => e.id);

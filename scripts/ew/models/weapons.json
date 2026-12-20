@@ -1,0 +1,13 @@
+{
+  "note": "Held weapons cut from the approved sheets (assets-source/eternal-wars/characters/final). box: the crop in sheet px; axis: [butt, tip] in crop px; grip: 0..1 along the axis from the butt; length: metres butt to tip (a disc: its diameter). round / flat: thickness factors of the drawn shaft and of steel. See weapon_mesh.py.",
+  "tris": 1400,
+  "weapons": {
+    "khadga": {"sheet": "characters/final/w01-weapons.png", "box": [100, 5, 228, 515], "axis": [[64, 5], [64, 505]], "grip": 0.16, "length": 1.36, "round": 0.55, "flat": 0.12, "upscale": 2},
+    "spear": {"sheet": "characters/final/sheet-enemies-paataala.png", "box": [25, 835, 515, 920], "axis": [[485, 44], [5, 44]], "grip": 0.3, "length": 2.15, "round": 0.9, "flat": 0.16, "upscale": 2},
+    "mace": {"sheet": "characters/final/sheet-enemies-paataala.png", "box": [790, 810, 1185, 945], "axis": [[392, 66], [3, 66]], "grip": 0.1, "length": 1.2, "round": 0.95, "upscale": 2, "open": 5, "cut": [[60, 123, 200, 135]]},
+    "shield": {"sheet": "characters/final/sheet-enemies-paataala.png", "box": [530, 750, 775, 1010], "disc": true, "length": 1.15, "round": 0.22, "back": 0.25, "upscale": 2, "open": 5},
+    "crescent": {"sheet": "characters/final/sheet-enemies-paataala.png", "box": [1205, 790, 1480, 875], "axis": [[272, 44], [5, 22]], "grip": 0.12, "length": 0.64, "round": 0.7, "flat": 0.14, "upscale": 2},
+    "gada": {"sheet": "characters/final/w01-weapons.png", "box": [530, 5, 725, 512], "axis": [[97, 505], [97, 5]], "grip": 0.14, "length": 1.2, "round": 0.95, "upscale": 2},
+    "glaive": {"sheet": "characters/final/sheet-vishasura.png", "box": [660, 20, 760, 950], "cut": [[0, 190, 28, 720], [0, 880, 34, 930], [60, 880, 100, 930]], "patch": {"rows": [278, 362], "from": 366, "x": [30, 66]}, "axis": [[47, 925], [47, 5]], "grip": 0.36, "length": 2.3, "round": 0.9, "flat": 0.14, "upscale": 2}
+  }
+}

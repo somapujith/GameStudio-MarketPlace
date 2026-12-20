@@ -2,7 +2,8 @@
 // ORTHOGRAPHIC, looking down VIEW_PITCH (30 degrees) from the horizontal and turned VIEW_YAW (45 degrees: the camera sits toward +x +z), so a
 // floor circle reads as a 2:1 ellipse and the floor grid as 2:1 diamonds; walls and pillars keep their height on screen. Zoom: zoom 1 shows
 // CAM.baseWidth (23.1 m) of floor across a 16:9 screen; rooms use CAM.zoom 0.85 by default (about 27 m: ~4.2 s of the prince running across).
-// The look point follows the prince (~0.15 s damping, a small lean toward the aim), is clamped to the room in screen space
+// The look point follows the prince (~0.15 s damping), drifts toward the cursor part of the way (cursorLean; else a small lean toward
+// the aim), is clamped to the room in screen space
 // (u = screen right, v = screen up, both on the floor) and always keeps him on screen. Shake: sim.state.shake, linear, level 1 = 9 px at
 // 1080p (off with reduced motion). Zoom punches (rig.punch) and cinematics pan and zoom; the angle never changes.
 // The maths is pure (exported, unit-tested in camera.test.js); createCameraRig writes a THREE.OrthographicCamera.
@@ -18,6 +19,11 @@ export const CAM = Object.freeze({
   damping: 0.15, // s: follow time constant
   leanMax: 1.2, // m toward the aim
   leanDamping: 0.3, // s: the lean is smoothed on its own (a flicking mouse must not shake the view)
+  // the cursor lead (mouse / right stick): the view drifts toward where the cursor sits on the screen, but only part of the way: the
+  // cursor's offset from the screen centre (a small dead zone, then an eased ramp) moves the look point up to lookShare of the half-view
+  lookDead: 0.08,
+  lookShare: 0.2,
+  lookDamping: 0.38, // s: a slower, gliding follow than the aim lean
   // keep-in-view: the prince always stays inside this share of the visible floor around the look point, whatever the room clamp wants
   // (near = toward the bottom of the screen, above the HUD; far = toward the top; side = left / right)
   keepNear: 0.6,
@@ -190,6 +196,23 @@ export function leanFor({ aimX = 0, aimZ = 0, aiming = false, moveX = 0, moveZ =
   return out;
 }
 
+/**
+ * The cursor lead in view metres (u = screen right, v = screen up): look = the cursor's offset from the screen centre (x right, y up, -1..1
+ * at the edges), ext = groundExtents of the view. Nothing inside lookDead, then a smoothstep ramp to lookShare of the half-view at the edge,
+ * so the view follows the cursor only so far and settles there. Pure.
+ */
+export function cursorLean(lookX, lookY, ext, m = CAM, out = { u: 0, v: 0 }) {
+  const ramp = (n) => {
+    const a = Math.abs(n);
+    if (!(a > m.lookDead)) return 0;
+    const t = Math.min(1, (a - m.lookDead) / (1 - m.lookDead));
+    return Math.sign(n) * t * t * (3 - 2 * t);
+  };
+  out.u = ramp(lookX) * ext.half * m.lookShare;
+  out.v = ramp(lookY) * (lookY > 0 ? ext.far : ext.near) * m.lookShare;
+  return out;
+}
+
 /** Shake offset (screen right / up, metres) at time t for a shake level 0..1: linear, `amp` metres at 1, off with reduced motion. */
 export function shakeOffset(level, t, reducedMotion = false, amp = 0.13, out = { x: 0, y: 0 }) {
   const a = reducedMotion ? 0 : clamp(level, 0, 1) * amp;
@@ -241,6 +264,7 @@ export function createCameraRig(camera, opts = {}) {
   const look = { x: 0, z: 0 };
   const lean = { x: 0, z: 0 };
   const leanT = { x: 0, z: 0 };
+  const leanV = { u: 0, v: 0 };
   const tv = { u: 0, v: 0 };
   const tp = { u: 0, v: 0 };
   const tgtV = { u: 0, v: 0 };
@@ -330,8 +354,12 @@ export function createCameraRig(camera, opts = {}) {
       const r = rangeFor(bounds, aspect);
       const ext = groundExtents({ aspect, zoom: roomZoom, pitch: m.pitch, m });
       if (target) {
-        leanFor(aim || {}, m.leanMax, leanT);
-        const kl = dampFactor(dt, m.leanDamping);
+        const cursor = !!aim?.looking && !reducedMotion;
+        if (cursor) {
+          cursorLean(aim.lookX, aim.lookY, ext, m, leanV);
+          fromView(leanV.u, leanV.v, m.yaw, leanT);
+        } else leanFor(aim || {}, m.leanMax, leanT);
+        const kl = dampFactor(dt, cursor ? m.lookDamping : m.leanDamping);
         lean.x += (leanT.x - lean.x) * kl;
         lean.z += (leanT.z - lean.z) * kl;
         toView(target.x + lean.x, target.z + lean.z, m.yaw, tv);
