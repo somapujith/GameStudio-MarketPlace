@@ -128,7 +128,7 @@ export function installRun(ctx) {
     return {
       phase: s.phase,
       realm: s.realm,
-      realmName: REALMS[s.realm]?.name || '',
+      realmName: REALMS[ctx.state.chamber?.realm || s.realm]?.name || '', // the chamber on screen (not yet the next one mid-transition)
       depth: s.depth,
       chambers: s.chambers,
       gold: s.gold,
