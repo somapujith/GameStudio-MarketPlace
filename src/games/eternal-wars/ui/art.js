@@ -60,6 +60,30 @@ export function giverInfo(id) {
   };
 }
 
+/**
+ * The colours of a giver / speaker (UI theming: nameplates, card washes, portrait backdrops). c1 bright accent, c2 second accent,
+ * deep the dark of their wash, np the nameplate banner colour. Indra: lightning blue + gold; Agni: fire orange + red;
+ * Varuna: teal water; Vishasura: venom violet + green; Mayasura: forge bronze; Yama: oxblood + gold; Chitragupta: ink blue.
+ */
+export const PALETTES = Object.freeze({
+  indra: { c1: '#8fc3ff', c2: '#f2c04f', deep: '#14224f', np: '#2d4f9e' },
+  agni: { c1: '#ff9a4a', c2: '#ffd27a', deep: '#4a1208', np: '#a8361b' },
+  varuna: { c1: '#52d8c9', c2: '#c3f0ea', deep: '#0a3140', np: '#176f78' },
+  vishasura: { c1: '#b98aff', c2: '#93e08e', deep: '#220e3a', np: '#4d2474' },
+  mayasura: { c1: '#f0a85a', c2: '#ffe0a0', deep: '#341707', np: '#7a3a16' },
+  soma: { c1: '#cfe3ff', c2: '#f3d48a', deep: '#1a1d3d', np: '#3b3f7a' },
+  yama: { c1: '#f3d48a', c2: '#e0543a', deep: '#2a0a12', np: '#7a1f2c' },
+  chitragupta: { c1: '#9fc4ff', c2: '#f3d48a', deep: '#0e1a33', np: '#24406a' },
+  prince: { c1: '#f3d48a', c2: '#e0543a', deep: '#2c0b12', np: '#8a2333' },
+});
+const NEUTRAL = { c1: '#f3d48a', c2: '#d6a54e', deep: '#1d1530', np: '#5e1c2c' };
+export const paletteOf = (id) => PALETTES[String(id || '').toLowerCase()] || NEUTRAL;
+/** CSS custom properties for a giver / speaker palette. */
+export const paletteVars = (id) => {
+  const p = paletteOf(id);
+  return { '--g-1': p.c1, '--g-2': p.c2, '--g-deep': p.deep, '--np-c': p.np, '--np-deep': `color-mix(in srgb, ${p.np} 55%, #07050b)` };
+};
+
 export const RARITIES = Object.freeze({
   common: { id: 'common', name: 'Common', color: '#e2d3b6' },
   rare: { id: 'rare', name: 'Rare', color: '#6cc4ff' },

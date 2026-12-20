@@ -126,8 +126,13 @@ describe('blessing offer', () => {
     expect(h.match(/class="ew-card /g)).toHaveLength(3);
     expect(h).toContain('Vajra Strike');
     expect(h).toContain('Venom Bolt');
-    expect(h).toContain('/art/eternal-wars/givers/indra.webp');
-    expect(h).toContain('/art/eternal-wars/givers/vishasura.webp');
+    expect(h).toContain('/art/eternal-wars/portraits/indra.webp'); // the shrine giver's portrait
+    expect(h).toContain('/art/eternal-wars/icons/givers/indra.webp'); // and sigil
+    expect(h).toContain('/art/eternal-wars/icons/blessings/vishasura-cast.webp');
+    expect(h).toContain('King of the Devas offers a blessing');
+    expect(h).toContain('Replaces <b>Ember Step</b>');
+    expect(h).toContain('ew-card-new'); // never offered before (the fake save is empty)
+    expect(h).toMatch(/class="ew-rt is-num ">2</);
     expect(h).toContain('ew-card is-asura is-epic');
     expect(h).toContain('ew-card is-deva is-rare');
     expect(h).toContain('>Rare');

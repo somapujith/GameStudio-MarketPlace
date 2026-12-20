@@ -122,7 +122,7 @@ export default function UiRoot({ game, snap: liveSnap }) {
           leaving={dlg === 'leaving'}
         />
       )}
-      {menu === 'offer' && <Offer game={game} snap={snap} device={device} />}
+      {menu === 'offer' && <Offer game={game} snap={snap} device={device} reduced={reduced} />}
       {menu === 'rack' && <Rack game={game} snap={snap} device={device} />}
       {menu === 'pause' && !title && <Pause game={game} snap={snap} onSettings={openSettings} />}
       {menu === 'settings' && (

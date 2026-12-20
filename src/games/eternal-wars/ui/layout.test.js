@@ -129,7 +129,7 @@ describe('the dialogue controller', () => {
     ctl.startLine('a', 'A long speech', 0);
     expect(ctl.skip()).toBe('skip');
     expect(ctx.dialogue.skip).toHaveBeenCalledTimes(1);
-    expect(ctx.emit).toHaveBeenCalledWith('ui:click', { id: 'dialogue-skip' });
+    expect(ctx.emit).toHaveBeenCalledWith('ui:sound', { id: 'back', el: 'dialogue-skip' });
   });
   it('closes the menu when the run has no dialogue system yet', () => {
     const { ctx, ctl } = make(false);

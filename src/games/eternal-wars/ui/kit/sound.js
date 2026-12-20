@@ -14,7 +14,7 @@ export function uiSound(ctx, id, extra, now = typeof performance !== 'undefined'
   if (gap && now - (lastAt.get(id) ?? -1e9) < gap) return false;
   lastAt.set(id, now);
   try {
-    ctx.emit('ui:sound', { id, ...(extra || {}) });
+    ctx.emit('ui:sound', { ...(extra || {}), id });
   } catch (err) {
     console.error('[eternal-wars] ui:sound listener failed', err);
   }

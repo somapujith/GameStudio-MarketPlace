@@ -43,10 +43,27 @@ export const SAMPLE = {
     dialogue: { id: 'indra-1', speaker: 'indra', name: 'Indra', text: 'Lightning answers those who strike first.', index: 0, total: 1 },
   },
   offer: {
+    offerKind: 'blessing',
     offer: [
-      { id: 'indra-strike', giver: 'indra', side: 'deva', name: 'Vajra Strike', text: 'Your strikes call down lightning that leaps to 2 more foes.', rarity: 'rare', slot: 'strike' },
-      { id: 'indra-dash', giver: 'indra', side: 'deva', name: 'Thunder Step', text: 'Your dash leaves a storm cloud that shocks foes inside it.', rarity: 'common', slot: 'dash' },
-      { id: 'vishasura-cast', giver: 'vishasura', side: 'asura', name: 'Venom Bolt', text: 'Your cast poisons: foes take 30 damage over 4 seconds and deal less.', rarity: 'epic', slot: 'cast' },
+      { id: 'indra-strike', giver: 'indra', side: 'deva', kind: 'slot', name: 'Vajra Strike', text: 'Your strikes call down lightning that leaps to 2 more foes.', rarity: 'rare', slot: 'strike', level: 1 },
+      { id: 'indra-dash', giver: 'indra', side: 'deva', kind: 'slot', name: 'Thunder Step', text: 'Your dash leaves a storm cloud that shocks foes inside it.', rarity: 'common', slot: 'dash', level: 1, replaces: 'Ember Step' },
+      { id: 'vishasura-cast', giver: 'vishasura', side: 'asura', kind: 'slot', name: 'Venom Bolt', text: 'Your cast poisons: foes take 30 damage over 4 seconds and deal 15% less.', rarity: 'epic', slot: 'cast', level: 1 },
+    ],
+  },
+  'offer-divine': {
+    offerKind: 'blessing',
+    offer: [
+      { id: 'agni-legendary', giver: 'agni', side: 'deva', kind: 'legendary', name: 'Pyre of Ages', text: 'Burning foes explode in fire when they fall, dealing 25 damage around them.', rarity: 'divine', level: 1 },
+      { id: 'agni-strike', giver: 'agni', side: 'deva', kind: 'slot', name: 'Burning Blade', text: 'Strikes set foes on fire for 3 seconds.', rarity: 'rare', slot: 'strike', level: 1 },
+      { id: 'alliance-agni-vishasura-0', giver: 'agni', side: 'deva', kind: 'alliance', pair: ['agni', 'vishasura'], name: 'Hellfire', text: 'Burning foes you strike are also weakened.', rarity: 'epic', level: 1 },
+    ],
+  },
+  'offer-soma': {
+    offerKind: 'soma',
+    offer: [
+      { id: 'indra-strike', giver: 'indra', side: 'deva', kind: 'slot', name: 'Vajra Strike', text: 'Your strikes call down lightning that leaps to 2 more foes.', rarity: 'rare', slot: 'strike', level: 2, levelTo: 3, soma: true },
+      { id: 'agni-dash', giver: 'agni', side: 'deva', kind: 'slot', name: 'Ember Step', text: 'Your dash leaves a trail of fire.', rarity: 'common', slot: 'dash', level: 1, levelTo: 2, soma: true },
+      { id: 'vishasura-passive0', giver: 'vishasura', side: 'asura', kind: 'passive', name: 'Thick Hide', text: 'Take 8% less damage.', rarity: 'epic', level: 3, levelTo: 4, soma: true },
     ],
   },
   rack: {
@@ -87,7 +104,7 @@ export function installUiDebug(game, setPatch) {
       if (name === 'toast') return ctx.toast('The door of Agni opens', { tone: 'gold' });
       if (name === 'hurt') return ctx.emit('player-hurt', { amount: 18, hp: 60 });
       if (name === 'kit') return setPatch({ ...SAMPLE.hud, __kit: true });
-      const menu = name.startsWith('dialogue') ? 'dialogue' : name === 'hud' ? null : name;
+      const menu = name.startsWith('dialogue') ? 'dialogue' : name.startsWith('offer') ? 'offer' : name === 'hud' ? null : name;
       setPatch({ ...SAMPLE.hud, ...(SAMPLE[name] || {}) });
       if (menu) ctx.openMenu(menu);
       else if (ctx.state.menu) ctx.closeMenu();

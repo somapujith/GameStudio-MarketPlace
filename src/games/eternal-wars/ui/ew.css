@@ -143,6 +143,11 @@
 .ew-ui :focus {
   outline: none;
 }
+/* the hub's base styles cap svg / img at 100% of their box: ornaments and rays deliberately overflow theirs */
+.ew-ui svg,
+.ew-ui img {
+  max-width: none;
+}
 .ew-sr {
   position: absolute;
   width: 1px;

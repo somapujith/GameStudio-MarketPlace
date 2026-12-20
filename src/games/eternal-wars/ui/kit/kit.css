@@ -368,10 +368,7 @@
 
 /* ------------------------------------------------------------------ Nameplate: a swallow-tail banner */
 .ew-nameplate {
-  --np-c: var(--ew-maroon);
-  --np-deep: var(--ew-oxblood);
-  --np-fg: var(--ew-gold-0);
-  --np-trim: var(--ew-gold-2);
+  /* colours inherit from the screen (paletteVars) or the element: --np-c, --np-deep, --np-fg, --np-trim */
   position: relative;
   display: inline-flex;
   align-items: stretch;
@@ -386,11 +383,11 @@
   padding: 0.1em 1.1em 0;
   background:
     var(--ew-grain) 0 0 / 16em 16em,
-    linear-gradient(180deg, color-mix(in srgb, var(--np-c) 82%, #fff 18%) 0%, var(--np-c) 40%, var(--np-deep) 100%);
+    linear-gradient(180deg, color-mix(in srgb, var(--np-c, var(--ew-maroon)) 82%, #fff 18%) 0%, var(--np-c, var(--ew-maroon)) 40%, var(--np-deep, var(--ew-oxblood)) 100%);
   box-shadow:
-    inset 0 0.13em 0 var(--np-trim),
+    inset 0 0.13em 0 var(--np-trim, var(--ew-gold-2)),
     inset 0 0.2em 0 var(--ew-ink),
-    inset 0 -0.13em 0 var(--np-trim),
+    inset 0 -0.13em 0 var(--np-trim, var(--ew-gold-2)),
     inset 0 -0.2em 0 var(--ew-ink),
     0 -0.06em 0 var(--ew-ink),
     0 0.06em 0 var(--ew-ink);
@@ -400,7 +397,7 @@
   position: relative;
   width: 1.5em;
   margin: 0.3em 0 -0.3em;
-  background: linear-gradient(180deg, var(--np-deep), color-mix(in srgb, var(--np-deep) 70%, #000));
+  background: linear-gradient(180deg, var(--np-deep, var(--ew-oxblood)), color-mix(in srgb, var(--np-deep, var(--ew-oxblood)) 70%, #000));
   z-index: 0;
 }
 .ew-np-tail::before {
@@ -412,12 +409,12 @@
 .ew-np-tail.is-l {
   margin-right: -0.5em;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 42% 50%);
-  box-shadow: inset 0 0.12em 0 var(--np-trim), inset 0 -0.12em 0 var(--np-trim);
+  box-shadow: inset 0 0.12em 0 var(--np-trim, var(--ew-gold-2)), inset 0 -0.12em 0 var(--np-trim, var(--ew-gold-2));
 }
 .ew-np-tail.is-r {
   margin-left: -0.5em;
   clip-path: polygon(0 0, 100% 0, 58% 50%, 100% 100%, 0 100%);
-  box-shadow: inset 0 0.12em 0 var(--np-trim), inset 0 -0.12em 0 var(--np-trim);
+  box-shadow: inset 0 0.12em 0 var(--np-trim, var(--ew-gold-2)), inset 0 -0.12em 0 var(--np-trim, var(--ew-gold-2));
 }
 .ew-np-tail.is-l::before,
 .ew-np-tail.is-r::before {
@@ -426,7 +423,7 @@
 .ew-np-name {
   font: 700 1.15em/1 var(--ew-font-display);
   letter-spacing: 0.08em;
-  color: var(--np-fg);
+  color: var(--np-fg, var(--ew-gold-0));
   text-transform: uppercase;
   text-shadow: 0 0.07em 0 var(--ew-ink);
   white-space: nowrap;
@@ -436,7 +433,7 @@
   font: 600 0.66em/1 var(--ew-font-text);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--np-fg) 70%, transparent);
+  color: color-mix(in srgb, var(--np-fg, var(--ew-gold-0)) 72%, transparent);
   white-space: nowrap;
 }
 
@@ -512,7 +509,7 @@
 .ew-field {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(8em, 11em) 1fr 3em;
+  grid-template-columns: minmax(7em, 11em) minmax(0, 1fr) 3em;
   align-items: center;
   gap: 1.4em;
   min-height: 3.1em;
@@ -766,7 +763,11 @@
 .ew-iframe-studs i:nth-child(3) { left: 50%; top: 95%; }
 .ew-iframe-studs i:nth-child(4) { left: 5%; top: 50%; }
 .ew-iframe.is-epic .ew-iframe-petals {
-  inset: -9%;
+  left: 50%;
+  top: 50%;
+  width: 118%;
+  height: 118%;
+  transform: translate(-50%, -50%);
   --orn-mid: #8d55d0;
   --orn-ink: var(--ew-ink);
 }
@@ -775,9 +776,11 @@
   box-shadow: 0 0 0 0.06em var(--ew-ink), 0 0 0 0.12em #d2a6ff, 0 0 0 0.17em var(--ew-ink);
 }
 .ew-iframe.is-divine .ew-iframe-rays {
-  inset: -22%;
+  left: 50%;
+  top: 50%;
   width: 144%;
   height: 144%;
+  transform: translate(-50%, -50%);
   --orn-mid: var(--ew-gold-1);
 }
 .ew-iframe.is-divine .ew-iframe-ring {
