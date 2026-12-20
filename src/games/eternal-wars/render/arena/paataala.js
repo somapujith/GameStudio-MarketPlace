@@ -284,7 +284,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
   // ---- assemble: merged stone, ink hull, cloth, flames
   const stoneGeo = stone.build();
   if (stoneGeo) {
-    const m = new THREE.Mesh(stoneGeo, materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.45, brush: 0.5, rim: 1, edges: 0.7 }));
+    const m = new THREE.Mesh(stoneGeo, materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.6, brush: 0.5, rim: 1, edges: 0.95 }));
     m.name = 'stone';
     group.add(m);
   }

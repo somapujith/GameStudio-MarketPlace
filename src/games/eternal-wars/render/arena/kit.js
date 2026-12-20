@@ -242,13 +242,30 @@ export function wallAlong(b, run, { kind = 'parapet', thick = 0.6, pal = STONE.p
     const cx = run.x0 + (dx * mid) / len + ox;
     const cz = run.z0 + (dz * mid) / len + oz;
     let hh = base * (0.92 + rnd() * 0.16);
-    if (kind === 'low') hh = base * (0.35 + rnd() * 0.9);
-    if (kind === 'tall' && rnd() < 0.22) hh = base * (0.45 + rnd() * 0.3); // a collapsed stretch
+    const roll = rnd();
+    if (kind === 'low') hh = base * (0.94 + roll * 0.12); // a regular balustrade: the near side reads as one clean line
+    const collapsed = kind === 'tall' && roll < 0.22;
+    if (collapsed) hh = base * (0.45 + rnd() * 0.3); // a collapsed stretch
     // two courses of blocks
     const c1 = hh * (0.45 + rnd() * 0.1);
     b.add(S.box, { x: cx, y: c1 / 2, z: cz, ry, sx: seg - 0.03, sy: c1, sz: thick, color: pick(rnd, [pal.a, pal.b, pal.c]) });
     b.add(S.box, { x: cx, y: c1 + (hh - c1) / 2, z: cz, ry, sx: seg - 0.08, sy: hh - c1, sz: thick * 0.94, color: pick(rnd, [pal.a, pal.b, pal.c]) });
-    if (kind !== 'low') b.add(S.box, { x: cx, y: hh + 0.06, z: cz, ry, sx: seg, sy: 0.12, sz: thick * 1.12, color: kind === 'tall' ? pal.trim : pal.dark, jitter: 0.04 });
+    if (kind === 'low') {
+      // the coping: a dark cap with a gold edge on the room side
+      b.add(S.box, { x: cx, y: hh + 0.05, z: cz, ry, sx: seg, sy: 0.1, sz: thick * 1.18, color: pal.dark, jitter: 0.03 });
+      b.add(S.box, { x: cx - run.nx * thick * 0.56, y: hh + 0.08, z: cz - run.nz * thick * 0.56, ry, sx: seg, sy: 0.05, sz: 0.06, color: pal.trim, jitter: 0.03, ao: false });
+    } else b.add(S.box, { x: cx, y: hh + 0.06, z: cz, ry, sx: seg, sy: 0.12, sz: thick * 1.12, color: kind === 'tall' ? pal.trim : pal.dark, jitter: 0.04 });
+    if (kind === 'tall' && !collapsed && seg > 0.9) {
+      // the room-side face: a pilaster with a capital at the block's end, a recessed dark panel, a gold frieze under the cornice
+      const ix = cx - run.nx * (thick / 2);
+      const iz = cz - run.nz * (thick / 2);
+      const ex = (dx / len) * (seg / 2 - 0.2);
+      const ez = (dz / len) * (seg / 2 - 0.2);
+      b.add(S.box, { x: ix + ex - run.nx * 0.08, y: hh / 2, z: iz + ez - run.nz * 0.08, ry, sx: 0.34, sy: hh, sz: 0.16, color: pal.c });
+      b.add(S.box, { x: ix + ex - run.nx * 0.12, y: hh - 0.32, z: iz + ez - run.nz * 0.12, ry, sx: 0.46, sy: 0.16, sz: 0.22, color: pal.trim, jitter: 0.03, ao: false });
+      b.add(S.box, { x: ix - ex * 0.15 - run.nx * 0.02, y: hh * 0.5, z: iz - ez * 0.15 - run.nz * 0.02, ry, sx: seg * 0.5, sy: hh * 0.5, sz: 0.04, color: pal.dark });
+      b.add(S.box, { x: ix - run.nx * 0.03, y: hh - 0.14, z: iz - run.nz * 0.03, ry, sx: seg - 0.05, sy: 0.08, sz: 0.06, color: pal.trim, jitter: 0.03, ao: false });
+    }
     t += seg;
   }
   if (posts && kind === 'parapet') {

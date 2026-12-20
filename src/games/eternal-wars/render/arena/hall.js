@@ -220,7 +220,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
     group.add(m);
     return m;
   };
-  const stoneMat = materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.5, brush: 0.4, rim: 1.1, edges: 0.75 });
+  const stoneMat = materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.6, brush: 0.4, rim: 1.1, edges: 0.95 });
   const brassMat = materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.25, brush: 0.15, rim: 1.5, edges: 0.45 });
   const clothMat = materials.paint({ color: '#ffffff', vertexColors: true, side: THREE.DoubleSide, ink: 0.15, brush: 0.5, rim: 0.6 });
   add(stone.build(), stoneMat, 'stone');
