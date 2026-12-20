@@ -51,6 +51,15 @@
 // *projectile-end {id, kind, x, z, reason: 'hit'|'wall'|'blocked'|'expire'}   *enemy-attack {id, kind, attack, shape, x, z, fx, fz, r, len} (the blow lands)
 // *slam {x, z, r, charge} (the special lands)   *dodge {id, kind, x, z, fx, fz} (a dancer skips away)   *cast-empty {x, z} (no gems)
 // *wave-clear {index, remaining} (every enemy of the waves so far is dead; `remaining` waves of chamber.waves are not spawned yet)
+// *impact {weight: 'light'|'heavy'|'veryHeavy'|'block'|'hurt', source, x, z, fx, fz, hits, kills, combo?, charge?}  ONE per landed
+//          action (a swing that struck three foes is one impact): drives the hit-stop dip (timescale.js), rumble and the layered sound.
+//          light = strike 1-2, a cast, a dash burst; heavy = strike 3, the slam; veryHeavy = a full-charge slam or a big foe's death;
+//          block = only shields were struck; hurt = a blow landed on the prince
+// *last-kill {id, kind, x, z, boss, iframes} the final foe of the final wave died (just before `cleared`); the prince is invulnerable
+//          for `iframes` sim seconds (the slow motion + 1 s)
+//
+// TIME: state.hitstop is always 0 now (kept for old readers). The sim never freezes and always steps a fixed STEP; slow motion and
+// hit-stop are how often Game.js steps it (sim/timescale.js). sim.hold(actions) notes presses on a real step that runs no sim step.
 //
 // WAVES: sim.spawnWave(list) -> the enemies made; *sim.spawnNextWave() spawns chamber.waves[next] (false when none is left).
 // state.cleared turns true once every list of chamber.waves has been spawned and every enemy is dead (a chamber without waves starts
@@ -60,7 +69,8 @@
 // DEBUG (window.__eternalwars.ctx.sim.debug): god(on), killAll(), spawn(kind, x, z) -> id (an extra, not part of a wave), hurt(n),
 // heal(), autoplay('novice'|'average'|'expert'|false) -> Promise: the scripted player fights whenever there are enemies (screenshots!)
 // ---------------------------------------------------------------------------------------------------------------------------------
-import { ENEMY, PACING, PLAYER, REALM_INDEX, enemyHealth } from './tuning.js';
+import { ENEMY, PACING, PLAYER, REALM_INDEX, SHAKE_TAU, enemyHealth } from './tuning.js';
+import { TIMESCALE, durationOf } from './timescale.js';
 import { buildFloor, collide } from './geom.js';
 import { buildNav, createNav, updateNav } from './nav.js';
 import { chain, damageCircle, healPlayer, hurtPlayer, killEnemy, knockEnemy, nudgeInside, setStatus, spawnZone, stepProjectiles, stepZones, runEffects, NO_EFFECTS, UNBLOCKABLE } from './combat.js';
@@ -71,6 +81,12 @@ const DEFAULT_MODS = Object.freeze({
   damageMul: 1, strikeSpeedMul: 1, moveSpeedMul: 1, dashDistMul: 1, dashCharges: 1, damageTakenMul: 1, gemRegenMul: 1,
   castDamageMul: 1, specialDamageMul: 1, castKind: 'bolt', dashKind: null, effects: [],
 });
+
+/**
+ * The prince cannot be hurt during the last kill's slow motion and for 1 s after it. Sim seconds: the slow motion's whole SCREEN length
+ * (an upper bound of the sim time it takes, whatever its depth) + 1 s.
+ */
+export const LAST_KILL_IFRAMES = durationOf(TIMESCALE.lastKill) + 1;
 
 const NEUTRAL = Object.freeze({ moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, aiming: false, strike: false, dash: false, cast: false, interact: false, pause: false, special: false, specialReleased: false });
 
@@ -98,6 +114,7 @@ export function createSim({ rng, emit = () => {} } = {}) {
     buf: null, bufT: 0, comboT: 0, nextCombo: 1, strikeHit: false, strikeScale: 1, castFired: false, dashRecharge: 0, dashSpeed: 0,
     specPhase: null, specT: 0, lungeSpeed: 0, hazAcc: 0, hazT: PACING.hazardTick, hazardTick: PACING.hazardTick,
     shakeSlam: PLAYER.shake.slam, effectDepth: 0, god: false, kills: 0, damageTaken: 0, waveIndex: 0,
+    bigKills: 0, lastKill: null, // presentation bookkeeping (combat.js killEnemy): big foes killed, the most recent kill
     projPool: [], zonePool: [],
     nav: createNav(0.5), navT: 0,
     api: null,
@@ -161,6 +178,7 @@ export function createSim({ rng, emit = () => {} } = {}) {
     W.hazT = W.hazardTick;
     W.waveIndex = 0;
     W.waveClearSent = false;
+    W.lastKill = null;
     state.wave = 0;
   }
 
@@ -337,6 +355,14 @@ export function createSim({ rng, emit = () => {} } = {}) {
       return;
     }
     state.cleared = true;
+    // the last kill of the encounter: the prince is untouchable through its slow motion (+1 s); the presentation slows time
+    const k = W.lastKill;
+    if (k) {
+      const p = state.player;
+      if (p.alive) p.iframes = Math.max(p.iframes, LAST_KILL_IFRAMES);
+      emit('last-kill', { id: k.id, kind: k.kind, x: k.x, z: k.z, boss: !!k.boss, iframes: LAST_KILL_IFRAMES });
+      W.lastKill = null;
+    }
     emit('cleared', {});
     runEffects(W, 'clear', {});
   }
@@ -368,11 +394,11 @@ export function createSim({ rng, emit = () => {} } = {}) {
       pr[i].pz = pr[i].z;
     }
     notePresses(W, a);
-    if (state.hitstop > 0) {
-      state.hitstop = Math.max(0, state.hitstop - dt);
-      return;
+    // (no freeze: hit-stop is the presentation time-scale, timescale.js; state.hitstop stays 0 for old readers)
+    if (state.shake > 0) {
+      state.shake *= Math.exp(-dt / SHAKE_TAU);
+      if (state.shake < 0.01) state.shake = 0;
     }
-    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 3);
 
     stepPlayer(W, dt, a);
     // the walking-distance field to the prince: rebuilt when he changes cell, at most 5 times a second
@@ -413,6 +439,15 @@ export function createSim({ rng, emit = () => {} } = {}) {
       if (!Array.isArray(waves) || W.waveIndex >= waves.length) return false;
       spawnWave(waves[W.waveIndex]);
       return true;
+    },
+    step,
+    /**
+     * Addition: a real step passed without a sim step (slow motion between two steps, timescale.js): the presses are noted into the
+     * sim's own buffer so none is lost; nothing moves, the clock does not advance.
+     */
+    hold(actions) {
+      const a = autoBot && state.player.alive && foesLeft() ? null : actions;
+      if (a) notePresses(W, a);
     },
     step,
     setMods(m) {

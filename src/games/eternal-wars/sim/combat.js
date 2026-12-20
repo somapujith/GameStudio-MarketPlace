@@ -9,6 +9,9 @@ export const BREAKS = 2; // breaks a shield and staggers (the special)
 export const NO_EFFECTS = 4; // does not trigger on:'hit' / on:'heavy' effects (effect, zone, status and hazard damage: no feedback loops)
 export const NO_DMG_MUL = 8; // not the prince's damage (hazards): mods.damageMul does not apply
 
+/** Enemies at least this heavy (ENEMY[kind].mass) count as big foes: their death is a 'veryHeavy' impact (the brute). */
+export const BIG_MASS = 3;
+
 // results
 export const MISS = 0;
 export const HIT = 1;
@@ -156,6 +159,9 @@ export function killEnemy(W, e) {
   releaseToken(W, e);
   const p = W.state.player;
   if (p.gems < p.gemMax) p.gemT += PLAYER.cast.killRefill;
+  // presentation bookkeeping: a big foe's death is a 'veryHeavy' impact; the last kill of a chamber gets its slow motion (index.js)
+  if (e.boss || (ENEMY[e.kind]?.mass || 1) >= BIG_MASS) W.bigKills++;
+  W.lastKill = e;
   const ev = { id: e.id, kind: e.kind, x: e.x, z: e.z, boss: !!e.boss };
   W.emit('kill', ev);
   W.kills++;
@@ -193,10 +199,10 @@ export function hurtPlayer(W, amount, element, fromX, fromZ, source, enemy) {
     p.vz = dz * PLAYER.hurt.knock;
   }
   const s = W.state;
-  s.hitstop = Math.max(s.hitstop, PLAYER.hitstop.hurt);
   s.shake = Math.max(s.shake, PLAYER.shake.hurt);
   const ev = { target: 'player', id: 'player', kind: enemy ? enemy.kind : source, x: p.x, z: p.z, amount: amt, element, heavy: false, crit: false, blocked: false, source, by: enemy ? enemy.id : null };
   W.emit('hit', ev);
+  W.emit('impact', { weight: 'hurt', source, x: p.x, z: p.z, fx: dx, fz: dz, hits: 1, kills: 0 });
   W.emit('player-hurt', { amount: amt, hp: Math.max(0, p.hp) });
   runEffects(W, 'hurt', ev);
   checkPlayerDeath(W);
@@ -264,7 +270,9 @@ export function spawnProjectile(W, kind, owner, x, z, fx, fz, speed, r, life, dm
 function endProjectile(W, pr, reason) {
   if (pr.kind === 'fire') {
     const c = CASTS.fire;
-    damageCircle(W, pr.x, pr.z, c.blast, pr.dmg, 'fire', 'cast', 0);
+    const big0 = W.bigKills;
+    const n = damageCircle(W, pr.x, pr.z, c.blast, pr.dmg, 'fire', 'cast', 0);
+    if (n) W.emit('impact', { weight: W.bigKills > big0 ? 'veryHeavy' : 'light', source: 'cast', x: pr.x, z: pr.z, fx: 0, fz: 0, hits: n, kills: 0 });
     spawnZone(W, 'fire', 'player', pr.x, pr.z, c.zoneR, c.zoneT, c.zoneDps, 'fire');
   }
   W.emit('projectile-end', { id: pr.id, kind: pr.kind, x: pr.x, z: pr.z, reason });
@@ -348,9 +356,14 @@ function projectileHit(W, pr, e) {
   const fromZ = e.z - (pr.vz / sp) * 2;
   if (pr.kind === 'fire') return 'hit'; // explodes on contact (endProjectile deals the blast)
   const flags = c.unblockable ? UNBLOCKABLE : 0;
+  const big0 = W.bigKills;
+  const ex = e.x;
+  const ez = e.z;
   const res = hitEnemy(W, e, pr.dmg, pr.element, false, fromX, fromZ, 'cast', c.knock || 1.5, flags);
-  if (res === BLOCKED) return 'blocked';
   if (res === MISS) return null;
+  const weight = res === BLOCKED ? 'block' : W.bigKills > big0 ? 'veryHeavy' : 'light';
+  W.emit('impact', { weight, source: 'cast', x: ex, z: ez, fx: pr.vx / sp, fz: pr.vz / sp, hits: 1, kills: res === KILLED ? 1 : 0 });
+  if (res === BLOCKED) return 'blocked';
   if (c.weaken) setStatus(W, e, 'weaken', c.weaken);
   if (c.chain) chain(W, e.id, c.chain, c.chainRange, pr.dmg * c.chainMul, pr.element);
   if (pr.pierce) {
