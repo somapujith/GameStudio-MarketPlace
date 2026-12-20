@@ -140,7 +140,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
       for (const p of pointsAlong(run, d > 5 ? 4.2 : 3.6, 0.8)) {
         cols.push({ x: p.x, z: p.z, y: -0.1, h: d > 5 ? 11 : 8.5, w: d > 5 ? 2.3 : 1.8, r: d > 5 ? 0.85 : 0.65, far: d > 5 });
         // a lamp bracket on each near pillar
-        if (d < 5) flames.add(p.x - run.nx * 0.75, 2.6, p.z - run.nz * 0.75, 0.2);
+        if (d < 5) flames.add(p.x - run.nx * 0.75, 2.6, p.z - run.nz * 0.75, 0.2, { tone: 'candle' });
       }
     }
   }

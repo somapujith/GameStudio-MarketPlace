@@ -14,7 +14,8 @@
 //   projectile-end  the fire bloom flipbook + embers + scorch; a lightning strike + ring; a splash + foam ring; crystals + venom + puddle
 //   zone       the zone's body on the floor while it lives (scorch + flame tongues, whirlpool + foam, puddle + dark flames, crackle ring)
 //   dash       a dust puff left behind + a skid mark;  slam  dust ring, shock ring, a crack that stays, rocks
-//   kill       an ink splat that stays on the floor ~8 s then is eaten away + the splash + droplets;  last-kill  a big painted burst
+//   kill       an ink splat and a spray of small spatters thrown away from the blow, ink drops that leave a spatter where they land; all of it
+//              stays on the floor until the chamber changes (capped: the oldest fades first);  last-kill  a big painted burst
 //   spawn      violet tendrils, smoke and a brief puddle;  chain  painted bolts between the foes;  heal  green twinkles
 // Low tier: about half the particles. Reduced motion: no flashes, no overshoot, fewer and shorter effects.
 import { FX_ATLAS } from './atlas-index.js';
@@ -22,6 +23,7 @@ import { ELEMENTS, GIVER_OF, RAMPS, el } from './catalog.js';
 import { envIndex } from './envelope.js';
 import { MODE, createPaintedLayer, createPaintedMaterial, loadPaintedTextures, rampLinear } from './painted.js';
 import { slashTangent } from './slashes.js';
+import { FLAME_KIND, createFlameLayer } from './flames.js';
 
 const TAU = Math.PI * 2;
 const FLOOR_Y = 0.022;
@@ -32,12 +34,12 @@ const FLOOR_Y = 0.022;
  */
 /** How far a strike arc's plane leans from the floor toward the camera (0 = flat on the floor, large = facing the screen). */
 const SLASH_LEAN = 0.85;
-/** How long a death's ink stays on the floor (s) before it is eaten away (over its last second). */
-export const SPLAT_LIFE = 8.5;
+/** How long a death's ink stays on the floor (s): the whole chamber (the decal pool's cap fades the oldest first; a new chamber clears it). */
+export const SPLAT_LIFE = 1e5;
 const WARM_FRAMES = 12;
 export const FX_SCALE = Object.freeze({ air: 1.8, body: 1.65, bits: 1.7, flame: 1.5 });
 /** Pool sizes (the low tier spawns about half as much into the same pools). */
-export const PAINT_CAPS = Object.freeze({ air: 280, airNow: 40, floor: 48, decals: 28, floorNow: 28 });
+export const PAINT_CAPS = Object.freeze({ air: 280, airNow: 40, floor: 48, decals: 220, floorNow: 28 });
 
 // option sets used every frame (trails, motes, ticks): made once
 const O = Object.freeze({
@@ -62,9 +64,20 @@ export function createPaintedFx({ root, ctx }) {
   };
   const matAir = createPaintedMaterial({ map: null, erode: null });
   const matFloor = createPaintedMaterial({ map: null, erode: null, floor: true });
-  const floor = createPaintedLayer({ material: matFloor, pools: { decals: PAINT_CAPS.decals, floor: PAINT_CAPS.floor }, immediate: PAINT_CAPS.floorNow, renderOrder: 1, name: 'ew-paint-floor' });
-  const air = createPaintedLayer({ material: matAir, pools: { air: PAINT_CAPS.air }, immediate: PAINT_CAPS.airNow, renderOrder: 5, name: 'ew-paint-air' });
+  const floor = createPaintedLayer({ material: matFloor, pools: { decals: PAINT_CAPS.decals, floor: PAINT_CAPS.floor }, immediate: PAINT_CAPS.floorNow, renderOrder: 1.5, name: 'ew-paint-floor' }); // over the room's own floor ornaments (renderOrder 1)
+  const air = createPaintedLayer({ material: matAir, pools: { air: PAINT_CAPS.air }, immediate: PAINT_CAPS.airNow, renderOrder: 5, name: 'ew-paint-air', onLand: (x, z, vx, vz, w) => stainAt(x, z, vx, vz, w) });
   root.add(floor.mesh, air.mesh);
+  // Agni's fire: the same painted flame as the room's braziers (vfx/flames.js), one more draw call, on the effects' clock (it slows with a hit-stop)
+  const fire = createFlameLayer({ cap: 72, tier: () => ctx?.quality?.tier || 'medium' });
+  root.add(fire.mesh);
+  // short-lived flames an event leaves (a fire blast): x, z, size, born, life, seed
+  const bursts = [];
+  for (let i = 0; i < 16; i++) bursts.push({ on: false, x: 0, z: 0, s: 1, born: 0, life: 1, seed: 0 });
+  function burstFlame(x, z, s, life, delay = 0) {
+    let b = bursts.find((q) => !q.on);
+    if (!b) b = bursts.reduce((o, q) => (q.born < o.born ? q : o), bursts[0]);
+    Object.assign(b, { on: true, x, z, s, born: clock + delay, life, seed: rand() });
+  }
   const pa = air.pools.air;
   const pan = air.pools.now;
   const pf = floor.pools.floor;
@@ -160,7 +173,7 @@ export function createPaintedFx({ root, ctx }) {
   }
 
   /** Painted particles (greyscale sprites recoloured by a ramp). kind: 'shard'|'drop'|'ember'|'chip'|'flake'|'twinkle'|'puff'. */
-  function particles(kind, n, x, y, z, ramp, { speed = 8, dirX = 0, dirZ = 0, spread = 1, up = 2, grav = 9, drag = 2.5, life = 0.3, size = 0.3, stretch = 0, spin = 0, die = 0, mode = MODE.BILL, rise = 0 } = {}) {
+  function particles(kind, n, x, y, z, ramp, { speed = 8, dirX = 0, dirZ = 0, spread = 1, up = 2, grav = 9, drag = 2.5, life = 0.3, size = 0.3, stretch = 0, spin = 0, die = 0, mode = MODE.BILL, rise = 0, stain = 0 } = {}) {
     const id = idOf('prim', kind);
     for (let k = 0; k < n; k++) {
       const a = rand() * TAU;
@@ -179,6 +192,7 @@ export function createPaintedFx({ root, ctx }) {
       pa.spin[i] = spin ? (rand() - 0.5) * 2 * spin : 0;
       pa.rot[i] = rand() * TAU;
       pa.die[i] = die;
+      pa.stain[i] = stain;
       pa.bias[i] = 1.0;
       air.ramp('air', i, ramp);
     }
@@ -322,6 +336,11 @@ export function createPaintedFx({ root, ctx }) {
       if (elem !== 'physical' && elem !== 'fire') air.ramp('air', i, ramp);
     }
     particles('shard', cnt(big ? 7 : 4), d.x, y, d.z, ramp, { speed: big ? 12 : 9, dirX: bx, dirZ: bz, spread: 0.55, up: 2, grav: 8, drag: 3, life: 0.26, size: big ? 0.5 : 0.4, stretch: 0.025, mode: MODE.VEL });
+    // ink flung off the foe along the blow: drops that spatter where they land (a heavy blow also sprays the floor at once)
+    if (d.target !== 'player') {
+      particles('drop', cnt(big ? 4 : 2), d.x, y * 0.9, d.z, R.ink, { speed: big ? 5.5 : 4, dirX: bx * 0.7, dirZ: bz * 0.7, spread: 0.6, up: 2.5, grav: 15, drag: 0.6, life: 1.0, size: 0.2, mode: MODE.VEL, die: 1, stain: 1 });
+      if (big) spatter(d.x, d.z, bx, bz, 4, 1.9);
+    }
   }
 
   function impact(d) {
@@ -369,14 +388,56 @@ export function createPaintedFx({ root, ctx }) {
       F(idOf('decal', 2), px, pz, 0.35 + rand() * 0.45, SPLAT_LIFE - 1 + rand(), E.decal, { pool: 'decals', mode: MODE.FLOORCAM, rot: rand() * TAU });
     }
   }
+  /** A flying ink drop hit the floor: it leaves a spatter there, thrown along its flight (a streak when it was fast). */
+  let stainsThisFrame = 0;
+  function stainAt(x, z, vx, vz, w) {
+    if (stainsThisFrame++ > 10) return;
+    const sp = Math.hypot(vx, vz);
+    const rot = sp > 0.3 ? floorAng(vx, vz) : rand() * TAU;
+    const fast = sp > 2.2;
+    const size = Math.min(0.75, (fast ? 0.42 : 0.3) + w * 0.7 + rand() * 0.15);
+    const j = F(idOf('prim', fast && rand() < 0.5 ? 'drop' : 'blot'), x, z, size, SPLAT_LIFE, E.decal, { pool: 'decals', rot });
+    floor.ramp('decals', j, R.inkFloor);
+    pd.ink[j] = 0.15;
+  }
+  /**
+   * The spray of a blow: n small ink spatters strewn across the floor in a cone away from it (dx, dz), the far ones a beat later (as if
+   * thrown), each thrown along its own line. They stay with the chamber's other ink.
+   */
+  function spatter(x, z, dx, dz, n, reach) {
+    let l = Math.hypot(dx, dz);
+    if (l < 1e-3) {
+      const a = rand() * TAU;
+      dx = Math.cos(a);
+      dz = Math.sin(a);
+      l = 1;
+    }
+    const a0 = Math.atan2(dz / l, dx / l);
+    for (let k = 0; k < cnt(n); k++) {
+      const g = (rand() + rand() + rand() - 1.5) * 1.1; // a bell: most go straight along the blow
+      const a = a0 + g;
+      const f = 0.22 + Math.pow(rand(), 0.75) * 0.78;
+      const dist = reach * f;
+      const ux = Math.cos(a);
+      const uz = Math.sin(a);
+      const small = f > 0.6;
+      const size = (small ? 0.2 + rand() * 0.25 : 0.35 + rand() * 0.4) * (reach / 2.6);
+      const j = F(idOf('prim', small && rand() < 0.45 ? 'drop' : 'blot'), x + ux * dist, z + uz * dist, size, SPLAT_LIFE, E.decal, { pool: 'decals', rot: floorAng(ux, uz) });
+      floor.ramp('decals', j, R.inkFloor);
+      pd.ink[j] = 0.15;
+      pd.age[j] = -dist / 11; // lands as if thrown
+    }
+  }
   function kill(d, player) {
     const big = !!d.boss || d.kind === 'brute';
     const dx = player ? d.x - player.x : 0;
     const dz = player ? d.z - player.z : 0;
     inkSplat(d.x, d.z, big, dx, dz);
+    spatter(d.x, d.z, dx, dz, big ? 12 : 8, big ? 3.4 : 2.6);
     A(idOf('impact', 3), d.x, 0.9, d.z, big ? 2.0 : 1.5, 0.24, E.pop, ang(dx, dz), 1.4);
     if (big) A(idOf('impact', 7), d.x, 1.0, d.z, 1.9, 0.18, E.pop, rand() * TAU);
-    particles('drop', cnt(big ? 12 : 8), d.x, 0.9, d.z, R.ink, { speed: big ? 6 : 4.5, dirX: dx * 0.15, dirZ: dz * 0.15, up: 4, grav: 15, drag: 0.6, life: 0.55, size: 0.24, mode: MODE.VEL, die: 1 });
+    const l = Math.hypot(dx, dz) || 1;
+    particles('drop', cnt(big ? 12 : 8), d.x, 0.9, d.z, R.ink, { speed: big ? 6 : 4.5, dirX: (dx / l) * 0.6, dirZ: (dz / l) * 0.6, spread: 0.8, up: 4, grav: 15, drag: 0.6, life: 1.2, size: 0.24, mode: MODE.VEL, die: 1, stain: 1 });
   }
   function lastKill(d) {
     const big = reduced() ? 0.8 : 1;
@@ -473,6 +534,12 @@ export function createPaintedFx({ root, ctx }) {
     const z = d.z;
     switch (d.kind) {
       case 'fire': {
+        // tongues of the painted fire left burning where it burst
+        burstFlame(x, z, 1.05, 0.8);
+        for (let k = 0; k < (tier() === 'low' ? 1 : 3); k++) {
+          const a = rand() * TAU;
+          burstFlame(x + Math.cos(a) * 1.0, z + Math.sin(a) * 0.8, 0.6 + rand() * 0.2, 0.55 + rand() * 0.25, 0.04 + k * 0.05);
+        }
         const i = A(idOf('fire', 0), x, 1.0, z, 3.4, 0.62, E.flip, rand() * TAU, 1.6);
         pa.frames[i] = 8;
         // two more blooms stacked on it a beat later, and the comic flash
@@ -573,7 +640,11 @@ export function createPaintedFx({ root, ctx }) {
             break;
           }
           case 'fire': {
-            body(idOf('fire', 2), x, y, z, 1.15, age, age * 9, null, false);
+            // the fireball: a painted flame streaming back from the ball, the ball's painted core on it
+            const fs = zoneSeed(pr.id);
+            fire.halo(x, y - 0.35, z, 0.5, fs, FLAME_KIND.agni, 0.8);
+            fire.flame(x, y - 0.1, z, 0.62, fs, FLAME_KIND.agni, a + Math.PI / 2, 1.6);
+            body(idOf('fire', 2), x, y, z, 0.9, age, age * 9, null, false);
             if (s.trail > 0.03) {
               s.trail = 0;
               particles('ember', 1, x - dx * 0.3, y, z - dz * 0.3, R.ember, O.trailEmber);
@@ -623,6 +694,21 @@ export function createPaintedFx({ root, ctx }) {
     return i;
   }
 
+  function drawBursts() {
+    for (const b of bursts) {
+      if (!b.on) continue;
+      const age = clock - b.born;
+      if (age < 0) continue;
+      if (age >= b.life) {
+        b.on = false;
+        continue;
+      }
+      // up fast, then down: the tongues collapse into the scorch
+      const k = Math.min(1, age / 0.08) * (1 - Math.pow(age / b.life, 2.2));
+      fire.flame(b.x, 0.05, b.z, b.s * (0.6 + 0.5 * k), b.seed, FLAME_KIND.agni, 0, 1.4, Math.min(1, k * 1.6));
+    }
+  }
+
   // zones: their body on the floor (and a few flames) driven by the zone's own clock
   const zoneSeed = (id) => {
     let h = 2166136261;
@@ -666,11 +752,19 @@ export function createPaintedFx({ root, ctx }) {
         case 'fire': {
           const s = zoneFloor(idOf('decal', 1), zn.x, zn.z, r * 2.2, t, life, MODE.FLOOR, seed * TAU, 0);
           if (s >= 0) floor.tint('now', s, 1.0, 0.55, 0.4);
-          const nF = tier() === 'low' ? 2 : 3;
+          // the burning ground: painted flames (the braziers' own) rising across it, swelling in and dying down with the zone
+          const k = Math.min(1, t / 0.22) * Math.min(1, Math.max(0, (life - t) / 0.45));
+          if (k <= 0.02) break;
+          const nF = tier() === 'low' ? 2 : short ? 2 : 4;
           for (let j = 0; j < nF; j++) {
             const a = seed * TAU + (j / nF) * TAU;
-            const d = r * (j === 0 ? 0.15 : 0.5);
-            zoneFlame(idOf('shadow', 7), zn.x + Math.cos(a) * d, zn.z + Math.sin(a) * d * 0.8, j === 0 ? 1.2 : 0.85, t + j * 0.13, life, j, R.ember);
+            const d = r * (j === 0 ? 0.1 : 0.55);
+            const fx = zn.x + Math.cos(a) * d;
+            const fz = zn.z + Math.sin(a) * d * 0.8;
+            const sz = (j === 0 ? 0.9 : 0.6) * Math.min(1.4, r / 1.5) * k;
+            if (j === 0) fire.halo(fx, 0.05, fz, sz, (seed + j * 0.31) % 1, FLAME_KIND.agni, k);
+            fire.flame(fx, 0.05, fz, sz, (seed + j * 0.31) % 1, FLAME_KIND.agni, 0, 1, 1);
+            if (j === 0 && !short) fire.embers(fx, 0.05, fz, sz, seed, tier() === 'low' ? 2 : 4, 1);
           }
           break;
         }
@@ -830,12 +924,17 @@ export function createPaintedFx({ root, ctx }) {
     },
     update(sim, dt, alpha, camera) {
       clock += dt;
+      stainsThisFrame = 0;
       floor.setCamera(camera);
       air.setCamera(camera);
       floor.step(dt);
       air.step(dt);
+      fire.setTime(clock);
+      fire.begin();
+      drawBursts();
       drawProjectiles(sim?.projectiles, alpha, dt);
       drawZones(sim?.zones);
+      fire.end();
       const red = reduced();
       floor.commit(ready, red);
       air.commit(ready, red);
@@ -851,9 +950,10 @@ export function createPaintedFx({ root, ctx }) {
       floor.clear();
       air.clear();
       for (const s of projSlots) s.id = null;
+      for (const b of bursts) b.on = false;
     },
     stats() {
-      return { ready, air: air.count(), floor: floor.count(), drawCalls: (air.count() ? 1 : 0) + (floor.count() ? 1 : 0) };
+      return { ready, air: air.count(), floor: floor.count(), fire: fire.count(), drawCalls: (air.count() ? 1 : 0) + (floor.count() ? 1 : 0) + (fire.count() ? 1 : 0) };
     },
     /** Debug: spawn one element anywhere (family, key, x, z, size, life, 'air'|'floor'|'floorcam'). */
     show(family, key, x = 0, z = 0, size = 2, life = 2, where = 'air') {
@@ -865,6 +965,7 @@ export function createPaintedFx({ root, ctx }) {
       disposed = true;
       floor.dispose();
       air.dispose();
+      fire.dispose();
       matAir.dispose();
       matFloor.dispose();
       if (textures) {

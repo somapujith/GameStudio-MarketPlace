@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ENVELOPES, ENV_NAMES, easeOutBack, envelope, flipFrame } from './envelope.js';
 import { ELEMENTS, FAMILIES, PRIMS, RAMPS, el, fitSize, packTables } from './catalog.js';
 import { FX_ATLAS, FX_RECTS } from './atlas-index.js';
-import { alloc, createSoA, free, oldest } from './soa.js';
+import { alloc, createSoA, free, oldest, oldestLasting } from './soa.js';
 import { TELE, coneHalf, shapeCode, teleBounds } from './telegraphs.js';
 
 const out = () => ({ scale: 0, erode: 0, flash: 0, alpha: 0 });
@@ -148,6 +148,25 @@ describe('structure-of-arrays pool', () => {
     expect(p.n).toBe(2);
     expect(p.x[1]).toBe(3);
     expect(p.x.length).toBe(3);
+  });
+});
+
+describe('ink that stays for the chamber', () => {
+  it('the next decal to fade is the oldest one still lying there (one already fading is skipped)', () => {
+    const p = createSoA(4, ['age', 'life']);
+    const a = alloc(p);
+    p.age[a] = 9;
+    p.life[a] = 9.5; // already fading
+    const b = alloc(p);
+    p.age[b] = 5;
+    p.life[b] = 1e5;
+    const c = alloc(p);
+    p.age[c] = 1;
+    p.life[c] = 1e5;
+    expect(oldestLasting(p, 0.8)).toBe(b);
+    p.life[b] = 5.5;
+    expect(oldestLasting(p, 0.8)).toBe(c);
+    expect(oldestLasting(createSoA(2, ['age', 'life']), 0.8)).toBe(-1);
   });
 });
 

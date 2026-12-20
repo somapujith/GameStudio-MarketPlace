@@ -1,8 +1,10 @@
-// Eternal Wars (vfx): enemy attack telegraphs as crisp painted floor marks (one instanced mesh, one draw call). Each wind-up is a THIN red
-// outline (a constant ~1.6 px on screen whatever the zoom, signed-distance anti-aliased) of the exact shape that will be hit: a circle,
-// a line (the spear's throw) or a cone (the dancer's slash), a faint wash inside it, and a stronger fill that sweeps out from the
-// attacker as the wind-up runs (t 0..1) with a bright front line; the last 15 % throbs hotter. When the blow lands the mark flashes and
-// snaps away in 0.14 s. Shapes come from enemy.telegraph { shape, x, z, fx, fz, r, len, w, arc, t } (sim/enemies.js).
+// Eternal Wars (vfx): enemy attack telegraphs as crisp painted floor marks (one instanced mesh, one draw call), OUTLINE FIRST: each wind-up is
+// a THIN red outline (a constant ~1.5 px on screen whatever the zoom, signed-distance anti-aliased, a dark rim outside it for the busy painted
+// floors) of the exact shape that will be hit: a circle, a line (the spear's throw) or a cone (the dancer's slash). The timing reads from the
+// outline itself, never from a fill: the part of it the wind-up has reached turns thicker and brighter (a circle closes from its front round
+// both sides, a line or cone fills from the attacker outward) while a thin sweep line runs out to the edge; the last 15 % throbs hotter with a
+// breath of wash. When the blow lands the mark flashes and snaps away in 0.14 s. Shapes come from enemy.telegraph
+// { shape, x, z, fx, fz, r, len, w, arc, t } (sim/enemies.js).
 import * as THREE from 'three';
 import { coneAngle } from './shapes.js';
 
@@ -61,17 +63,28 @@ void main() {
   }
   float px = max(fwidth(d), 1e-4); // metres per pixel
   float t = vT.x;
-  float hot = vT.w;
+  float hot = min(vT.w, 1.0);
+  float landed = step(1.5, vT.w);
   float inside = clamp(0.5 - d / px, 0.0, 1.0);
-  float edge = clamp(1.7 + hot * 0.8 - abs(d) / px, 0.0, 1.0);
+  // how far round the outline the wind-up has run: a circle closes from its front round both sides to the back, a line or a cone
+  // fills from the attacker outward
+  float s = shape < 0.5 ? abs(atan(vP.x, vP.y)) / 3.14159265 : clamp(prog, 0.0, 1.0);
+  float ps = max(fwidth(s), 1e-4);
+  float lit = clamp((t - s) / ps + 0.5, 0.0, 1.0) * step(0.01, t);
+  // the outline: a thin crisp line, thicker and brighter where the wind-up has reached, throbbing in the last 15 %
+  float w = mix(0.85, 1.3, lit) + hot * 0.55;
+  float line = clamp(w + 0.5 - abs(d) / px, 0.0, 1.0);
+  // a dark rim just outside it keeps it readable over a busy painted floor
+  float rim = clamp(1.0 - abs(d / px - (w + 1.6)) / 1.1, 0.0, 1.0) * (1.0 - line);
+  // the sweep: a thin line running out from the attacker (a ring growing inside a circle) to the outline as t -> 1
   float pp = max(fwidth(prog), 1e-4);
-  float filled = inside * clamp((t - prog) / pp + 0.5, 0.0, 1.0);
-  float front = inside * clamp(1.3 - abs(prog - t) / pp, 0.0, 1.0) * step(0.02, t) * step(t, 0.995);
-  float wash = inside * 0.07;
-  float a = max(max(edge, front), wash + filled * (0.15 + 0.2 * hot));
-  vec3 col = fillColor;
-  col = mix(col, edgeColor, max(edge, front));
-  col = mix(col, hotColor, hot * 0.55);
+  float front = inside * clamp(0.9 - abs(prog - t) / pp, 0.0, 1.0) * step(0.02, t) * step(t, 0.985);
+  // no fill while it winds up: only a breath of it in the last beat, and a flash when the blow lands (after: alpha falls to 0)
+  float wash = inside * (hot * (0.05 + 0.04 * sin(t * 60.0)) + landed * 0.28);
+  float a = max(max(line * mix(0.7, 1.0, lit), front * 0.8), max(wash, rim * 0.5));
+  vec3 col = mix(fillColor, edgeColor, max(line, front));
+  col = mix(col, hotColor, hot * 0.5 * line);
+  col = mix(col, vec3(0.08, 0.01, 0.02), rim * (1.0 - max(line, front)));
   a *= vT.y;
   if (a < 0.004) discard;
   gl_FragColor = vec4(col * a, a);
@@ -213,9 +226,9 @@ export function createTelegraphs({ root }) {
             s.id = null;
             continue;
           }
-          // the blow landed: a flash, then gone
+          // the blow landed: a flash (hot 2 = landed), then gone
           s.t = 1;
-          hot = 1;
+          hot = 2;
           alpha = s.after / TELE.after;
         }
         teleBounds(s.shape, s.r, s.len, s.w, s.half, bounds);
