@@ -4,12 +4,15 @@
 // /models/eternal-wars/<kind>.glb (glb.js) and otherwise draws its procedural stand-in (designs.js), animated procedurally from the
 // sim fields (pose.js). Cost per actor: 1 draw call (painted vertex colours) or one per colour slot, +1 ink outline (not on 'low'),
 // +1 hit-flash shell only while flashing; every blob shadow together is 1 draw call. No per-frame allocations.
+// Hit reactions (feel): a struck enemy flashes solid white (brass when a shield stops the blow) for 1-2 frames under its ink outline,
+// is shoved along the blow and shivers through the hit-stop; a death floods the body with ink as it sinks (vfx adds the burst).
+// Animation runs on the presentation time-scale (ctx.feel.scale: everything slows in a hit-stop); flashes and recoil in screen time.
 import * as THREE from 'three';
 import { rotYFor } from '../../game/config.js';
 import { B, NB, makeSkeleton } from './rig.js';
 import { DESIGNS, designKindFor } from './designs.js';
 import { DUR, PL, R_P, R_ROLL, R_S, R_Y, R_YAW, R_Z, addLayers, blendPose, clipOf, clipPose, clamp01, createChain, familyOf, runPhaseRate, smooth, updateChain } from './pose.js';
-import { createInk, createShadows, createShellLevels, shellLevel } from './shells.js';
+import { createFlash, createInk, createInkLevels, createShadows, createShellLevels, recoilAt, shellLevel } from './shells.js';
 import { createGhosts } from './ghosts.js';
 import { createGallery } from './gallery.js';
 import { instantiateModel, modelNow } from './glb.js';
@@ -89,7 +92,11 @@ export function createActors({ scene, materials, ctx }) {
   const lib = createLibrary(materials);
   const ink = createInk();
   const flashLv = createShellLevels('#b8b0a8', 4);
-  const emberLv = createShellLevels('#c4501c', 4);
+  const emberLv = createInkLevels('#0e0816', 4); // a death floods the body with ink
+  const flashWhite = createFlash('#ffffff');
+  const flashBrass = createFlash('#ffd24a');
+  const flashCoral = createFlash('#ff5367');
+  const recoil = { along: 0, across: 0 };
   const spawnLv = createShellLevels('#7a4cc0', 4);
   const shadows = createShadows(scene);
   const ghosts = createGhosts({ scene, materials });
@@ -142,8 +149,24 @@ export function createActors({ scene, materials, ctx }) {
           case 'hit': {
             const a = actors.get(d.id || (d.target === 'player' ? 'player' : ''));
             if (a) {
-              a.kick = 1;
-              a.pulse = true;
+              const tick = d.source === 'status' || d.source === 'zone' || d.source === 'hazard';
+              a.kick = tick ? Math.max(a.kick, 0.3) : 1;
+              a.pulse = !tick;
+              // the crisp flash: 1-2 frames of solid colour (a tick only glints)
+              a.flashT = 0;
+              a.flashDur = tick ? 0.018 : d.heavy ? 0.052 : 0.035; // 1-2 frames at 60 fps (1 at 30)
+              a.flashMat = d.target === 'player' ? flashCoral : d.blocked ? flashBrass : tick ? flashLv[1] : flashWhite;
+              if (!tick && d.target !== 'player') {
+                // shoved along the blow (from the prince), harder for heavy blows, barely when a shield takes it
+                const p = playerPos.ok ? playerPos : null;
+                let ux = p ? d.x - p.x : 0;
+                let uz = p ? d.z - p.z : 1;
+                const l = Math.hypot(ux, uz) || 1;
+                a.recoilX = ux / l;
+                a.recoilZ = uz / l;
+                a.recoilT = 0;
+                a.recoilAmp = d.blocked ? 0.05 : d.heavy ? 0.2 : 0.12;
+              }
             }
             break;
           }
@@ -186,6 +209,7 @@ export function createActors({ scene, materials, ctx }) {
       phase: 0, time: Math.random() * 10, chain: createChain(),
       yaw: 0, lx: NaN, lz: NaN, vx: 0, vz: 0, turn: 0,
       riseT: -1, releaseT: -1, local: null, localN: 0, kick: 0, wobble: { x: 0, v: 0 }, wobbleZ: { x: 0, v: 0 },
+      flashT: 9, flashDur: 0, flashMat: null, recoilT: 9, recoilX: 0, recoilZ: 0, recoilAmp: 0,
       spawnT: npc || id === 'player' ? 9 : 0, spawnMode: null, lastSpawn: null,
       talkW: 0, look: 0, ghostT: 0, glb: null, glbState: 'pending', anchor: { x: 0, y: 0, z: 0 }, frame: 0,
       view: { action: 'idle', combo: 1, speed: 0, alive: true, rising: false, releasing: false, spawning: false, talking: false },
@@ -275,6 +299,8 @@ export function createActors({ scene, materials, ctx }) {
     a.turn += ((dt > 0 ? wrap(a.yaw - prevYaw) / dt : 0) - a.turn) * k;
 
     // local timers
+    a.flashT += rdtNow;
+    a.recoilT += rdtNow;
     if (a.riseT >= 0) a.riseT += dt;
     if (a.releaseT >= 0) a.releaseT += dt;
     if (a.local) a.local.t += dt;
@@ -414,6 +440,7 @@ export function createActors({ scene, materials, ctx }) {
   }
 
   const poseExtras = { charge: 0, telegraphT: null, dur: null };
+  let rdtNow = 0; // this frame's screen seconds (update() sets it)
   const layerOpts = { phase: 0, amount: 0, time: 0, talk: 0, hurt: 0 };
 
   function springTo(sp, target, w, dt) {
@@ -423,19 +450,27 @@ export function createActors({ scene, materials, ctx }) {
   }
 
   function finishActor(a, e, x, z, clip, t, tier, dt) {
+    // recoil and the hit shiver, in screen time (they read through the hit-stop); none with reduced motion
+    if (a.recoilT < 0.3 && !ctx?.quality?.reducedMotion) {
+      recoilAt(a.recoilT, a.recoilAmp, recoil);
+      x += a.recoilX * recoil.along - a.recoilZ * recoil.across;
+      z += a.recoilZ * recoil.along + a.recoilX * recoil.across;
+    }
     a.group.position.set(x, 0, z);
     a.group.rotation.y = a.yaw;
     a.group.visible = true;
     // spawning: rise out of the floor in a violet flush; dying enemies sink, flush ember-orange and shrink away
     let shellMat = null;
     let shadowK = 1;
-    const hurt = Math.max(e.hurtFlash || 0, a.kick * 0.7);
+    const flashing = a.flashT < a.flashDur && a.flashMat;
     if (e.alive === false && a.id !== 'player' && typeof e.dying === 'number') {
       const dz = smooth(clamp01((e.dying - 0.3) / 0.7));
       a.body.position.y -= 0.35 * dz * a.scale;
       a.body.scale.multiplyScalar(1 - 0.55 * dz * dz);
-      const lv = shellLevel(Math.sin(Math.PI * clamp01(e.dying * 1.1)) * 1.1, 4);
-      if (lv >= 0) shellMat = emberLv[lv];
+      // the killing blow's white flash, then ink floods the body (solid by ~0.25 of the death) while it sinks and shrinks
+      const lv = shellLevel(clamp01((e.dying - 0.03) / 0.22), 4);
+      if (flashing) shellMat = a.flashMat;
+      else if (lv >= 0) shellMat = emberLv[lv];
       shadowK = 1 - dz;
       if (e.dying >= 0.985) a.group.visible = false;
     } else if (clip === 'spawn') {
@@ -443,9 +478,8 @@ export function createActors({ scene, materials, ctx }) {
       const lv = shellLevel(1 - p, 4);
       if (lv >= 0) shellMat = spawnLv[lv];
       shadowK = p;
-    } else if (hurt > 0.05) {
-      const lv = shellLevel(hurt, 4);
-      if (lv >= 0) shellMat = flashLv[lv];
+    } else if (flashing) {
+      shellMat = a.flashMat;
     }
     if (clip === 'rise') shadowK = clamp01(t / (DUR.rise * 0.45));
     if (!a.glb) {
@@ -525,7 +559,11 @@ export function createActors({ scene, materials, ctx }) {
 
   return {
     update(state, alpha = 1, dtIn = 1 / 60) {
-      const dt = Math.min(Math.max(dtIn || 0, 0), 0.1);
+      // screen time for flashes and recoil; the presentation time-scale (hit-stop, slow motion) for the animation
+      const rdt = Math.min(Math.max(dtIn || 0, 0), 0.1);
+      const ts = ctx?.feel?.scale ?? 1;
+      const dt = rdt * (Number.isFinite(ts) ? Math.max(0, Math.min(1, ts)) : 1);
+      rdtNow = rdt;
       frame++;
       ensureDebug();
       const tier = ctx?.quality?.tier || 'medium';
@@ -548,7 +586,7 @@ export function createActors({ scene, materials, ctx }) {
       }
       rack.update(ctx?.state?.chamber, forgeState);
       if (shared.galleryOn) {
-        gallery.step(dt);
+        gallery.step(rdt);
         for (const g of shared.gallery) drive(g, g.kind, 1, dt, g.npc, tier);
       }
       for (const a of actors.values()) {
@@ -575,7 +613,7 @@ export function createActors({ scene, materials, ctx }) {
       rack.dispose();
       shadows.dispose();
       ink.dispose();
-      for (const m of [...flashLv, ...emberLv, ...spawnLv]) m.dispose();
+      for (const m of [...flashLv, ...emberLv, ...spawnLv, flashWhite, flashBrass, flashCoral]) m.dispose();
       lib.dispose();
       if (typeof window !== 'undefined' && window.__eternalwars?.debug?.actors && window.__eternalwars.ctx === ctx) delete window.__eternalwars.debug.actors;
     },

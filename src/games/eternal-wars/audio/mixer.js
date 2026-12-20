@@ -47,13 +47,15 @@ export function busGains(settings) {
  * Ducking under menus: multipliers for { music, sfx }. Dialogue lowers the music but never silences it; pause pulls both well down;
  * any other menu (blessing offer, rack, dead screen) dips the music a little. `dead`: the player just died (music sinks under the gong).
  */
-export function duckFor(menu, { dead = false } = {}) {
+export function duckFor(menu, { dead = false, slow = false } = {}) {
   let d;
   if (!menu || menu === 'title') d = { music: 1, sfx: 1 }; // a title-screen menu is where the title theme plays
   else if (menu === 'pause') d = { music: 0.3, sfx: 0.25 };
   else if (menu === 'dialogue') d = { music: 0.45, sfx: 0.85 };
   else d = { music: 0.7, sfx: 1 };
   if (dead) d = { music: Math.min(d.music, 0.3), sfx: d.sfx };
+  // the last kill's slow motion: the music draws back under the sting
+  if (slow) d = { music: Math.min(d.music, 0.5), sfx: d.sfx };
   return d;
 }
 

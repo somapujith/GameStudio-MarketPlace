@@ -20,6 +20,14 @@ export const THROTTLE = Object.freeze({
   'ui:hover': { window: 0.045, burst: 1 },
   'ui:click': { window: 0.05, burst: 1 },
   'ui:open': { window: 0.08, burst: 1 },
+  'ui:confirm': { window: 0.06, burst: 1 },
+  'ui:back': { window: 0.06, burst: 1 },
+  'ui:close': { window: 0.08, burst: 1 },
+  'ui:tick': { window: 0.035, burst: 1 },
+  'ui:error': { window: 0.2, burst: 1 },
+  'ui:reward': { window: 0.25, burst: 1 },
+  impact: { window: 0.05, burst: 2 },
+  lastKill: { window: 1, burst: 1 },
   blip: { window: 0.08, burst: 1 },
   zap: { window: 0.08, burst: 2 },
   whizz: { window: 0.08, burst: 2 },
@@ -38,6 +46,12 @@ const ELEMENTS = ['physical', 'lightning', 'fire', 'water', 'shadow'];
 
 /** The swing whoosh's pitch for a combo step: rising 1 -> 2 -> 3 (hit 3 is also the heavy one). */
 export const swingPitch = (combo) => [1, 1, 1.2, 1.42][Math.max(1, Math.min(3, combo | 0 || 1))];
+
+/** `ui:sound {id}` (the UI agent's menus) -> the cue. */
+export const UI_SOUNDS = Object.freeze({
+  hover: 'uiHover', confirm: 'uiConfirm', back: 'uiBack', open: 'uiOpen', close: 'uiClose', tick: 'uiTick', error: 'uiError', reward: 'uiReward',
+});
+const UI_PRIORITY = { hover: 1, tick: 1, confirm: 4, back: 3, open: 3, close: 3, error: 4, reward: 5 };
 
 const castKind = (k) => (k === 'water' ? 'wave' : CAST_KINDS.includes(k) ? k : 'bolt');
 
@@ -71,6 +85,15 @@ export function cueFor(type, data = {}, env = {}) {
       const s = sp();
       return { ...cue('kill', 'kill', 4, s.gain, { boss: !!d.boss }), pan: s.pan };
     }
+    case 'impact': {
+      // the weight layer, once per landed action (blocks and hurts have their own sounds)
+      const w = d.weight;
+      if (w !== 'light' && w !== 'heavy' && w !== 'veryHeavy') return null;
+      const s = sp();
+      return { ...cue('impact', 'impact', w === 'veryHeavy' ? 5 : w === 'heavy' ? 4 : 2, (w === 'light' ? 0.8 : 1) * s.gain, { weight: w }), pan: s.pan };
+    }
+    case 'last-kill':
+      return cue('lastKill', 'lastKill', 6, 1, { boss: !!d.boss });
     case 'dash':
       return cue('dash', 'dash', 3, 0.8, { kind: d.kind || null });
     case 'cast':
@@ -148,6 +171,11 @@ export function cueFor(type, data = {}, env = {}) {
       return cue('uiClick', 'ui:click', 4, 1, {}, { bus: 'ui' });
     case 'ui:open':
       return cue('uiOpen', 'ui:open', 3, 1, {}, { bus: 'ui' });
+    case 'ui:sound': {
+      const id = UI_SOUNDS[d.id] ? d.id : null;
+      if (!id) return null;
+      return cue(UI_SOUNDS[id], `ui:${id}`, UI_PRIORITY[id] || 2, 1, {}, { bus: 'ui' });
+    }
     default:
       return null;
   }
@@ -157,5 +185,5 @@ export function cueFor(type, data = {}, env = {}) {
 export const EVENT_TYPES = Object.freeze([
   'swing', 'hit', 'kill', 'dash', 'cast', 'special', 'player-hurt', 'player-dead', 'telegraph', 'spawn', 'heal', 'chain', 'projectile',
   'zone', 'wave', 'cleared', 'boss-phase', 'run:begin', 'run:offer', 'run:blessing', 'run:reward', 'run:doors', 'run:door',
-  'dialogue:line', 'transition', 'ui:hover', 'ui:click', 'ui:open',
+  'dialogue:line', 'transition', 'ui:hover', 'ui:click', 'ui:open', 'impact', 'last-kill', 'ui:sound',
 ]);

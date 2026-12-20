@@ -12,7 +12,7 @@ describe('event -> sound mapping', () => {
       heal: {}, chain: {}, projectile: { owner: 'enemy', kind: 'spear' }, zone: { kind: 'fire', owner: 'enemy' }, wave: { index: 0 },
       cleared: {}, 'boss-phase': {}, 'run:begin': {}, 'run:offer': {}, 'run:blessing': { blessing: { giver: 'indra' } }, 'run:reward': {},
       'run:doors': {}, 'run:door': {}, 'dialogue:line': { speaker: 'yama' }, transition: { kind: 'descent', phase: 'out', duration: 1.6 },
-      'ui:hover': {}, 'ui:click': {}, 'ui:open': {},
+      'ui:hover': {}, 'ui:click': {}, 'ui:open': {}, impact: { weight: 'heavy', x: 1, z: 0 }, 'last-kill': { x: 0, z: 0 }, 'ui:sound': { id: 'confirm' },
     };
     for (const type of EVENT_TYPES) {
       const c = cueFor(type, payloads[type], env);
@@ -23,6 +23,31 @@ describe('event -> sound mapping', () => {
       expect(c.gain).toBeGreaterThan(0);
       expect(['sfx', 'ui']).toContain(c.bus);
     }
+  });
+
+  it('impacts layer by weight; blocks and hurts stay silent here; the last kill has its sting', () => {
+    const w = ['light', 'heavy', 'veryHeavy'].map((weight) => cueFor('impact', { weight, x: 0, z: 0 }, env));
+    expect(w.map((c) => c.args.weight)).toEqual(['light', 'heavy', 'veryHeavy']);
+    expect(w[2].priority).toBeGreaterThan(w[1].priority);
+    expect(w[1].priority).toBeGreaterThan(w[0].priority);
+    expect(cueFor('impact', { weight: 'block' }, env)).toBe(null);
+    expect(cueFor('impact', { weight: 'hurt' }, env)).toBe(null);
+    const lk = cueFor('last-kill', { boss: false }, env);
+    expect(lk.cue).toBe('lastKill');
+    expect(lk.priority).toBe(6);
+  });
+
+  it('ui:sound ids map to short UI-bus cues; an unknown id is silent', () => {
+    for (const id of ['hover', 'confirm', 'back', 'open', 'close', 'tick', 'error', 'reward']) {
+      const c = cueFor('ui:sound', { id }, env);
+      expect(c, id).toBeTruthy();
+      expect(CUES[c.cue], id).toBeTruthy();
+      expect(c.bus).toBe('ui');
+      expect(THROTTLE[c.key] || THROTTLE[`ui:${id}`], id).toBeTruthy();
+      const d = typeof CUES[c.cue].dur === 'function' ? CUES[c.cue].dur({}) : CUES[c.cue].dur;
+      expect(d, id).toBeLessThanOrEqual(1.5);
+    }
+    expect(cueFor('ui:sound', { id: 'nope' }, env)).toBe(null);
   });
 
   it('unknown or silent events give null', () => {
