@@ -1,10 +1,7 @@
-/* The weapon rack (UI agent): Mayasura at the left in a forge-bronze wash, a gilded panel with six carved niches and the chosen
-   weapon large on a sunburst. */
+/* The weapon rack (UI agent): Mayasura at the left, the painted panel with six dark niches (the chosen one in the painted plate
+   frame) and the chosen weapon large. */
 .ew-rack-wash {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 40% 85% at 12% 75%, color-mix(in srgb, var(--g-deep) 90%, transparent) 0%, transparent 75%);
-  animation: ew-fade-in 300ms ease-out both;
+  display: none;
 }
 .ew-rack-smith {
   position: absolute;
@@ -49,8 +46,8 @@
   color: var(--ew-parch-dim);
 }
 .ew-rack-bank b {
-  font: 800 1.35em/1 var(--ew-font-display);
-  color: var(--ew-gold-0);
+  font: 600 1.25em/1 var(--ew-font-text);
+  color: var(--ew-parch);
   margin-right: 0.2em;
 }
 .ew-rack-bank-icon {
@@ -59,7 +56,7 @@
   height: 2em;
 }
 .ew-rack-div {
-  margin: 0.8em 0 1em;
+  margin: 0.5em auto 1em;
 }
 .ew-rack-body {
   display: grid;
@@ -76,36 +73,36 @@
 }
 .ew-wtile {
   position: relative;
+  isolation: isolate;
   display: grid;
   justify-items: center;
-  gap: 0.15em;
-  padding: 0.5em 0.4em 0.55em;
+  gap: 0.25em;
+  padding: 0.5em 0.5em 0.6em;
   border: 0;
-  border-radius: 0.2em;
-  background:
-    var(--ew-grain) 0 0 / 16em 16em,
-    linear-gradient(180deg, rgba(42, 31, 66, 0.6), rgba(7, 5, 11, 0.55));
-  box-shadow:
-    inset 0 0 0 0.07em var(--ew-ink),
-    0 0 0 0.09em color-mix(in srgb, var(--ew-gold-3) 70%, transparent),
-    0 0 0 0.16em var(--ew-ink);
+  background: rgba(4, 2, 8, 0.38);
+  box-shadow: inset 0 0 0 0.05em rgba(201, 169, 106, 0.22);
   color: var(--ew-parch);
   cursor: pointer;
-  animation: ew-rise-in 240ms var(--ew-ease-out) both;
+  animation: ew-fade-in 220ms var(--ew-ease-out) both;
   animation-delay: calc(80ms + var(--i, 0) * 40ms);
-  transition:
-    transform 150ms var(--ew-ease-out),
-    box-shadow 150ms;
+}
+.ew-wtile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-style: solid;
+  border-width: calc(26 * var(--pk));
+  border-image: url('/art/eternal-wars/ui/painted/plate.webp') 26 / calc(26 * var(--pk)) stretch;
+  opacity: 0;
+  transition: opacity 120ms;
 }
 .ew-wtile-niche {
   position: relative;
   display: grid;
   place-items: center;
-  width: 5.4em;
-  height: 5.2em;
-  background: radial-gradient(ellipse 70% 60% at 50% 70%, color-mix(in srgb, var(--g-deep) 70%, #000) 0%, #07050b 100%);
-  clip-path: polygon(0 100%, 0 38%, 8% 22%, 22% 10%, 38% 3%, 50% 0, 62% 3%, 78% 10%, 92% 22%, 100% 38%, 100% 100%);
-  box-shadow: inset 0 -0.1em 0 var(--ew-gold-3);
+  width: 5.25em;
+  height: 5em;
 }
 .ew-weapon-art {
   display: block;
@@ -128,40 +125,34 @@
   color: var(--ew-gold-2);
 }
 .ew-wtile-name {
-  font: 700 0.95em/1.1 var(--ew-font-display);
-  letter-spacing: 0.04em;
+  font: 600 0.95em/1.1 var(--ew-font-display);
   color: var(--ew-parch);
 }
 .ew-wtile-state {
-  font: 700 0.62em/1 var(--ew-font-display);
-  letter-spacing: 0.16em;
+  font: 600 0.6em/1 var(--ew-font-text);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ew-parch-faint);
   min-height: 1.2em;
 }
 .ew-wtile.is-equipped .ew-wtile-state {
-  color: var(--ew-teal);
+  color: var(--ew-gold-1);
 }
-.ew-wtile.is-sel {
-  box-shadow:
-    inset 0 0 0 0.07em var(--ew-ink),
-    0 0 0 0.12em var(--ew-gold-1),
-    0 0 0 0.19em var(--ew-ink);
-  background:
-    var(--ew-grain) 0 0 / 16em 16em,
-    linear-gradient(180deg, color-mix(in srgb, var(--g-deep) 60%, #2a1f42), rgba(7, 5, 11, 0.6));
+.ew-wtile.is-sel::before,
+.ew-wtile:hover::before,
+.ew-wtile:focus::before {
+  opacity: 1;
 }
-.ew-wtile:hover,
+.ew-wtile.is-sel,
 .ew-wtile:focus {
-  transform: translateY(-0.18em);
-  box-shadow:
-    inset 0 0 0 0.07em var(--ew-ink),
-    0 0 0 0.12em var(--ew-gold-0),
-    0 0 0 0.19em var(--ew-ink);
+  box-shadow: none;
+}
+.ew-wtile:focus::before {
+  border-image-source: url('/art/eternal-wars/ui/painted/plate-hi.webp');
 }
 .ew-wtile:hover .ew-wtile-name,
 .ew-wtile:focus .ew-wtile-name {
-  color: var(--ew-gold-0);
+  color: #fff8ea;
 }
 .ew-price {
   display: inline-flex;
@@ -175,11 +166,11 @@
   height: 1.5em;
 }
 .ew-price b {
-  font-weight: 800;
-  color: var(--ew-gold-1);
+  font-weight: 600;
+  color: var(--ew-parch);
 }
 .ew-wtile-state .ew-price {
-  font-size: 1.45em;
+  font-size: 1.4em;
   letter-spacing: 0;
 }
 
@@ -202,93 +193,43 @@
 .ew-rack-stage .ew-weapon-art.is-locked {
   filter: brightness(0.62) saturate(0.35) sepia(0.25);
 }
-.ew-rack-rays {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 12em;
-  height: 12em;
-  transform: translate(-50%, -50%);
-  --orn-mid: color-mix(in srgb, var(--ew-gold-2) 45%, transparent);
-  --orn-ink: transparent;
-}
 .ew-rack-big {
   position: relative;
   display: block;
   width: 9.5em;
   height: 9.5em;
-  animation: ew-rack-big-in 300ms var(--ew-ease-back) both;
+  animation: ew-rack-big-in 260ms var(--ew-ease-out) both;
 }
 .ew-rack-big .ew-weapon-art {
   width: 100%;
   height: 100%;
 }
 @keyframes ew-rack-big-in {
-  0% {
+  from {
     opacity: 0;
-    transform: scale(1.25) rotate(-4deg);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(0);
-  }
-}
-.ew-rack-seal {
-  position: absolute;
-  right: 0;
-  bottom: 0.2em;
-  width: 3.4em;
-  height: 3.4em;
-  --orn-mid: var(--ew-crimson);
-  --orn-lo: #5e0d1c;
-  --orn-hi: #ffb6b6;
-  --orn-void: #7a1426;
-  animation: ew-stamp 340ms 120ms var(--ew-ease-back) both;
-}
-.ew-seal-check {
-  fill: none;
-  stroke: var(--ew-gold-0);
-  stroke-width: 7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-@keyframes ew-stamp {
-  0% {
-    opacity: 0;
-    transform: scale(1.8) rotate(-18deg);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(0.92) rotate(4deg);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(-6deg);
+    transform: scale(1.08);
   }
 }
 .ew-rack-deva {
-  margin-top: 1.6em;
-  font: 600 0.95em/1.2 var(--ew-font-display);
-  color: var(--ew-gold-2);
+  margin-top: 1em;
+  font: 500 0.9em/1.2 var(--ew-font-text);
+  color: var(--ew-label-c);
 }
 .ew-rack-name {
-  font: 800 2.1em/1 var(--ew-font-display);
-  background: linear-gradient(180deg, var(--ew-gold-0) 12%, var(--ew-gold-1) 45%, var(--ew-gold-2) 85%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0.06em 0 var(--ew-ink));
+  font: 600 1.9em/1.05 var(--ew-font-display);
+  color: var(--ew-title-c);
+  text-shadow: 0 0.05em 0 var(--ew-ink);
 }
 .ew-rack-means {
-  margin-top: 0.15em;
-  font: 700 0.72em/1.2 var(--ew-font-display);
-  letter-spacing: 0.22em;
+  margin-top: 0.25em;
+  font: 600 0.62em/1.2 var(--ew-font-text);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--g-1);
+  color: var(--ew-label-c);
 }
 .ew-rack-what {
-  margin-top: 0.65em;
-  font: 600 1.02em/1.3 var(--ew-font-text);
+  margin-top: 0.75em;
+  font: 500 1em/1.3 var(--ew-font-text);
   color: var(--ew-parch);
 }
 .ew-rack-facts {
@@ -313,18 +254,16 @@
 }
 .ew-rack-quote {
   max-width: 25em;
-  padding-left: 1em;
-  border-left: 0.14em solid var(--ew-gold-3);
-  font: 500 0.95em/1.4 var(--ew-font-text);
+  font: 400 0.95em/1.4 var(--ew-font-text);
   color: var(--ew-parch-dim);
 }
 .ew-rack-quote b {
   display: block;
-  margin-top: 0.3em;
-  font: 700 0.68em/1 var(--ew-font-display);
-  letter-spacing: 0.2em;
+  margin-top: 0.4em;
+  font: 600 0.62em/1 var(--ew-font-text);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--g-1);
+  color: var(--ew-label-c);
 }
 .ew-rack-feel > div {
   display: grid;
@@ -332,8 +271,8 @@
   gap: 0.3em;
 }
 .ew-rack-feel dt {
-  font: 700 0.62em/1 var(--ew-font-display);
-  letter-spacing: 0.2em;
+  font: 600 0.6em/1 var(--ew-font-text);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ew-parch-faint);
 }

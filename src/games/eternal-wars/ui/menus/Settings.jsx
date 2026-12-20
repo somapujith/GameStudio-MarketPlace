@@ -61,6 +61,12 @@ function Binding({ text, pad = false }) {
   );
 }
 
+const HINTS = [
+  { id: 'auto', label: 'First room' },
+  { id: 'always', label: 'Always' },
+  { id: 'off', label: 'Off' },
+];
+
 export default function Settings({ game, device, settings, onChange, onBack, touch }) {
   const ctx = game.ctx;
   const root = useRef(null);
@@ -101,6 +107,9 @@ export default function Settings({ game, device, settings, onChange, onBack, tou
             <Slider id="ew-vol" label="Volume" value={s.volume} onChange={(v) => change({ volume: v })} />
             <Slider id="ew-music" label="Music" value={s.music} onChange={(v) => change({ music: v })} />
             <Slider id="ew-sfx" label="Effects" value={s.sfx} onChange={(v) => change({ sfx: v })} />
+            {!touch && (
+              <Segmented label="Control hints" options={HINTS} value={s.hints || 'auto'} onChange={(h) => change({ hints: h })} ui="hints" />
+            )}
             <Toggle label="Reduced motion" checked={s.reducedMotion} onChange={(v) => change({ reducedMotion: v })} ui="reduced-motion" />
             <p className="ew-set-note">
               Reduced motion calms the camera shake, wipes and screen effects, and turns the UI&apos;s movement into simple fades.

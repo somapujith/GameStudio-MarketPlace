@@ -1,9 +1,9 @@
 // The blessing offer (UI agent), menu 'offer' with snapshot `offer: [{ id, giver, side, kind, slot, pair, name, text, rarity, level,
-// replaces, levelTo?, soma? }]` and `offerKind` ('blessing' | 'soma' | 'forge'). The giver's painted portrait stands at the left in a
-// wash of their colours, their sigil and nameplate head the screen with a spoken line, and three cards rise in. Rarity changes the
-// FRAME (common: a bronze rule with square studs; rare: gold with lotus rosettes; epic: carved corner brackets, bead bands and a gem
-// crest; divine: a thick gold-leaf frame, a cusped torana arch and painted rays). Cards show the painted icon, the giver, name, slot
-// tag, the description with numbers and status words picked out, level pips, "Replaces ..." and a "New" ribbon.
+// replaces, levelTo?, soma? }]` and `offerKind` ('blessing' | 'soma' | 'forge'). The giver's painted portrait stands at the left, their
+// sigil, name and spoken line head the screen, and three cards rise in. Each card is a HAND-PAINTED frame whose metal and carving is
+// the rarity (common bronze, rare silver-blue, epic violet and gold, divine gold with a sun crest); the blessing's painted icon sits in
+// the frame's round socket. Cards show the giver, name, slot tag, the description with numbers and status words picked out, level
+// buds, "Replaces ..." and "New".
 // Pick: click / tap, 1 2 3, arrows + Enter, d-pad + A. The chosen card stamps and the others fall away, then ctx.run.choose(id).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, castIcon } from '../Icons.jsx';
@@ -11,8 +11,7 @@ import { Glyph } from '../Glyph.jsx';
 import { ART, SIDES, giverInfo, paletteVars, rarityInfo } from '../art.js';
 import { blessingElement } from '../format.js';
 import { useMenuInput } from '../useMenuInput.js';
-import { ArtIcon, Divider, IconFrame, Nameplate, Pips, Plate } from '../kit/Kit.jsx';
-import { Corner, Crest, Lotus, Rays, Rosette, Torana } from '../kit/Ornaments.jsx';
+import { ArtIcon, Divider, Pips, Plate } from '../kit/Kit.jsx';
 import { blessingIconUrl, iconUrl } from '../kit/icons.js';
 import { uiSound } from '../kit/sound.js';
 import { markSeen, seenSet } from '../hud.js';
@@ -51,28 +50,6 @@ export function RichText({ text }) {
   );
 }
 
-function CardCorners({ rarity }) {
-  if (rarity === 'common') {
-    return (
-      <span className="ew-card-corners is-studs" aria-hidden="true">
-        <i className="is-tl" />
-        <i className="is-tr" />
-        <i className="is-bl" />
-        <i className="is-br" />
-      </span>
-    );
-  }
-  const Piece = rarity === 'rare' ? Rosette : Corner;
-  return (
-    <span className={`ew-card-corners is-${rarity === 'rare' ? 'rosettes' : 'brackets'}`} aria-hidden="true">
-      <Piece className="is-tl" />
-      <Piece className="is-tr" />
-      <Piece className="is-bl" />
-      <Piece className="is-br" />
-    </span>
-  );
-}
-
 export function OfferCard({ card, index, device, onPick, seen, state = null }) {
   const giver = giverInfo(card.giver);
   const side = SIDES[card.side] || SIDES[giver.side] || { id: card.side || 'forge', name: 'Forge' };
@@ -95,31 +72,22 @@ export function OfferCard({ card, index, device, onPick, seen, state = null }) {
       aria-label={`${card.name}. ${rarity.name} ${cardTag(card)}. ${card.text || ''}`}
     >
       <span className="ew-card-bg" aria-hidden="true" />
-      <CardCorners rarity={rarity.id} />
-      {rarity.id === 'divine' && <Torana className="ew-card-arch" />}
-      {rarity.id === 'epic' && <Crest className="ew-card-crest" />}
-      {rarity.id === 'divine' && <Lotus className="ew-card-finial" />}
       {device === 'kb' && <kbd className="ew-key ew-card-num">{index + 1}</kbd>}
       {m.isNew && <span className="ew-card-new">New</span>}
-      <span className="ew-card-art" aria-hidden="true">
-        {rarity.id === 'divine' && <Rays className="ew-card-rays" />}
-        <IconFrame rarity={rarity.id} className="ew-card-icon">
-          <ArtIcon url={blessingIconUrl(card)} fallback={<Icon name={castIcon(el)} size="62%" />} />
-        </IconFrame>
-        <span className="ew-card-burst" />
+      <span className="ew-card-icon" aria-hidden="true">
+        <ArtIcon url={blessingIconUrl(card)} fallback={<Icon name={castIcon(el)} size="62%" />} />
       </span>
       <span className="ew-card-giver">
         {who}
         {!m.pair && (
           <>
-            <i aria-hidden="true">◆</i>
+            <i aria-hidden="true"> · </i>
             {side.name}
           </>
         )}
       </span>
       <span className="ew-card-name">{card.name || 'A blessing'}</span>
       <span className="ew-card-tag">{cardTag(card)}</span>
-      <Divider className="ew-card-div" />
       <span className="ew-card-text">
         <RichText text={card.text || ''} />
       </span>
@@ -128,7 +96,7 @@ export function OfferCard({ card, index, device, onPick, seen, state = null }) {
           <span className="ew-card-level">
             <Pips n={Math.min(10, Math.max(3, m.level.to))} on={m.level.from} next={m.level.to} />
             <span className="ew-num">
-              Lv {m.level.from}
+              Lv.{m.level.from}
               {m.level.to > m.level.from ? ` → ${m.level.to}` : ''}
             </span>
           </span>
@@ -151,12 +119,12 @@ function GiverHead({ giver, kind, offer }) {
     giver === 'soma' ? iconUrl('currency', 'soma') : giver === 'mayasura' ? iconUrl('weapons', 'khadga') : iconUrl('givers', giver);
   return (
     <header className="ew-offer-head ew-anim">
-      <IconFrame rarity="divine" className="ew-offer-sigil">
+      <span className="ew-offer-sigil" aria-hidden="true">
         <ArtIcon url={sigil} fallback={<Icon name={castIcon(giverInfo(giver).element)} size="60%" />} />
-      </IconFrame>
-      <Nameplate className="ew-offer-plate" sub={t.sub}>
-        {t.title}
-      </Nameplate>
+      </span>
+      <h2 className="ew-offer-name">{t.title}</h2>
+      <p className="ew-offer-sub">{t.sub}</p>
+      <Divider size="s" className="ew-offer-div" />
       {line && <p className="ew-offer-line">{line}</p>}
     </header>
   );

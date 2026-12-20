@@ -1,12 +1,12 @@
-// The pause menu (UI agent), menu 'pause'. Left: a gilded column of plates (Resume, Settings, Return to the hall in a run (asks
-// once), Leave the game). Right, during a run: the blessings the prince holds (painted icons in rarity frames, giver, level, what
+// The pause menu (UI agent), menu 'pause'. Left: a painted panel with a quiet list (Resume, Settings, Return to the hall in a run
+// (asks once), Leave the game); the painted plate sits behind the item you are on. Right, during a run: the blessings the prince holds (painted icons in rarity frames, giver, level, what
 // they do) and the run so far. Esc / P / Start close it (the core); B closes it here.
 import { useRef, useState } from 'react';
 import { Icon, castIcon } from '../Icons.jsx';
 import { SIDES, giverInfo, rarityInfo } from '../art.js';
 import { blessingElement, fmtNum, fmtTime, realmLabel } from '../format.js';
 import { useMenuInput } from '../useMenuInput.js';
-import { ArtIcon, Frame, IconFrame, Plate } from '../kit/Kit.jsx';
+import { ArtIcon, Divider, Frame, IconFrame, Plate } from '../kit/Kit.jsx';
 import { blessingIconUrl } from '../kit/icons.js';
 import { stagger } from '../kit/motion.js';
 import { cardTag } from './offer.js';
@@ -33,7 +33,7 @@ function BlessingRow({ b, i }) {
       <div className="ew-prow-main">
         <p className="ew-prow-head">
           <b>{b.name || 'Blessing'}</b>
-          {b.level > 1 && <span className="ew-prow-lv ew-num">Lv {b.level}</span>}
+          {b.level > 1 && <span className="ew-prow-lv ew-num">Lv.{b.level}</span>}
         </p>
         <p className="ew-prow-meta" style={{ '--rar': rar.color }}>
           <span className="ew-prow-rar">{rar.name}</span> · {cardTag(b)} · {giver.name} ({(SIDES[b.side] || SIDES[giver.side])?.name})
@@ -57,7 +57,7 @@ function RunSide({ snap }) {
   ];
   return (
     <Frame className="ew-pause-side ew-anim" corners>
-      <MenuTitle kicker="This life" title="Blessings held" align="left" divider />
+      <MenuTitle kicker="This life" title="Blessings held" align="left" divider={false} />
       {list.length ? (
         <ul className="ew-plist">
           {list.slice(0, 8).map((b, i) => (
@@ -67,6 +67,7 @@ function RunSide({ snap }) {
       ) : (
         <p className="ew-pause-none">No blessings yet. The shrines of the realm are waiting.</p>
       )}
+      <Divider size="l" className="ew-pause-div" />
       <dl className="ew-pause-facts">
         {facts.map(([k, v]) => (
           <div key={k}>
@@ -96,17 +97,18 @@ export default function Pause({ game, snap, onSettings, onLeave = leaveGame }) {
       <Frame className="ew-pause-main ew-anim" crest>
         <MenuTitle kicker={[where.title, where.sub].filter(Boolean).join(' · ')} title="Paused" />
         <nav className="ew-pause-list">
-          <Plate className="is-wide ew-anim" style={stagger(i++, 80)} onClick={resume} data-autofocus data-ui="resume" data-sound="back">
-            Resume
-          </Plate>
           <Plate
             tone="quiet"
             className="is-wide ew-anim"
             style={stagger(i++, 80)}
-            onClick={onSettings}
-            data-ui="settings"
-            icon={<Icon name="gear" size="1em" />}
+            onClick={resume}
+            data-autofocus
+            data-ui="resume"
+            data-sound="back"
           >
+            Resume
+          </Plate>
+          <Plate tone="quiet" className="is-wide ew-anim" style={stagger(i++, 80)} onClick={onSettings} data-ui="settings">
             Settings
           </Plate>
           {run && (

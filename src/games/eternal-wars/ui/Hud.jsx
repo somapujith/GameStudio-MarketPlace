@@ -382,7 +382,7 @@ export default function Hud({ game, snap, device, touch, reduced = false, hints 
   return (
     <div className={`ew-hud ${touch ? 'is-touch' : ''} ${hidden ? 'is-hidden' : ''}`} aria-hidden={hidden || undefined}>
       <div className="ew-lowedge" aria-hidden="true" />
-      {!snap.boss && <RoomTitle snap={snap} />}
+      {!snap.boss && !snap.menu && <RoomTitle snap={snap} />}
       <Blessings list={snap.blessings} />
       <div className="ew-hud-br">
         <Currencies snap={snap} reduced={reduced} />

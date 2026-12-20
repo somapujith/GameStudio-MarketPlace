@@ -11,7 +11,6 @@ import { ART, paletteVars } from '../art.js';
 import { forgeView, fmtNum, weaponAction } from '../format.js';
 import { useMenuInput } from '../useMenuInput.js';
 import { ArtIcon, Divider, Frame, Pips, Plate } from '../kit/Kit.jsx';
-import { Rays, Seal } from '../kit/Ornaments.jsx';
 import { iconUrl } from '../kit/icons.js';
 import { uiSound } from '../kit/sound.js';
 import './rack.css';
@@ -52,7 +51,7 @@ function ActionPlate({ w, act, ashtadhatu, onEquip, onUnlock, onShort }) {
   switch (act) {
     case 'equipped':
       return (
-        <Plate tone="quiet" className="ew-rack-act" disabled icon={<Icon name="check" size="1em" />}>
+        <Plate className="ew-rack-act" disabled>
           Equipped
         </Plate>
       );
@@ -70,14 +69,14 @@ function ActionPlate({ w, act, ashtadhatu, onEquip, onUnlock, onShort }) {
       );
     case 'short':
       return (
-        <Plate tone="quiet" className="ew-rack-act is-short" onClick={() => onShort(w)} data-ui={`short-${w.id}`} data-sound="error">
+        <Plate className="ew-rack-act is-short" onClick={() => onShort(w)} data-ui={`short-${w.id}`} data-sound="error">
           Needs <Price value={w.price} />
           <span className="ew-rack-more">({fmtNum(Math.max(0, w.price - ashtadhatu))} more)</span>
         </Plate>
       );
     default:
       return (
-        <Plate tone="quiet" className="ew-rack-act" disabled icon={<Icon name="lock" size="1em" />}>
+        <Plate className="ew-rack-act" disabled>
           Coming soon
         </Plate>
       );
@@ -193,17 +192,9 @@ export default function Rack({ game, snap, device }) {
           </div>
           <div className="ew-rack-detail" aria-live="polite" key={sel.id}>
             <div className="ew-rack-stage">
-              <Rays className="ew-rack-rays" />
               <span className="ew-rack-big" key={stamp?.id === sel.id ? stamp.key : 'idle'}>
                 <WeaponArt id={sel.id} locked={!sel.unlocked && !sel.equipped} />
               </span>
-              {sel.equipped && (
-                <span className="ew-rack-seal" key={stamp?.id === sel.id ? `s${stamp.key}` : 'seal'}>
-                  <Seal>
-                    <path className="ew-seal-check" d="M34 51 45 62 67 38" />
-                  </Seal>
-                </span>
-              )}
             </div>
             <p className="ew-rack-deva" lang="sa">
               {sel.deva}
