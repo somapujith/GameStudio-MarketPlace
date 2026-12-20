@@ -16,6 +16,13 @@ cfg_path, wid, src_dir, out_dir = sys.argv[1:5]
 cfg = json.load(open(cfg_path))["weapons"][wid]
 os.makedirs(out_dir, exist_ok=True)
 im = Image.open(os.path.join(src_dir, cfg["sheet"])).convert("RGB").crop(tuple(cfg["box"]))
+if cfg.get("patch"):  # a hand drawn over the weapon: rebuild those rows from the rows below (inside x), paper outside
+    pt = cfg["patch"]; arr = np.asarray(im).copy()
+    (y0, y1), ys, (xa, xb) = pt["rows"], pt["from"], pt["x"]
+    paper = np.median(np.concatenate([arr[0], arr[-1], arr[:, 0], arr[:, -1]]), axis=0).astype(arr.dtype)
+    arr[y0:y1] = paper
+    arr[y0:y1, xa:xb] = arr[ys:ys + (y1 - y0), xa:xb]
+    im = Image.fromarray(arr)
 scale_up = cfg.get("upscale", 1)
 if scale_up != 1:
     im = im.resize((round(im.width * scale_up), round(im.height * scale_up)), Image.LANCZOS)
@@ -39,10 +46,9 @@ fg = ndimage.binary_opening(fg, iterations=cfg.get("open", 1))  # thin sketch st
 fg = ndimage.binary_fill_holes(fg)
 fg = ndimage.gaussian_filter(fg.astype(np.float32), 1.5 * scale_up) > 0.5  # a clean contour (the paper's tooth made it ragged)
 lab, n = ndimage.label(fg)
-if n > 1:  # keep the biggest piece (the weapon), drop specks
+if n > 1:  # keep the weapon (the big pieces: a blade can hang on its collar by a thin line), drop specks
     sizes = ndimage.sum(fg, lab, range(1, n + 1))
-    keep = 1 + int(np.argmax(sizes))
-    fg = lab == keep
+    fg = np.isin(lab, 1 + np.nonzero(sizes >= max(sizes.max() * cfg.get("keepFrac", 0.05), 50))[0])
 for (x0, y0, x1, y1) in cfg.get("cut", []):  # boxes to remove (a neighbour's edge in the crop)
     fg[y0:y1, x0:x1] = False
 
