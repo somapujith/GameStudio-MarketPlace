@@ -72,7 +72,7 @@ export function createGame({ canvas, seed = (Date.now() >>> 0) ^ 0x5eed, onSnaps
     rng,
     emit: (type, data) => events.emit(type, data),
     on: (type, fn) => events.on(type, fn),
-    state: { paused: false, menu: null, prompt: null, timeScale: 1, chamber: null },
+    state: { paused: false, menu: null, prompt: null, timeScale: 1, chamber: null, transition: null },
     quality: { tier: 'medium', reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches === true },
     save: createSave(),
     api: createRunApi(),
@@ -125,7 +125,44 @@ export function createGame({ canvas, seed = (Date.now() >>> 0) ^ 0x5eed, onSnaps
     toast(text, { tone = 'info', ms = 2600 } = {}) {
       ctx.emit('toast', { text, tone, ms });
     },
+    /**
+     * A scene transition (ARCHITECTURE.md "Transitions"): emits `transition {kind, phase:'out', duration}`, waits for it (in sim time, so
+     * debug.step fast-forwards it), runs `between()` (load the next chamber there), then emits phase 'in' and waits again. The sim is held
+     * meanwhile. kind: 'descent' | 'rebirth' | 'chamber' | 'slice-end'.
+     */
+    transition(kind, between = null) {
+      const durations = { descent: [1.6, 1.2], rebirth: [1.2, 1.4], chamber: [0.45, 0.45], 'slice-end': [1.2, 1.0] };
+      const [outS, inS] = durations[kind] || [0.6, 0.6];
+      return new Promise((resolve) => {
+        ctx.state.transition = { kind, phase: 'out', left: outS, inS, between, resolve };
+        ctx.state.paused = true;
+        ctx.emit('transition', { kind, phase: 'out', duration: outS });
+      });
+    },
   };
+
+  // advance a running transition in fixed steps (works with debug.step and pauses with the tab)
+  function stepTransition(dt) {
+    const t = ctx.state.transition;
+    if (!t) return;
+    t.left -= dt;
+    if (t.left > 0) return;
+    if (t.phase === 'out') {
+      try {
+        t.between?.();
+      } catch (err) {
+        console.error('[eternal-wars] transition step failed', err);
+      }
+      t.phase = 'in';
+      t.left = t.inS;
+      ctx.emit('transition', { kind: t.kind, phase: 'in', duration: t.inS });
+      return;
+    }
+    ctx.state.transition = null;
+    ctx.state.paused = false;
+    ctx.emit('transition:done', { kind: t.kind });
+    t.resolve();
+  }
 
   const install = (name, fn) => {
     try {
@@ -151,6 +188,7 @@ export function createGame({ canvas, seed = (Date.now() >>> 0) ^ 0x5eed, onSnaps
   let fpsN = 0;
 
   function step(dt) {
+    stepTransition(dt);
     const actions = ctx.input.sample(ctx, dt);
     if (actions.pause) {
       if (ctx.state.menu === 'pause') ctx.closeMenu();
