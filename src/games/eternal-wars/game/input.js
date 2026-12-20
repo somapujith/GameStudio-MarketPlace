@@ -36,6 +36,7 @@ const NO_DEFAULT = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'Arrow
 // a click on these is the UI's, never a strike
 const UI_TARGETS = 'button, a, input, select, textarea, label, [role="button"], [role="menuitem"], [role="slider"], [data-ew-ui]';
 const DEAD = 0.18;
+const MOUSE_LOOK_S = 8; // s the cursor keeps leading the camera after the mouse was last moved or clicked
 const moveW = { x: 0, z: 0 };
 const aimW = { x: 0, z: 0 };
 
@@ -51,7 +52,7 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
   const held = new Set(); // keyboard / touch / pad names currently down
   const queued = new Map(); // press name -> seconds left in the buffer
   const touchStick = { x: 0, z: 0 };
-  const mouse = { sx: 0, sy: 0, active: false, moved: 0 };
+  const mouse = { sx: 0, sy: 0, active: false, moved: 0, used: 0 };
   let padPrev = [];
   let padAim = null;
   let specialWas = false;
@@ -59,6 +60,8 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
 
   const actions = {
     moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, aiming: false,
+    // the cursor on the screen for the camera lead: x right, y up, -1..1 from the centre to the edges; looking = a mouse in use or the right stick
+    lookX: 0, lookY: 0, looking: false,
     strike: false, dash: false, cast: false, interact: false, pause: false, special: false, specialPress: false, specialReleased: false,
   };
 
@@ -84,6 +87,7 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
     mouse.sy = e.clientY;
     mouse.active = true;
     mouse.moved = 2.5; // seconds the mouse keeps the aim after it stops moving
+    mouse.used = MOUSE_LOOK_S;
   };
   // a click on the game: the canvas, or anything over it that is not the UI's own control (the HUD layers pass clicks through)
   const onGame = (e) => e.target === canvas || !(e.target && typeof e.target.closest === 'function' && e.target.closest(UI_TARGETS));
@@ -97,6 +101,7 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
       mouse.active = true;
     }
     mouse.moved = 2.5; // a click aims too
+    mouse.used = MOUSE_LOOK_S;
     press(name);
   };
   const onMouseUp = (e) => {
@@ -109,6 +114,10 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
   const onBlur = () => {
     held.clear();
     queued.clear();
+    mouse.used = 0;
+  };
+  const onMouseOut = (e) => {
+    if (!e.relatedTarget) mouse.used = 0; // the cursor left the window: the view settles back on the prince
   };
 
   if (target) {
@@ -119,6 +128,27 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
     target.addEventListener('mouseup', onMouseUp);
     target.addEventListener('contextmenu', onContext);
     target.addEventListener('blur', onBlur);
+    target.addEventListener('mouseout', onMouseOut);
+  }
+
+  // the game view's rectangle on the page (the canvas, else the window)
+  const rect = { x: 0, y: 0, w: 0, h: 0 };
+  function viewRect() {
+    if (canvas && typeof canvas.getBoundingClientRect === 'function') {
+      const b = canvas.getBoundingClientRect();
+      rect.x = b.left;
+      rect.y = b.top;
+      rect.w = b.width;
+      rect.h = b.height;
+      return rect;
+    }
+    if (target && typeof target.innerWidth === 'number') {
+      rect.x = rect.y = 0;
+      rect.w = target.innerWidth;
+      rect.h = target.innerHeight;
+      return rect;
+    }
+    return null;
   }
 
   function readPad() {
@@ -151,6 +181,8 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
     if (!enabled || ctx?.state?.menu) {
       actions.moveX = actions.moveZ = 0;
       actions.special = false;
+      actions.looking = false;
+      actions.lookX = actions.lookY = 0;
       specialWas = false;
       // pause still works while a menu is open, so Esc can close it; every other press made in a menu is dropped,
       // so a click or E used inside a menu never fires as an attack or interaction once the menu closes
@@ -196,6 +228,25 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
     const al = Math.hypot(ax, az);
     actions.aimX = al > 1e-4 ? ax / al : 0;
     actions.aimZ = al > 1e-4 ? az / al : 0;
+
+    // the camera lead: the right stick, else the cursor's place on the screen while the mouse is in use (moved or clicked lately)
+    mouse.used = Math.max(0, mouse.used - dt);
+    actions.looking = false;
+    actions.lookX = actions.lookY = 0;
+    if (padAim) {
+      const pl = Math.hypot(padAim.x, padAim.z);
+      const k = Math.min(1, pl) / (pl || 1);
+      actions.lookX = padAim.x * k;
+      actions.lookY = -padAim.z * k;
+      actions.looking = true;
+    } else if (mouse.active && mouse.used > 0) {
+      const r = viewRect();
+      if (r && r.w > 0 && r.h > 0) {
+        actions.lookX = Math.max(-1, Math.min(1, ((mouse.sx - r.x) / r.w) * 2 - 1));
+        actions.lookY = Math.max(-1, Math.min(1, 1 - ((mouse.sy - r.y) / r.h) * 2));
+        actions.looking = true;
+      }
+    }
 
     // buffered presses: delivered for one step (the sim buffers combat presses itself, per kind); held over hitstop until they expire
     const busy = (ctx?.sim?.state?.hitstop || 0) > 0;
@@ -246,6 +297,7 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
       target.removeEventListener('mouseup', onMouseUp);
       target.removeEventListener('contextmenu', onContext);
       target.removeEventListener('blur', onBlur);
+      target.removeEventListener('mouseout', onMouseOut);
     },
   };
 }

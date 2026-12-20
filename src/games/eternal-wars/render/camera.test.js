@@ -6,6 +6,7 @@ import {
   boundsOf,
   clampLook,
   createCameraRig,
+  cursorLean,
   dampFactor,
   fromView,
   groundExtents,
@@ -206,6 +207,39 @@ describe('look-ahead', () => {
     const l = leanFor({ moveX: VIEW_FWD.x, moveZ: VIEW_FWD.z });
     expect(Math.hypot(l.x, l.z)).toBeCloseTo(0.6, 9);
     expect(leanFor({})).toEqual({ x: 0, z: 0 });
+  });
+});
+
+describe('cursor lead', () => {
+  const ext = groundExtents({ aspect: 16 / 9, zoom: CAM.zoom });
+  it('is nothing in the dead zone and at most lookShare of the half-view at the edges', () => {
+    expect(cursorLean(0.05, -0.05, ext)).toEqual({ u: 0, v: 0 });
+    const e = cursorLean(1, 1, ext);
+    expect(e.u).toBeCloseTo(ext.half * CAM.lookShare, 9);
+    expect(e.v).toBeCloseTo(ext.far * CAM.lookShare, 9);
+    const f = cursorLean(-3, -3, ext); // past the edge: capped
+    expect(f.u).toBeCloseTo(-ext.half * CAM.lookShare, 9);
+    expect(f.v).toBeCloseTo(-ext.near * CAM.lookShare, 9);
+  });
+  it('eases in: halfway out moves the view less than halfway, and grows with the cursor', () => {
+    const a = cursorLean(0.3, 0, ext).u;
+    const b = cursorLean(0.54, 0, ext).u;
+    const c = cursorLean(0.8, 0, ext).u;
+    expect(a).toBeGreaterThan(0);
+    expect(b).toBeGreaterThan(a);
+    expect(c).toBeGreaterThan(b);
+    expect(b).toBeCloseTo((ext.half * CAM.lookShare) / 2, 6); // the ramp's midpoint
+  });
+  it('the rig drifts toward the cursor and settles part of the way (the prince stays on screen)', () => {
+    const cam = ortho();
+    const rig = createCameraRig(cam);
+    const aim = { looking: true, lookX: 1, lookY: 0 };
+    for (let i = 0; i < 240; i++) rig.update(1 / 60, { target: { x: 0, z: 0 }, aim });
+    const lv = toView(rig.look.x, rig.look.z);
+    expect(lv.u).toBeCloseTo(ext.half * CAM.lookShare, 2);
+    expect(lv.v).toBeCloseTo(0, 6);
+    const p = ndc(cam, 0, 0, 0);
+    expect(Math.abs(p.x)).toBeLessThan(0.5);
   });
 });
 
