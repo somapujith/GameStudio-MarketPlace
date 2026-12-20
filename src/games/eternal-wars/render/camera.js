@@ -163,6 +163,14 @@ export function shakeOffset(level, t, reducedMotion = false, amp = CAM.shakeAmp,
   return out;
 }
 
+/** The zoom multiplier of a punch { zoom, tin, hold, tout, t } at its time t: 1 before and after, `zoom` at the hold. */
+export function punchFactor(p) {
+  const { zoom, tin, hold, tout, t } = p;
+  if (!(t >= 0) || t >= tin + hold + tout || zoom === 1) return 1;
+  const e = t < tin ? smooth01(tin > 0 ? t / tin : 1) : t < tin + hold ? 1 : 1 - smooth01((t - tin - hold) / tout);
+  return 1 + (zoom - 1) * e;
+}
+
 /** Linear blend of two poses (the result goes into `out`). */
 export function mixPose(a, b, t, out = {}) {
   out.x = lerp(a.x, b.x, t);
@@ -199,6 +207,7 @@ export function createCameraRig(camera, opts = {}) {
   let range = null;
   let rangeKey = '';
   let snapped = false;
+  const punchS = { zoom: 1, tin: 0, hold: 0, tout: 0, t: Infinity }; // a short zoom accent (rig.punch)
 
   function rangeFor(bounds, aspect) {
     if (!bounds) return null;
@@ -235,6 +244,14 @@ export function createCameraRig(camera, opts = {}) {
     },
     cinematic(spec) {
       cineSpec = spec && spec.point ? { ...spec } : null;
+    },
+    /** A zoom accent: ease to `zoom` (1.03 = 3 % closer, below 1 pulls out) over `tin` s, hold, ease back over `tout` s. */
+    punch(zoom = 1.03, tin = 0.045, hold = 0, tout = 0.25) {
+      Object.assign(punchS, { zoom, tin: Math.max(0, tin), hold: Math.max(0, hold), tout: Math.max(1e-3, tout), t: 0 });
+    },
+    /** The zoom multiplier of the running punch (1 when none). */
+    get punchZoom() {
+      return punchFactor(punchS);
     },
     update(dt, { target = null, aim = null, bounds = null, shake = 0, time = 0, reducedMotion = false, aspect = camera.aspect || 16 / 9, override = null } = {}) {
       const r = rangeFor(bounds, aspect);
@@ -280,6 +297,8 @@ export function createCameraRig(camera, opts = {}) {
       }
       if (override && override.pose && override.weight > 0) p = mixPose(p, override.pose, clamp(override.weight, 0, 1), tmp);
       Object.assign(pose, p);
+      punchS.t += Math.max(0, dt);
+      pose.dist /= punchFactor(punchS);
       // write the camera
       posePosition(pose, pos);
       shakeOffset(shake, time, reducedMotion, m.shakeAmp, sh);

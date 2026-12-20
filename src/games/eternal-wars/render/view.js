@@ -94,6 +94,9 @@ export function createView({ canvas, ctx }) {
       tr = { kind: data.kind, phase: data.phase, duration: data.duration || 0.6, t: 0, anchors: anchorsFor(chamber) };
     } else if (type === 'transition:done') {
       tr = null;
+    } else if (type === 'camera:punch') {
+      // { zoom (1.03 = 3 % closer; below 1 pulls out), in (s), hold (s), out (s) }: a short zoom accent (hits, last kill, death defiance)
+      if (!ctx.quality.reducedMotion) rig.punch(data?.zoom ?? 1.03, data?.in ?? 0.045, data?.hold ?? 0, data?.out ?? 0.25);
     } else if (type === 'hit' && data?.heavy) {
       kick = Math.max(kick, 0.45);
     } else if (type === 'player-hurt') {
@@ -163,6 +166,8 @@ export function createView({ canvas, ctx }) {
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const ndc = new THREE.Vector2();
   const hitV = new THREE.Vector3();
+  const projV = new THREE.Vector3();
+  let rect = { left: 0, top: 0, width: view0.w, height: view0.h };
 
   ctx.addSnapshot?.(() => ({ cinematic: { active: !!cine, letterbox: !!cine?.letterbox } }));
 
@@ -202,6 +207,17 @@ export function createView({ canvas, ctx }) {
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
     },
+    /**
+     * A world point -> page CSS pixels { x, y, visible } (for HUD anchors: damage numbers, enemy bars, door previews). Valid for the frame
+     * just rendered: call it from a ctx.addFrame hook (they run right after view.render). `out` is reused when given.
+     */
+    worldToScreen(x, y, z, out = { x: 0, y: 0, visible: false }) {
+      projV.set(x, y, z).project(camera);
+      out.x = rect.left + (projV.x * 0.5 + 0.5) * rect.width;
+      out.y = rect.top + (-projV.y * 0.5 + 0.5) * rect.height;
+      out.visible = projV.z > -1 && projV.z < 1 && Math.abs(projV.x) <= 1.05 && Math.abs(projV.y) <= 1.05;
+      return out;
+    },
     screenToGround(sx, sy) {
       const r = canvas.getBoundingClientRect();
       ndc.set(((sx - r.left) / r.width) * 2 - 1, -((sy - r.top) / r.height) * 2 + 1);
@@ -233,6 +249,7 @@ export function createView({ canvas, ctx }) {
     },
     render(alpha, dt) {
       time += dt;
+      rect = canvas.getBoundingClientRect();
       const st = ctx.sim?.state;
       const p = st?.player;
       if (p) {
