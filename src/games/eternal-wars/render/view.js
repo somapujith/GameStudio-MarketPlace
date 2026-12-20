@@ -50,7 +50,7 @@ export function createView({ canvas, ctx }) {
   const lights = createLightRig(materials.shared);
   lights.setCount(tierConfig(tier).points);
   const scene = new THREE.Scene();
-  const plates = createPlates({ scene, shared: materials.shared });
+  const plates = createPlates({ scene, shared: materials.shared, tier: () => tier });
   // the hand-drawn finish: a painted paper grain over the 3D frame (rooms, characters and effects share it; the UI sits above it).
   // A CSS soft-light layer, so it costs the GPU nothing; reduced to nothing in tests (no DOM).
   const paper = typeof document !== 'undefined' && canvas.parentElement ? document.createElement('div') : null;
