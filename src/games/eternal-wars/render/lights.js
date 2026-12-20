@@ -1,0 +1,61 @@
+// The light rig (WORLD agent): no three.js light objects at all (a light count change would recompile every program). The paint shader reads
+// a fixed array of point lights (materials.shared.uPointPos / uPointCol); each frame the `n` sources that matter most near the camera's look
+// point are packed into it, with a candle flicker. Sources are registered by the arena (braziers, molten gold, lamps, the pool, the veils).
+import * as THREE from 'three';
+
+/** Pick the indices of the `n` best sources for a look point: the strongest after distance (a pure helper, unit-tested). */
+export function pickLights(sources, lx, lz, n, out = []) {
+  out.length = 0;
+  if (n <= 0) return out;
+  const score = (s) => (s.intensity * s.r * s.r) / (1 + ((s.x - lx) ** 2 + (s.z - lz) ** 2) / Math.max(1, s.r * s.r) * 4);
+  for (let i = 0; i < sources.length; i++) {
+    const sc = score(sources[i]);
+    if (out.length < n) {
+      out.push(i);
+      continue;
+    }
+    let worst = 0;
+    for (let k = 1; k < out.length; k++) if (score(sources[out[k]]) < score(sources[out[worst]])) worst = k;
+    if (sc > score(sources[out[worst]])) out[worst] = i;
+  }
+  return out;
+}
+
+export function createLightRig(shared) {
+  const sources = [];
+  const picked = [];
+  const tmp = new THREE.Color();
+  let count = shared.uPointPos.value.length;
+  return {
+    sources,
+    /** { x, y, z, r (reach m), color, intensity, flicker (0..1) } */
+    add(s) {
+      const src = { y: 1, r: 5, intensity: 1, flicker: 0, ...s, col: new THREE.Color(s.color || '#ffb060'), phase: Math.random() * 100 };
+      sources.push(src);
+      return src;
+    },
+    clear() {
+      sources.length = 0;
+    },
+    /** How many slots the tier uses (the shader's POINTS); the rest are zeroed. */
+    setCount(n) {
+      count = Math.min(n, shared.uPointPos.value.length);
+    },
+    update(lx, lz, time) {
+      pickLights(sources, lx, lz, count, picked);
+      const pos = shared.uPointPos.value;
+      const col = shared.uPointCol.value;
+      for (let i = 0; i < pos.length; i++) {
+        const s = i < picked.length ? sources[picked[i]] : null;
+        if (!s) {
+          pos[i].set(0, -100, 0, 0);
+          col[i].setRGB(0, 0, 0);
+          continue;
+        }
+        const f = s.flicker ? 1 - s.flicker * (0.5 + 0.5 * Math.sin(time * 9.1 + s.phase) * Math.sin(time * 5.3 + s.phase * 1.7)) * 0.6 : 1;
+        pos[i].set(s.x, s.y, s.z, s.r);
+        col[i].copy(tmp.copy(s.col).multiplyScalar(s.intensity * f));
+      }
+    },
+  };
+}
