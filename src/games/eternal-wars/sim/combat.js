@@ -81,6 +81,16 @@ export function hitEnemy(W, e, amount, element, heavy, fromX, fromZ, source, kno
     }
     const ev = { target: 'enemy', id: e.id, kind: e.kind, x: e.x, z: e.z, amount: 0, element, heavy, crit: false, blocked: true, source };
     W.emit('hit', ev);
+    // the guard gives: blows on the shield (a heavy one counts double) break it, for a beat, once they add up to cfg.guard
+    if (cfg.guard) {
+      e._guard = (e._guard || 0) + (heavy ? 2 : 1);
+      e._guardT = 0;
+      if (e._guard >= cfg.guard) {
+        e._guard = 0;
+        stagger(W, e, cfg.guardBreak);
+        W.emit('guard-break', { id: e.id, kind: e.kind, x: e.x, z: e.z });
+      }
+    }
     return BLOCKED;
   }
 

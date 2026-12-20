@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { rotYFor } from '../../game/config.js';
 import { B, NB, makeSkeleton } from './rig.js';
 import { DESIGNS, designKindFor } from './designs.js';
-import { DUR, PL, R_P, R_ROLL, R_S, R_Y, R_YAW, R_Z, addLayers, blendPose, clipOf, clipPose, clamp01, createChain, familyOf, runPhaseRate, smooth, updateChain } from './pose.js';
+import { DUR, HERO_SPECIAL_WINDUP, HERO_SWING, PL, R_P, R_ROLL, R_S, R_Y, R_YAW, R_Z, addLayers, blendPose, clipOf, clipPose, clamp01, createChain, familyOf, heroSwingU, runPhaseRate, smooth, updateChain } from './pose.js';
 import { createFlash, createInk, createInkLevels, createShadows, createShellLevels, recoilAt, shellLevel } from './shells.js';
 import { createGhosts } from './ghosts.js';
 import { createGallery } from './gallery.js';
@@ -22,9 +22,12 @@ import { createRack } from './rack.js';
 
 const TAU = Math.PI * 2;
 const wrap = (a) => a - TAU * Math.floor((a + Math.PI) / TAU);
-const FADE = { strike1: 0.06, strike2: 0.06, strike3: 0.08, dash: 0.05, hurt: 0.05, stagger: 0.05, attack: 0.05, release: 0.05, dead: 0.1, idle: 0.18, run: 0.14 };
+const FADE = { strike1: 0.035, strike2: 0.035, strike3: 0.05, dash: 0.05, hurt: 0.05, stagger: 0.05, attack: 0.05, release: 0.05, dead: 0.1, idle: 0.18, run: 0.14 };
 const CLIP_ID = Object.fromEntries(['idle', 'run', 'strike1', 'strike2', 'strike3', 'dash', 'cast', 'special', 'release', 'hurt', 'stagger', 'dead', 'rise', 'spawn', 'talk', 'windup', 'attack', 'recover', 'block'].map((c, i) => [c, i + 1]));
 const SIM_TIMED = new Set(['strike1', 'strike2', 'strike3', 'dash', 'cast', 'hurt', 'stagger', 'windup', 'attack', 'recover', 'block']);
+// the prince's facing: shown at once for these actions; a run turns at PLAYER_TURN rad/s (180 degrees in ~45 ms: under 3 frames at 60 Hz)
+const SNAP_ACTIONS = new Set(['strike', 'dash', 'cast', 'special', 'hurt']);
+const PLAYER_TURN = 70;
 const SHADOW_R = { brute: 0.75, yama: 0.42, dummy: 0.4 };
 // cloth chain tuning per family: rest angle, swing gain, parent compensation and which parents carry it
 const CHAIN = {
@@ -346,14 +349,18 @@ export function createActors({ scene, materials, ctx }) {
     const rawSpeed = e.speed != null && !e.galleryClip ? e.speed : e.galleryClip ? e.speed || 0 : Math.hypot(a.vx, a.vz);
     const speed = Number.isFinite(rawSpeed) ? Math.min(rawSpeed, 30) : 0; // a sim may report NaN while idle
 
-    // facing (smoothed; the sim may snap it)
+    // facing. The prince: every action (swing, dash, cast, special, flinch) shows its facing on the frame the sim sets it; running turns
+    // at a fixed PLAYER_TURN (a reversal in ~3 frames, a quarter turn in one or two). Everyone else eases toward the sim's facing.
     const fx = e.fx ?? 0;
     const fz = e.fz ?? 1;
     const targetYaw = fx || fz ? rotYFor(fx, fz) : a.yaw;
     const prevYaw = a.yaw;
     if (a.key === -1) a.yaw = targetYaw;
     const dy = wrap(targetYaw - a.yaw);
-    a.yaw = wrap(a.yaw + dy * (1 - Math.exp(-dt * (e.id === 'player' ? 24 : 11))));
+    if (a.id === 'player' && !e.galleryClip) {
+      if (SNAP_ACTIONS.has(e.action)) a.yaw = targetYaw;
+      else a.yaw = wrap(a.yaw + Math.max(-PLAYER_TURN * dt, Math.min(PLAYER_TURN * dt, dy)));
+    } else a.yaw = wrap(a.yaw + dy * (1 - Math.exp(-dt * 11)));
     a.turn += ((dt > 0 ? wrap(a.yaw - prevYaw) / dt : 0) - a.turn) * k;
 
     // local timers
@@ -373,7 +380,8 @@ export function createActors({ scene, materials, ctx }) {
     v.alive = e.alive !== false;
     v.rising = a.riseT >= 0 && a.riseT < DUR.rise;
     const busy = e.action === 'dash' || e.action === 'hurt' || e.action === 'dead' || e.action === 'strike';
-    v.releasing = a.releaseT >= 0 && a.releaseT < DUR.release && !busy;
+    // a sim that reports its actions (actionT) ends the slam's release when it leaves the special (a run out of its recovery)
+    v.releasing = a.releaseT >= 0 && a.releaseT < DUR.release && !busy && (typeof e.actionT !== 'number' || e.action === 'special');
     let spawnP = a.spawnT / DUR.spawn;
     if (!a.npc && a.id !== 'player' && typeof e.spawn === 'number') {
       if (a.lastSpawn != null && e.spawn !== a.lastSpawn) a.spawnMode = e.spawn > a.lastSpawn ? 'up' : 'down';
@@ -390,12 +398,18 @@ export function createActors({ scene, materials, ctx }) {
     let t;
     // the stand-in sims do not always set strike/cast actions: play them from the swing / cast events
     const local = a.local;
-    if (!e.galleryClip && local && local.t < (DUR[local.clip] || 0.4) && (clip === 'idle' || clip === 'run') && v.alive) {
+    if (!e.galleryClip && local && typeof e.actionT !== 'number' && local.t < (DUR[local.clip] || 0.4) && (clip === 'idle' || clip === 'run') && v.alive) {
       clip = local.clip;
       t = local.t;
     }
     // a number, so a frame allocates nothing: the clip, and for strikes the combo step and the swing count (a new swing restarts it)
-    const key = (CLIP_ID[clip] || 0) * 1e6 + (clip === 'strike1' || clip === 'strike2' || clip === 'strike3' ? (e.combo || 0) * 1000 + ((local?.n || 0) % 1000) : 0);
+    // (a sim that reports actionT numbers its swings itself: a new swing restarts its clock. The swing event comes on the ACTIVE frame,
+    // so keying on it would restart the clip, and its cross-fade, right as the blade sweeps.)
+    const simT = typeof e.actionT === 'number' && !e.galleryClip;
+    if (simT && e.actionT < (a.lastActionT ?? 0)) a.swingN = (a.swingN || 0) + 1;
+    a.lastActionT = simT ? e.actionT : 0;
+    const serial = simT ? a.swingN || 0 : local?.n || 0;
+    const key = (CLIP_ID[clip] || 0) * 1e6 + (clip === 'strike1' || clip === 'strike2' || clip === 'strike3' ? (e.combo || 0) * 1000 + (serial % 1000) : 0);
     if (key !== a.key) {
       a.from.set(a.out);
       a.fade = a.key === -1 ? 1 : 0;
@@ -413,6 +427,8 @@ export function createActors({ scene, materials, ctx }) {
       else if ((SIM_TIMED.has(clip) || clip === 'dead') && typeof e.actionT === 'number') t = e.actionT;
       else t = a.t;
     }
+    // the prince's swings: the blade crosses the front on the sim's active frame (HERO_SWING), for the stand-in and the 3D model alike
+    if (a.id === 'player' && !e.galleryClip && HERO_SWING[clip] && e.hitAt > 0 && e.actionDur > 0) t = heroSwingU(clip, t, e.hitAt, e.actionDur) * e.actionDur;
 
     // GLB: the model's own clips (the stand-in's animation, baked). One-shots are placed on the sim's clock (the same t the stand-in
     // poses from), the run on its stride phase (no skating at any speed); idle / talk / holds loop on their own. Only the sink and
@@ -434,6 +450,7 @@ export function createActors({ scene, materials, ctx }) {
     ex.charge = e.charge;
     ex.telegraphT = e.telegraph ? e.telegraph.t : null;
     ex.dur = e.actionDur || null;
+    ex.gather = clip === 'special' && a.id === 'player' ? clamp01(t / HERO_SPECIAL_WINDUP) : 1;
     clipPose(a.target, a.family, clip, t, ex);
     a.target[R_YAW] = wrap(a.target[R_YAW]);
     const moving = clip === 'run' || clip === 'idle' || clip === 'talk' || clip === 'cast';
@@ -494,7 +511,7 @@ export function createActors({ scene, materials, ctx }) {
     finishActor(a, e, x, z, clip, t, tier, dt);
   }
 
-  const poseExtras = { charge: 0, telegraphT: null, dur: null };
+  const poseExtras = { charge: 0, telegraphT: null, dur: null, gather: 1 };
   let rdtNow = 0; // this frame's screen seconds (update() sets it)
   const layerOpts = { phase: 0, amount: 0, time: 0, talk: 0, hurt: 0 };
 

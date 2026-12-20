@@ -32,6 +32,27 @@ describe('health from balance.json', () => {
 });
 
 describe('the shield brute', () => {
+  it('a combo on the shield breaks the guard: blows add up (a heavy one counts double) and stagger it', () => {
+    const h = harness();
+    h.sim.debug.god(true);
+    const id = h.sim.debug.spawn('brute', 0, -1.9);
+    const b = h.sim.state.enemies.find((e) => e.id === id);
+    h.run(1);
+    b._cd = 99;
+    const blockedBefore = () => h.of('hit').filter((x) => x.id === id && x.blocked).length;
+    // face the prince and keep facing him: every blow lands on the shield until the guard gives
+    h.run(2.6, (a) => {
+      if (b.action !== 'stagger') {
+        b.fx = 0;
+        b.fz = 1;
+      }
+      a.strike = true;
+    });
+    expect(h.of('guard-break').some((x) => x.id === id)).toBe(true);
+    expect(blockedBefore()).toBeLessThanOrEqual(ENEMY.brute.guard);
+    expect(h.of('hit').some((x) => x.id === id && !x.blocked && x.amount > 0)).toBe(true);
+  });
+
   function setup(playerZ) {
     const h = harness();
     h.sim.debug.god(true);
@@ -162,7 +183,7 @@ describe('the twin-blade dancer', () => {
     d._cd = 99;
     d._dodgeCd = 99;
     d.vulnerable = true;
-    h.run(0.3, (a, i) => (a.strike = i === 0));
+    h.run(PLAYER.strikes[0].hitAt + 0.1, (a, i) => (a.strike = i === 0));
     const hit = h.of('hit').find((x) => x.id === id);
     expect(hit.amount).toBeCloseTo(PLAYER.strikes[0].dmg * ENEMY.dancer.vulnerableMul, 5);
     expect(d.action).toBe('stagger');

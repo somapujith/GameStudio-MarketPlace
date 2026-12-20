@@ -74,7 +74,7 @@ import { TIMESCALE, durationOf } from './timescale.js';
 import { buildFloor, collide } from './geom.js';
 import { buildNav, createNav, updateNav } from './nav.js';
 import { chain, damageCircle, healPlayer, hurtPlayer, killEnemy, knockEnemy, nudgeInside, setStatus, spawnZone, stepProjectiles, stepZones, runEffects, NO_EFFECTS, UNBLOCKABLE } from './combat.js';
-import { notePresses, stepPlayer } from './player.js';
+import { clearPresses, createPressBuffer, dashMaxOf, notePresses, stepPlayer } from './player.js';
 import { dancerSeesSwing, makeEnemy, primeEnemy, stepEnemies } from './enemies.js';
 
 const DEFAULT_MODS = Object.freeze({
@@ -88,14 +88,14 @@ const DEFAULT_MODS = Object.freeze({
  */
 export const LAST_KILL_IFRAMES = durationOf(TIMESCALE.lastKill) + 1;
 
-const NEUTRAL = Object.freeze({ moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, aiming: false, strike: false, dash: false, cast: false, interact: false, pause: false, special: false, specialReleased: false });
+const NEUTRAL = Object.freeze({ moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, aiming: false, strike: false, dash: false, cast: false, interact: false, pause: false, special: false, specialPress: false, specialReleased: false });
 
 function makePlayer() {
   return {
     id: 'player', x: 0, z: 0, px: 0, pz: 0, fx: 0, fz: -1, r: PLAYER.r, hp: PLAYER.health, maxHp: PLAYER.health,
     gems: PLAYER.cast.gemMax, gemMax: PLAYER.cast.gemMax, gemT: 0, alive: true,
     action: 'idle', combo: 0, actionT: 0, charge: 0, iframes: 0, hurtFlash: 0, speed: 0,
-    vx: 0, vz: 0, dashCharges: 1, dashMax: 1, specialPhase: null,
+    vx: 0, vz: 0, dashCharges: dashMaxOf(null), dashMax: dashMaxOf(null), specialPhase: null, dashStrike: false, actionDur: 0, hitAt: 0,
   };
 }
 
@@ -111,8 +111,8 @@ export function createSim({ rng, emit = () => {} } = {}) {
   const W = {
     state, rng, emit, mods: { ...DEFAULT_MODS, effects: [] }, chamber: null, floor: null, obstacles: [], hazards: [],
     nextId: 1, tgSeq: 0, attackers: 0, maxAttackers: PACING.maxAttackers[0], realmIndex: 0,
-    buf: null, bufT: 0, comboT: 0, nextCombo: 1, strikeHit: false, strikeScale: 1, castFired: false, dashRecharge: 0, dashSpeed: 0,
-    specPhase: null, specT: 0, lungeSpeed: 0, hazAcc: 0, hazT: PACING.hazardTick, hazardTick: PACING.hazardTick,
+    buf: createPressBuffer(), comboT: 0, nextCombo: 1, swing: null, strikeHit: false, strikeScale: 1, castFired: false, dashRecharge: 0, dashSpeed: 0,
+    sinceDash: 99, specCd: 0, specPhase: null, specT: 0, lungeSpeed: 0, hazAcc: 0, hazT: PACING.hazardTick, hazardTick: PACING.hazardTick,
     shakeSlam: PLAYER.shake.slam, effectDepth: 0, god: false, kills: 0, damageTaken: 0, waveIndex: 0,
     bigKills: 0, lastKill: null, // presentation bookkeeping (combat.js killEnemy): big foes killed, the most recent kill
     projPool: [], zonePool: [],
@@ -171,9 +171,10 @@ export function createSim({ rng, emit = () => {} } = {}) {
     state.zones.length = 0;
     state.enemies.length = 0;
     W.attackers = 0;
-    W.buf = null;
-    W.bufT = 0;
+    clearPresses(W);
     W.comboT = 0;
+    W.specCd = 0;
+    W.sinceDash = 99;
     W.hazAcc = 0;
     W.hazT = W.hazardTick;
     W.waveIndex = 0;
@@ -216,7 +217,10 @@ export function createSim({ rng, emit = () => {} } = {}) {
     p.combo = 0;
     p.charge = 0;
     p.specialPhase = null;
-    p.dashCharges = p.dashMax = Math.max(1, Math.min(3, W.mods.dashCharges | 0 || 1));
+    p.dashCharges = p.dashMax = dashMaxOf(W.mods);
+    p.dashStrike = false;
+    p.actionDur = 0;
+    p.hitAt = 0;
     // the hall is the pool of rebirth: whoever enters it is whole again
     if (c?.kind === 'hall' || c?.realm === 'hall') {
       p.hp = p.maxHp;
@@ -454,7 +458,7 @@ export function createSim({ rng, emit = () => {} } = {}) {
       setMods(m);
       hasTick = W.mods.effects.some((ef) => ef && ef.on === 'tick');
       const p = state.player;
-      p.dashMax = Math.max(1, Math.min(3, W.mods.dashCharges | 0 || 1));
+      p.dashMax = dashMaxOf(W.mods);
       if (p.dashCharges > p.dashMax) p.dashCharges = p.dashMax;
     },
     setPlayer({ hp, maxHp, gemMax } = {}) {

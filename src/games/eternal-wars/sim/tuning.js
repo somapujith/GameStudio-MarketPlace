@@ -17,28 +17,56 @@ export function enemyHealth(kind, realmIndex = 0) {
   return pts * BAL.combat.hp_per_point * f;
 }
 
+// The prince's controls, matched to the reference isometric roguelite (its sword, dash and hero data: frames at 60 fps, its distances x
+// 0.012 m per unit) and then pushed a little further where that makes the hands feel faster. The table is in ARCHITECTURE.md ("Combat
+// feel: the numbers"). Every time is in sim seconds; a frame is 1/60 s.
+const F = 1 / 60;
+const swing = (o) => Object.freeze(o);
 export const PLAYER = Object.freeze({
   r: 0.45,
   health: BAL.combat.player.health,
-  speed: 6.5, // m/s running
-  accel: 38, // 1/s: exponential approach to the target velocity (95% in ~0.08 s): snappy, not twitchy
-  // The Khadga: 12 + 12 + 28 = 52 damage per 0.95 s combo (55 DPS while swinging; BAL.combat.player.dps = 30 at ~55% uptime).
-  // hitAt: the active frame; chainAt: the earliest moment the next swing may start; dur: when the swing ends on its own.
+  speed: 6.5, // m/s running (the reference hero: 540 u/s = 6.5 m/s)
+  // velocity reaches the stick / keys in one step: no visible acceleration, and a reversal is a reversal (1 - e^(-200/60) = 96% per step)
+  accel: 200,
+  // The Khadga: three swings. hitAt = the active frame (the blade crosses the front), commit = frames after it that even the dash cannot
+  // cut (the hit must show), chainAt = the next swing / the special / the cast may start, and moving releases the swing (the reference
+  // frees the move there too), dur = the swing ends on its own, window = after the hit, how long the NEXT swing of the combo stays ready.
+  // moveMul: drift while swinging (the reference's first swing lets the hero walk at 35%), lunge: metres stepped along the facing between
+  // lungeAt[0] and lungeAt[1]. Hit shape: 'arc' (range, arc = full angle) or 'rect' (a thrust or chop: len ahead x w wide).
+  // lock: aim assist when the swing starts: the nearest foe within `range` (edge) and `cos` of the aim turns the swing onto it (mouse
+  // aim uses mouseCos, a narrower cone: the cursor is the player's own aim). Reach and arc are the blade's: the hero poses (render/actors/
+  // pose.js) put the Khadga's tip ~1.8 m out across the front at hitAt (+ the lunge still to come), checked by actors' reach test.
   strikes: Object.freeze([
-    Object.freeze({ dmg: 12, hitAt: 0.1, chainAt: 0.24, dur: 0.36, range: 2.1, arc: 1.92, lunge: 3.2, lungeT: 0.1, knock: 1.5, heavy: false }),
-    Object.freeze({ dmg: 12, hitAt: 0.1, chainAt: 0.24, dur: 0.36, range: 2.1, arc: 2.0, lunge: 3.2, lungeT: 0.1, knock: 1.5, heavy: false }),
-    Object.freeze({ dmg: 28, hitAt: 0.17, chainAt: 0.47, dur: 0.47, range: 2.5, arc: 2.9, lunge: 5.5, lungeT: 0.14, knock: 7, heavy: true }),
+    swing({ dmg: 12, hitAt: 4 * F, commit: 3 * F, chainAt: 14 * F, dur: 17 * F, window: 0.45, moveMul: 0.35,
+      lunge: 0.25, lungeAt: Object.freeze([0, 5 * F]), shape: 'arc', range: 2.0, arc: 2.6, knock: 1.5, heavy: false,
+      lock: Object.freeze({ range: 3.4, cos: 0.7, mouseCos: 0.87 }) }),
+    swing({ dmg: 14, hitAt: 8 * F, commit: 3 * F, chainAt: 21 * F, dur: 24 * F, window: 0.45, moveMul: 0,
+      lunge: 0.3, lungeAt: Object.freeze([3 * F, 9 * F]), shape: 'arc', range: 2.0, arc: 2.6, knock: 2, heavy: false,
+      lock: Object.freeze({ range: 3.4, cos: 0.7, mouseCos: 0.87 }) }),
+    swing({ dmg: 28, hitAt: 15 * F, commit: 8 * F, chainAt: 38 * F, dur: 42 * F, window: 0, moveMul: 0,
+      lunge: 1.2, lungeAt: Object.freeze([10 * F, 17 * F]), shape: 'rect', range: 2.1, w: 1.4, arc: 1.2, knock: 7, heavy: true,
+      lock: Object.freeze({ range: 5, cos: 0.4, mouseCos: 0.82 }) }),
   ]),
-  comboWindow: 0.3, // after a swing ends, a strike within this keeps the combo going
-  buffer: 0.25, // a press that arrives mid-action waits this long for its chance
-  assist: Object.freeze({ range: 4.2, cos: 0.55 }), // soft aim (keyboard / pad without the right stick): snap to an enemy within ~57 degrees
-  dash: Object.freeze({ time: 0.18, dist: 5, iframes: 0.22, recharge: 0.4 }),
-  cast: Object.freeze({ time: 0.3, at: 0.1, gemMax: 3, refill: 4, killRefill: 0.25, slow: 0.3 }),
+  // the dash-strike: a strike pressed from 7 frames into a dash or within `after` s of its end comes out at once: a lunging slash
+  dashStrike: swing({ dmg: 18, hitAt: 2 * F, commit: 6 * F, chainAt: 12 * F, dur: 18 * F, window: 0.45, moveMul: 0,
+    lunge: 0.7, lungeAt: Object.freeze([0, 6 * F]), shape: 'arc', range: 2.2, arc: 2.4, knock: 3, heavy: false,
+    from: 7 * F, after: 0.25, lock: Object.freeze({ range: 5, cos: 0.26, mouseCos: 0.82 }) }),
+  // a press waits this long for its chance (dash short: a stale dash is worse than a dropped one; the swing longer: a combo press made
+  // while the last swing still shows must not be lost). The newest press wins; when one fires, every older one is dropped.
+  buffer: Object.freeze({ dash: 0.15, strike: 0.25, special: 0.2, cast: 0.2 }),
+  assist: Object.freeze({ range: 4.2, cos: 0.55 }), // the keyboard / pad facing assist outside a swing's own lock (casts)
+  // dash: 4.2 m in 0.2 s, fast out and easing (speed falls linearly to `endSpeed` of its peak), invulnerable 0.24 s; `charges` (2: the
+  // reference hero's first mirror upgrade, which nearly every run has) refill together `recharge` s after the last dash ends; a dash may
+  // chain into the next (or the dash-strike) from `chainFrom` (7 frames, ~80% of its distance); for the first `steer` s a direction
+  // pressed late re-aims it.
+  dash: Object.freeze({ time: 0.2, dist: 4.2, endSpeed: 0.2, iframes: 0.24, charges: 2, recharge: 0.55, chainFrom: 7 * F, steer: 3 * F }),
+  // the divine cast: thrown on the frame it is pressed; moving releases it after `lock` (the dash may cut it at once)
+  cast: Object.freeze({ time: 0.25, at: 0, lock: 0.15, gemMax: 3, refill: 4, killRefill: 0.25, slow: 0.3 }),
   special: Object.freeze({
-    charge: 0.6, minCharge: 0.2, moveMul: 0.35, // hold to charge; walk slowly meanwhile
-    lungeT: 0.2, dist0: 1.6, dist1: 2.4, // lunge 1.6 m + 2.4 m at full charge
-    r0: 1.7, r1: 0.9, ahead: 0.7, // slam circle radius 1.7 m + 0.9 m at full charge, centred 0.7 m ahead of the landing
-    dmg0: 16, dmg1: 26, recover: 0.3, knock: 8, stagger: 1.8, // 16 + 26 = 42 at full charge; breaks shields (stagger)
+    windup: 0.1, charge: 0.35, cooldown: 0.5, moveMul: 0.35, // a tap slams at once; held past the windup it powers up for 0.35 s more
+    minCharge: 0, lungeT: 0.15, dist0: 1.2, dist1: 1.8, // lunge 1.2 m + 1.8 m at full charge
+    r0: 1.8, r1: 0.9, ahead: 0.7, // slam circle radius 1.8 m + 0.9 m at full charge, centred 0.7 m ahead of the landing
+    dmg0: 18, dmg1: 24, recover: 0.3, commit: 0.1, chain: 0.2, knock: 8, stagger: 1.8, // 18 + 24 = 42 at full charge; breaks shields
     fullCharge: 0.95, // a release at this charge or more is a 'veryHeavy' impact (the deepest hit-stop)
   }),
   hurt: Object.freeze({ flinch: 0.22, iframes: 0.6, flash: 0.35, knock: 5, dashAfter: 0.08 }),
@@ -88,9 +116,10 @@ export const ENEMY = Object.freeze({
   }),
   brute: Object.freeze({
     r: 0.75, speed: 2.1, mass: 3, turn: 1.7, blockCos: 0.5, // blocks hits from the front 120 degrees (cos 60 = 0.5)
-    windup: 0.9, slamR: 2.5, ahead: 0.9, reach: 2.9, dmg: 14,
+    windup: 0.9, slamR: 2.5, ahead: 0.9, reach: 2.9, dmg: 12,
     attackT: 0.2, recover: 0.9, cooldown: Object.freeze([1.2, 1.8]), first: Object.freeze([0.6, 1.4]),
     backStagger: 0.6, backStaggerCd: 2.2, recoverTurn: 6, blockShow: 0.25,
+    guard: 6, guardBreak: 1.2, guardDecay: 1.2, // 6 blows on the shield (a heavy one is 2) break it for 1.2 s; it mends one per 1.2 s
   }),
   dancer: Object.freeze({
     r: 0.4, speed: 5.0, mass: 1, engage: 2.0, orbit: 1.4,
