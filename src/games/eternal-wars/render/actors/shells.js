@@ -31,6 +31,37 @@ export function createShellLevels(color, levels = 4, width = 0.012) {
   return out;
 }
 
+/** A crisp, OPAQUE flash shell (the hit flash: one or two frames of a solid colour under the ink outline, no glow). */
+export function createFlash(color, width = 0.014) {
+  return pushed(new THREE.MeshBasicMaterial({ color, depthWrite: true }), width, 'ew-shell');
+}
+
+/** Ink shells in `levels` opacity steps (index 0 = solid ink): a dying body dissolving into ink. */
+export function createInkLevels(color = '#0e0816', levels = 4, width = 0.014) {
+  const out = [];
+  for (let i = 0; i < levels; i++) {
+    const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 - i / levels, depthWrite: false });
+    out.push(pushed(m, width, 'ew-shell'));
+  }
+  return out;
+}
+
+/**
+ * The struck body's offset (metres, along the blow's direction) `t` s after a hit: a quick shove out and back (`amp` at ~40 ms) plus
+ * a decaying 28 Hz shiver that reads through the hit-stop. Pure. Returns { along, across }.
+ */
+export function recoilAt(t, amp, out = { along: 0, across: 0 }) {
+  if (!(t >= 0) || t > 0.3 || !(amp > 0)) {
+    out.along = 0;
+    out.across = 0;
+    return out;
+  }
+  const shove = t < 0.04 ? t / 0.04 : Math.max(0, 1 - (t - 0.04) / 0.22) ** 2;
+  out.along = amp * shove;
+  out.across = amp * 0.45 * Math.exp(-t / 0.05) * Math.sin(t * Math.PI * 2 * 28);
+  return out;
+}
+
 /** The level index (0 brightest) for an intensity 0..1, or -1 when it is too faint to draw. */
 export function shellLevel(intensity, levels = 4) {
   if (!(intensity > 0.08)) return -1;

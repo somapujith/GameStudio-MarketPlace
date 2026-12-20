@@ -4,12 +4,19 @@
 // the special's shockwave and the reward pickups. Everything is pooled and drawn in a handful of draw calls: one InstancedMesh per
 // particle family, a fixed set of ribbon / telegraph / projectile meshes. Glows stay small and crisp (no big halos).
 // The dash after-images live with the characters (render/actors/ghosts.js), which own the skeletons they freeze.
+// Feel (feel.js, numbers.js, bars.js, slashes.js): hit-stop / last-kill time-scale, rumble and the ink vignette; painted damage numbers;
+// enemy health bars; an ink slash along the swing across every struck foe; deaths burst into ink (droplets, a floor splat, ash flakes).
+// World effects run on the presentation time-scale (they slow with a hit-stop); numbers, bars and the vignette run in screen time.
 import * as THREE from 'three';
 import { rotYFor } from '../../game/config.js';
 import { sharedFor } from '../actors/shared.js';
 import { createPool, remaining, spawn, stepPool } from './pool.js';
 import { SHAPE_FLOATS, swingArc, writeTelegraph } from './shapes.js';
 import { createPickups, pickupColour } from './pickups.js';
+import { createFeel } from './feel.js';
+import { createNumberLayer } from './numbers.js';
+import { createBarLayer } from './bars.js';
+import { createSlashes, slashTangent } from './slashes.js';
 
 const ELEMENT = { physical: '#ffd9a0', fire: '#ff7a2e', lightning: '#bfe3ff', water: '#3fe0d0', shadow: '#b070ff', venom: '#9be05a', bolt: '#bfe3ff', wave: '#3fe0d0', quake: '#e0b070' };
 const CAPS = { low: 110, medium: 220, high: 320 };
@@ -90,7 +97,31 @@ export function createVfx({ scene, materials, ctx }) {
   ringGeo.rotateX(-Math.PI / 2);
   const rings = family(ringGeo, fxMat('#ffffff', { side: THREE.DoubleSide }), 24, 'ring');
   const bolts = family(new THREE.BoxGeometry(1, 1, 1), fxMat('#ffffff'), 72, 'segment'); // chain lightning segments
-  const families = [sparks, puffs, dust, stars, rings, bolts];
+  // ink: droplets flung by a death and the ash flakes a dissolving body sheds (opaque, dark instance colours)
+  const ink = family(octa, keepM(new THREE.MeshBasicMaterial({ color: '#ffffff' })), 140, 'streak');
+  // ink splats on the floor under a death (an irregular blob, turned at random; they shrink away)
+  const splatGeo = new THREE.BufferGeometry();
+  {
+    const pts = [0, 0, 0];
+    const idx = [];
+    const N = 28;
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * TAU;
+      const r = 0.78 + 0.14 * Math.sin(a * 3 + 0.4) + 0.08 * Math.sin(a * 7 + 1.3) + (i % 5 === 0 ? 0.16 : 0);
+      pts.push(Math.cos(a) * r, 0, Math.sin(a) * r);
+      if (i > 0) idx.push(0, i + 1, i);
+    }
+    splatGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    splatGeo.setIndex(idx);
+  }
+  const splatMat = keepM(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  const splats = family(splatGeo, splatMat, 24, 'splat');
+  splats.mesh.renderOrder = 1;
+  const families = [sparks, puffs, dust, stars, rings, bolts, ink, splats];
+  const feel = createFeel({ ctx, root });
+  const numbers = createNumberLayer({ ctx, root, anchors: shared.anchors });
+  const bars = createBarLayer({ ctx, root, anchors: shared.anchors });
+  const slashes = createSlashes({ root, ctx });
 
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -133,6 +164,11 @@ export function createVfx({ scene, materials, ctx }) {
       } else if (f.mode === 'ring') {
         q.identity();
         s3.set(size, 1, size);
+      } else if (f.mode === 'splat') {
+        // spreads in 0.12 s, lies there, then dries away (shrinks) over the last third of its life
+        q.setFromAxisAngle(up, p.spin[i]);
+        const sp = Math.min(1, 0.45 + (age / 0.12) * 0.55) * Math.min(1, k / 0.35);
+        s3.set(size * sp, 1, size * sp);
       } else {
         // segment: x,y,z = start, vx,vy,vz = end (static)
         dir.set(p.vx[i] - p.x[i], p.vy[i] - p.y[i], p.vz[i] - p.z[i]);
@@ -144,7 +180,7 @@ export function createVfx({ scene, materials, ctx }) {
       }
       m4.compose(v3, q, s3);
       mesh.setMatrixAt(i, m4);
-      const fade = f.mode === 'puff' ? 1 : f.mode === 'segment' ? (Math.sin(age * 90 + i) > -0.3 ? k : k * 0.3) : k;
+      const fade = f.mode === 'puff' || f.mode === 'splat' ? 1 : f.mode === 'segment' ? (Math.sin(age * 90 + i) > -0.3 ? k : k * 0.3) : k;
       col.setRGB(p.r[i] * fade, p.g[i] * fade, p.b[i] * fade);
       mesh.setColorAt(i, col);
     }
@@ -207,6 +243,38 @@ export function createVfx({ scene, materials, ctx }) {
       const a = rand() * TAU;
       const d = r * (0.3 + rand() * 0.7);
       spawn(fam.pool, x + Math.cos(a) * d, 0.15 + rand() * 0.3, z + Math.sin(a) * d, Math.cos(a) * 0.8, rise * (0.5 + rand()), Math.sin(a) * 0.8, life * (0.7 + rand() * 0.5), size * (0.7 + rand() * 0.6), 1, 1, 1, 0.6, 2.5, 0, 0, 0);
+    }
+  }
+  const INK_HEX = '#160b20';
+  /** A death bursts into ink: droplets flung out and up (they fall and skid), a splat under the body, a few small ones around. */
+  function inkBurst(x, z, big = false) {
+    const c = rgb(INK_HEX);
+    const cr = c.r;
+    const cg = c.g;
+    const cb = c.b;
+    const n = scaleN(big ? 16 : 10);
+    for (let i = 0; i < n; i++) {
+      const a = rand() * TAU;
+      const sp = (big ? 6 : 4.6) * (0.35 + rand() * 0.8);
+      spawn(ink.pool, x + Math.cos(a) * 0.2, 0.6 + rand() * 0.9, z + Math.sin(a) * 0.2, Math.cos(a) * sp, 1.2 + rand() * 3.6, Math.sin(a) * sp, 0.3 + rand() * 0.3, 0.045 + rand() * 0.06, cr, cg, cb, 0, 1.4, 15, 0.07, 0);
+    }
+    splat(x, z, big ? 0.85 : 0.6, 1.3);
+    const m = tier() === 'low' ? 2 : 3;
+    for (let i = 0; i < m; i++) {
+      const a = rand() * TAU;
+      const d = (big ? 1.1 : 0.85) * (0.6 + rand() * 0.6);
+      splat(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.1 + rand() * 0.14, 1.0 + rand() * 0.3);
+    }
+  }
+  function splat(x, z, r, life) {
+    const c = rgb(INK_HEX);
+    spawn(splats.pool, x, 0.03, z, 0, 0, 0, life, r, c.r, c.g, c.b, 0, 0, 0, 0, rand() * TAU);
+  }
+  /** Ash flakes rising off a dissolving body (dark, spinning, slow). */
+  function inkFlakes(x, y0, y1, z, n, r = 0.3) {
+    const c = rgb(INK_HEX);
+    for (let i = 0; i < n; i++) {
+      spawn(ink.pool, x + (rand() - 0.5) * 2 * r, y0 + rand() * (y1 - y0), z + (rand() - 0.5) * 2 * r, (rand() - 0.5) * 0.5, 0.5 + rand() * 1.0, (rand() - 0.5) * 0.5, 0.6 + rand() * 0.5, 0.035 + rand() * 0.035, c.r, c.g, c.b, -0.3, 0.8, -0.4, 0, 4 + rand() * 6);
     }
   }
   function star(x, y, z, hex, size = 0.5, life = 0.14) {
@@ -429,14 +497,27 @@ export function createVfx({ scene, materials, ctx }) {
   let healZ = 0;
   const playerPos = { x: 0, z: 0 };
 
+  let clock = 0; // screen seconds (for pairing hits with their swing)
+  const lastSwing = { combo: 1, heavy: false, x: 0, z: 0, fx: 0, fz: 1, t: -9 };
+  const tan = { x: 0, z: 0, drop: 0 };
+  const TICKS = { status: 1, zone: 1, hazard: 1 };
+
   function onEvent(type, d = {}) {
+    try {
+      feel.onEvent(type, d);
+    } catch (err) {
+      console.error('[eternal-wars] feel failed', err);
+    }
     switch (type) {
       case 'swing':
         startRibbon(d);
+        if (d.gallery !== true) Object.assign(lastSwing, { combo: d.combo || 1, heavy: !!d.heavy, x: d.x, z: d.z, fx: d.fx || 0, fz: d.fz || 1, t: clock });
         break;
       case 'hit': {
+        if (d.gallery !== true) numbers.hit(d);
         const y = d.target === 'player' ? 1.1 : 1.0;
         if (d.target === 'player') {
+          if (TICKS[d.source]) break;
           burstSparks(d.x, y, d.z, '#ff3b4a', 10, 6);
           star(d.x, y, d.z, '#ff6070', 0.35);
           break;
@@ -448,16 +529,38 @@ export function createVfx({ scene, materials, ctx }) {
           break;
         }
         const hex = ELEMENT[d.element] || ELEMENT.physical;
+        if (TICKS[d.source]) {
+          // a burn / zone tick: a small flicker, no slash, no star (it must not shout over the blows)
+          burstSparks(d.x, y, d.z, hex, 3, 3, { life: 0.22 });
+          break;
+        }
         const big = d.heavy || d.crit;
-        burstSparks(d.x, y, d.z, hex, big ? 16 : 9, big ? 9 : 7);
+        // which way the blow travels: along the swing's arc for a strike, away from the prince otherwise
+        let ux = d.x - playerPos.x;
+        let uz = d.z - playerPos.z;
+        const ul = Math.hypot(ux, uz) || 1;
+        ux /= ul;
+        uz /= ul;
+        if (d.source === 'strike' && clock - lastSwing.t < 0.3) {
+          slashTangent(lastSwing, d.x, d.z, tan);
+          const drop = tan.drop * 0.5 + (rand() - 0.5) * 0.25;
+          slashes.spawn(d.x - tan.x * 0.1, 1.05, d.z - tan.z * 0.1, tan.x, drop, tan.z, big ? 2.6 : 1.95, big);
+          burstSparks(d.x, y, d.z, hex, big ? 16 : 10, big ? 10 : 8, { up: 2.4, dirX: tan.x * 0.9 + ux * 0.45, dirZ: tan.z * 0.9 + uz * 0.45, spread: 0.45 });
+        } else {
+          burstSparks(d.x, y, d.z, hex, big ? 16 : 9, big ? 9 : 7, { dirX: ux * 0.8, dirZ: uz * 0.8, spread: 0.7 });
+        }
         star(d.x, y, d.z, big ? '#fff3d0' : hex, big ? 0.6 : 0.4, big ? 0.15 : 0.11);
         if (big) ring(d.x, d.z, hex, 0.3, 7, 0.28);
         break;
       }
-      case 'kill':
-        embers(d.x, 0.3, 1.5, d.z, scaleN(10), 0.35);
+      case 'kill': {
+        const big = !!d.boss || d.kind === 'brute';
+        inkBurst(d.x, d.z, big);
+        star(d.x, 1.0, d.z, '#ffffff', big ? 0.95 : 0.7, 0.12);
+        embers(d.x, 0.3, 1.5, d.z, scaleN(4), 0.35);
         if (d.boss) ring(d.x, d.z, '#ffcf7a', 0.5, 10, 0.6);
         break;
+      }
       case 'dash':
         smoke(d.x, d.z, scaleN(4), 0.3, { size: 0.07, rise: 0.3, life: 0.4, fam: dust });
         burstSparks(d.x, 0.3, d.z, '#ff5367', 6, 4, { up: 0.5, dirX: -(d.fx || 0), dirZ: -(d.fz || 0), spread: 0.5, life: 0.25 });
@@ -481,6 +584,7 @@ export function createVfx({ scene, materials, ctx }) {
       case 'heal':
         healT = 0.7;
         ring(playerPos.x, playerPos.z, '#b9f27a', 0.3, 3.5, 0.5);
+        numbers.heal(d.amount, playerPos.x, playerPos.z);
         break;
       case 'spawn':
         smoke(d.x, d.z, scaleN(12), 0.6);
@@ -515,6 +619,9 @@ export function createVfx({ scene, materials, ctx }) {
 
   function clear() {
     for (const f of families) f.pool.n = 0;
+    numbers.clear();
+    bars.clear();
+    slashes.clear();
     for (const r of ribbons) {
       r.arc = null;
       r.mesh.visible = false;
@@ -529,10 +636,14 @@ export function createVfx({ scene, materials, ctx }) {
   let emberAcc = 0;
   let debugDone = false;
   function update(sim, run, alpha = 1, dtIn = 1 / 60) {
-    const dt = Math.min(Math.max(dtIn || 0, 0), 0.1);
+    // screen time for what is read (numbers, bars, the vignette); the presentation time-scale for the world's effects
+    const rdt = Math.min(Math.max(dtIn || 0, 0), 0.1);
+    const ts = ctx?.feel?.scale ?? 1;
+    const dt = rdt * (Number.isFinite(ts) ? Math.max(0, Math.min(1, ts)) : 1);
+    clock += rdt;
     if (!debugDone && typeof window !== 'undefined' && window.__eternalwars?.debug && window.__eternalwars.ctx === ctx) {
       debugDone = true;
-      window.__eternalwars.debug.vfx = { fire: onEvent, stats: () => api.stats(), clear };
+      window.__eternalwars.debug.vfx = { fire: onEvent, stats: () => api.stats(), clear, feel: () => feel.state(), numbers: numbers.nums, bars: bars.bars };
     }
     const tr = tier();
     const cap = CAPS[tr] || CAPS.medium;
@@ -565,6 +676,12 @@ export function createVfx({ scene, materials, ctx }) {
       }
     }
     updateRest(sim, run, alpha, dt, tr);
+    slashes.update(dt);
+    // what the player reads: hidden in cinematics, dialogue and transitions
+    const hidden = !!ctx?.view?.cinematicActive || ctx?.state?.menu === 'dialogue' || !!ctx?.state?.transition;
+    numbers.update(rdt, p ? playerPos : null, hidden);
+    bars.update(sim?.enemies, rdt, hidden, { elite: ctx?.state?.chamber?.kind === 'elite', alpha });
+    feel.update(rdt);
   }
 
   let scanEmberN = 0;
@@ -580,7 +697,11 @@ export function createVfx({ scene, materials, ctx }) {
         if (e.alive === false && (e.dying || 0) < 0.85 && emberN > 0) {
           const x = e.px != null ? e.px + (e.x - e.px) * alpha : e.x;
           const z = e.pz != null ? e.pz + (e.z - e.pz) * alpha : e.z;
-          embers(x, 0.2, 1.4 * (1 - (e.dying || 0) * 0.6), z, emberN, 0.3);
+          // the body dissolves into ink: mostly dark ash flakes, a few embers in it
+          const top = 1.4 * (1 - (e.dying || 0) * 0.6);
+          const nEmber = emberN > 2 ? 1 : 0;
+          inkFlakes(x, 0.2, top, z, emberN - nEmber, 0.3);
+          if (nEmber) embers(x, 0.2, top, z, nEmber, 0.3);
         }
       }
     }
@@ -701,9 +822,12 @@ export function createVfx({ scene, materials, ctx }) {
     update,
     /** Debug: fire an effect by event name with a payload (window.__eternalwars.debug.vfx.fire('hit', {...})). */
     fire: onEvent,
+    /** Debug: the feel state (time-scale, last-kill sequence, vignette). */
+    feel: () => feel.state(),
     stats() {
       let calls = 0;
       for (const f of families) if (f.mesh.count) calls++;
+      if (slashes.count()) calls += 2;
       for (const r of ribbons) if (r.mesh.visible) calls++;
       for (const s of teles) if (s.group.visible) calls += 2;
       for (const s of projs) if (s.g.visible) calls += 1;
@@ -712,6 +836,10 @@ export function createVfx({ scene, materials, ctx }) {
     },
     dispose() {
       if (shared.fx === onEvent) shared.fx = null;
+      feel.dispose();
+      numbers.dispose();
+      bars.dispose();
+      slashes.dispose();
       pickups.dispose();
       scene.remove(root);
       for (const g of geos) g.dispose();

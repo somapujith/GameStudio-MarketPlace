@@ -77,6 +77,8 @@ describe('installAudio', () => {
       rebirth: [{ dur: 1.2 }],
       whoosh: [{ dur: 0.45 }],
       gong: [{}, { rate: 1.3 }],
+      impact: [{ weight: 'light' }, { weight: 'heavy' }, { weight: 'veryHeavy' }],
+      lastKill: [{}, { boss: true }],
     };
     for (const name of Object.keys(CUES)) {
       for (const args of variants[name] || [{}]) {

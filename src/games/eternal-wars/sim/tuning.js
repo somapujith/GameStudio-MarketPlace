@@ -39,11 +39,17 @@ export const PLAYER = Object.freeze({
     lungeT: 0.2, dist0: 1.6, dist1: 2.4, // lunge 1.6 m + 2.4 m at full charge
     r0: 1.7, r1: 0.9, ahead: 0.7, // slam circle radius 1.7 m + 0.9 m at full charge, centred 0.7 m ahead of the landing
     dmg0: 16, dmg1: 26, recover: 0.3, knock: 8, stagger: 1.8, // 16 + 26 = 42 at full charge; breaks shields (stagger)
+    fullCharge: 0.95, // a release at this charge or more is a 'veryHeavy' impact (the deepest hit-stop)
   }),
   hurt: Object.freeze({ flinch: 0.22, iframes: 0.6, flash: 0.35, knock: 5, dashAfter: 0.08 }),
-  hitstop: Object.freeze({ light: 0.045, heavy: 0.08, hurt: 0.06, block: 0.03, special: 0.08 }),
-  shake: Object.freeze({ light: 0.18, heavy: 0.45, hurt: 0.5, block: 0.12, slam: 0.3, special: 0.55 }),
+  // Screen shake levels (state.shake 0..1; the camera maps 1 to ~9 px at 1080p, so 0.25 is ~2 px). Each decays in ~0.3 s (SHAKE_TAU).
+  // slam = an Asura brute's slam (weaker the farther it lands from the prince); special = the prince's slam at full charge.
+  // Hit-stop is no longer a sim freeze: the sim emits `impact {weight}` and the presentation time-scale (timescale.js) dips.
+  shake: Object.freeze({ light: 0.25, heavy: 0.45, hurt: 0.6, block: 0.2, slam: 0.7, special: 0.8 }),
 });
+
+/** Screen shake decays exponentially with this time constant (s): ~5 % is left after 0.3 s. */
+export const SHAKE_TAU = 0.1;
 
 /** The divine cast (mods.castKind). dmg before castDamageMul and damageMul. */
 export const CASTS = Object.freeze({
@@ -127,10 +133,13 @@ export const PACING = Object.freeze({
 //    Measured at those numbers:
 //
 //      bot (BOT_SKILL in bot.js)  chambers  health lost / s  mean chamber  chambers in 25-55 s  health lost / chamber
-//      average                    48        0.536            31.8 s        41 / 48              17.1 (1.8 blows)
-//      novice                     48        0.762 (1.42x)    38.2 s        40 / 48              29.1 (3.0 blows)
-//      expert                     48        0.315 (0.59x)    32.6 s        45 / 48              10.3 (1.3 blows)
+//      average                    48        0.564            29.8 s        38 / 48              16.8 (1.9 blows)
+//      novice                     48        0.858 (1.52x)    34.5 s        42 / 48              29.6 (3.2 blows)
+//      expert                     48        0.395 (0.70x)    30.4 s        46 / 48              12.0 (1.6 blows)
 //    balance.json's skill multipliers are novice 1.42x and expert 0.65x: the bots bracket the model the same way.
+//    (Measured in SIM seconds since hit-stop became a presentation time-scale (timescale.js). Before, the sim froze 45-80 ms per
+//    landed blow and those frozen steps counted as fighting time: 0.536 / 31.8 s. The health lost per chamber did not change; the
+//    ~2 s of freezes per chamber are now hit-stop dips on screen, so the pressure per SCREEN second is about what it was.)
 //
 // 4. What the average bot is (bot.js): reacts to a telegraph after 0.25-0.45 s, reads 70% of the blows aimed at it, attacks in reach
 //    with pauses (~55% uptime), flanks or dashes past a brute or charges the special at it, throws casts at far spear throwers, avoids

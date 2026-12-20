@@ -61,6 +61,10 @@ describe('ducking', () => {
     expect(duckFor(null)).toEqual({ music: 1, sfx: 1 });
     expect(duckFor('title')).toEqual({ music: 1, sfx: 1 });
   });
+  it('the last kill slow motion draws the music back, never the effects', () => {
+    expect(duckFor(null, { slow: true })).toEqual({ music: 0.5, sfx: 1 });
+    expect(duckFor('pause', { slow: true }).music).toBe(duckFor('pause').music);
+  });
   it('dialogue lowers the music but never silences it', () => {
     const d = duckFor('dialogue');
     expect(d.music).toBeGreaterThan(0.2);

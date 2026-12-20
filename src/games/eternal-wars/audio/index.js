@@ -2,7 +2,9 @@
 //
 //   - unlocks on the first user gesture (or at once if the page already had one), suspends while the tab is hidden
 //   - mixer: master / music / sfx from ctx.save 'settings' ({ volume, music, sfx }), live on `settings` events; ducks under menus
-//   - sound effects: every sim / run / dialogue / transition / ui event (sfxMap.js -> synth.js), panned by x, voice-limited per tier
+//   - sound effects: every sim / run / dialogue / transition / ui event (sfxMap.js -> synth.js), panned by x, voice-limited per tier;
+//     impacts layer by weight (`impact`), the last kill has its sting (`last-kill`), menus speak through `ui:sound {id}`
+//   - the music draws back during the last kill's slow motion (`feel:lastkill` start .. end)
 //   - music: title / hall / Paataala themes (music.js), crossfaded on scene changes, drums following the enemies alive
 // Debug: window.__eternalwars.debug.audio = { state(), unlock(), play(cue, args), cues() }   (also ctx.audio, see ARCHITECTURE)
 import { MUSIC_BUFFERS, createEngine } from './engine.js';
@@ -73,6 +75,7 @@ export function installAudio(ctx, opts = {}) {
   let disposed = false;
   let dead = false;
   let chargeSpent = false;
+  let slow = false; // the last kill's slow motion is on
   const offs = [];
 
   const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
@@ -131,10 +134,12 @@ export function installAudio(ctx, opts = {}) {
       engine.setLevels(settings);
     }),
   );
-  offs.push(ctx.on('menu', (d) => engine.setDuck(duckFor(d?.name ?? ctx.state?.menu, { dead }))));
+  offs.push(ctx.on('menu', (d) => engine.setDuck(duckFor(d?.name ?? ctx.state?.menu, { dead, slow }))));
+  offs.push(ctx.on('feel:lastkill', (d) => (slow = d?.phase === 'start')));
   offs.push(
     ctx.on('chamber', (d) => {
       dead = false;
+      slow = false;
       engine.setRealm(d?.chamber?.realm ?? ctx.state?.chamber?.realm);
     }),
   );
@@ -158,7 +163,7 @@ export function installAudio(ctx, opts = {}) {
     const tier = ctx.quality?.tier || 'medium';
     engine.setTier(tier);
     engine.warm(2);
-    engine.setDuck(duckFor(ctx.state?.menu, { dead }));
+    engine.setDuck(duckFor(ctx.state?.menu, { dead, slow }));
     const sim = ctx.sim?.state;
     let alive = 0;
     const list = sim?.enemies;
