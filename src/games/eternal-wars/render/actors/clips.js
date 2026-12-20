@@ -12,7 +12,7 @@ const FALLBACK = {
   strike3: ['strike3', 'strike1', 'idle'],
   cast: ['cast', 'strike1', 'idle'],
   special: ['special', 'idle'],
-  release: ['special', 'strike3', 'idle'],
+  release: ['release', 'strike3', 'special', 'idle'],
   hurt: ['hurt', 'idle'],
   stagger: ['hurt', 'idle'],
   dead: ['death', 'hurt', 'idle'],

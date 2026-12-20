@@ -160,11 +160,14 @@ function spawnPoint(rng, ch, taken, w, d) {
  * A combat chamber of Paataala. opts: { realm, depth (1-based), elite, doors (exit count 1..3), last (the slice's sealed end), reward }.
  * Everything else comes from `seed`: the room size, the obstacle layout, a gold channel, the waves and where each enemy appears.
  */
-export function combatChamber(seed, { realm = 'paataala', depth = 1, elite = false, doors = 2, last = false, reward = null } = {}) {
-  const rng = createRng(seed);
-  const w = round2(rng.range(22.5, 25.5));
-  const d = round2(rng.range(17, 19));
-  const cut = round2(rng.range(3.5, 4.5));
+export function combatChamber(seed, { realm = 'paataala', depth = 1, elite = false, doors = 2, last = false, reward = null, layoutSeed = null, gold = null, plate = null } = {}) {
+  // a catalogue room (run/rooms.js) fixes the layout with its own layoutSeed so it can be painted once; the waves still come from `seed`.
+  // Without one, a single rng draws everything in the original order (the balance tests and old seeds are unchanged).
+  const lr = createRng(layoutSeed != null ? layoutSeed : seed);
+  const rng = layoutSeed != null ? createRng((seed ^ 0x5bd1e995) >>> 0) : lr;
+  const w = round2(lr.range(22.5, 25.5));
+  const d = round2(lr.range(17, 19));
+  const cut = round2(lr.range(3.5, 4.5));
   const floor = octagon(w, d, cut);
   const entry = { x: 0, z: round2(d / 2 - 1.5) };
   const exits = last ? [{ id: 'gate', x: 0, z: -d / 2, fx: 0, fz: -1, sealed: true }] : farWallExits(d, Math.max(1, Math.min(3, doors)));
@@ -175,13 +178,13 @@ export function combatChamber(seed, { realm = 'paataala', depth = 1, elite = fal
     ...exits.map((e) => ({ x: e.x, z: e.z, r: 3.2 })),
     { x: 0, z: d / 2 - 4, r: 2 }, // the walk up from the entry
   ];
-  const layout = LAYOUT_NAMES[rng.int(0, LAYOUT_NAMES.length - 1)];
-  const obstacles = placeObstacles(rng, floor, layout, keepClear);
+  const layout = LAYOUT_NAMES[lr.int(0, LAYOUT_NAMES.length - 1)];
+  const obstacles = placeObstacles(lr, floor, layout, keepClear);
 
   // Paataala's molten gold channels: a strip along one side, from the second chamber on
   const hazards = [];
-  if (realm === 'paataala' && depth >= 2 && rng.chance(0.55)) {
-    const side = rng.chance(0.5) ? -1 : 1;
+  if (realm === 'paataala' && (gold != null ? gold : depth >= 2 && lr.chance(0.55))) {
+    const side = lr.chance(0.5) ? -1 : 1;
     const xIn = side * (w / 2 - 3.6);
     const h = { id: 'h1', kind: 'gold', x0: round2(Math.min(xIn, xIn + side * 1.3)), x1: round2(Math.max(xIn, xIn + side * 1.3)), z0: -3, z1: 3, dps: 10, slow: 0 };
     const corners = [[h.x0, h.z0], [h.x1, h.z0], [h.x0, h.z1], [h.x1, h.z1]];
@@ -193,7 +196,7 @@ export function combatChamber(seed, { realm = 'paataala', depth = 1, elite = fal
 
   const ch = {
     id: `${realm}-${depth}-${seed >>> 0}`,
-    seed: seed >>> 0,
+    seed: (layoutSeed != null ? layoutSeed : seed) >>> 0, // the arena's decoration follows the layout (a painted room never moves)
     realm,
     kind: elite ? 'elite' : 'combat',
     depth,
@@ -207,7 +210,8 @@ export function combatChamber(seed, { realm = 'paataala', depth = 1, elite = fal
     boss: null,
     reward,
     rewardAt,
-    decor: { variant: rng.int(0, 3), layout, last, elite },
+    decor: { variant: lr.int(0, 3), layout, last, elite },
+    plate,
   };
   const kinds = planWaves(rng, budgetFor(depth, elite), depth);
   ch.waves = kinds.map((wave) => {
@@ -222,7 +226,9 @@ export function combatChamber(seed, { realm = 'paataala', depth = 1, elite = fal
 }
 
 /** The Paataala arrival: no enemies, Vishasura waiting beside the first blessing shrine, `doors` exits on the far wall. */
-export function arrivalChamber(seed, { doors = 2, reward = null } = {}) {
+export function arrivalChamber(seed, { doors = 2, reward = null, plate = null } = {}) {
+  // a painted arrival (plate) keeps one fixed decoration seed so the room matches its painting on every visit
+  if (plate) seed = 7;
   const rng = createRng(seed);
   const w = 22;
   const d = 16;
@@ -249,6 +255,7 @@ export function arrivalChamber(seed, { doors = 2, reward = null } = {}) {
     reward,
     rewardAt: { x: 2.8, z: -2.6 },
     decor: { variant: rng.int(0, 3), arrival: true },
+    plate,
   };
 }
 
@@ -279,5 +286,6 @@ export function hallChamber() {
     reward: null,
     rewardAt: null,
     decor: { variant: 0 },
+    plate: 'hall',
   };
 }

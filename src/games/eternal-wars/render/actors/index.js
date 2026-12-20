@@ -16,6 +16,7 @@ import { createFlash, createInk, createInkLevels, createShadows, createShellLeve
 import { createGhosts } from './ghosts.js';
 import { createGallery } from './gallery.js';
 import { instantiateModel, modelNow } from './glb.js';
+import { attachHeld, disposeHeld } from './held.js';
 import { npcsForChamber, sharedFor } from './shared.js';
 import { createRack } from './rack.js';
 
@@ -37,8 +38,19 @@ const CHAIN = {
   dummy: { rest: 0, gain: 0, max: 0, comp: [] },
 };
 
+// the painted look of a real model: its own texture carries the detail, so no world-space brush (it would swim over a moving body)
+// and a lighter halftone; the stand-ins' rim and grazing ink stay
+const GLB_PAINT = { brush: 0, halftone: 0.25, rim: 2.2, ink: 0.4 };
+// the generated textures are darker than the stand-ins' picked colours: lift them so the hero pops off the floor (Yama stays dark)
+const GLB_GAIN = { prince: 1.5, yama: 1.15, default: 1.4 };
+// a model's size over its stand-in's (the models are built at the sheets' heights; Yama fills his giant's throne)
+const GLB_SCALE = { yama: 1.25 };
+// the models' ink hull (metres along the normals): a little bolder than the stand-ins' so a detailed texture still reads as one shape
+const GLB_INK = 0.055;
+
 function createLibrary(materials) {
   const designs = new Map();
+  const glbMats = new Map();
   let vc;
   let own = null;
   return {
@@ -69,7 +81,25 @@ function createLibrary(materials) {
       }
       return vc;
     },
+    /** The painted material for a model's own (PBR) material: the paint shader with its colour texture, one per texture. */
+    glbMaterial(src, kind) {
+      const map = src?.map || null;
+      const key = map ? map.uuid : `c:${src?.color?.getHexString?.() || 'fff'}`;
+      if (!glbMats.has(key)) {
+        let m = null;
+        try {
+          m = materials.paint({ color: map ? '#ffffff' : `#${src?.color?.getHexString?.() || 'ffffff'}`, map, ...GLB_PAINT });
+          if (m?.color && map) m.color.setScalar(GLB_GAIN[kind] ?? GLB_GAIN.default);
+        } catch {
+          m = null;
+        }
+        glbMats.set(key, m || src);
+      }
+      return glbMats.get(key);
+    },
+    glbMaterials: () => [...glbMats.values()],
     dispose() {
+      glbMats.clear();
       own?.dispose();
       for (const d of designs.values()) {
         d.geo.all.dispose();
@@ -91,6 +121,7 @@ export function createActors({ scene, materials, ctx }) {
   const shared = sharedFor(ctx);
   const lib = createLibrary(materials);
   const ink = createInk();
+  const inkGlb = createInk(undefined, GLB_INK);
   const flashLv = createShellLevels('#b8b0a8', 4);
   const emberLv = createInkLevels('#0e0816', 4); // a death floods the body with ink
   const flashWhite = createFlash('#ffffff');
@@ -212,7 +243,7 @@ export function createActors({ scene, materials, ctx }) {
       riseT: -1, releaseT: -1, local: null, localN: 0, kick: 0, wobble: { x: 0, v: 0 }, wobbleZ: { x: 0, v: 0 },
       flashT: 9, flashDur: 0, flashMat: null, recoilT: 9, recoilX: 0, recoilZ: 0, recoilAmp: 0,
       spawnT: npc || id === 'player' ? 9 : 0, spawnMode: null, lastSpawn: null,
-      talkW: 0, look: 0, ghostT: 0, glb: null, glbState: 'pending', anchor: { x: 0, y: 0, z: 0 }, frame: 0,
+      talkW: 0, look: 0, ghostT: 0, glb: null, glbState: 'pending', held: null, ghostSkeleton: skeleton, ghostGeo: d.geo.all, anchor: { x: 0, y: 0, z: 0 }, frame: 0,
       view: { action: 'idle', combo: 1, speed: 0, alive: true, rising: false, releasing: false, spawning: false, talking: false },
     };
     a.out[R_S] = 1;
@@ -230,16 +261,42 @@ export function createActors({ scene, materials, ctx }) {
     shared.anchors.delete(a.id);
   }
 
+  /** A skinned twin of a model mesh (same geometry and skeleton) in another material: the ink hull, the flash / ember shell. */
+  function twin(src, material) {
+    const m = new THREE.SkinnedMesh(src.geometry, material);
+    m.bind(src.skeleton, src.bindMatrix);
+    m.bindMode = src.bindMode;
+    m.frustumCulled = false;
+    m.position.copy(src.position);
+    m.quaternion.copy(src.quaternion);
+    m.scale.copy(src.scale);
+    src.parent.add(m);
+    return m;
+  }
+
   function swapToModel(a, model) {
     try {
-      a.glb = instantiateModel(model);
-      a.body.add(a.glb.root);
-      for (const m of a.meshes) m.visible = false;
-      a.inkMesh.visible = false;
+      const glb = instantiateModel(model, { materialFor: (m) => lib.glbMaterial(m, a.dk) });
+      const src = glb.skinned[0];
+      if (!src) throw new Error('no skinned mesh');
+      // the stand-in goes; the model brings its own ink hull and flash shell (twins of its mesh), so hits and deaths read the same
+      for (const m of [...a.meshes, a.inkMesh, a.shell]) a.body.remove(m);
+      a.body.add(glb.root);
+      a.glb = glb;
+      a.meshes = glb.skinned;
+      a.inkMesh = twin(src, inkGlb);
+      a.shell = twin(src, flashLv[0]);
       a.shell.visible = false;
+      a.shell.renderOrder = 3;
+      a.ghostSkeleton = src.skeleton;
+      a.ghostGeo = src.geometry;
+      // the prince's Khadga in his right hand (the model carries only the scabbard)
+      if (a.dk === 'prince') a.held = attachHeld(glb.bones.handR, glb.sockets.handR, 'khadga', lib.vertexMaterial(), inkGlb);
       a.glbState = 'glb';
     } catch (err) {
       console.warn('[eternal-wars] model swap failed, keeping the stand-in', err);
+      a.glb?.dispose?.();
+      a.glb = null;
       a.glbState = 'none';
     }
   }
@@ -357,13 +414,18 @@ export function createActors({ scene, materials, ctx }) {
       else t = a.t;
     }
 
-    // GLB: the model's own clips, only the sink / scale of spawning and dying stay procedural
+    // GLB: the model's own clips (the stand-in's animation, baked). One-shots are placed on the sim's clock (the same t the stand-in
+    // poses from), the run on its stride phase (no skating at any speed); idle / talk / holds loop on their own. Only the sink and
+    // shrink of dying and the hit recoil stay procedural (finishActor).
     if (a.glb) {
-      a.glb.play(clip, key);
-      a.glb.update(dt);
+      a.phase = (a.phase + runPhaseRate(speed, a.scale) * dt) % TAU;
+      if (!Number.isFinite(a.phase)) a.phase = 0;
+      a.glb.play(clip, key, FADE[clip] || 0.12);
+      a.glb.update(dt, glbProgress(clip, t, a.phase, e));
+      if ((a.npc || v.talking) && playerPos.ok && a.id !== 'player') lookAt(a, x, z, dt, true);
       a.body.position.set(0, 0, 0);
       a.body.rotation.set(0, 0, 0);
-      a.body.scale.setScalar(1);
+      a.body.scale.setScalar(GLB_SCALE[a.dk] || 1);
       finishActor(a, e, x, z, clip, t, tier, dt);
       return;
     }
@@ -387,15 +449,7 @@ export function createActors({ scene, materials, ctx }) {
     addLayers(a.target, a.family, clip, layerOpts);
 
     // NPCs (and the prince while he talks) turn their heads toward whoever is near
-    if ((a.npc || v.talking) && playerPos.ok && a.id !== 'player') {
-      const dx = playerPos.x - x;
-      const dz = playerPos.z - z;
-      const dist = Math.hypot(dx, dz);
-      const want = dist < 8 ? Math.max(-0.9, Math.min(0.9, wrap(Math.atan2(dx, dz) - a.yaw))) : 0;
-      a.look += (want - a.look) * (1 - Math.exp(-dt * 4));
-      a.target[B.head * 3 + 1] += a.look * 0.75;
-      a.target[B.chest * 3 + 1] += a.look * 0.2;
-    }
+    if ((a.npc || v.talking) && playerPos.ok && a.id !== 'player') lookAt(a, x, z, dt, false);
     if (a.fade < 1) {
       a.fade = Math.min(1, a.fade + dt / a.fadeDur);
       blendPose(a.out, a.from, a.target, smooth(a.fade));
@@ -444,6 +498,44 @@ export function createActors({ scene, materials, ctx }) {
   let rdtNow = 0; // this frame's screen seconds (update() sets it)
   const layerOpts = { phase: 0, amount: 0, time: 0, talk: 0, hurt: 0 };
 
+  /** The 0..1 progress of a driven model clip (null: let it loop on the mixer). The stand-in's own u = t / dur, so both match. */
+  function glbProgress(clip, t, phase, e) {
+    if (clip === 'run') return phase / TAU;
+    if (clip === 'idle' || clip === 'talk' || clip === 'special' || clip === 'block') return null;
+    const dur = (SIM_TIMED.has(clip) && e.actionDur) || DUR[clip] || 0.4;
+    if (clip === 'windup' && e.telegraph && typeof e.telegraph.t === 'number') return clamp01(e.telegraph.t);
+    return clamp01((t || 0) / dur);
+  }
+
+  /** Turn the head (and a little of the chest) toward the prince when he is near: pose channels for the stand-in, bones for a model. */
+  function lookAt(a, x, z, dt, model) {
+    const dx = playerPos.x - x;
+    const dz = playerPos.z - z;
+    const dist = Math.hypot(dx, dz);
+    const want = dist < 8 ? Math.max(-0.9, Math.min(0.9, wrap(Math.atan2(dx, dz) - a.yaw))) : 0;
+    a.look += (want - a.look) * (1 - Math.exp(-dt * 4));
+    if (!model) {
+      a.target[B.head * 3 + 1] += a.look * 0.75;
+      a.target[B.chest * 3 + 1] += a.look * 0.2;
+      return;
+    }
+    if (Math.abs(a.look) < 1e-3) return;
+    yawBone(a.glb.bones.chest, a.look * 0.2);
+    yawBone(a.glb.bones.head, a.look * 0.75);
+  }
+
+  // a turn about the world's up axis at a bone (the actor's own yaw commutes with it): local' = P^-1 . Ry . P . local
+  const _qp = new THREE.Quaternion();
+  const _qy = new THREE.Quaternion();
+  const _up = new THREE.Vector3(0, 1, 0);
+  function yawBone(bone, angle) {
+    if (!bone?.parent) return;
+    bone.parent.updateWorldMatrix(true, false);
+    bone.parent.getWorldQuaternion(_qp);
+    _qy.setFromAxisAngle(_up, angle);
+    bone.quaternion.premultiply(_qp).premultiply(_qy).premultiply(_qp.invert());
+  }
+
   function springTo(sp, target, w, dt) {
     sp.v += (-(sp.x - target) * w * w - 2 * w * sp.v * 0.18) * dt;
     sp.x += sp.v * dt;
@@ -483,17 +575,16 @@ export function createActors({ scene, materials, ctx }) {
       shellMat = a.flashMat;
     }
     if (clip === 'rise') shadowK = clamp01(t / (DUR.rise * 0.45));
-    if (!a.glb) {
-      a.shell.visible = !!shellMat;
-      if (shellMat) a.shell.material = shellMat;
-      a.inkMesh.visible = tier !== 'low' && a.group.visible && !(e.alive === false && (e.dying || 0) > 0.6);
-    }
+    a.shell.visible = !!shellMat;
+    if (shellMat) a.shell.material = shellMat;
+    a.inkMesh.visible = tier !== 'low' && a.group.visible && !(e.alive === false && (e.dying || 0) > 0.6);
+    if (a.held) a.held.inkMesh.visible = a.inkMesh.visible;
     // the dash after-images (player only)
     if (a.id === 'player' || e.galleryClip === 'dash') {
       a.ghostT -= dt;
-      if (clip === 'dash' && !a.glb && a.ghostT <= 0 && tier !== 'low') {
+      if (clip === 'dash' && a.ghostT <= 0 && tier !== 'low') {
         a.group.updateMatrixWorld(true);
-        ghosts.spawn(a.skeleton, a.d.geo.all, 1);
+        ghosts.spawn(a.ghostSkeleton, a.ghostGeo, 1);
         a.ghostT = 0.045;
       }
     }
@@ -541,11 +632,23 @@ export function createActors({ scene, materials, ctx }) {
         const firstNaN = (arr) => Array.prototype.findIndex.call(arr, (v) => !Number.isFinite(v));
         return {
           clip: a.clip, t: a.t, riseT: a.riseT, visible: a.group.visible, x: p.x, z: p.z, bodyY: a.body.position.y, scale: a.body.scale.toArray(),
-          glb: a.glbState, meshes: a.meshes.map((m) => m.visible), nanOut: firstNaN(a.out), nanTarget: firstNaN(a.target), nanFrom: firstNaN(a.from),
+          glb: a.glbState, glbClip: a.glb?.clip ?? null, meshes: a.meshes.map((m) => m.visible), nanOut: firstNaN(a.out), nanTarget: firstNaN(a.target), nanFrom: firstNaN(a.from),
           fade: a.fade, vx: a.vx, vz: a.vz, turn: a.turn, phase: a.phase, time: a.time, yaw: a.yaw,
         };
       },
       stats: () => stats(),
+      /** Tune the models' painted look live: look({ gain, rim, ink, halftone, outline }) (gain: texture brightness, outline: ink metres). */
+      look(o = {}) {
+        for (const m of lib.glbMaterials()) {
+          if (!m?.uniforms) continue;
+          if (o.gain != null) m.uniforms.uColor.value.setScalar(o.gain);
+          if (o.rim != null) m.uniforms.uRim.value = o.rim;
+          if (o.ink != null) m.uniforms.uInk.value = o.ink;
+          if (o.halftone != null) m.uniforms.uHalftone.value = o.halftone;
+        }
+        if (o.outline != null) inkGlb.userData.push.value = o.outline;
+        return { outline: inkGlb.userData.push.value };
+      },
     };
   }
 
@@ -553,7 +656,7 @@ export function createActors({ scene, materials, ctx }) {
     let calls = 1;
     for (const a of actors.values()) {
       if (!a.group.visible) continue;
-      calls += a.glb ? 1 : a.meshes.length + (a.inkMesh.visible ? 1 : 0) + (a.shell.visible ? 1 : 0);
+      calls += a.meshes.length + (a.inkMesh.visible ? 1 : 0) + (a.shell.visible ? 1 : 0) + (a.held ? 1 + (a.held.inkMesh.visible ? 1 : 0) : 0);
     }
     return { actors: actors.size, drawCalls: calls, vertexColours: !!lib.vertexMaterial(), kinds: [...new Set([...actors.values()].map((a) => a.kind))] };
   }
@@ -614,8 +717,10 @@ export function createActors({ scene, materials, ctx }) {
       rack.dispose();
       shadows.dispose();
       ink.dispose();
+      inkGlb.dispose();
       for (const m of [...flashLv, ...emberLv, ...spawnLv, flashWhite, flashBrass, flashCoral]) m.dispose();
       lib.dispose();
+      disposeHeld();
       if (typeof window !== 'undefined' && window.__eternalwars?.debug?.actors && window.__eternalwars.ctx === ctx) delete window.__eternalwars.debug.actors;
     },
   };

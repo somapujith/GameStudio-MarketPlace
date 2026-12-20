@@ -1,0 +1,116 @@
+{
+  "tris": 20000,
+  "texture": {
+    "size": 1024,
+    "sharpen": 0.6,
+    "sigma": 1.2,
+    "saturation": 1.12,
+    "quality": 86
+  },
+  "kinds": {
+    "prince": {
+      "src": "final2/r01-hero-3d/prince-s2-rigged.glb",
+      "props": [
+        {
+          "name": "scabbard",
+          "bone": "hips",
+          "line": [
+            [
+              0.16,
+              -0.16,
+              1.18
+            ],
+            [
+              0.29,
+              0.2,
+              0.27
+            ]
+          ],
+          "ra": 0.075,
+          "r": 0.055
+        }
+      ]
+    },
+    "vishasura": {
+      "src": "final2/r02-vishasura/vishasura-s1-rigged.glb",
+      "props": [
+        {
+          "name": "spear",
+          "x": 0.39,
+          "y": -0.2,
+          "r": 0.05,
+          "z": [
+            0,
+            2.2
+          ],
+          "headZ": 1.74,
+          "headR": 0.2,
+          "bone": "fArmL"
+        }
+      ],
+      "stretch": 0
+    },
+    "yama": {
+      "src": "final/r03-yama/yama-s2-rigged.glb",
+      "props": [
+        {
+          "name": "mace",
+          "bone": "handR",
+          "x": -0.64,
+          "y": -0.31,
+          "r": 0.065,
+          "z": [
+            0,
+            2.4
+          ],
+          "headZ": 1.82,
+          "headR": 0.17,
+          "grip": [
+            [
+              -0.76,
+              -0.42,
+              1.5
+            ],
+            [
+              -0.48,
+              0.12,
+              1.76
+            ]
+          ]
+        },
+        {
+          "name": "noose",
+          "bone": "handL",
+          "box": [
+            [
+              0.5,
+              -0.45,
+              0.6
+            ],
+            [
+              0.85,
+              -0.02,
+              1.47
+            ]
+          ],
+          "grip": [
+            [
+              0.48,
+              -0.2,
+              1.48
+            ],
+            [
+              0.78,
+              0.3,
+              1.76
+            ]
+          ]
+        }
+      ],
+      "stretch": 0
+    },
+    "chitragupta": {
+      "src": "final/r04-chitragupta/chitragupta-s1-rigged.glb"
+    }
+  }
+}
