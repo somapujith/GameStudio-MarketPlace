@@ -1,8 +1,11 @@
 // Eternal Wars (ACTORS / vfx): the reward pickup in a cleared chamber, from run.state.reward { kind, giver?, x, z, taken }.
-// lotus (pink, heals), blessing shrine with orbs in the giver's colour (Indra blue-white, Agni orange, Varuna teal, Vishasura violet),
+// A blessing is the giver's light itself (boon.js): it falls from the sky as a beam, lands on a painted yantra and hovers as an orb
+// in the giver's colour (Indra blue-white, Agni orange, Varuna teal, Vishasura violet) until it is taken, then collapses into a flash.
+// The other rewards are models that land the same way (beam, shock ring, floor light) in their own colour: the lotus (pink, heals),
 // Punya lotus seeds, gold coins, the Soma cup, a forge ember, an Ashtadhatu ingot. Built once per kind on first use and kept;
 // solid parts use materials.paint, the small crisp glows materials.glow.
 import * as THREE from 'three';
+import { BOON_T, createBoonFx } from './boon.js';
 
 export const GIVER_COLOURS = Object.freeze({ indra: '#d6ecff', agni: '#ff8a2a', varuna: '#2ed3c2', vishasura: '#a64dff' });
 
@@ -53,6 +56,17 @@ export function pickupColour(kind, giver) {
   }
 }
 
+/** The player's reduced motion: the system's preference or the game's own setting (the UI root carries it as .is-reduced). */
+function prefersReducedMotion() {
+  try {
+    if (typeof window === 'undefined') return false;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return true;
+    return !!document.querySelector?.('.ew-ui.is-reduced');
+  } catch {
+    return false;
+  }
+}
+
 export function createPickups({ scene, materials }) {
   const root = new THREE.Group();
   root.name = 'ew-pickup';
@@ -97,25 +111,10 @@ export function createPickups({ scene, materials }) {
         spin.position.y = 0.55;
         break;
       }
-      case 'shrine': {
-        g.add(mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.55, 8), P('#3a2e3e'), [0, 0.275, 0]));
-        g.add(mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.07, 8), P('#d9a640'), [0, 0.58, 0]));
-        g.add(mesh(new THREE.TorusGeometry(0.4, 0.025, 4, 16), P('#d9a640'), [0, 0.06, 0], [Math.PI / 2, 0, 0]));
-        const orb = mesh(new THREE.IcosahedronGeometry(0.2, 1), P('#ffffff'), [0, 0.5, 0]);
-        orb.userData.tint = true;
-        spin.add(orb);
-        const core = mesh(new THREE.IcosahedronGeometry(0.24, 1), G('#ffffff'), [0, 0.5, 0]);
-        core.userData.glowTint = true;
-        spin.add(core);
-        for (let i = 0; i < 3; i++) {
-          const s = mesh(new THREE.IcosahedronGeometry(0.06, 0), G('#ffffff'), [0, 0.5, 0]);
-          s.userData.orbit = i;
-          s.userData.glowTint = true;
-          spin.add(s);
-        }
-        spin.position.y = 0.55;
-        break;
-      }
+      case 'shrine':
+        // the blessing is light, not an object: boon.js draws the beam, the yantra and the orb
+        root.add(g);
+        return g;
       case 'seeds': {
         spin.add(mesh(new THREE.CylinderGeometry(0.22, 0.12, 0.16, 10), P('#9db654'), [0, 0, 0]));
         const seed = new THREE.SphereGeometry(0.045, 6, 5);
@@ -177,46 +176,77 @@ export function createPickups({ scene, materials }) {
     return g;
   }
 
+  const boon = createBoonFx({ root: scene });
+  boon.warm(2);
   let current = null;
   let currentKey = '';
   let t = 0;
+  let age = 0; // since the current reward appeared (s)
+  let gone = 0; // since it was taken (s), -1 while it waits
+  const outBack = (x) => {
+    const u = Math.min(1, Math.max(0, x)) - 1;
+    return 1 + 2.7 * u * u * u + 1.7 * u * u;
+  };
   return {
-    /** Show / animate the pickup for a run reward (or hide it). Returns the reward's colour when it was just taken, else null. */
+    /** Show / animate the pickup for a run reward (or hide it). */
     update(reward, dt) {
       t += dt;
-      const model = reward && !reward.taken ? pickupModel(reward.kind) : null;
-      const key = model ? `${model}:${reward.giver || ''}` : '';
+      const model = reward ? pickupModel(reward.kind) : null;
+      const key = model ? `${model}:${reward.giver || ''}:${Math.round(reward.x * 20)}:${Math.round(reward.z * 20)}` : '';
       if (key !== currentKey) {
         if (current) current.visible = false;
         current = null;
         currentKey = key;
-        if (model) {
+        if (!model || reward.taken) {
+          // a reward already taken when first seen (or none): nothing lands
+          boon.hide();
+          currentKey = model ? key : '';
+        } else {
           if (!models.has(model)) models.set(model, build(model));
           current = models.get(model);
+          const colour = pickupColour(reward.kind, reward.giver);
           if (current) {
             current.visible = true;
-            const colour = pickupColour(reward.kind, reward.giver);
             current.traverse((o) => {
               if (o.userData.tint) o.material = materials.paint({ color: colour });
               if (o.userData.glowTint) o.material = materials.glow(colour);
             });
           }
+          age = 0;
+          gone = -1;
+          boon.show(reward.x, reward.z, colour, { full: model === 'shrine', reduced: prefersReducedMotion() });
         }
       }
-      root.visible = !!current;
-      if (!current) return;
-      current.position.set(reward.x, 0, reward.z);
+      age += dt;
+      if (current && reward?.taken && gone < 0) {
+        gone = 0;
+        boon.take();
+      }
+      if (gone >= 0) gone += dt;
+      boon.update(dt);
+      if (!current) {
+        root.visible = boon.active;
+        return;
+      }
+      // the model lands with the beam and shrinks away into the light when taken
+      const land = boon.reduced ? 1 : outBack((age - BOON_T.drop) / 0.3);
+      const leave = gone < 0 ? 1 : Math.max(0, 1 - gone / 0.22);
+      current.scale.setScalar(Math.max(0.0001, land * leave));
+      current.visible = leave > 0;
+      root.visible = true;
+      current.position.set(reward ? reward.x : current.position.x, 0, reward ? reward.z : current.position.z);
       const spin = current.userData.spin;
       spin.rotation.y = t * 1.2;
       spin.position.y = (spin.userData.baseY ??= spin.position.y) + Math.sin(t * 2.2) * 0.06;
-      for (const c of spin.children) {
-        if (c.userData.orbit != null) {
-          const a = t * 2.4 + (c.userData.orbit * Math.PI * 2) / 3;
-          c.position.set(Math.cos(a) * 0.38, 0.5 + Math.sin(a * 1.3) * 0.08, Math.sin(a) * 0.38);
-        }
+      if (!reward || (gone >= 0 && !boon.active && leave <= 0)) {
+        current.visible = false;
+        current = null;
       }
     },
+    /** Debug / screenshots: the effect's state and draw calls. */
+    stats: () => boon.stats(),
     dispose() {
+      boon.dispose();
       scene.remove(root);
       for (const g of geos) g.dispose();
     },
