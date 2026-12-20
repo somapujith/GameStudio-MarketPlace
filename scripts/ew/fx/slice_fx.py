@@ -373,6 +373,7 @@ def main():
     for family, fname, scale, opts in SHEETS:
         path = os.path.join(args.src, fname)
         if opts.get('procedural') and not os.path.exists(path):
+            sys.dont_write_bytecode = True  # no __pycache__ next to the scripts
             import blast_proc
             got = []
             for f, (a, col) in enumerate(blast_proc.frames()):
