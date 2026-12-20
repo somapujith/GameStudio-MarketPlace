@@ -96,11 +96,31 @@ export function testChamber(rng, depth = 2) {
   };
 }
 
+/** A random convex room (6-10 sides), 0-5 pillars, sometimes gold channels: for soak tests of the AI and collision. */
+export function randomRoom(rng, depth = 2) {
+  const n = 6 + Math.floor(rng() * 5);
+  const w = 9 + rng() * 6;
+  const d = 7 + rng() * 4;
+  const floor = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + 0.1;
+    floor.push({ x: Math.cos(a) * w, z: Math.sin(a) * d });
+  }
+  const obstacles = [];
+  const np = Math.floor(rng() * 6);
+  for (let i = 0; i < np; i++) obstacles.push({ id: `p${i}`, kind: 'pillar', x: -w * 0.6 + rng() * w * 1.2, z: -d * 0.6 + rng() * d, r: 0.5 + rng() * 0.8 });
+  const hazards = [];
+  if (rng() < 0.7) hazards.push({ id: 'g1', kind: 'gold', x0: -w * 0.9, z0: -2, x1: -w * 0.75, z1: 2, dps: 10, slow: 0.2 });
+  if (rng() < 0.5) hazards.push({ id: 'g2', kind: 'gold', x0: -2, z0: -1, x1: 2, z1: 0.5, dps: 10, slow: 0.2 });
+  const waves = composeWaves(rng, depth, 3).map((l) => l.map((kind) => ({ kind, x: -w * 0.7 + rng() * w * 1.4, z: -d * 0.8 + rng() * d * 0.9 })));
+  return { id: 'random', seed: 1, realm: 'paataala', kind: 'combat', floor, obstacles, hazards, entry: { x: 0, z: d * 0.7 }, exits: [], stations: [], waves, boss: null, decor: {} };
+}
+
 /**
  * Play one chamber with the bot. The next wave arrives `waveDelay` s after the previous one is dead (the RUN agent's flow does the same).
  * Returns { time, damage, pressure, cleared, dead, kills, hitsTaken, bySource }.
  */
-export function runChamber({ seed = 1, skill = 'average', depth = 2, maxTime = 150, waveDelay = 1.2, mods = null } = {}) {
+export function runChamber({ seed = 1, skill = 'average', depth = 2, maxTime = 150, waveDelay = 1.2, mods = null, chamber = null, onStep = null } = {}) {
   const rng = createRng(seed);
   let pending = -1;
   let hitsTaken = 0;
@@ -125,7 +145,7 @@ export function runChamber({ seed = 1, skill = 'average', depth = 2, maxTime = 1
     },
   });
   if (mods) sim.setMods(mods);
-  sim.loadChamber(testChamber(rng.fork('chamber'), depth));
+  sim.loadChamber(chamber || testChamber(rng.fork('chamber'), depth));
   sim.setPlayer({ hp: BAL.combat.player.health, maxHp: BAL.combat.player.health });
   const bot = createBot({ rng: rng.fork('bot'), skill });
   sim.spawnNextWave();
@@ -136,6 +156,7 @@ export function runChamber({ seed = 1, skill = 'average', depth = 2, maxTime = 1
       if (pending <= 0) sim.spawnNextWave();
     }
     sim.step(STEP, bot.update(sim, STEP));
+    if (onStep) onStep(sim);
     for (const e of sim.state.enemies) if (e.alive && e.spawn >= 1) aliveByKind[e.kind] = (aliveByKind[e.kind] || 0) + STEP;
     t += STEP;
   }
