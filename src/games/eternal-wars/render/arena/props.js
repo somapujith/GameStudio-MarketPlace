@@ -16,7 +16,7 @@ export const PROPS = Object.freeze({
   'r-shrine': { realm: 'paataala' }, 'r-door': { realm: 'paataala' }, 'r-ruin': { realm: 'paataala' }, 'r-crystal': { realm: 'paataala' },
   'r-brazier': { realm: 'paataala' }, 'r-statue': { realm: 'paataala' },
 });
-const GRADE = { hall: ['#b8a0d0', 0.22], paataala: ['#c8a0c8', 0.25] };
+const GRADE = { hall: ['#8a78a8', 0.32], paataala: ['#9a789a', 0.3] }; // generated textures are bright: pulled down into the low-key palette
 
 const cache = new Map(); // url -> { state: 'loading' | 'ready' | 'missing', geometry, texture, size }
 let version = 0; // bumps whenever a prop finishes loading (rooms waiting on one compare it)
@@ -100,7 +100,8 @@ function propMaterial(materials, id, e, realm) {
   const key = `${id}:${realm}:${e.texture?.uuid}`;
   if (!m.has(key)) {
     const grade = GRADE[realm] || GRADE.paataala;
-    m.set(key, materials.paintRaw({ color: '#ffffff', map: e.texture, grade, ink: 0.55, rim: 1.1, brush: 0.18, halftone: 0.7 }));
+    // double sided: generated meshes have holes; their inside then reads as a dark interior, not as a see-through gap
+    m.set(key, materials.paintRaw({ color: '#b0a6ba', map: e.texture, grade, ink: 0.6, rim: 1.0, brush: 0.18, halftone: 0.8, side: THREE.DoubleSide }));
   }
   return m.get(key);
 }
@@ -110,13 +111,15 @@ function propMaterial(materials, id, e, realm) {
  * not ready (draw the stand-in). opts: { x, z, y, ry (turn), h (wanted height, m; default: as modelled), fit: { w, d } (scale down to fit a
  * footprint), realm, tier, hull (bool) }.
  */
-export function placeProp(id, materials, { x = 0, z = 0, y = 0, ry = 0, h = null, fit = null, realm = PROPS[id]?.realm, tier = materials.quality, hull = false } = {}) {
+export function placeProp(id, materials, { x = 0, z = 0, y = 0, ry = 0, h = null, w = null, fit = null, realm = PROPS[id]?.realm, tier = materials.quality, hull = false } = {}) {
   if (!enabled) return null;
   const e = load(id, tier === 'low');
   if (e.state !== 'ready') return null;
   const size = e.size;
   let s = h ? h / Math.max(size.y, 1e-3) : 1;
   if (fit) s = Math.min(s, fit.w / Math.max(size.x, 1e-3), fit.d / Math.max(size.z, 1e-3));
+  // w: the footprint wanted (then h only sets the height: a squat basin, a slender column)
+  const sxz = w ? w / Math.max(size.x, size.z, 1e-3) : s;
   const g = new THREE.Group();
   g.name = `prop:${id}`;
   const mesh = new THREE.Mesh(e.geometry, propMaterial(materials, id, e, realm));
@@ -129,7 +132,8 @@ export function placeProp(id, materials, { x = 0, z = 0, y = 0, ry = 0, h = null
   }
   g.position.set(x, y - (e.geometry.boundingBox.min.y * s), z);
   g.rotation.y = ry;
-  g.scale.setScalar(s);
+  g.scale.set(sxz, s, sxz);
+  g.userData.scale = { xz: sxz, y: s };
   return g;
 }
 
@@ -150,9 +154,11 @@ export function instanceProps(id, materials, list, { realm = PROPS[id]?.realm, t
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
   list.forEach((it, i) => {
+    // h: the height; w (optional): the widest footprint, then the model is stretched upright (a squat pillar made a slender column)
     const s = it.h ? it.h / Math.max(e.size.y, 1e-3) : it.s || 1;
+    const sxz = it.w ? it.w / Math.max(e.size.x, e.size.z, 1e-3) : s;
     q.setFromAxisAngle(up, it.ry || 0);
-    m.compose(new THREE.Vector3(it.x, (it.y || 0) - e.geometry.boundingBox.min.y * s, it.z), q, new THREE.Vector3(s, s, s));
+    m.compose(new THREE.Vector3(it.x, (it.y || 0) - e.geometry.boundingBox.min.y * s, it.z), q, new THREE.Vector3(sxz, s, sxz));
     mesh.setMatrixAt(i, m);
     hm?.setMatrixAt(i, m);
   });

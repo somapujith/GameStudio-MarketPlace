@@ -138,7 +138,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
     for (const run of wallRuns(offsetPolygon(poly, d))) {
       if (run.side === 'near') continue;
       for (const p of pointsAlong(run, d > 5 ? 4.2 : 3.6, 0.8)) {
-        cols.push({ x: p.x, z: p.z, y: -0.1, h: d > 5 ? 11 : 8.5, r: d > 5 ? 0.85 : 0.65, far: d > 5 });
+        cols.push({ x: p.x, z: p.z, y: -0.1, h: d > 5 ? 11 : 8.5, w: d > 5 ? 2.3 : 1.8, r: d > 5 ? 0.85 : 0.65, far: d > 5 });
         // a lamp bracket on each near pillar
         if (d < 5) flames.add(p.x - run.nx * 0.75, 2.6, p.z - run.nz * 0.75, 0.2);
       }
@@ -156,8 +156,9 @@ export function buildHall(ch, { materials, cfg, lights }) {
 
   // ---- the stations
   const pr = pool.r || 1.6;
-  const poolProp = props.put('h-pool', { x: pool.x, z: pool.z, ry: 0, fit: { w: (pr + 0.75) * 2, d: (pr + 0.75) * 2 }, h: 0.5 });
-  poolBasin(sStone, sBrass, pool, { flames, lamps, lights, materials, group, body: !poolProp });
+  // the pod's basin is a raised kund (its water 0.57 of its 1.08 m): squashed to a 0.6 m rim, the live water laid on its surface
+  const poolProp = props.put('h-pool', { x: pool.x, z: pool.z, ry: 0, w: (pr + 0.75) * 2 - 0.3, h: 0.6 });
+  poolBasin(sStone, sBrass, pool, { flames, lamps, lights, materials, group, body: !poolProp, waterY: poolProp ? 0.57 * poolProp.userData.scale.y + 0.01 : 0.14, waterR: poolProp ? 1.45 * poolProp.userData.scale.xz : null });
   if (st.throne) {
     const t = st.throne;
     const tp = props.put('h-throne', { x: t.x, z: t.z - 0.5, y: 0.72, ry: 0, h: 3.5, fit: { w: 3.2, d: 2.6 } });
@@ -170,7 +171,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
   }
   if (st.rack) {
     const r = st.rack;
-    const rp = props.put('h-forge', { x: r.x, z: r.z - 0.3, ry: faceCentre(r, c), h: 3.0, fit: { w: 4.8, d: 1.8 } });
+    const rp = props.put('h-forge', { x: r.x - 0.6, z: r.z, ry: faceCentre(r, c), h: 3.0, fit: { w: 3.8, d: 3.8 } });
     if (!rp) rack(sStone, sBrass, sCloth, r, c);
   }
   let portal = null;
@@ -251,7 +252,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
 
 const faceCentre = (s, c) => Math.atan2(c.x - s.x, c.z - s.z);
 
-function poolBasin(stone, brass, s, { lamps, lights, materials, group, body = true }) {
+function poolBasin(stone, brass, s, { lamps, lights, materials, group, body = true, waterY = 0.14, waterR = null }) {
   const r = s.r || 1.6;
   if (body) {
     const prof = [[r - 0.05, -0.2], [r, 0.22], [r + 0.12, 0.32], [r + 0.55, 0.3], [r + 0.7, 0.12], [r + 0.75, -0.02]];
@@ -262,9 +263,9 @@ function poolBasin(stone, brass, s, { lamps, lights, materials, group, body = tr
     brass.add(rim, { x: s.x, y: 0.33, z: s.z, rx: Math.PI / 2, color: STONE.hall.trim, ao: false });
     rim.dispose();
   }
-  const water = new THREE.Mesh(new THREE.CircleGeometry(r, 36), materials.water('#fff1c8', '#e0a050'));
+  const water = new THREE.Mesh(new THREE.CircleGeometry(waterR || r, 36), materials.water('#fff1c8', '#e0a050'));
   water.rotation.x = -Math.PI / 2;
-  water.position.set(s.x, 0.14, s.z);
+  water.position.set(s.x, waterY, s.z);
   water.name = 'pool';
   water.userData.dynamic = true;
   group.add(water);

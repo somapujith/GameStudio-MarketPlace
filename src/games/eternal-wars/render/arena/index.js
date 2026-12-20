@@ -9,7 +9,12 @@ import { buildHall } from './hall.js';
 import { buildPaataala } from './paataala.js';
 import { disposeGroup } from './common.js';
 import { preloadSurfaces } from './surfaces.js';
-import { preloadProps, propPending, propsVersion } from './props.js';
+import { preloadProps, propPending, propsEnabled, propsVersion, setPropsEnabled } from './props.js';
+
+// dev / ?debug: window.__ewSurf.props(true) turns the pod's models on (rooms built after it; the current one rebuilds as they land)
+if (typeof window !== 'undefined' && (import.meta.env?.DEV || /[?&]debug\b/.test(window.location?.search || ''))) {
+  window.__ewSurf = { props: (on = true) => (setPropsEnabled(on), propsEnabled()) };
+}
 
 export function buildArena(ch, deps) {
   const tier = deps.materials.quality;
