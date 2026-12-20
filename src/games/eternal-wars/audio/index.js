@@ -5,7 +5,7 @@
 //   - sound effects: every sim / run / dialogue / transition / ui event (sfxMap.js -> synth.js), panned by x, voice-limited per tier
 //   - music: title / hall / Paataala themes (music.js), crossfaded on scene changes, drums following the enemies alive
 // Debug: window.__eternalwars.debug.audio = { state(), unlock(), play(cue, args), cues() }   (also ctx.audio, see ARCHITECTURE)
-import { createEngine } from './engine.js';
+import { MUSIC_BUFFERS, createEngine } from './engine.js';
 import { duckFor, hasSettings, musicScene, normalizeSettings } from './mixer.js';
 import { createMusic } from './music.js';
 import { EVENT_TYPES, cueFor } from './sfxMap.js';
@@ -142,6 +142,7 @@ export function installAudio(ctx, opts = {}) {
 
   // ------------------------------------------------------------ per frame: tier, warm-up, ducking, music, the special's charge
   let lastFrame = 0;
+  let musicReady = false;
   const cost = { avgMs: 0, maxMs: 0 }; // main-thread time of the audio frame hook (the 30 fps floor budget)
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   function frame(dt) {
@@ -162,11 +163,15 @@ export function installAudio(ctx, opts = {}) {
     let alive = 0;
     const list = sim?.enemies;
     if (list) for (let i = 0; i < list.length; i++) if (list[i].alive) alive++;
-    const scene = musicScene({ phase: ctx.run?.state?.phase, realm: ctx.state?.chamber?.realm, enemiesAlive: alive });
-    music.update(dt, scene, tier);
+    // the music starts once its buffers are warm (a few frames after the unlock), so its first notes render nothing on the spot
+    musicReady = musicReady || engine.has(MUSIC_BUFFERS);
+    if (musicReady) music.update(dt, musicScene({ phase: ctx.run?.state?.phase, realm: ctx.state?.chamber?.realm, enemiesAlive: alive }), tier);
+    // the special's charge: while the player is in the 'special' action or holds a charge; once it fires (`special`), silent until
+    // both are back to rest
     const p = sim?.player;
-    const charging = !!p && p.action === 'special' && !ctx.state?.menu && !ctx.state?.paused;
-    if (!charging) chargeSpent = false;
+    const holding = !!p && p.alive !== false && (p.action === 'special' || p.charge > 0.02);
+    const charging = holding && !ctx.state?.menu && !ctx.state?.paused;
+    if (!holding) chargeSpent = false;
     charge.update(charging && !chargeSpent, p?.charge);
     lastFrame = engine.now();
   }

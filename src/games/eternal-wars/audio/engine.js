@@ -13,14 +13,17 @@ import { prng } from './theory.js';
 import { createThrottle, createVoicePool } from './voices.js';
 import { THROTTLE } from './sfxMap.js';
 
-/** Buffers warmed in this order after the unlock (the ones combat needs first). */
-export const WARM_ORDER = Object.freeze(['impulse', 'noise', 'thud', 'brown', 'clang', 'bellSmall', 'tanpura', 'na', 'ge', 'tin', 'te', 'ke', 'thom', 'templeBell', 'crackle', 'nagara', 'gong']);
+/** Buffers the music needs before it starts (warmed first, one per frame, so the first notes cost no frame spike). */
+export const MUSIC_BUFFERS = Object.freeze(['noise', 'tanpura', 'gong', 'templeBell']);
+/** Buffers warmed in this order after the unlock: the music's, then the reverb, then what combat needs first. */
+export const WARM_ORDER = Object.freeze([...MUSIC_BUFFERS, 'impulse', 'thud', 'brown', 'clang', 'bellSmall', 'na', 'ge', 'tin', 'te', 'ke', 'thom', 'crackle', 'nagara']);
 
 /** Reverb send per realm (the hall of Yama is a vast stone hall; Paataala a cavern). */
 const VERB = { hall: { music: 0.32, sfx: 0.2, ret: 0.5 }, paataala: { music: 0.38, sfx: 0.24, ret: 0.55 }, default: { music: 0.3, sfx: 0.18, ret: 0.5 } };
 
-export function createEngine({ tier = 'medium', seed = 1, cues = {}, AudioContextClass = null } = {}) {
+export function createEngine({ tier = 'medium', seed = 1, cues = {}, AudioContextClass = null, useWorker = true } = {}) {
   const rand = prng(seed ^ 0xa0d10);
+  const clockMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   const buffers = new Map(); // name -> { buffer, f0 }
   const pool = createVoicePool(voiceCapFor(tier));
   const throttle = createThrottle(THROTTLE);
@@ -46,6 +49,7 @@ export function createEngine({ tier = 'medium', seed = 1, cues = {}, AudioContex
       return false;
     }
     build();
+    startWorker();
     return true;
   }
 
@@ -80,6 +84,60 @@ export function createEngine({ tier = 'medium', seed = 1, cues = {}, AudioContex
     g = { comp, master, music, musicDuck, sfx, sfxDuck, ui, verbRet, musicSend, sfxSend, analyser, convolver: null };
   }
 
+  // ------------------------------------------------------------ buffers: rendered in a worker (off the main thread), else here
+  let worker = null;
+  let workerState = 'off'; // 'off' (none / not started) | 'on' (rendering) | 'done' | 'failed'
+  let workerStart = 0;
+
+  function addBuffer(name, chans, sr, f0) {
+    const buf = ac.createBuffer(chans.length, chans[0].length, sr);
+    chans.forEach((d, i) => (buf.copyToChannel ? buf.copyToChannel(d, i) : buf.getChannelData(i).set(d)));
+    const entry = { buffer: buf, f0: f0 || 0 };
+    buffers.set(name, entry);
+    return entry;
+  }
+
+  function stopWorker(state) {
+    workerState = state;
+    try {
+      worker?.terminate();
+    } catch {
+      /* gone */
+    }
+    worker = null;
+  }
+
+  function startWorker() {
+    if (!useWorker || typeof Worker === 'undefined') return;
+    const pending = new Set(WARM_ORDER.filter((n) => !buffers.has(n)));
+    try {
+      worker = new Worker(new URL('./bufferWorker.js', import.meta.url), { type: 'module' });
+    } catch {
+      stopWorker('failed');
+      return;
+    }
+    workerState = 'on';
+    workerStart = clockMs();
+    worker.onmessage = (ev) => {
+      const { name, sr, f0, chans, error } = ev.data || {};
+      pending.delete(name);
+      if (!error && ac && chans?.length && !buffers.has(name)) {
+        try {
+          addBuffer(name, chans, sr, f0);
+        } catch {
+          /* closed context: ignore */
+        }
+      }
+      if (!pending.size) stopWorker('done');
+      syncVerb();
+    };
+    worker.onerror = (ev) => {
+      ev?.preventDefault?.();
+      stopWorker('failed'); // the main-thread warm-up takes over
+    };
+    worker.postMessage({ names: [...pending], contextRate: ac.sampleRate, seed: (seed ^ 0x77) >>> 0 });
+  }
+
   /** Reverb on (medium / high) or off (low tier): the sends are disconnected so the convolver idles. */
   function syncVerb() {
     if (!g) return;
@@ -87,7 +145,7 @@ export function createEngine({ tier = 'medium', seed = 1, cues = {}, AudioContex
     if (want === verbOn) return;
     if (want) {
       if (!g.convolver) {
-        const ir = buffer('impulse');
+        const ir = buffers.get('impulse') || (workerState === 'on' ? null : buffer('impulse')); // the worker delivers it soon
         if (!ir) return;
         g.convolver = ac.createConvolver();
         g.convolver.normalize = true;
@@ -113,22 +171,23 @@ export function createEngine({ tier = 'medium', seed = 1, cues = {}, AudioContex
     if (have) return have;
     const spec = BUFFERS[name];
     if (!spec || !ac) return null;
-    const sr = spec.rate === 'context' ? ac.sampleRate : SR;
+    const sr = spec.rate === 'context' ? ac.sampleRate : spec.rate || SR;
     const made = spec.make(sr, rand);
-    const chans = Array.isArray(made.data) ? made.data : [made.data];
-    const buf = ac.createBuffer(chans.length, chans[0].length, sr);
-    chans.forEach((d, i) => buf.copyToChannel ? buf.copyToChannel(d, i) : buf.getChannelData(i).set(d));
-    const entry = { buffer: buf, f0: made.f0 || 0 };
-    buffers.set(name, entry);
-    return entry;
+    return addBuffer(name, Array.isArray(made.data) ? made.data : [made.data], sr, made.f0);
   }
 
-  const clockMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let warmMaxMs = 0;
 
-  /** Render missing buffers for up to `budgetMs` (always at most one past the budget): called once per frame. */
+  /**
+   * Called once per frame. While the worker renders, nothing to do here (a watchdog falls back after 6 s); without a worker, render
+   * missing buffers on the main thread for up to `budgetMs` (always at least one).
+   */
   function warm(budgetMs = 2) {
     if (!ac) return 0;
+    if (workerState === 'on') {
+      if (clockMs() - workerStart > 6000) stopWorker('failed');
+      else return 0;
+    }
     const t0 = clockMs();
     let made = 0;
     for (const name of WARM_ORDER) {
@@ -309,6 +368,8 @@ export function createEngine({ tier = 'medium', seed = 1, cues = {}, AudioContex
     play,
     warm,
     buffer,
+    /** Are all these buffers rendered already? */
+    has: (names) => names.every((n) => buffers.has(n)),
     get ready() {
       return !!g;
     },
@@ -379,11 +440,13 @@ export function createEngine({ tier = 'medium', seed = 1, cues = {}, AudioContex
         throttled: { ...throttle.dropped },
         cues: { ...counts },
         buffers: buffers.size,
+        worker: workerState,
         warmMaxMs: Math.round(warmMaxMs * 10) / 10,
       };
     },
     close() {
       closed = true;
+      if (worker) stopWorker('off');
       pool.clear(ac ? ac.currentTime : 0);
       if (ac && ac.state !== 'closed') ac.close().catch(() => {});
       ac = null;

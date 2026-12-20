@@ -12,7 +12,29 @@ const rms = (d, a, b) => {
 
 describe('generated buffers', () => {
   const made = {};
-  for (const [name, spec] of Object.entries(BUFFERS)) made[name] = spec.make(spec.rate === 'context' ? 48000 : SR, prng(1));
+  const rateOf = (spec) => (spec.rate === 'context' ? 48000 : spec.rate || SR);
+  for (const [name, spec] of Object.entries(BUFFERS)) made[name] = spec.make(rateOf(spec), prng(1));
+
+  it('renders at a rate that keeps every partial below Nyquist (low sounds at a lower rate)', () => {
+    for (const [name, spec] of Object.entries(BUFFERS)) {
+      const r = rateOf(spec);
+      expect(r, name).toBeGreaterThanOrEqual(12000);
+      expect(r, name).toBeLessThanOrEqual(48000);
+    }
+    expect(rateOf(BUFFERS.gong)).toBeLessThan(SR);
+  });
+
+  it('each buffer renders fast enough to warm one per frame (best of 3 under 15 ms; about 0.2-7 ms on the dev PC)', () => {
+    for (const [name, spec] of Object.entries(BUFFERS)) {
+      let best = Infinity;
+      for (let k = 0; k < 3; k++) {
+        const t0 = performance.now();
+        spec.make(rateOf(spec), prng(2 + k));
+        best = Math.min(best, performance.now() - t0);
+      }
+      expect(best, name).toBeLessThan(15);
+    }
+  });
 
   it('every buffer is finite, non-silent and normalised (no clipping)', () => {
     for (const [name, m] of Object.entries(made)) {

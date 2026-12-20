@@ -258,16 +258,89 @@ describe('installAudio', () => {
     ctx.audio.unlock();
     frame();
     const first = ctx.audio.state().buffers;
+    expect(ctx.audio.state().music.theme).toBe(null); // the music waits for its buffers
     for (let i = 0; i < 40; i++) frame();
     expect(ctx.audio.state().buffers).toBeGreaterThan(first);
     expect(ctx.audio.state().buffers).toBe(17);
+    expect(ctx.audio.state().music.theme).toBe('title');
     audio.dispose();
+  });
+
+  it('renders the buffers in a worker when one exists (nothing rendered on the main thread)', async () => {
+    const { BUFFERS, SR } = await import('./buffers.js');
+    const { prng } = await import('./theory.js');
+    class FakeWorker {
+      constructor(url, opts) {
+        this.url = String(url);
+        this.opts = opts;
+        FakeWorker.last = this;
+      }
+      postMessage(msg) {
+        this.msg = msg;
+        setTimeout(() => {
+          for (const name of msg.names) {
+            const spec = BUFFERS[name];
+            const sr = spec.rate === 'context' ? msg.contextRate : spec.rate || SR;
+            const m = spec.make(sr, prng(1));
+            this.onmessage?.({ data: { name, sr, f0: m.f0 || 0, chans: Array.isArray(m.data) ? m.data : [m.data] } });
+          }
+        }, 0);
+      }
+      terminate() {
+        this.terminated = true;
+      }
+    }
+    globalThis.Worker = FakeWorker;
+    try {
+      const { ctx, audio, frame } = setup();
+      ctx.audio.unlock();
+      expect(FakeWorker.last.url).toMatch(/bufferWorker\.js/);
+      expect(FakeWorker.last.opts).toEqual({ type: 'module' });
+      expect(FakeWorker.last.msg.names.slice(0, 4)).toEqual(['noise', 'tanpura', 'gong', 'templeBell']); // the music's first
+      expect(FakeWorker.last.msg.contextRate).toBe(48000);
+      frame();
+      expect(ctx.audio.state().worker).toBe('on');
+      expect(ctx.audio.state().buffers).toBe(0); // the main thread renders nothing meanwhile
+      await new Promise((r) => setTimeout(r, 20));
+      frame();
+      const s = ctx.audio.state();
+      expect(s.worker).toBe('done');
+      expect(s.buffers).toBe(17);
+      expect(s.reverb).toBe(true);
+      expect(FakeWorker.last.terminated).toBe(true);
+      expect(s.music.theme).toBe('title');
+      audio.dispose();
+    } finally {
+      delete globalThis.Worker;
+    }
+  });
+
+  it('falls back to rendering on the main thread when the worker fails', () => {
+    class BrokenWorker {
+      constructor() {
+        BrokenWorker.last = this;
+      }
+      postMessage() {}
+      terminate() {}
+    }
+    globalThis.Worker = BrokenWorker;
+    try {
+      const { ctx, audio, frame } = setup();
+      ctx.audio.unlock();
+      BrokenWorker.last.onerror({ preventDefault() {} });
+      for (let i = 0; i < 40; i++) frame();
+      expect(ctx.audio.state().worker).toBe('failed');
+      expect(ctx.audio.state().buffers).toBe(17);
+      audio.dispose();
+    } finally {
+      delete globalThis.Worker;
+    }
   });
 
   it('the special charge hums while held and stops on release', () => {
     const { ctx, audio, frame, ac } = setup();
     ctx.audio.unlock();
-    frame();
+    for (let i = 0; i < 30; i++) frame(); // the buffers warm and the music starts
     const oscs = () => ac().sources.filter((s) => s.kind === 'oscillator' && s.stoppedAt === null).length;
     const base = oscs();
     ctx.sim.state.player.action = 'special';
@@ -283,6 +356,15 @@ describe('installAudio', () => {
     expect(ctx.audio.state().cues.slam).toBe(1);
     ctx.sim.state.player.action = 'idle';
     frame();
+    expect(oscs()).toBe(base); // the charge is still up but it was spent
+    ctx.sim.state.player.charge = 0;
+    frame();
+    ctx.sim.state.player.charge = 0.5; // a sim that only raises `charge` while held (no 'special' action) also hums
+    frame();
+    expect(oscs()).toBe(base + 2);
+    ctx.state.menu = 'pause';
+    frame();
+    expect(oscs()).toBe(base); // silent under a menu
     audio.dispose();
   });
 

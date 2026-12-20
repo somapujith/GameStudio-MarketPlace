@@ -57,7 +57,10 @@ describe('volume curves', () => {
 });
 
 describe('ducking', () => {
-  it('no menu: nothing ducked', () => expect(duckFor(null)).toEqual({ music: 1, sfx: 1 }));
+  it('no menu (or the title menu): nothing ducked', () => {
+    expect(duckFor(null)).toEqual({ music: 1, sfx: 1 });
+    expect(duckFor('title')).toEqual({ music: 1, sfx: 1 });
+  });
   it('dialogue lowers the music but never silences it', () => {
     const d = duckFor('dialogue');
     expect(d.music).toBeGreaterThan(0.2);

@@ -49,7 +49,7 @@ export function busGains(settings) {
  */
 export function duckFor(menu, { dead = false } = {}) {
   let d;
-  if (!menu) d = { music: 1, sfx: 1 };
+  if (!menu || menu === 'title') d = { music: 1, sfx: 1 }; // a title-screen menu is where the title theme plays
   else if (menu === 'pause') d = { music: 0.3, sfx: 0.25 };
   else if (menu === 'dialogue') d = { music: 0.45, sfx: 0.85 };
   else d = { music: 0.7, sfx: 1 };

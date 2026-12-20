@@ -79,16 +79,25 @@ export function modal(sr, dur, f0, partials, { rand, strike = 0, strikeTau = 0.0
 export function drum(sr, dur, f0, { rand, bend = 0.2, bendTau = 0.05, tau = 0.3, modes = [[1, 1]], strike = 0.5, strikeTau = 0.006, strikeLp = 0.3 } = {}) {
   const n = Math.max(1, Math.ceil(sr * dur));
   const out = new Float32Array(n);
-  const phases = modes.map(() => 0);
+  const M = modes.length;
+  const phases = new Float64Array(M);
+  const envs = new Float64Array(M);
+  const ks = new Float64Array(M); // per-sample decay of each mode (exp by recurrence, not per sample)
+  for (let m = 0; m < M; m++) {
+    envs[m] = modes[m][1];
+    ks[m] = Math.exp(-1 / (tau * (modes[m][2] || 1) * sr));
+  }
+  const bendK = Math.exp(-1 / (bendTau * sr));
+  let bendE = bend;
+  const w0 = (TAU * f0) / sr;
   for (let i = 0; i < n; i++) {
-    const t = i / sr;
-    const f = f0 * (1 + bend * Math.exp(-t / bendTau));
-    const env = Math.exp(-t / tau);
+    const w = w0 * (1 + bendE);
+    bendE *= bendK;
     let v = 0;
-    for (let m = 0; m < modes.length; m++) {
-      const [r, a, mt = 1] = modes[m];
-      phases[m] += (TAU * f * r) / sr;
-      v += a * Math.sin(phases[m]) * (mt === 1 ? env : Math.exp(-t / (tau * mt)));
+    for (let m = 0; m < M; m++) {
+      phases[m] += w * modes[m][0];
+      v += envs[m] * Math.sin(phases[m]);
+      envs[m] *= ks[m];
     }
     out[i] = v;
   }
@@ -213,13 +222,17 @@ export function impulse(sr, seconds, { rand, rt60 = 2.4, predelay = 0.012, dark 
   const pre = Math.round(sr * predelay);
   const chans = [new Float32Array(n), new Float32Array(n)];
   const k = 6.9 / rt60; // ln(1000): -60 dB at rt60
+  const decay = Math.exp(-k / sr);
+  const dSmooth = dark / (seconds * sr);
   for (const ch of chans) {
     let l = 0;
+    let env = 1;
+    let smooth = 0.9; // brighter early, darker late
     for (let i = pre; i < n; i++) {
-      const t = (i - pre) / sr;
-      const smooth = Math.max(0.04, 0.9 - dark * (t / seconds)); // brighter early, darker late
       l += smooth * ((rand() * 2 - 1) - l);
-      ch[i] = l * Math.exp(-k * t);
+      ch[i] = l * env;
+      env *= decay;
+      smooth = Math.max(0.04, smooth - dSmooth);
     }
     for (let e = 0; e < 6; e++) {
       const i = pre + Math.floor(rand() * sr * 0.08);
@@ -232,13 +245,14 @@ export function impulse(sr, seconds, { rand, rt60 = 2.4, predelay = 0.012, dark 
 
 /**
  * Every cached buffer: name -> make(sr, rand) -> { data: Float32Array | [L, R], f0? }. The engine builds them lazily (and warms them
- * up a few per frame after the audio unlocks). `rate: 'context'` = render at the AudioContext's own rate (the convolver needs it).
+ * up a few per frame after the audio unlocks). rate: Hz to render at (default SR; the low, dark sounds need less), or 'context' = the\n * AudioContext's own rate (the convolver needs it).
  */
 export const BUFFERS = Object.freeze({
   noise: { make: (sr, rand) => ({ data: whiteNoise(sr, 2, { rand }) }) },
-  brown: { make: (sr, rand) => ({ data: brownNoise(sr, 3, { rand }) }) },
+  brown: { rate: 12000, make: (sr, rand) => ({ data: brownNoise(sr, 3, { rand }) }) },
   crackle: { make: (sr, rand) => ({ data: crackle(sr, 1.5, { rand }) }) },
   thud: {
+    rate: 16000,
     make: (sr, rand) => ({ data: drum(sr, 0.5, 48, { rand, bend: 1.8, bendTau: 0.035, tau: 0.13, modes: [[1, 1], [2.1, 0.25, 0.5]], strike: 0.7, strikeTau: 0.004, strikeLp: 0.25 }) }),
   },
   clang: {
@@ -258,6 +272,7 @@ export const BUFFERS = Object.freeze({
     }),
   },
   templeBell: {
+    rate: 16000,
     make: (sr, rand) => ({
       data: modal(sr, 4.2, 440, [
         { r: 0.5, a: 0.35, tau: 3.5, beat: 1.3 }, { r: 1, a: 1, tau: 2.6, beat: 0.8 }, { r: 1.19, a: 0.55, tau: 2.0 }, { r: 1.5, a: 0.3, tau: 1.6 },
@@ -267,6 +282,7 @@ export const BUFFERS = Object.freeze({
     }),
   },
   gong: {
+    rate: 16000,
     make: (sr, rand) => ({
       data: modal(sr, 6, 92, [
         { r: 1, a: 1, tau: 4.5, beat: 0.7 }, { r: 1.47, a: 0.7, tau: 3.8 }, { r: 1.98, a: 0.55, tau: 3.2 }, { r: 2.44, a: 0.5, tau: 2.8, bloom: 0.25 },
@@ -277,6 +293,7 @@ export const BUFFERS = Object.freeze({
     }),
   },
   nagara: {
+    rate: 16000,
     make: (sr, rand) => ({
       data: drum(sr, 1.4, 58, { rand, bend: 0.22, bendTau: 0.05, tau: 0.5, modes: [[1, 1], [1.59, 0.5, 0.6], [2.14, 0.35, 0.5], [2.3, 0.3, 0.45], [2.65, 0.25, 0.4], [2.92, 0.2, 0.35]], strike: 0.9, strikeTau: 0.008, strikeLp: 0.35 }),
     }),
@@ -293,8 +310,8 @@ export const BUFFERS = Object.freeze({
   },
   te: { make: (sr, rand) => ({ data: burst(sr, 0.08, { rand, tau: 0.012, lp: 0.7, hp: true, tone: 0.3, toneF: 870, toneTau: 0.012 }) }) },
   ke: { make: (sr, rand) => ({ data: burst(sr, 0.12, { rand, tau: 0.025, lp: 0.08, tone: 0.6, toneF: 110, toneTau: 0.03 }) }) },
-  ge: { make: (sr, rand) => ({ data: drum(sr, 0.9, 82, { rand, bend: 0.12, bendTau: 0.06, tau: 0.38, modes: [[1, 1], [2, 0.18, 0.6]], strike: 0.25, strikeTau: 0.004, strikeLp: 0.2 }) }) },
-  thom: { make: (sr, rand) => ({ data: drum(sr, 0.7, 62, { rand, bend: 0.3, bendTau: 0.03, tau: 0.3, modes: [[1, 1], [1.5, 0.2, 0.5]], strike: 0.5, strikeTau: 0.005, strikeLp: 0.25 }) }) },
+  ge: { rate: 16000, make: (sr, rand) => ({ data: drum(sr, 0.9, 82, { rand, bend: 0.12, bendTau: 0.06, tau: 0.38, modes: [[1, 1], [2, 0.18, 0.6]], strike: 0.25, strikeTau: 0.004, strikeLp: 0.2 }) }) },
+  thom: { rate: 16000, make: (sr, rand) => ({ data: drum(sr, 0.7, 62, { rand, bend: 0.3, bendTau: 0.03, tau: 0.3, modes: [[1, 1], [1.5, 0.2, 0.5]], strike: 0.5, strikeTau: 0.005, strikeLp: 0.25 }) }) },
   tanpura: { make: (sr, rand) => tanpura(sr, 4, 110, { rand }) },
   impulse: { rate: 'context', make: (sr, rand) => ({ data: impulse(sr, 2.2, { rand, rt60: 2.4 }) }) },
 });
