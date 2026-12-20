@@ -6,6 +6,7 @@
 import BAL from '../data/balance.json';
 import { REALMS } from '../game/config.js';
 import { arrivalChamber, combatChamber, hallChamber } from './chambers.js';
+import { arrivalPlate, pickRoom, plateId } from './rooms.js';
 import { BY_ID, applySoma, makeOffer, modsFor, pickGiver, somaOffer, takeBlessing } from './blessings.js';
 import { chamberPay, makeDoorReward, rewardAmount, rewardLabel, rollDoorCount, rollDoors } from './rewards.js';
 import { emberById, emberOffer, emberParts, equipWeapon, forgeSnapshot, unlockWeapon } from './forge.js';
@@ -113,7 +114,8 @@ export function createRun({ rng, emit = () => {}, save = null } = {}) {
       meta.records.runs += 1;
       persist();
       const giver = pickGiver(rng);
-      const ch = arrivalChamber(seed(), { doors: rollDoorCount(rng), reward: makeDoorReward('blessing', { giver }) });
+      const arrivalDoors = rollDoorCount(rng);
+      const ch = arrivalChamber(seed(), { doors: arrivalDoors, reward: makeDoorReward('blessing', { giver }), plate: arrivalPlate(arrivalDoors) });
       run.chamber = ch;
       emit('run:begin', { realm: state.realm });
       return ch;
@@ -238,13 +240,20 @@ export function createRun({ rng, emit = () => {}, save = null } = {}) {
       if (!door || door.reward.type === 'sealed') return null;
       state.depth += 1;
       const last = state.depth >= SLICE.chambers;
+      const doors = last ? 1 : rollDoorCount(rng);
+      // a room from the realm's painted catalogue (run/rooms.js); the fights inside still come from the run's seed
+      const room = pickRoom(rng, state.realm, state.lastRoom);
+      state.lastRoom = room.id;
       const ch = combatChamber(seed(), {
         realm: state.realm,
         depth: state.depth,
         elite: !!door.reward.elite,
-        doors: last ? 1 : rollDoorCount(rng),
+        doors,
         last,
         reward: { ...door.reward },
+        layoutSeed: room.layoutSeed,
+        gold: room.gold,
+        plate: plateId(room, { doors, last }),
       });
       run.chamber = ch;
       state.phase = 'chamber';

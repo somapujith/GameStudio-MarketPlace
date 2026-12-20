@@ -19,6 +19,8 @@ import { CAM, createCameraRig, toView, viewBoundsOf } from './camera.js';
 import { createLightRig } from './lights.js';
 import { buildArena } from './arena/index.js';
 import { createBackdrop } from './sky/index.js';
+import { createPlates, platePose } from './plate.js';
+import { allPlates, chamberForPlate } from '../run/rooms.js';
 import { transitionPose } from './transitions.js';
 import { sampleChamber, sampleDoors, sampleWave } from './samples.js';
 
@@ -48,9 +50,11 @@ export function createView({ canvas, ctx }) {
   const lights = createLightRig(materials.shared);
   lights.setCount(tierConfig(tier).points);
   const scene = new THREE.Scene();
+  const plates = createPlates({ scene, shared: materials.shared });
   scene.background = new THREE.Color('#140e1f');
   // the fixed isometric view (camera.js): orthographic; the rig writes left / right / top / bottom / zoom every frame from `aspect`
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, CAM.near, CAM.far);
+  let capture = null; // plate capture mode: { pose, hidden: [[obj, visible]] }
   let aspect = view0.w / Math.max(1, view0.h);
   const rig = createCameraRig(camera);
   rig.update(0, { aspect });
@@ -137,6 +141,8 @@ export function createView({ canvas, ctx }) {
     arena = safe('arena', () => buildArena(chamber, { materials, cfg: tierConfig(tier), lights }), null);
     if (arena) scene.add(arena.group);
     pendingRebuild = false;
+    // a catalogue room's painting, projected onto its geometry (render/plate.js); the code-built room shows until it loads
+    if (!capture) plates.attach(chamber, { arena, backdrop });
   }
 
   function applyTier(t, rebuildNow) {
@@ -205,6 +211,34 @@ export function createView({ canvas, ctx }) {
     },
     /** The camera rig (camera.js): rig.pose, rig.look, rig.zoom, rig.punch(...). */
     rig,
+    /**
+     * Painted room plates (render/plate.js). capture(true) frames the current room from its plate pose with only the room visible
+     * (for painting it); capture(false) returns to play and projects the painting if there is one. pose() is the pose to save.
+     */
+    plate: {
+      capture(on) {
+        if (on && chamber) {
+          plates.setDisabled(true);
+          capture = { pose: platePose(chamber.floor, rig.zoom), hidden: [] };
+          gfx.setScale?.(1);
+          gov.governor.hold?.(600000);
+        } else if (!on && capture) {
+          for (const [o, v] of capture.hidden) o.visible = v;
+          capture = null;
+          plates.setDisabled(false);
+          plates.attach(chamber, { arena, backdrop });
+        }
+        return !!capture;
+      },
+      pose: () => (capture ? { ...capture.pose } : chamber ? platePose(chamber.floor, rig.zoom) : null),
+      get active() {
+        return plates.active;
+      },
+      off(v = true) {
+        plates.setDisabled(v);
+        if (!v) plates.attach(chamber, { arena, backdrop });
+      },
+    },
     setChamber(ch) {
       chamber = ch;
       bounds = viewBoundsOf(ch?.floor);
@@ -294,7 +328,12 @@ export function createView({ canvas, ctx }) {
         override = ctx.quality.reducedMotion ? null : { pose: r.pose, weight: r.weight };
         exposure = r.exposure;
       }
-      if (cine) {
+      if (capture) {
+        // plate capture: the fixed plate pose, only the room (and the abyss behind it) visible
+        override = { pose: capture.pose, weight: 1 };
+        exposure = 1;
+      }
+      if (cine && !capture) {
         const pt = resolveTarget(cine.target) || { ...playerAt };
         rig.cinematic({ point: pt, zoom: cine.zoom });
       }
@@ -319,6 +358,22 @@ export function createView({ canvas, ctx }) {
       if (st) {
         actors.update(st, alpha, dt);
         vfx.update(st, ctx.run?.state, alpha, dt);
+      }
+      if (capture) {
+        // after the actors and effects updated (they re-show themselves every frame): only the room and the abyss behind it
+        for (const c of scene.children) {
+          const keep = c === arena?.group || c === backdrop?.group || c.isLight;
+          if (c.visible !== keep) {
+            capture.hidden.push([c, c.visible]);
+            c.visible = keep;
+          }
+        }
+        arena?.group?.traverse((o) => {
+          if (o.userData?.dynamic && o.visible) {
+            capture.hidden.push([o, true]);
+            o.visible = false;
+          }
+        });
       }
       materials.frame({ time, exposure, width: gfx.drawSize.w, height: gfx.drawSize.h, dot: Math.max(3, 4.5 * gfx.pixelRatio * gfx.scale) });
       gfx.render(scene, camera);
@@ -345,6 +400,25 @@ export function createView({ canvas, ctx }) {
     const d = window.__eternalwars?.debug;
     if (!d || window.__eternalwars.ctx !== ctx) return;
     debugAttached = true;
+    d.plate = {
+      /** Every plate id of the catalogue. */
+      list: () => allPlates(),
+      /** Load the room a plate id stands for (no enemies). */
+      load(id) {
+        const ch = chamberForPlate(id);
+        if (!ch) return null;
+        ch.waves = [];
+        ctx.loadChamber(ch);
+        if (ctx.run?.state) ctx.run.state.doors = [];
+        return ch.id;
+      },
+      capture: (on = true) => view.plate.capture(on),
+      pose: () => view.plate.pose(),
+      off: (v = true) => view.plate.off(v),
+      get active() {
+        return view.plate.active;
+      },
+    };
     d.world = {
       view,
       /** Load a sample chamber: 'hall' | 'arrival' | 'combat' | 'combat3'. */
