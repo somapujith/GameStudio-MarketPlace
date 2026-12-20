@@ -1,21 +1,42 @@
-// The in-game HUD (UI agent), laid out like concept 07: the red brush-stroke health bar with three gem charges under it at bottom left,
-// four round ability icons beside it, Punya / gold / Ashtadhatu at top right, the realm + chamber and the held blessings at top left,
-// and the "Press E" prompt pill. React renders it from the ~10 Hz snapshot; the health, gem and cooldown fills are written straight to
-// the DOM by one requestAnimationFrame loop reading game.ctx.sim.state.player (smooth at 60 fps, no React work per frame).
-import { memo, useEffect, useRef } from 'react';
-import { HEALTH_STROKE, useSvgId } from './Brush.jsx';
+// The in-game HUD (UI agent). Minimal footprint, maximum clarity:
+//   bottom left   the prince's medallion, the health bar (numbers, a damage trail that chips away, segment ticks, a low-health pulse),
+//                 the divine-cast gem charges and death-defiance lotuses
+//   bottom right  the four ability slots (painted slot icons in gold rings, key glyph plates, cooldown sweeps, a ready ring, the
+//                 blessing that fills each slot as a small badge)
+//   top left      the realm / chamber plate and the held blessings as a column of rarity-framed icons
+//   top right     Punya, gold and Ashtadhatu with painted icons; a gain counts up and pops a "+N"
+//   top centre    a boss bar (when the snapshot has one);   lower centre  the interaction prompt plate
+// React renders from the ~10 Hz snapshot; health, gems and cooldowns are written straight to the DOM by requestAnimationFrame loops
+// reading game.ctx.sim.state.player (60 fps, no React work per frame). The HUD hides during cinematics and the last-kill moment.
+import { memo, useEffect, useReducer, useRef, useState } from 'react';
 import { Icon, castIcon } from './Icons.jsx';
 import { Glyph } from './Glyph.jsx';
 import { blessingElement, castElement, clamp01, currencies, fmtNum, hpFrac, realmLabel } from './format.js';
-import { ELEMENTS, giverInfo, rarityInfo } from './art.js';
+import { ELEMENTS, REALM_DEVA, giverInfo, rarityInfo } from './art.js';
+import { ArtIcon, IconFrame, Pips } from './kit/Kit.jsx';
+import { Corner, Lotus, Rosette } from './kit/Ornaments.jsx';
+import { blessingIconUrl, iconUrl } from './kit/icons.js';
+import { useCountUp } from './kit/motion.js';
+import {
+  HUD_SHOWN,
+  SLOT_ORDER,
+  currencyGain,
+  defianceOf,
+  healthTicks,
+  hudHidden,
+  lowLevel,
+  reduceHudVisibility,
+  slotBlessing,
+  stepTrail,
+} from './hud.js';
 import './hud.css';
 
-const ABILITIES = [
-  { id: 'strike', icon: 'sword', label: 'Strike' },
-  { id: 'cast', icon: null, label: 'Divine cast' },
-  { id: 'dash', icon: 'dash', label: 'Dash' },
-  { id: 'special', icon: 'special', label: 'Special' },
-];
+const ABILITIES = {
+  strike: { label: 'Strike', glyph: 'sword' },
+  special: { label: 'Special', glyph: 'special' },
+  cast: { label: 'Divine cast', glyph: null },
+  dash: { label: 'Dash', glyph: 'dash' },
+};
 
 /** 0..1 of an ability's cooldown still to run, from whatever the sim publishes (p.cd[id], or p.<id>Cd / p.<id>CdMax). */
 export function cooldownOf(p, id) {
@@ -35,15 +56,34 @@ export function gemFills(gems, gemMax, gemT) {
   return Array.from({ length: n }, (_, i) => (i < g ? 1 : i === g ? clamp01(gemT || 0) : 0));
 }
 
-function HealthBar({ game, snap }) {
-  const id = useSvgId('ewhp');
+/** Hide the combat HUD during cinematics and the last-kill moment (events from the WORLD and game-feel parts). */
+export function useHudVisibility(game) {
+  const [vis, dispatch] = useReducer(reduceHudVisibility, HUD_SHOWN);
+  useEffect(() => {
+    const ctx = game.ctx;
+    const offs = ['view:cinematic', 'feel:lastkill', 'chamber'].map((type) =>
+      ctx.on?.(type, (data) => dispatch({ type, data, now: performance.now() })),
+    );
+    const t = setInterval(() => dispatch({ type: 'tick', now: performance.now() }), 500);
+    return () => {
+      clearInterval(t);
+      for (const off of offs) off?.();
+    };
+  }, [game]);
+  return vis;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- vitals
+function Vitals({ game, snap }) {
+  const root = useRef(null);
   const fill = useRef(null);
   const trail = useRef(null);
-  const text = useRef(null);
+  const num = useRef(null);
   const gemsRef = useRef(null);
-  const root = useRef(null);
   const f0 = hpFrac(snap.hp, snap.maxHp);
-  const w = (fr) => (fr > 0 ? 6 + fr * 394 : 0);
+  const ticks = healthTicks(snap.maxHp);
+  const fills = gemFills(snap.gems, snap.gemMax, snap.gemT);
+  const def = defianceOf(snap);
 
   useEffect(() => {
     let raf = 0;
@@ -53,7 +93,8 @@ function HealthBar({ game, snap }) {
     let hold = 0;
     let txt = '';
     let gemKey = '';
-    let trailW = '';
+    let lvl = -1;
+    let trW = '';
     const tick = (t) => {
       raf = requestAnimationFrame(tick);
       const dt = Math.min(0.1, (t - last) / 1000);
@@ -61,27 +102,27 @@ function HealthBar({ game, snap }) {
       const p = game.ctx.sim?.state?.player;
       if (!p) return;
       const fr = hpFrac(p.hp, p.maxHp);
-      if (tr < 0) tr = fr;
-      if (fr >= tr) {
-        tr = fr; // a heal: the trail jumps with it
-        hold = 0;
-      } else if ((hold += dt) > 0.35) tr = Math.max(fr, tr - dt * 0.6);
+      ({ trail: tr, hold } = stepTrail(tr, hold, fr, dt));
       if (Math.abs(fr - shown) > 0.0005) {
         shown = fr;
-        fill.current?.setAttribute('width', String(w(fr)));
-        root.current?.classList.toggle('is-low', fr > 0 && fr < 0.3);
+        fill.current?.style.setProperty('--f', fr.toFixed(4));
       }
-      const tw = w(tr).toFixed(1);
-      if (tw !== trailW) trail.current?.setAttribute('width', (trailW = tw));
-      const s = `${Math.ceil(Math.max(0, p.hp))} / ${Math.round(p.maxHp || 0)}`;
-      if (s !== txt && text.current) text.current.textContent = txt = s;
-      const fills = gemFills(p.gems, p.gemMax, p.gemT);
-      const key = fills.map((v) => v.toFixed(2)).join();
+      const tw = tr.toFixed(4);
+      if (tw !== trW) trail.current?.style.setProperty('--f', (trW = tw));
+      const l = lowLevel(fr);
+      if (l !== lvl && root.current) {
+        lvl = l;
+        root.current.dataset.low = String(l);
+      }
+      const s = `${Math.ceil(Math.max(0, p.hp))}`;
+      if (s !== txt && num.current) num.current.textContent = txt = s;
+      const gf = gemFills(p.gems, p.gemMax, p.gemT);
+      const key = gf.map((v) => v.toFixed(2)).join();
       if (key !== gemKey && gemsRef.current) {
-        gemKey = key;
         const els = gemsRef.current.children;
-        if (els.length !== fills.length) return; // the snapshot re-renders the count
-        fills.forEach((v, i) => {
+        if (els.length !== gf.length) return; // the snapshot re-renders the count
+        gemKey = key;
+        gf.forEach((v, i) => {
           els[i].style.setProperty('--g', v.toFixed(3));
           els[i].classList.toggle('is-full', v >= 1);
         });
@@ -91,44 +132,64 @@ function HealthBar({ game, snap }) {
     return () => cancelAnimationFrame(raf);
   }, [game]);
 
-  const fills = gemFills(snap.gems, snap.gemMax, snap.gemT);
   return (
-    <div className={`ew-health ${f0 > 0 && f0 < 0.3 ? 'is-low' : ''}`} ref={root}>
-      <svg className="ew-health-bar" viewBox="0 0 400 44" aria-hidden="true" focusable="false">
-        <defs>
-          <clipPath id={id}>
-            <path d={HEALTH_STROKE} />
-          </clipPath>
-        </defs>
-        <path d={HEALTH_STROKE} fill="#14101f" transform="translate(2 3)" />
-        <path d={HEALTH_STROKE} fill="#2a1a2e" />
-        <g clipPath={`url(#${id})`}>
-          <rect ref={trail} x="0" y="0" height="44" width={w(f0)} fill="#ffce94" opacity=".8" />
-          <rect ref={fill} className="ew-health-fill" x="0" y="0" height="44" width={w(f0)} />
-          <path d="M14 15C80 11 200 12 370 12" stroke="#ff9aa6" strokeWidth="3" strokeLinecap="round" opacity=".55" fill="none" />
-        </g>
-      </svg>
-      <svg className="ew-health-cap" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-        <circle cx="24" cy="24" r="20" fill="#1a1030" />
-        <circle cx="24" cy="24" r="17" fill="#c99540" stroke="#ffe998" strokeWidth="2" />
-        <path d="M24 12c4 4 4.6 9 0 15-4.6-6-4-11 0-15Z M24 27c-5-.5-9-3.5-10-8 4.5-.3 8.5 2.4 10 8Z M24 27c5-.5 9-3.5 10-8-4.5-.3-8.5 2.4-10 8Z" fill="#8a2c3a" />
-        <path d="M15 33h18" stroke="#8a2c3a" strokeWidth="2.4" strokeLinecap="round" />
-      </svg>
-      <span className="ew-health-num" ref={text} aria-label="Health">
-        {Math.ceil(snap.hp || 0)} / {Math.round(snap.maxHp || 0)}
-      </span>
-      <div className="ew-gems" ref={gemsRef} aria-label={`${Math.floor(snap.gems || 0)} of ${fills.length} gem charges`}>
-        {fills.map((v, i) => (
-          <span key={i} className={`ew-gem ${v >= 1 ? 'is-full' : ''}`} style={{ '--g': v }} />
-        ))}
+    <div className="ew-vitals ew-anim" ref={root} data-low={lowLevel(f0)}>
+      <div className="ew-medal" aria-hidden="true">
+        <Rosette className="ew-medal-rosette" />
+        <span className="ew-medal-ring" />
+        <span className="ew-medal-face">
+          <img src="/art/eternal-wars/ui/medal-prince.webp" alt="" draggable="false" />
+        </span>
+      </div>
+      <div className="ew-vitals-main">
+        <div
+          className="ew-hpbar"
+          role="meter"
+          aria-label="Health"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(snap.maxHp || 0)}
+          aria-valuenow={Math.ceil(snap.hp || 0)}
+        >
+          <span className="ew-hpbar-well">
+            <span className="ew-hpbar-trail" ref={trail} style={{ '--f': f0 }} />
+            <span className="ew-hpbar-fill" ref={fill} style={{ '--f': f0 }} />
+            {ticks.map((x) => (
+              <span key={x} className="ew-hpbar-tick" style={{ left: `${x * 100}%` }} />
+            ))}
+          </span>
+          <span className="ew-hpbar-num ew-num">
+            <b ref={num}>{Math.ceil(snap.hp || 0)}</b>
+            <span className="ew-hpbar-max">
+              {' / '}
+              {Math.round(snap.maxHp || 0)}
+            </span>
+          </span>
+        </div>
+        <div className="ew-vitals-sub">
+          <div className="ew-gems" ref={gemsRef} aria-label={`${Math.floor(snap.gems || 0)} of ${fills.length} gem charges`}>
+            {fills.map((v, i) => (
+              <span key={i} className={`ew-gem ${v >= 1 ? 'is-full' : ''}`} style={{ '--g': v }} />
+            ))}
+          </div>
+          {def && (
+            <Pips n={def.max} on={def.left} kind="lotus" className="ew-defiance" label={`${def.left} of ${def.max} death defiance`} />
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
+// ---------------------------------------------------------------------------------------------------------------- abilities
+function SlotIcon({ id, element }) {
+  const fallback = <Icon name={id === 'cast' ? castIcon(element) : ABILITIES[id].glyph} size="62%" />;
+  return <ArtIcon url={iconUrl('slots', id)} fallback={fallback} />;
+}
+
 function Abilities({ game, snap, device }) {
   const rootRef = useRef(null);
   const element = castElement(snap);
+  const gems = Math.floor(snap.gems || 0);
   useEffect(() => {
     let raf = 0;
     const last = {};
@@ -139,6 +200,7 @@ function Abilities({ game, snap, device }) {
       if (!p || !box) return;
       for (const el of box.children) {
         const id = el.dataset.ability;
+        if (!id) continue;
         const cd = cooldownOf(p, id);
         const active = p.action === id || (id === 'special' && p.charge > 0);
         const charge = id === 'special' ? clamp01(p.charge || 0) : 0;
@@ -148,55 +210,116 @@ function Abilities({ game, snap, device }) {
         el.style.setProperty('--cd', cd.toFixed(3));
         el.style.setProperty('--charge', charge.toFixed(3));
         el.classList.toggle('is-active', active);
-        el.classList.toggle('is-cooling', cd > 0.001);
+        const cooling = cd > 0.001;
+        if (!cooling && el.classList.contains('is-cooling')) {
+          el.classList.remove('is-ready');
+          void el.offsetWidth; // restart the ready ring
+          el.classList.add('is-ready');
+        }
+        el.classList.toggle('is-cooling', cooling);
       }
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [game]);
   return (
-    <div className="ew-abilities" ref={rootRef}>
-      {ABILITIES.map((a) => (
-        <div key={a.id} className={`ew-ability is-${a.id}`} data-ability={a.id} title={a.label} style={{ '--el': a.id === 'cast' && element ? ELEMENTS[element]?.color : undefined }}>
-          <span className="ew-ability-disc">
-            <Icon name={a.icon || castIcon(element)} size="62%" />
-          </span>
-          <Glyph action={a.id} device={device} className="ew-ability-key" />
-        </div>
-      ))}
+    <div className="ew-abilities ew-anim" ref={rootRef}>
+      {SLOT_ORDER.map((id) => {
+        const b = slotBlessing(snap.blessings, id);
+        return (
+          <div
+            key={id}
+            className={`ew-slot is-${id} ${id === 'cast' && gems < 1 ? 'is-empty' : ''}`}
+            data-ability={id}
+            title={ABILITIES[id].label}
+            style={{
+              '--el': id === 'cast' && element ? ELEMENTS[element]?.color : undefined,
+            }}
+          >
+            <span className="ew-slot-ring" aria-hidden="true" />
+            <span className="ew-slot-disc">
+              <SlotIcon id={id} element={element} />
+              <span className="ew-slot-cd" />
+            </span>
+            <span className="ew-slot-flash" aria-hidden="true" />
+            {b && (
+              <IconFrame rarity={b.rarity || 'common'} className="ew-slot-badge">
+                <ArtIcon url={blessingIconUrl(b)} fallback={<Icon name={castIcon(blessingElement(b))} size="70%" />} />
+              </IconFrame>
+            )}
+            {id === 'cast' && <span className="ew-slot-count ew-num">{gems}</span>}
+            <Glyph action={id} device={device} className="ew-slot-key" />
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-const Currency = memo(function Currency({ icon, value, label }) {
+// ---------------------------------------------------------------------------------------------------------------- currencies
+const CURRENCY_FALLBACK = {
+  punya: 'lotus',
+  gold: 'coin',
+  ashtadhatu: 'ashtadhatu',
+};
+
+const Currency = memo(function Currency({ id, value, label, reduced }) {
+  const numRef = useRef(null);
+  const prev = useRef(null);
+  const [pop, setPop] = useState(null);
+  useEffect(() => {
+    const g = currencyGain(prev.current, value);
+    prev.current = value;
+    if (g > 0) setPop({ n: g, key: performance.now() });
+  }, [value]);
+  useCountUp(numRef, value, { from: value, reduced, fmt: fmtNum });
   return (
-    <div className={`ew-cur is-${icon}`} title={label}>
-      <Icon name={icon} size="1.5em" />
-      <span className="ew-cur-n" key={value}>
+    <div className={`ew-cur is-${id} ${pop ? 'is-pop' : ''}`} title={label}>
+      <span className="ew-cur-icon">
+        <ArtIcon url={iconUrl('currency', id)} fallback={<Icon name={CURRENCY_FALLBACK[id]} size="100%" />} />
+      </span>
+      <span className="ew-cur-n ew-num" ref={numRef}>
         {fmtNum(value)}
       </span>
+      {pop && (
+        <span className="ew-cur-gain ew-num ew-anim" key={pop.key} onAnimationEnd={() => setPop(null)}>
+          +{fmtNum(pop.n)}
+        </span>
+      )}
       <span className="ew-sr">{label}</span>
     </div>
   );
 });
 
-export function Currencies({ snap }) {
+export function Currencies({ snap, reduced = false }) {
   const c = currencies(snap);
   return (
-    <div className="ew-currencies">
-      <Currency icon="lotus" value={c.punya} label="Punya" />
-      <Currency icon="coin" value={c.gold} label="Gold" />
-      <Currency icon="ashtadhatu" value={c.ashtadhatu} label="Ashtadhatu" />
+    <div className="ew-currencies ew-anim">
+      <Currency id="punya" value={c.punya} label="Punya" reduced={reduced} />
+      <Currency id="gold" value={c.gold} label="Gold" reduced={reduced} />
+      <Currency id="ashtadhatu" value={c.ashtadhatu} label="Ashtadhatu" reduced={reduced} />
     </div>
   );
 }
 
-function RealmLabel({ snap }) {
+// ---------------------------------------------------------------------------------------------------------------- realm + blessings
+
+function RealmPlate({ snap }) {
   const { title, sub } = realmLabel(snap);
+  const realm = !snap.realm || snap.phase === 'hall' ? 'hall' : snap.realm;
   return (
-    <div className="ew-realm">
+    <div className="ew-realm ew-anim">
+      <Corner className="ew-realm-corner" bud={false} />
+      <span className="ew-realm-deva" lang="sa">
+        {REALM_DEVA[realm] || ''}
+      </span>
       <span className="ew-realm-title">{title}</span>
-      {sub && <span className="ew-realm-sub">{sub}</span>}
+      {sub && (
+        <span className="ew-realm-sub">
+          <i className="ew-realm-dot" aria-hidden="true" />
+          {sub}
+        </span>
+      )}
     </div>
   );
 }
@@ -205,18 +328,21 @@ function Blessings({ list }) {
   if (!Array.isArray(list) || !list.length) return null;
   return (
     <ul className="ew-blessings" aria-label="Blessings">
-      {list.slice(0, 10).map((b, i) => {
+      {list.slice(0, 12).map((b, i) => {
         const el = blessingElement(b);
         const giver = giverInfo(b.giver);
+        const rar = rarityInfo(b.rarity).id;
         return (
           <li
             key={b.id || i}
-            className={`ew-bless is-${giver.side}`}
-            style={{ '--el': ELEMENTS[el]?.color, '--rar': rarityInfo(b.rarity).color }}
+            className={`ew-bless is-${giver.side} ew-anim`}
+            style={{ '--i': i }}
             title={`${b.name || 'Blessing'}${b.level > 1 ? ` (level ${b.level})` : ''} - ${giver.name}`}
           >
-            <Icon name={castIcon(el)} size="70%" />
-            {b.level > 1 && <span className="ew-bless-lv">{b.level}</span>}
+            <IconFrame rarity={rar}>
+              <ArtIcon url={blessingIconUrl(b)} fallback={<Icon name={castIcon(el)} size="70%" />} />
+            </IconFrame>
+            {b.level > 1 && <span className="ew-bless-lv ew-num">{b.level}</span>}
           </li>
         );
       })}
@@ -224,6 +350,54 @@ function Blessings({ list }) {
   );
 }
 
+// ---------------------------------------------------------------------------------------------------------------- boss
+function BossBar({ game, boss }) {
+  const fill = useRef(null);
+  const trail = useRef(null);
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    let tr = -1;
+    let hold = 0;
+    const tick = (t) => {
+      raf = requestAnimationFrame(tick);
+      const dt = Math.min(0.1, (t - last) / 1000);
+      last = t;
+      const e = game.ctx.sim?.state?.enemies?.find((x) => x.boss && x.alive);
+      if (!e) return;
+      const fr = hpFrac(e.hp, e.maxHp);
+      ({ trail: tr, hold } = stepTrail(tr, hold, fr, dt));
+      fill.current?.style.setProperty('--f', fr.toFixed(4));
+      trail.current?.style.setProperty('--f', tr.toFixed(4));
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [game]);
+  const f0 = hpFrac(boss.hp, boss.maxHp);
+  const phases = Math.max(1, Math.min(4, Number(boss.phases) || 3));
+  return (
+    <div
+      className="ew-boss ew-anim"
+      role="meter"
+      aria-label={`${boss.name} health`}
+      aria-valuenow={Math.ceil(boss.hp || 0)}
+      aria-valuemax={Math.round(boss.maxHp || 0)}
+    >
+      <span className="ew-boss-name">{String(boss.name || boss.kind || 'Foe')}</span>
+      <span className="ew-hpbar is-boss">
+        <span className="ew-hpbar-well">
+          <span className="ew-hpbar-trail" ref={trail} style={{ '--f': f0 }} />
+          <span className="ew-hpbar-fill" ref={fill} style={{ '--f': f0 }} />
+          {Array.from({ length: phases - 1 }, (_, i) => (
+            <span key={i} className="ew-hpbar-tick is-phase" style={{ left: `${((i + 1) / phases) * 100}%` }} />
+          ))}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------- prompt
 export function Prompt({ game, prompt, device }) {
   if (!prompt || !prompt.text) return null;
   if (device === 'touch') {
@@ -231,7 +405,7 @@ export function Prompt({ game, prompt, device }) {
     return (
       <button
         type="button"
-        className="ew-prompt is-touch"
+        className="ew-prompt is-touch ew-anim"
         onPointerDown={(e) => {
           e.preventDefault();
           input?.press?.('interact');
@@ -245,27 +419,37 @@ export function Prompt({ game, prompt, device }) {
     );
   }
   return (
-    <div className="ew-prompt" role="status">
+    <div className="ew-prompt ew-anim" role="status" key={prompt.id || prompt.text}>
+      <Lotus className="ew-prompt-fin is-l" />
       <Glyph action="interact" device={device} keyLabel={prompt.key || 'E'} />
-      <span>{prompt.text}</span>
+      <span className="ew-prompt-text">{prompt.text}</span>
+      <Lotus className="ew-prompt-fin is-r" />
     </div>
   );
 }
 
-export default function Hud({ game, snap, device, touch }) {
+export default function Hud({ game, snap, device, touch, reduced = false }) {
+  const vis = useHudVisibility(game);
+  const hidden = hudHidden(vis, snap);
   return (
-    <div className={`ew-hud ${touch ? 'is-touch' : ''}`}>
+    <div className={`ew-hud ${touch ? 'is-touch' : ''} ${hidden ? 'is-hidden' : ''}`} aria-hidden={hidden || undefined}>
+      <div className="ew-lowedge" aria-hidden="true" />
       <div className="ew-hud-tl">
-        <RealmLabel snap={snap} />
+        <RealmPlate snap={snap} />
         <Blessings list={snap.blessings} />
       </div>
       <div className="ew-hud-tr">
-        <Currencies snap={snap} />
+        <Currencies snap={snap} reduced={reduced} />
       </div>
+      {snap.boss && snap.boss.maxHp > 0 && <BossBar game={game} boss={snap.boss} />}
       <div className="ew-hud-bl">
-        <HealthBar game={game} snap={snap} />
-        {!touch && <Abilities game={game} snap={snap} device={device} />}
+        <Vitals game={game} snap={snap} />
       </div>
+      {!touch && (
+        <div className="ew-hud-br">
+          <Abilities game={game} snap={snap} device={device} />
+        </div>
+      )}
       {!touch && !snap.menu && <Prompt game={game} prompt={snap.prompt} device={device} />}
     </div>
   );

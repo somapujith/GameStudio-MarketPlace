@@ -1,9 +1,10 @@
-// Shared pieces of the Eternal Wars menus (UI agent): the dimmed overlay, a painted panel with a title, a close button, a stat grid,
-// and leaving the game for its page on the hub.
-import { InkPanel, BrushUnderline } from '../Brush.jsx';
+// Shared pieces of the Eternal Wars menus (UI agent), all built on the kit: a gilded panel, the menu title (kicker, gilded title,
+// subtitle, flourish), the Back / Close plate with the device's glyph, and leaving the game for its page on the hub.
 import { Icon } from '../Icons.jsx';
 import { Glyph } from '../Glyph.jsx';
+import { Divider, Frame, Plate } from '../kit/Kit.jsx';
 import { paths } from '@/platform/paths.js';
+import './panels.css';
 
 /** Back to the game's page on the hub. Router-less (BrowserRouter listens to popstate), like the hub's invite banner. */
 export function leaveGame(gameId = 'eternal-wars') {
@@ -17,45 +18,38 @@ export function leaveGame(gameId = 'eternal-wars') {
   }
 }
 
-export function MenuTitle({ title, sub, className = '' }) {
+export function MenuTitle({ title, sub, kicker, className = '', align = 'center', divider = true }) {
   return (
-    <header className={`ew-mtitle ${className}`}>
-      <h2>
-        <span>{title}</span>
-        <BrushUnderline />
-      </h2>
-      {sub && <p>{sub}</p>}
+    <header className={`ew-mtitle is-${align} ${className}`}>
+      {kicker && <p className="ew-kicker">{kicker}</p>}
+      <h2 className="ew-h2 ew-gilded">{title}</h2>
+      {sub && <p className="ew-mtitle-sub">{sub}</p>}
+      {divider && <Divider className="ew-mtitle-div" />}
     </header>
   );
 }
 
 export function CloseButton({ onClick, device, label = 'Close' }) {
   return (
-    <button type="button" className="ew-btn is-ghost is-small ew-close" onClick={onClick} aria-label={label} data-ui="close">
-      {device === 'touch' ? <Icon name="close" size="1em" /> : <Glyph action="back" device={device} />}
-      <span>{label}</span>
-    </button>
+    <Plate
+      tone="quiet"
+      size="sm"
+      className="ew-close"
+      onClick={onClick}
+      aria-label={label}
+      data-ui="close"
+      data-sound="back"
+      glyph={device === 'touch' ? <Icon name="close" size="1em" /> : <Glyph action="back" device={device} />}
+    >
+      {label}
+    </Plate>
   );
 }
 
-export function Stats({ rows }) {
+export function Panel({ children, className = '', crest = true, ...rest }) {
   return (
-    <dl className="ew-stats">
-      {rows.map((r) => (
-        <div key={r.id} className={`ew-stat ${r.tone ? `is-${r.tone}` : ''}`}>
-          <dt>{r.label}</dt>
-          <dd>{r.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-export function Panel({ children, className = '', variant = 0 }) {
-  return (
-    <div className={`ew-panel ew-mpanel ${className}`}>
-      <InkPanel variant={variant} />
+    <Frame className={`ew-mpanel ew-anim ${className}`} crest={crest} {...rest}>
       {children}
-    </div>
+    </Frame>
   );
 }

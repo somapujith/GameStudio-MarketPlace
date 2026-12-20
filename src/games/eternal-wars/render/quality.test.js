@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { QUALITY, TIERS, mapTierCap, needsTarget, pixelRatioFor, prefOf, shareOf, tierAbove, tierBelow, tierConfig } from './quality.js';
 import { pickLights } from './lights.js';
 import { doorOpen, emblemKind, rewardColor, GIVER_COLOR } from './arena/gates.js';
-import { transitionPose } from './transitions.js';
-import { CAM } from './camera.js';
 
 describe('tiers', () => {
   it('has low, medium and high, each with every knob', () => {
@@ -92,37 +90,5 @@ describe('gates', () => {
     expect(rewardColor({ kind: 'deva', giver: 'agni' })).toBe(GIVER_COLOR.agni);
     expect(rewardColor({ kind: 'deva', giver: 'varuna' })).toBe(GIVER_COLOR.varuna);
     expect(rewardColor({ kind: 'asura', giver: 'vishasura' })).toBe(GIVER_COLOR.vishasura);
-  });
-});
-
-describe('transitions', () => {
-  const game = { x: 0, y: 0, z: 0, dist: CAM.dist, pitch: CAM.pitch, yaw: 0, fov: CAM.fov };
-  it('starts every out-phase on the game pose at full light and ends every in-phase there', () => {
-    for (const kind of ['descent', 'rebirth', 'chamber', 'slice-end']) {
-      const o = transitionPose(kind, 'out', 0, game, { gate: { x: 0, z: -10 }, door: { x: 4, z: -9 } });
-      expect(o.weight).toBeCloseTo(0, 6);
-      expect(o.exposure).toBeCloseTo(1, 6);
-      const i = transitionPose(kind, 'in', 1, game, { entry: { x: 0, z: 7 }, pool: { x: 0, z: 5 } });
-      expect(i.weight).toBeCloseTo(0, 6);
-      expect(i.exposure).toBeCloseTo(1, 6);
-    }
-  });
-
-  it('dives into the gate in the dark for the descent, and rises from below in Paataala', () => {
-    const o = transitionPose('descent', 'out', 1, game, { gate: { x: -8, z: -10 } });
-    expect(o.weight).toBeCloseTo(1, 6);
-    expect(o.exposure).toBeCloseTo(0, 6);
-    expect(o.pose.x).toBe(-8);
-    expect(o.pose.dist).toBeLessThan(game.dist / 4);
-    const i = transitionPose('descent', 'in', 0, game, { entry: { x: 0, z: 7 } });
-    expect(i.weight).toBeCloseTo(1, 6);
-    expect(i.pose.pitch).toBeLessThan(0); // looking up at the gem ceiling
-  });
-
-  it('lifts from the pool after a rebirth', () => {
-    const i = transitionPose('rebirth', 'in', 0, game, { pool: { x: 2, z: 5 } });
-    expect(i.pose.x).toBe(2);
-    expect(i.pose.z).toBe(5);
-    expect(i.pose.dist).toBeLessThan(10);
   });
 });

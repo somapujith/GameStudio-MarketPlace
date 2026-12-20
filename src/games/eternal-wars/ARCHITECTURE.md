@@ -9,9 +9,12 @@ Design document: https://claude.ai/artifact/RMnK2GKdKi7LombRrN2RNn . Concept art
 do not edit it; put the exact request in your final report.** You may create new files inside your own area.
 
 ## Conventions (get these wrong and things are mirrored or invisible)
-- Units: metres, seconds. Arena centred on (0, 0). **+x is screen-right, +z is screen-DOWN (toward the camera), y is up.**
-  The camera looks from +z, high, toward -z (no 45-degree yaw): the far wall of a chamber is at the top of the screen, doors are on it.
-- Movement input W = -z (up the screen), S = +z, A = -x, D = +x.
+- Units: metres, seconds. Arena centred on (0, 0), y is up. **The view is a fixed ORTHOGRAPHIC isometric one, turned 45 degrees**
+  (`game/config.js` VIEW_YAW / VIEW_PITCH, "Camera" below): the camera sits toward **+x +z** looking down 30 degrees, so the far corner of a
+  room (-x -z) is at the TOP of the screen, the near corner (+x +z) at the bottom, +x runs right-and-down the screen and -z right-and-up.
+  Screen right on the floor is `VIEW_RIGHT` (0.707, -0.707), screen up is `VIEW_FWD` (-0.707, -0.707). Walls facing -x / -z are the FAR walls
+  (tall, the doors are on them), walls facing +x / +z the NEAR ones (kept low) (`render/arena/geometry.js` sideOf).
+- Movement input is screen-relative: W walks up the screen (VIEW_FWD), D right (VIEW_RIGHT); `actions.moveX/moveZ` arrive already in WORLD space.
 - A facing is a unit vector `(fx, fz)`. Models are built facing **+z**; `object.rotation.y = Math.atan2(fx, fz)` turns them to face `(fx, fz)`
   (helper `rotYFor(fx, fz)` in `game/config.js`).
 - Simulation runs at a FIXED 60 steps a second (`STEP = 1/60`), rendering as often as the display allows and interpolating:
@@ -47,7 +50,10 @@ ctx.emit(type, data)          the event bus (sync).  game.on(fn) / ctx.on(type, 
 ctx.input                     actions (below)
 ctx.sim                       the combat simulation (COMBAT agent): createSim(...)
 ctx.run                       the run / hall / meta state machine (RUN agent): createRun(...)
-ctx.view                      the renderer (WORLD agent): createView(...)  { scene, camera, renderer, quality, render(alpha, dt), resize(w,h), setChamber(chamber), screenToGround(sx, sy) -> {x,z}, dispose() }
+ctx.view                      the renderer (WORLD agent): createView(...)  { scene, camera (THREE.OrthographicCamera: no .aspect), aspect, rig, renderer, quality,
+                              render(alpha, dt), resize(w,h), setChamber(chamber), screenToGround(sx, sy) -> {x,z}, worldToScreen(x, y, z) -> {x, y, visible},
+                              cinematic(spec|null), dispose() }
+ctx.feel                      the presentation time-scale (sim/timescale.js): hit-stop dips and slow motion, see "Feel" below
 ctx.quality                   { tier: 'low'|'medium'|'high', reducedMotion: bool }   (WORLD agent keeps it current)
 ctx.state                     { paused: bool, menu: string|null, prompt: {id,text,key}|null, timeScale: 1, chamber: chamber|null }
 ctx.loadChamber(chamber)      lead: sim.loadChamber(chamber) + view.setChamber(chamber) + state.chamber = chamber + emit('chamber', {chamber})
@@ -64,10 +70,13 @@ Install order in `Game.js`: sim, view, run (`installRun(ctx)` adds the flow syst
 Each install exports `installX(ctx)` returning `{ dispose() }` and cleans up everything it made.
 
 ## Input: actions, not keys (`game/input.js`, lead)
-`ctx.input.actions` is refreshed once per fixed step and handed to `sim.step(dt, actions)`:
+`ctx.input.actions` is refreshed once per fixed step and handed to `sim.step(dt, actions)`. Every direction is SCREEN-relative on the way in
+(keys, sticks, the touch stick: up = the top of the screen) and WORLD space on the way out: `screenToWorldDir(sx, sz)` (game/config.js) turns
+it by VIEW_YAW, so W = VIEW_FWD, D = VIEW_RIGHT, W+D = world -z. The mouse aims at the ground point under the cursor (`view.screenToGround`,
+a ray through the orthographic camera onto y = 0).
 ```
-{ moveX, moveZ        -1..1 (already normalised so the diagonal is not faster)
-  aimX, aimZ          unit vector, world space: mouse position on the ground relative to the player; else the move direction; else null (0,0)
+{ moveX, moveZ        -1..1 world space (already normalised so the diagonal is not faster)
+  aimX, aimZ          unit vector, world space: right stick (turned like the move) > the ground under the mouse relative to the player > the move direction > (0,0)
   aiming              true when the aim comes from the mouse or the right stick
   strike, dash, cast, interact, pause     true for exactly ONE step after a press (buffered for 120 ms if the sim is in hitstop or busy)
   special             true while held (charge);  specialReleased  true for one step on release
@@ -101,11 +110,12 @@ chamber = {
 createSim({ rng, emit }) -> sim
 sim.loadChamber(chamber)          clears everything, builds colliders from floor/obstacles/hazards, places the player at chamber.entry
 sim.spawnWave(list)               [{kind, x, z}] -> enemies (with a short spawn-in during which they cannot act or be hurt)
-sim.step(dt, actions)             one fixed step. Does nothing while sim.state.hitstop > 0 except count it down.
+sim.step(dt, actions)             one fixed step (always a fixed STEP: the sim never freezes; hit-stop / slow motion only change how OFTEN it is stepped, see "Feel")
+sim.hold(actions)                 a real step that runs no sim step (inside a time-scale dip): the presses are noted into the sim's buffer, nothing moves
 sim.setMods(mods)                 the run's modifiers (blessings + hall upgrades), see below
 sim.setPlayer({ hp, maxHp, gemMax })   carry health between chambers
 sim.state = {
-  time, hitstop (s), shake (0..1, decays),
+  time, hitstop (always 0 now: kept for old readers), shake (0..1, decays; the camera's only shake source),
   player: { id:'player', x, z, px, pz, fx, fz, r, hp, maxHp, gems, gemMax, gemT (0..1 refill progress), alive,
             action: 'idle'|'run'|'strike'|'dash'|'cast'|'special'|'hurt'|'dead', combo (1..3 while striking), actionT (s in action), charge (0..1),
             iframes (s), hurtFlash (0..1), speed (m/s now) },
@@ -122,7 +132,24 @@ Events the sim emits (the vfx, audio and UI react to these; payloads include pos
 `swing {combo, x, z, fx, fz, heavy}`, `hit {target:'enemy'|'player', id, kind, x, z, amount, element, heavy, crit, blocked}`, `kill {id, kind, x, z, boss}`,
 `dash {x, z, fx, fz}`, `cast {kind, x, z, fx, fz}`, `special {x, z, fx, fz, charge}`, `player-hurt {amount, hp}`, `player-dead {x, z}`,
 `spawn {id, kind, x, z}`, `telegraph {id, kind, shape, x, z}`, `boss-phase {id, kind, phase}`, `wave {index, count}`, `cleared {}`,
-`zone {id, kind, x, z, r}`, `projectile {id, kind, x, z}`, `heal {amount, hp}`, `chain {from:{x,z}, to:[{x,z}], element}`.
+`zone {id, kind, x, z, r}`, `projectile {id, kind, x, z}`, `heal {amount, hp}`, `chain {from:{x,z}, to:[{x,z}], element}`,
+`impact {weight, source, x, z, fx, fz, hits, kills}` (one per landed ACTION; weight 'light'|'heavy'|'veryHeavy'|'block'|'hurt'),
+`last-kill {id, kind, x, z, boss, iframes}` (the final foe of the final wave, just before `cleared`; the prince is invulnerable for `iframes` s).
+
+### Feel: time-scale, impacts, the last kill (COMBAT feel agent: sim/timescale.js, render/vfx/feel.js)
+- **No sim freeze.** `ctx.feel = createTimeScale({ step })` turns real time into whole fixed sim steps through an accumulator: Game.js calls
+  `n = ctx.feel.advance(dt, ctx.state.timeScale)` per real step and runs `sim.step` n times (0 or 1), `sim.hold(actions)` when n is 0; the
+  render alpha is `ctx.feel.alpha(realAlpha)`. Same inputs per sim step -> the same fight, whatever the time-scale did on screen.
+  `ctx.feel.trigger('light'|'heavy'|'veryHeavy'|'block'|'hurt'|'lastKill'|'defiance', { reduced })` starts an envelope (TIMESCALE in
+  sim/timescale.js; the smallest running one wins; reduced motion halves the depth); `ctx.feel.scale` is the current time-scale (actors and
+  vfx animate on it), `ctx.feel.reset()` drops everything (new chamber).
+- `impact {weight}` -> vfx/feel.js dips the time-scale by weight, rumbles the pad; audio layers the impact sound by weight.
+- `last-kill` -> after a 0.15 s beat time eases to 0.35 for 0.6 s and back; vfx/feel.js emits `feel:lastkill {phase:'start', x, z}` then
+  `feel:lastkill {phase:'end'}` (the UI hides the combat HUD between them, the music draws back) and `camera:punch`; audio plays the big kill.
+- `camera:punch {zoom, in, hold, out}` -> the camera rig's zoom accent (`rig.punch`): eases to `zoom` x the room zoom over `in` s, holds
+  `hold` s, eases back over `out` s (last kill 1.1 / .08 / .45 / .4; death defiance 1.03 / .045 / 0 / .25). Skipped with reduced motion.
+- `ui:sound {id}` -> the UI's menus ask the audio for a cue: id 'hover'|'confirm'|'back'|'open'|'close'|'tick'|'error'|'reward'.
+- `player-revive` / `death-defiance` (when the run has a second life) -> a near-freeze and a small punch.
 
 ### Modifiers and blessing effects (RUN agent defines blessings, COMBAT agent runs the hooks)
 ```
@@ -164,8 +191,9 @@ Run events: `run:begin`, `run:offer {offer}`, `run:blessing {blessing}`, `run:re
 
 ## Rendering (`render/`, WORLD + ACTORS agents)
 `createView({ canvas, ctx })` (WORLD) builds the renderer (through `@/platform/gfx`: governor, quality tiers, dynamic resolution, as
-`src/games/autowala/render/renderer.js` and `game/Game.js` do), the camera (`camera.js`: follows the player with a little look-ahead toward the aim,
-eases between chambers, shake from `sim.state.shake` and `hit` events, respects `ctx.quality.reducedMotion`), the painted materials (`materials.js`),
+`src/games/autowala/render/renderer.js` and `game/Game.js` do), the camera (`camera.js`, "Camera" below: the fixed orthographic isometric view
+following the player with a little look-ahead toward the aim, shake from `sim.state.shake` only, `camera:punch` zoom accents, respects
+`ctx.quality.reducedMotion`), the painted materials (`materials.js`),
 the arena of the current chamber (`arena/`: floor, walls, pillars, gates at `exits` with the reward emblem above each from `run.state.doors`, hazards,
 set dressing per realm, the hall's stations), the backdrop/sky per realm and the lights.
 It owns the actor and effect managers and calls them every frame:
@@ -223,15 +251,40 @@ level formula, enemy points (x `hp_per_point` x realm factor = health), wave siz
 Real-time combat numbers that the balance model abstracts (hit damage, telegraph times) live in `sim/tuning.js` and must land near the model:
 an average player loses about `pressure[0]` (0.52) health per second of fighting in Paataala and a chamber lasts 25-55 s.
 
-## Camera (WORLD agent)
-Gameplay: perspective, vertical FOV 32 degrees, pitched 52 degrees down, about 24 m from the look point, no yaw (doors at the top of the screen);
-follows the prince with ~0.15 s damping and leans up to 1.5 m toward the aim; clamped to the room. Shake on heavy hits (off with reduced motion).
-Cinematic: `ctx.view.cinematic({ target: {x, z} | 'npc:<id>', zoom, letterbox: true })` pushes in slowly on a speaker; `ctx.view.cinematic(null)` returns.
+## Camera (`render/camera.js` + `render/view.js`; numbers from the reference isometric roguelites)
+**A fixed ORTHOGRAPHIC isometric view; the angle NEVER changes** (gameplay, cinematics, transitions all only pan and zoom).
+- Angle: looks down `VIEW_PITCH` = 30 degrees from the horizontal (a floor circle reads as a 2:1 ellipse: sin 30 = 0.5), turned `VIEW_YAW` =
+  45 degrees about the vertical, sitting toward +x +z (the floor grid reads as 2:1 diamonds; walls and pillars keep their height: a 1 m post
+  is cos 30 of a floor metre on screen). `CAM.dist` = 60 m from the look point (orthographic: only clipping and the distance haze care;
+  view.js moves the palette's haze bands out by CAM.dist - 24). Clip planes CAM.near 1 / CAM.far 220.
+- Framing: zoom 1 shows `CAM.baseWidth` = 23.1 m of floor across a 16:9 screen; rooms use `chamber.zoom` if set, else 0.85 for combat
+  (about 27 m across: ~4.2 s of the prince running) and 0.8 for the hall. The prince (~1.8 m) is about a tenth of the screen height. Wider
+  screens see more width, narrower ones a little more height; a portrait phone still sees at least 13 m across (`viewHalf(aspect)`).
+- View space: u = screen right, v = screen up, both measured on the floor (`toView`, `fromView`, `basis`). The room clamp works on the
+  floor's view-space bounds (`viewBoundsOf(chamber.floor)`, a diamond's bounding box): the view shows at most 4.5 m beyond the room toward
+  the bottom, 6 m to the sides and 10 m up the screen (the far walls and gates rise there); a room smaller than the view holds still on that axis.
+- Follow: the look point chases the prince with ~0.15 s exponential damping (frame-rate independent) plus a lean of up to 1.2 m toward a
+  live aim (half that along the move without one), smoothed on its own (0.3 s). **Keep-in-view beats the room clamp**: his feet never sit
+  lower than 60 % of the half-height below the centre (the HUD band), higher than 72 % above it, or beyond 80 % of the half-width.
+- Shake: `sim.state.shake` (0..1) only, LINEAR, level 1 = 9 px per axis at 1080p, along the screen axes (the view never turns); off with
+  reduced motion. `camera:punch` -> `rig.punch(zoom, in, hold, out)` multiplies the zoom.
+- Cinematic: `ctx.view.cinematic({ target: {x, z} | 'npc:<id>' | 'player', zoom = 1.35 (x the room zoom), letterbox = true })` pans onto the
+  speaker (the look point lifts 0.9 m to the chest) and zooms in over 1.3 s; `ctx.view.cinematic(null)` eases back over 0.8 s.
+- Mouse: `view.screenToGround(sx, sy)` casts the orthographic ray (parallel to the view) onto y = 0; `view.worldToScreen(x, y, z)` is its
+  inverse for HUD anchors. The canvas aspect is `view.aspect` (the orthographic camera has none).
+- Backdrop (`render/sky/`): built in a group turned by VIEW_YAW (in it -z is straight up the screen); the painted backdrop
+  (`public/art/eternal-wars/backdrops/{hall,paataala}.webp`) is a screen-facing plane far up the screen and low, drawn as a sky layer right
+  after the depths (no depth test, faded edges) and drifting at half the camera's pan, so its upper part shows above the far walls.
 
 ## Transitions (lead adds `ctx.transition` to Game.js)
 `await ctx.transition(kind)` with kind 'descent' (hall -> Paataala), 'rebirth' (death -> hall), 'chamber' (door -> next chamber), 'slice-end'.
 It emits `transition {kind, phase: 'out', duration}`, waits, the caller loads the next chamber, then emits `transition {kind, phase: 'in', duration}`.
-WORLD animates the camera for it (the dive through the gate for 'descent'); UI draws the full-screen painted fade / ink wipe.
+UI draws the full-screen painted fade / ink wipe. WORLD (`render/transitions.js`, pure) PANS and ZOOMS the camera (pitch / yaw / dist never
+change; zooms are multiples of the room zoom) and fades the scene exposure:
+descent out: a push toward the hall's gate (x1.9) into the dark; descent in: starts 10 m up the screen from the entry, pulled out (x0.6), and
+settles onto it while the realm card shows (a crane-down read); rebirth out: x1.25 on the fallen prince; rebirth / slice-end in: settles out
+of a close look at the pool (x1.35); chamber out: x1.15 toward the door; chamber in: x1.15 settling to the game view; slice-end out: x0.7.
+With reduced motion the camera holds still and only the light fades.
 
 ## Dialogue (RUN agent owns the data + logic, UI draws it)
 `run/dialogue.js`: records `{ id, priority, playOnce, requires: { flagsTrue: [], flagsFalse: [], minRuns, maxRuns, seen: [], notSeen: [] },

@@ -1,4 +1,5 @@
-/* The dialogue box (UI agent): letterbox, painted portrait, name plate, typewriter text, Next and Skip. */
+/* The dialogue (UI agent): ink letterbox, painted portrait over the speaker's wash, a gilded lacquer panel with a nameplate banner,
+   typewriter text, line pips, a bobbing temple bell, Skip. */
 .ew-dlg {
   position: absolute;
   inset: 0;
@@ -9,129 +10,165 @@
   position: absolute;
   left: 0;
   right: 0;
-  height: 10vh;
-  background: #07050f;
-  transform: scaleY(1);
-  animation: ew-bar-in 0.38s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  height: 8.5vh;
+  background: var(--ew-ink);
+  animation: ew-bar-in 300ms var(--ew-ease-out) both;
+}
+.ew-letterbox::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0.12em;
+  background: linear-gradient(90deg, transparent, var(--ew-gold-3) 20%, var(--ew-gold-2) 50%, var(--ew-gold-3) 80%, transparent);
 }
 .ew-letterbox.is-top {
   top: 0;
   transform-origin: top;
 }
+.ew-letterbox.is-top::after {
+  bottom: 0;
+}
 .ew-letterbox.is-bottom {
   bottom: 0;
   transform-origin: bottom;
 }
+.ew-letterbox.is-bottom::after {
+  top: 0;
+}
 .ew-dlg.is-leaving .ew-letterbox {
-  animation: ew-bar-out 0.3s ease-in both;
+  animation: ew-bar-out 260ms ease-in both;
 }
 @keyframes ew-bar-in {
-  from { transform: scaleY(0); }
+  from {
+    transform: scaleY(0);
+  }
 }
 @keyframes ew-bar-out {
-  to { transform: scaleY(0); }
+  to {
+    transform: scaleY(0);
+  }
+}
+.ew-dlg-wash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 38% 80% at 16% 78%,
+      color-mix(in srgb, var(--g-deep, #1d1530) 85%, transparent) 0%,
+      color-mix(in srgb, var(--g-deep, #1d1530) 35%, transparent) 55%,
+      transparent 80%
+    ),
+    linear-gradient(0deg, rgba(5, 3, 9, 0.75) 0%, rgba(5, 3, 9, 0.35) 30%, transparent 55%);
+  animation: ew-fade-in 300ms ease-out both;
+}
+.ew-dlg.is-right .ew-dlg-wash {
+  background:
+    radial-gradient(
+      ellipse 38% 80% at 84% 78%,
+      color-mix(in srgb, var(--g-deep, #1d1530) 85%, transparent) 0%,
+      color-mix(in srgb, var(--g-deep, #1d1530) 35%, transparent) 55%,
+      transparent 80%
+    ),
+    linear-gradient(0deg, rgba(5, 3, 9, 0.75) 0%, rgba(5, 3, 9, 0.35) 30%, transparent 55%);
+}
+.ew-dlg.is-leaving .ew-dlg-wash,
+.ew-dlg.is-leaving .ew-dlg-portrait,
+.ew-dlg.is-leaving .ew-dlg-box,
+.ew-dlg.is-leaving .ew-dlg-skip {
+  animation: ew-fade-out 220ms ease-in both;
 }
 
-.ew-dlg-skip {
+.ew-dlg-skip.ew-plate {
   position: absolute;
-  top: calc(10vh + 0.9em);
-  right: 1.4em;
+  top: calc(8.5vh + 1em);
+  right: 1.6em;
   z-index: 3;
-  animation: ew-fade-in 0.4s 0.15s ease-out both;
+  animation: ew-fade-in 300ms 200ms ease-out both;
 }
 
 .ew-dlg-portrait {
   position: absolute;
   bottom: 0;
-  left: 1vw;
-  height: min(86vh, 46em);
+  left: 0.5vw;
+  z-index: 1;
+  height: min(90vh, 52em);
   width: auto;
-  max-width: 42vw;
+  max-width: 40vw;
   object-fit: contain;
   object-position: bottom;
-  z-index: 1;
   pointer-events: none;
-  animation: ew-portrait-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: ew-dlg-portrait-in 320ms var(--ew-ease-out) both;
 }
 .ew-dlg.is-right .ew-dlg-portrait {
   left: auto;
-  right: 1vw;
-  animation-name: ew-portrait-in-r;
+  right: 0.5vw;
+  animation-name: ew-dlg-portrait-in-r;
 }
-.ew-dlg.is-leaving .ew-dlg-portrait,
-.ew-dlg.is-leaving .ew-dlg-box,
-.ew-dlg.is-leaving .ew-dlg-skip {
-  animation: ew-dlg-out 0.25s ease-in both;
+@keyframes ew-dlg-portrait-in {
+  from {
+    opacity: 0;
+    transform: translateX(-2.5em) scale(0.98);
+  }
 }
-@keyframes ew-portrait-in {
-  from { opacity: 0; transform: translateX(-2.5em); }
-}
-@keyframes ew-portrait-in-r {
-  from { opacity: 0; transform: translateX(2.5em); }
-}
-@keyframes ew-dlg-out {
-  to { opacity: 0; }
+@keyframes ew-dlg-portrait-in-r {
+  from {
+    opacity: 0;
+    transform: translateX(2.5em) scale(0.98);
+  }
 }
 
-.ew-dlg-box {
+/* ---- the panel */
+.ew-dlg-box.ew-frame {
   position: absolute;
   z-index: 2;
-  left: max(30vw, 19em);
-  right: 3vw;
-  bottom: 3.2vh;
-  min-height: 9.5em;
-  padding: 1.7em 2em 1.2em 2.1em;
+  bottom: calc(8.5vh - 2.4em);
+  left: max(25em, 31vw);
+  right: 3em;
+  min-height: 9.6em;
+  max-width: 58em;
+  padding: 2.1em 2.4em 1.3em;
   cursor: pointer;
-  --ew-panel: #1d1736f2;
-  animation: ew-box-in 0.35s 0.08s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: ew-dlg-box-in 260ms 60ms var(--ew-ease-out) both;
 }
-.ew-dlg.is-right .ew-dlg-box {
-  left: 3vw;
-  right: max(30vw, 19em);
+.ew-dlg.is-right .ew-dlg-box.ew-frame {
+  left: 3em;
+  right: max(25em, 31vw);
+  margin-left: auto;
 }
-.ew-dlg.no-portrait .ew-dlg-box {
+.ew-dlg.no-portrait .ew-dlg-box.ew-frame {
   left: 50%;
   right: auto;
-  width: min(58em, 92vw);
+  width: min(58em, calc(100vw - 6em));
   transform: translateX(-50%);
-  animation-name: ew-box-in-c;
+  animation-name: ew-fade-in;
 }
-@keyframes ew-box-in {
-  from { opacity: 0; transform: translateY(1.2em); }
+@keyframes ew-dlg-box-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.2em);
+  }
 }
-@keyframes ew-box-in-c {
-  from { opacity: 0; transform: translate(-50%, 1.2em); }
-}
-.ew-dlg-name {
+.ew-dlg-name.ew-nameplate {
   position: absolute;
-  top: -1.1em;
-  left: 1.6em;
-  display: grid;
-  font: 800 1.35em/1 var(--ew-head);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ew-gold);
-  text-shadow: var(--ew-shadow);
+  top: -1.4em;
+  left: 1.8em;
+  z-index: 4;
+  animation: ew-dlg-name-in 260ms 120ms var(--ew-ease-back) both;
 }
-.ew-dlg-name span {
-  position: relative;
-  z-index: 1;
-  padding: 0.35em 0.7em 0.2em;
-}
-.ew-dlg-name .ew-underline {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.ew-dlg-name .ew-underline path {
-  fill: #b8263d;
+@keyframes ew-dlg-name-in {
+  from {
+    opacity: 0;
+    transform: translateX(-0.8em);
+  }
 }
 .ew-dlg-text {
-  font: 500 1.2em/1.55 var(--ew-body);
-  color: var(--ew-text);
   min-height: 3.1em;
-  max-width: 44em;
+  margin: 0;
+  font: 500 1.28em/1.48 var(--ew-font-text);
+  color: var(--ew-parch);
+  text-shadow: 0 0.06em 0 var(--ew-ink);
   text-wrap: pretty;
 }
 .ew-dlg-rest {
@@ -141,17 +178,79 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 1em;
-  margin-top: 0.6em;
+  gap: 1.2em;
+  margin-top: 0.4em;
+  min-height: 2.2em;
 }
 .ew-dlg-count {
-  font: 650 0.8em/1 var(--ew-head);
-  color: var(--ew-dim);
-  letter-spacing: 0.08em;
+  margin-right: auto;
+  font-size: 0.85em;
+  color: var(--ew-parch-dim);
 }
 .ew-dlg-next {
-  opacity: 0.55;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  min-height: 2.2em;
+  padding: 0 2.1em 0 0.4em;
+  border: 0;
+  background: none;
+  color: var(--ew-parch-faint);
+  font: 700 0.86em/1 var(--ew-font-display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 0.45;
+  transition:
+    opacity 160ms,
+    color 160ms;
 }
 .ew-dlg-next.is-ready {
   opacity: 1;
+  color: var(--ew-gold-0);
+}
+.ew-dlg-bell {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 1.25em;
+  height: 1.65em;
+  margin-top: -0.95em;
+  transform-origin: 50% 8%;
+  opacity: 0;
+}
+.ew-dlg-next.is-ready .ew-dlg-bell {
+  opacity: 1;
+  animation: ew-bell 1.4s ease-in-out infinite;
+}
+@keyframes ew-bell {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  20% {
+    transform: translateY(0.18em) rotate(9deg);
+  }
+  40% {
+    transform: translateY(0) rotate(-7deg);
+  }
+  60% {
+    transform: translateY(0.1em) rotate(4deg);
+  }
+  80% {
+    transform: translateY(0) rotate(0);
+  }
+}
+.ew-ui.is-reduced .ew-dlg-next.is-ready .ew-dlg-bell {
+  animation: none;
+}
+
+.ew-ui.is-compact .ew-dlg-box.ew-frame {
+  left: 1em;
+  right: 1em;
+  bottom: 1em;
+}
+.ew-ui.is-compact .ew-dlg-portrait {
+  opacity: 0.4;
 }
