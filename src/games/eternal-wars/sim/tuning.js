@@ -4,7 +4,7 @@
 // CALIBRATION (see calibration.test.js, which plays a scripted "average" player through 3-wave Paataala chambers):
 //   target 1: an average player loses BAL.combat.pressure[0] = 0.52 health per second of fighting in Paataala;
 //   target 2: a chamber lasts 25-55 s (BAL.combat.targets.combat_seconds).
-// The reasoning is written out in CALIBRATION_NOTES at the bottom of this file, next to the measured result.
+// The reasoning and the measured result are in the CALIBRATION block at the bottom of this file.
 import BAL from '../data/balance.json';
 
 export const REALM_INDEX = Object.freeze({ hall: 0, paataala: 0, mahatala: 1, svarga: 2 });
@@ -103,4 +103,36 @@ export const PACING = Object.freeze({
   hazardTick: 0.5, // hazard damage is applied (and reported) in ticks
 });
 
-export const CALIBRATION_NOTES = 'see the comment block at the bottom of this file';
+// ---------------------------------------------------------------------------------------------------------------------------------
+// CALIBRATION: why the enemy numbers are what they are (measured by calibration.test.js; re-run it after any change here or in the AI)
+//
+// 1. What the model asks for. balance.json abstracts a fight into: enemy health = points x 30 (spear 60, dancer 90, brute 120), the
+//    prince's effective DPS = 30 (the Khadga's 55 DPS while swinging, ~55% of the time), ~6 s of overhead per wave, and an average
+//    player losing pressure[0] = 0.52 health per second of fighting in Paataala. A slice-1 chamber (depth 1-3) has 17-20 points =
+//    500-600 health in 3 waves, so the model predicts ~30-35 s per chamber and ~17 health lost per chamber.
+//
+// 2. Time. Chamber length is the enemies' health over the damage that actually lands, plus the waves' overhead. What stretches it:
+//    the brute blocks blows from the front (you must flank it, dash past it or break the shield with the special), the dancer skips
+//    away from 35% of swings (but is open for 0.8 s after her double slash), the spear thrower keeps 6-9 m away and hops back when
+//    cornered (hopCd 3.5 s), enemies rise for 0.9 s before they can be hurt, and the next wave comes ~1.2 s after the last (the RUN
+//    agent's beat). With those the average bot clears a chamber in ~33 s, close to the model and inside 25-55 s. The shortest
+//    chambers (~18-24 s) are depth-1 rolls of light enemies; deeper chambers have bigger budgets and run longer.
+//
+// 3. Pressure = how often a blow lands x how hard it hits. Attack rate: every enemy attacks about once per 4 s it is alive and free
+//    (cooldowns 1.2-2.4 s plus windup / recover), and at most 2 may telegraph at once in Paataala (maxAttackers), so a fight is a
+//    steady rhythm, never a pile-on. Every blow is telegraphed (spear line 0.7 s, brute circle 0.9 s, dancer cone 0.45 s per slash)
+//    and lands only inside its shape at t = 1, so a player who reads it walks or dashes out; the average one reads ~70% in time.
+//    That leaves ~2 blows landing per chamber, so the damage per blow sets the pressure: spear 9, brute slam 14 (the big, slow,
+//    obvious one), dancer slash 6 (one double slash lands once at most: the second slash only punishes a dodge the wrong way).
+//    Measured at those numbers:
+//
+//      bot (BOT_SKILL in bot.js)  chambers  health lost / s  mean chamber  chambers in 25-55 s  health lost / chamber
+//      average                    48        0.506            32.8 s        42 / 48              16.6 (1.8 blows)
+//      novice                     48        0.716 (1.42x)    37.7 s        41 / 48              27.0 (2.8 blows)
+//      expert                     48        0.286 (0.57x)    31.4 s        45 / 48               9.0 (1.1 blows)
+//    balance.json's skill multipliers are novice 1.42x and expert 0.65x: the bots bracket the model the same way.
+//
+// 4. What the average bot is (bot.js): reacts to a telegraph after 0.25-0.45 s, reads 70% of the blows aimed at it, attacks in reach
+//    with pauses (~55% uptime), flanks or dashes past a brute or charges the special at it, throws casts at far spear throwers, avoids
+//    the molten gold. Damage per blow is the knob to turn if the target pressure changes; attack cadence and telegraph times are the
+//    knobs for how busy a fight feels (more attacks at lower damage keep the same pressure).

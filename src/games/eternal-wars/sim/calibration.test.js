@@ -40,8 +40,8 @@ describe('calibration against balance.json', () => {
   });
 
   it('skill matters: a novice takes more damage than an average player, an expert less', () => {
-    const novice = batch('novice', 24);
-    const expert = batch('expert', 24);
+    const novice = batch('novice', 48);
+    const expert = batch('expert', 48);
     expect(novice.pressure).toBeGreaterThan(average.pressure * 1.2);
     expect(expert.pressure).toBeLessThan(average.pressure * 0.85);
   });

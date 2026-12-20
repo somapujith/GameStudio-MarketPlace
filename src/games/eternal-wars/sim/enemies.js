@@ -16,7 +16,7 @@ export function makeEnemy(W, kind, x, z, hp) {
     // internals
     _tg: { shape: 'circle', x: 0, z: 0, r: 0, len: 0, w: 0, arc: 0, fx: 0, fz: 1, t: 0, dur: 0, seq: 0 },
     _cd: 0, _token: false, _staggerT: 0, _backCd: 0, _fastTurn: 0, _strafe: 1, _strafeT: 0, _dodgeCd: 0,
-    _dodgeX: 0, _dodgeZ: 0, _kvx: 0, _kvz: 0, _burnAcc: 0, _burnT: 0, _sinceHit: 0, _hazAcc: 0, _hazT: 0,
+    _dodgeX: 0, _dodgeZ: 0, _landed: false, _kvx: 0, _kvz: 0, _burnAcc: 0, _burnT: 0, _sinceHit: 0, _hazAcc: 0, _hazT: 0,
   };
 }
 
@@ -324,6 +324,7 @@ function aiDancer(W, e, cfg, p, dt) {
           e.fx = ux;
           e.fz = uz;
           e.combo = 1;
+          e._landed = false;
           startSlash(W, e, cfg);
         } else {
           e._cd = W.rng.range(PACING.tokenRetry[0], PACING.tokenRetry[1]);
@@ -350,7 +351,8 @@ function aiDancer(W, e, cfg, p, dt) {
       if (e.actionT >= tg.dur) {
         tg.t = 1;
         emitAttack(W, e);
-        if (p.alive && inShape(tg, p.x, p.z, p.r)) hurtPlayer(W, cfg.dmg, 'physical', e.x, e.z, 'slash', e);
+        // one double slash lands once at most (the second punishes a dodge the wrong way, not a prince already reeling)
+        if (p.alive && !(e.combo === 2 && e._landed) && inShape(tg, p.x, p.z, p.r) && hurtPlayer(W, cfg.dmg, 'physical', e.x, e.z, 'slash', e)) e._landed = true;
         e.telegraph = null;
         e.action = 'attack';
         e.actionT = 0;

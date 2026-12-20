@@ -11,7 +11,7 @@ import { PLAYER } from './tuning.js';
 import { inShape } from './geom.js';
 
 export const BOT_SKILL = Object.freeze({
-  novice: Object.freeze({ dashFlank: 0.25, reaction: [0.32, 0.55], read: 0.55, pause: 0.55, pauseT: [0.4, 0.9], flank: 0.3, special: 0.35, cast: 0.25, margin: 0.15 }),
+  novice: Object.freeze({ dashFlank: 0.3, reaction: [0.3, 0.5], read: 0.62, pause: 0.55, pauseT: [0.4, 0.9], flank: 0.3, special: 0.35, cast: 0.25, margin: 0.15 }),
   average: Object.freeze({ dashFlank: 0.5, reaction: [0.25, 0.45], read: 0.7, pause: 0.4, pauseT: [0.25, 0.6], flank: 0.5, special: 0.7, cast: 0.6, margin: 0.3 }),
   expert: Object.freeze({ dashFlank: 0.9, reaction: [0.18, 0.32], read: 0.82, pause: 0.15, pauseT: [0.1, 0.3], flank: 0.7, special: 0.8, cast: 0.9, margin: 0.4 }),
 });
