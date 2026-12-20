@@ -20,12 +20,12 @@ import { tierConfig } from './quality.js';
 /** The light and colour of each realm (linear colours are made from these sRGB hex values). */
 export const PALETTES = Object.freeze({
   paataala: {
-    key: '#e8c8b0', keyI: 0.62, keyDir: [-0.42, 0.82, 0.38], sky: '#5a3e78', ground: '#1e1028', shade: '#6a4a8a', rim: '#ffb276', rimI: 0.7,
-    ink: '#0c0614', fog: '#150c26', fogA: [0.2, 4.2], fogD: [48, 90], vignette: 1.15, room: [3.0, 0.45, 0.6, 0.3], pool: [0.72, 0.07, 2.1, 0],
+    key: '#e8c8b0', keyI: 0.6, keyDir: [-0.42, 0.82, 0.38], sky: '#3c4a8c', ground: '#1e0c26', shade: '#5a3e8c', rim: '#ffb276', rimI: 0.75,
+    ink: '#0c0614', fog: '#150c26', fogA: [0.2, 4.2], fogD: [48, 90], vignette: 1.15, room: [3.0, 0.45, 0.6, 0.3], pool: [0.75, 0.12, 3.0, 0],
   },
   hall: {
-    key: '#d8c8d8', keyI: 0.6, keyDir: [-0.3, 0.85, 0.42], sky: '#4a3a6a', ground: '#140c1e', shade: '#5a4a86', rim: '#ffc890', rimI: 0.75,
-    ink: '#07050c', fog: '#120a1a', fogA: [0.2, 3.6], fogD: [46, 85], vignette: 1.1, exposure: 1.05, room: [3.4, 0.45, 0.55, 0.28], pool: [0.72, 0.08, 2.2, 0],
+    key: '#d8c8d8', keyI: 0.58, keyDir: [-0.3, 0.85, 0.42], sky: '#3a3a78', ground: '#140c1e', shade: '#5a4a86', rim: '#ffc890', rimI: 0.75,
+    ink: '#07050c', fog: '#120a1a', fogA: [0.2, 3.6], fogD: [46, 85], vignette: 1.1, exposure: 1.05, room: [3.4, 0.45, 0.55, 0.28], pool: [0.75, 0.12, 2.8, 0],
   },
   mahatala: {
     key: '#e8fff4', keyI: 0.95, keyDir: [-0.4, 0.82, 0.4], sky: '#3f8c8c', ground: '#123038', shade: '#3f7f9a', rim: '#ff9c86', rimI: 0.5,

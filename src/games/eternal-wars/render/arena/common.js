@@ -62,6 +62,7 @@ export function createFlames(materials) {
       mesh.computeBoundingSphere();
       mesh.name = 'flames';
       mesh.userData.sharedGeometry = true;
+      mesh.userData.dynamic = true; // they flicker
       return mesh;
     },
   };

@@ -1,0 +1,184 @@
+// Set-dressing props from the GPU pod (WORLD agent): public/models/eternal-wars/props/<id>.glb (low tier: <id>-lo.glb), made web-ready by
+// scripts/ew/surf/props.py (one mesh, base colour only, metres, Y up, feet at 0). Loaded lazily, once per page, never blocking a room: a room
+// built before its props arrived draws the procedural stand-in and rebuilds itself when they land (arena/index.js). A missing file is
+// remembered and the stand-in stays for good.
+// The look: the model's own painted texture through the paint shader (banded key light, violet shadows, ink at the silhouette, warm rim),
+// pulled toward the realm (PAINT_GRADE), with an inverted-hull ink outline on the high tier.
+import * as THREE from 'three';
+
+const BASE = '/models/eternal-wars/props/';
+/** Every prop id, its realm, and the grade (tint of the realm, amount) its texture is pulled toward. */
+export const PROPS = Object.freeze({
+  'h-throne': { realm: 'hall' }, 'h-desk': { realm: 'hall' }, 'h-pool': { realm: 'hall' }, 'h-forge': { realm: 'hall' }, 'h-gate': { realm: 'hall' },
+  'h-wheel': { realm: 'hall' }, 'h-lamp': { realm: 'hall' }, 'h-pillar': { realm: 'hall' },
+  'r-shrine': { realm: 'paataala' }, 'r-door': { realm: 'paataala' }, 'r-ruin': { realm: 'paataala' }, 'r-crystal': { realm: 'paataala' },
+  'r-brazier': { realm: 'paataala' }, 'r-statue': { realm: 'paataala' },
+});
+const GRADE = { hall: ['#b8a0d0', 0.22], paataala: ['#c8a0c8', 0.25] };
+
+const cache = new Map(); // url -> { state: 'loading' | 'ready' | 'missing', geometry, texture, size }
+let version = 0; // bumps whenever a prop finishes loading (rooms waiting on one compare it)
+let loader = null;
+let loaderPromise = null;
+
+async function getLoader() {
+  if (loader) return loader;
+  if (!loaderPromise) loaderPromise = import('three/addons/loaders/GLTFLoader.js').then((m) => (loader = new m.GLTFLoader()));
+  return loaderPromise;
+}
+
+const urlOf = (id, lo) => `${BASE}${id}${lo ? '-lo' : ''}.glb`;
+
+function load(id, lo) {
+  const url = urlOf(id, lo);
+  let e = cache.get(url);
+  if (e) return e;
+  e = { state: 'loading', geometry: null, texture: null, size: null };
+  cache.set(url, e);
+  if (typeof window === 'undefined') {
+    e.state = 'missing';
+    return e;
+  }
+  getLoader()
+    .then((l) => l.loadAsync(url))
+    .then((gltf) => {
+      let mesh = null;
+      gltf.scene.traverse((o) => {
+        if (!mesh && o.isMesh) mesh = o;
+      });
+      if (!mesh) throw new Error('no mesh');
+      mesh.updateWorldMatrix(true, false);
+      const g = mesh.geometry.clone();
+      g.applyMatrix4(mesh.matrixWorld);
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      g.computeBoundingBox();
+      g.computeBoundingSphere();
+      const tex = mesh.material?.map || null;
+      if (tex) {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+      }
+      e.geometry = g;
+      e.texture = tex;
+      e.size = g.boundingBox.getSize(new THREE.Vector3());
+      e.state = 'ready';
+      version++;
+    })
+    .catch(() => {
+      e.state = 'missing';
+    });
+  return e;
+}
+
+/** Start loading every prop of a realm (and remember which are missing). */
+export function preloadProps(realm, tier) {
+  for (const [id, p] of Object.entries(PROPS)) if (!realm || p.realm === realm) load(id, tier === 'low');
+}
+/** How many props have finished loading so far (a room that drew stand-ins rebuilds when this moves). */
+export const propsVersion = () => version;
+/** Is a prop still on its way (not ready, not known missing)? */
+export const propPending = (id, tier) => load(id, tier === 'low').state === 'loading';
+
+const matCache = new WeakMap(); // materials -> Map(key -> { mat, hull })
+function propMaterial(materials, id, e, realm) {
+  let m = matCache.get(materials);
+  if (!m) matCache.set(materials, (m = new Map()));
+  const key = `${id}:${realm}:${e.texture?.uuid}`;
+  if (!m.has(key)) {
+    const grade = GRADE[realm] || GRADE.paataala;
+    m.set(key, materials.paintRaw({ color: '#ffffff', map: e.texture, grade, ink: 0.55, rim: 1.1, brush: 0.18, halftone: 0.7 }));
+  }
+  return m.get(key);
+}
+
+/**
+ * A placed prop: a Group holding the prop's mesh (shared geometry and material) and, on the high tier, its ink hull; or null when the prop is
+ * not ready (draw the stand-in). opts: { x, z, y, ry (turn), h (wanted height, m; default: as modelled), fit: { w, d } (scale down to fit a
+ * footprint), realm, tier, hull (bool) }.
+ */
+export function placeProp(id, materials, { x = 0, z = 0, y = 0, ry = 0, h = null, fit = null, realm = PROPS[id]?.realm, tier = materials.quality, hull = false } = {}) {
+  const e = load(id, tier === 'low');
+  if (e.state !== 'ready') return null;
+  const size = e.size;
+  let s = h ? h / Math.max(size.y, 1e-3) : 1;
+  if (fit) s = Math.min(s, fit.w / Math.max(size.x, 1e-3), fit.d / Math.max(size.z, 1e-3));
+  const g = new THREE.Group();
+  g.name = `prop:${id}`;
+  const mesh = new THREE.Mesh(e.geometry, propMaterial(materials, id, e, realm));
+  mesh.userData.sharedGeometry = true;
+  g.add(mesh);
+  if (hull) {
+    const hm = new THREE.Mesh(e.geometry, materials.hull(0.035 / s));
+    hm.userData.sharedGeometry = true;
+    g.add(hm);
+  }
+  g.position.set(x, y - (e.geometry.boundingBox.min.y * s), z);
+  g.rotation.y = ry;
+  g.scale.setScalar(s);
+  return g;
+}
+
+/**
+ * Many copies of one prop in one draw (colonnades, braziers): list = [{ x, z, y, ry, h }]. Returns a Group (the instanced mesh + its hull
+ * on the high tier) or null when the prop is not ready.
+ */
+export function instanceProps(id, materials, list, { realm = PROPS[id]?.realm, tier = materials.quality, hull = false } = {}) {
+  const e = load(id, tier === 'low');
+  if (e.state !== 'ready' || !list.length) return null;
+  const g = new THREE.Group();
+  g.name = `props:${id}`;
+  const mat = propMaterial(materials, id, e, realm);
+  const mesh = new THREE.InstancedMesh(e.geometry, mat, list.length);
+  const hm = hull ? new THREE.InstancedMesh(e.geometry, materials.hull(0.035), list.length) : null;
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  list.forEach((it, i) => {
+    const s = it.h ? it.h / Math.max(e.size.y, 1e-3) : it.s || 1;
+    q.setFromAxisAngle(up, it.ry || 0);
+    m.compose(new THREE.Vector3(it.x, (it.y || 0) - e.geometry.boundingBox.min.y * s, it.z), q, new THREE.Vector3(s, s, s));
+    mesh.setMatrixAt(i, m);
+    hm?.setMatrixAt(i, m);
+  });
+  for (const x of [mesh, hm]) {
+    if (!x) continue;
+    x.instanceMatrix.needsUpdate = true;
+    x.computeBoundingSphere();
+    x.userData.sharedGeometry = true;
+    g.add(x);
+  }
+  return g;
+}
+
+/**
+ * A room's prop helper: put(id, opts, standIn) places the prop, or runs standIn() (the procedural piece) and remembers the id when the
+ * file is still on its way (the room rebuilds when it lands). waitsFor: the ids still pending.
+ */
+export function propPlacer(materials, group, cfg) {
+  const waitsFor = new Set();
+  const tier = materials.quality;
+  return {
+    waitsFor,
+    put(id, opts, standIn) {
+      const g = placeProp(id, materials, { hull: !!cfg.hull, ...opts });
+      if (g) {
+        group.add(g);
+        return g;
+      }
+      if (propPending(id, tier)) waitsFor.add(id);
+      standIn?.();
+      return null;
+    },
+    many(id, list, standIn) {
+      const g = instanceProps(id, materials, list, { hull: !!cfg.hull });
+      if (g) {
+        group.add(g);
+        return g;
+      }
+      if (propPending(id, tier)) waitsFor.add(id);
+      for (const it of list) standIn?.(it);
+      return null;
+    },
+  };
+}

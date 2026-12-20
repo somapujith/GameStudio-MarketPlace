@@ -241,6 +241,7 @@ export function goldStrip(points, width, y, materials) {
   const g = geo(s.positions, s.uvs, s.indices, { bank: [s.banks, 1] });
   const m = new THREE.Mesh(g, materials.gold());
   m.name = 'gold';
+  m.userData.dynamic = true; // it flows
   return m;
 }
 /** A molten gold pool filling an axis-aligned rect. */
@@ -249,6 +250,7 @@ export function goldRect(x0, z0, x1, z1, y, materials) {
   const g = geo(s.positions, s.uvs, s.indices, { bank: [s.banks, 1] });
   const m = new THREE.Mesh(g, materials.gold());
   m.name = 'gold';
+  m.userData.dynamic = true;
   return m;
 }
 

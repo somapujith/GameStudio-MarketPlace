@@ -208,7 +208,7 @@ void main() {
     vec2 side = vec2(f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0);
     vec2 en = e.x < e.y ? vec2(side.x, 0.0) : vec2(0.0, side.y);
     float facing = dot(en, normalize(uKeyDir.xz + 1e-4));
-    tile *= 1.0 + nearJ * (facing > 0.0 ? 0.12 : -0.22);
+    tile *= 1.0 + nearJ * (facing > 0.0 ? 0.18 : -0.38);
     base *= tile;
   }
   #endif

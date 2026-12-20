@@ -9,6 +9,7 @@ import { centroid, offsetPolygon, wallRuns, pointsAlong, insideConvex, sideOf } 
 import { STONE, brazier, brokenPillar, createBuilder, crystals, gateFrame, pillar, rockCluster, rubble, serpent, toppledPillar, urn, wallAlong, banner, kitShapes, place } from './kit.js';
 import { buildFloor, createFlames } from './common.js';
 import { cliff, goldRect, goldStrip } from './surfaces.js';
+import { propPlacer } from './props.js';
 import { createGates } from './gates.js';
 
 const GATE_W = 2.4; // opening width
@@ -28,6 +29,11 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
   const cloth = createBuilder(rnd);
   const flames = createFlames(materials);
   const arrival = isArrival(ch);
+  // the pod's models where they have arrived; their procedural stand-ins draw into a builder with its own random stream, so whether a
+  // model has arrived never moves anything else in the room (the painted plates are traced from this geometry)
+  const props = propPlacer(materials, group, cfg);
+  const srnd = prng((ch.seed || 1) * 37 + 5);
+  const alt = createBuilder(srnd);
   const poly = ch.floor;
   const c = centroid(poly);
   const xs = poly.map((p) => p.x);
@@ -39,7 +45,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
 
   // ---- the floor and the platform under it
   const floor = buildFloor(ch, materials, cfg, {
-    realm: 'paataala', size: 2.2, band: 1.0, seed: ch.seed || 1, tint: '#a898b0', bandTint: '#b0a0b8', variation: 0.24,
+    realm: 'paataala', size: 2.2, band: 1.0, seed: ch.seed || 1, tint: '#a898b0', bandTint: '#b0a0b8', variation: 0.42,
     medallion: { r: arrival ? 2.4 : 3.0, minR: 1.8 },
   });
   group.add(floor.mesh);
@@ -94,7 +100,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
       last.n++;
     } else merged.push({ ...s, n: 1 });
   }
-  for (const s of merged) serpent(stone, s.x, s.z, { s: 0.85, pal, rnd, hull, ry: (c.x - s.x) * 0.02 });
+  for (const s of merged) props.put('r-statue', { x: s.x, z: s.z, ry: (c.x - s.x) * 0.02, h: 3.3 * 0.85, fit: { w: 1.6, d: 1.6 } }, () => serpent(alt, s.x, s.z, { s: 0.85, pal, rnd: srnd, hull, ry: (c.x - s.x) * 0.02 }));
 
   // braziers at the outer ends of the far wall (and two more on the arrival ledge)
   const farRuns = runs.filter((r) => r.side === 'far');
@@ -107,10 +113,18 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
   }
   for (const p of ends) {
     if (!insideConvex(poly, p.x, p.z) || blocked(ch, p.x, p.z, 1.2)) continue;
-    const fl = brazier(stone, p.x, p.z, { pal, s: 0.9 });
+    const fl = { x: p.x, y: 1.2, z: p.z };
+    props.put('r-brazier', { x: p.x, z: p.z, h: 1.15, fit: { w: 1.1, d: 1.1 } }, () => brazier(alt, p.x, p.z, { pal, s: 0.9 }));
     flames.add(fl.x, fl.y, fl.z, 0.62);
     lights.add({ x: fl.x, y: fl.y + 0.4, z: fl.z, r: 6.5, color: '#ff9a40', intensity: 1.15, flicker: 0.5 });
   }
+
+  // the blessing shrine: the pod's model, or the procedural mandapa; its lamps and light stay either way
+  const shrineAt = (x, z) => {
+    const g = props.put('r-shrine', { x, z, h: 3.6, fit: { w: 2.6, d: 2.6 } }, () => shrine(alt, x, z, { pal, rnd: srnd, flames, lights, lit: false }));
+    shrineLights(x, z, { flames, lights });
+    return g;
+  };
 
   // ---- obstacles where the data puts them
   for (const o of ch.obstacles || []) {
@@ -120,19 +134,21 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
         pillar(stone, o.x, o.z, { h: Math.max(3.2, o.h || 4.2), r: r * 0.62, pal, rnd, hull });
         break;
       case 'rubble':
-        brokenPillar(stone, o.x, o.z, { h: Math.min(2.4, o.h || 1.8), r: r * 0.6, pal, rnd, hull });
+        props.put('r-ruin', { x: o.x, z: o.z, ry: (o.x * 7 + o.z * 3) % 6.28, h: Math.min(2.4, o.h || 1.8), fit: { w: r * 2.6, d: r * 2.6 } }, () => brokenPillar(alt, o.x, o.z, { h: Math.min(2.4, o.h || 1.8), r: r * 0.6, pal, rnd: srnd, hull }));
         break;
       case 'statue':
-        serpent(stone, o.x, o.z, { s: Math.max(0.6, r / 0.75), pal, rnd, hull, ry: Math.atan2(c.x - o.x, c.z - o.z) });
+        props.put('r-statue', { x: o.x, z: o.z, ry: Math.atan2(c.x - o.x, c.z - o.z), h: 3.3 * Math.max(0.6, r / 0.75), fit: { w: r * 2.2, d: r * 2.2 } }, () => serpent(alt, o.x, o.z, { s: Math.max(0.6, r / 0.75), pal, rnd: srnd, hull, ry: Math.atan2(c.x - o.x, c.z - o.z) }));
         break;
       case 'brazier': {
-        const fl = brazier(stone, o.x, o.z, { pal, s: Math.max(0.8, r / 0.45) });
+        const bs = Math.max(0.8, r / 0.45);
+        const fl = { x: o.x, y: 1.33 * bs, z: o.z };
+        props.put('r-brazier', { x: o.x, z: o.z, h: 1.28 * bs, fit: { w: 1.2 * bs, d: 1.2 * bs } }, () => brazier(alt, o.x, o.z, { pal, s: bs }));
         flames.add(fl.x, fl.y, fl.z, 0.62);
         lights.add({ x: fl.x, y: fl.y + 0.4, z: fl.z, r: 6.5, color: '#ff9a40', intensity: 1.15, flicker: 0.5 });
         break;
       }
       case 'shrine':
-        shrine(stone, o.x, o.z, { pal, rnd, flames, lights });
+        shrineAt(o.x, o.z);
         break;
       case 'lily':
         lily(stone, o.x, o.z, r);
@@ -148,7 +164,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
     const vs = station('vishasura') || ch.decor?.vishasura || { x: c.x + (maxX - minX) * 0.22, z: c.z - (maxZ - minZ) * 0.18 };
     vishasuraDais(stone, vs.x, vs.z, { pal, flames, lights });
     const sh = station('shrine') || ch.decor?.shrine;
-    if (sh && !(ch.obstacles || []).some((o) => o.kind === 'shrine')) shrine(stone, sh.x, sh.z, { pal, rnd, flames, lights });
+    if (sh && !(ch.obstacles || []).some((o) => o.kind === 'shrine')) shrineAt(sh.x, sh.z);
     // fallen grandeur: toppled pillars and rubble near the edges of the ledge (not in the way)
     for (const p of [{ x: minX + 2.2, z: c.z - 1 }, { x: maxX - 2.4, z: c.z + 2.5 }]) if (!blocked(ch, p.x, p.z, 2.5) && insideConvex(poly, p.x, p.z)) toppledPillar(stone, p.x, p.z, { pal, rnd, len: 2.6 });
   }
@@ -174,7 +190,9 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
       const roll = rnd();
       if (roll < 0.42) urn(stone, x, z, { s: 0.85 + rnd() * 0.35, pal, rnd });
       else if (roll < 0.58 && run.side === 'far') {
-        crystals(glow, x, z, { s: 0.8 + rnd() * 0.3, color: rnd() < 0.6 ? '#3fe0d0' : '#b070ff', rnd });
+        const cs = 0.8 + rnd() * 0.3;
+        const col = rnd() < 0.6 ? '#3fe0d0' : '#b070ff';
+        props.put('r-crystal', { x, z, ry: rnd() * 6.28, h: 1.4 * cs, fit: { w: 1.2, d: 1.2 } }, () => crystals(glow, x, z, { s: cs, color: col, rnd: srnd }));
         lights.add({ x: x - run.nx * 0.6, y: 0.8, z: z - run.nz * 0.6, r: 4.2, color: '#40d8c8', intensity: 0.85, flicker: 0.06 });
       }
     }
@@ -201,6 +219,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), h.kind === 'venom' ? materials.water('#9cff6a', '#2f6a1a') : materials.water('#7fe8e0', '#1f6a7a'));
       m.rotation.x = -Math.PI / 2;
       m.position.set(cx, 0.03, cz);
+      m.userData.dynamic = true;
       group.add(m);
     }
     // a crusted black lip around the channel, just proud of the floor
@@ -209,7 +228,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
       const n = Math.max(1, Math.round(Math.max(w, d) / 3.5));
       for (let i = 0; i < n; i++) {
         const t = (i + 0.5) / n;
-        lights.add({ x: w > d ? h.x0 + w * t : cx, y: 0.6, z: w > d ? cz : h.z0 + d * t, r: 4.5, color: '#ff8a26', intensity: 0.9, flicker: 0.15 });
+        lights.add({ x: w > d ? h.x0 + w * t : cx, y: 0.5, z: w > d ? cz : h.z0 + d * t, r: 5.5, color: '#ff7a1e', intensity: 1.6, flicker: 0.15 });
       }
     }
   }
@@ -222,7 +241,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
       const pts = [];
       for (let z = minZ - 7; z <= maxZ + 7; z += 0.8) pts.push({ x: x + Math.sin(z * 0.35 + side) * 0.3, z });
       group.add(goldStrip(pts, 2.3, -0.9, materials));
-      for (let z = minZ; z <= maxZ; z += 4.5) lights.add({ x, y: 0.2, z, r: 6.5, color: '#ff8a26', intensity: 1.35, flicker: 0.12 });
+      for (let z = minZ; z <= maxZ; z += 4.0) lights.add({ x: x - side * 0.6, y: 0.3, z, r: 8, color: '#ff7a1e', intensity: 1.9, flicker: 0.12 });
       // the outer bank: a ledge with a colonnade (only on a far side: on a near side it would hide the room), banners from the beams
       const near = sideOf(side, 0) === 'near';
       const bank = side < 0 ? minX - 3.4 : maxX + 3.4;
@@ -269,6 +288,12 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
     m.name = 'stone';
     group.add(m);
   }
+  const altGeo = alt.build();
+  if (altGeo) {
+    const m = new THREE.Mesh(altGeo, materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.45, brush: 0.5, rim: 1, edges: 0.7 }));
+    m.name = 'stand-ins';
+    group.add(m);
+  }
   const glowGeo = glow.build();
   if (glowGeo) {
     const m = new THREE.Mesh(glowGeo, materials.paint({ color: '#ffffff', vertexColors: true, emissive: '#1c5a58', rim: 1.8, ink: 0.3, brush: 0.1, halftone: 0.3 }));
@@ -295,6 +320,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
     group,
     floor,
     gates,
+    waitsFor: [...props.waitsFor],
     update(dt, time, run) {
       gates.update(dt, time, run?.doors || null);
     },
@@ -312,7 +338,12 @@ function blocked(ch, x, z, r) {
 }
 
 /** The blessing shrine: a small mandapa (four posts, a domed roof) over an altar with a lotus, two lamps. */
-function shrine(b, x, z, { pal, rnd, flames, lights }) {
+function shrineLights(x, z, { flames, lights }) {
+  for (const sx of [-1, 1]) flames.add(x + sx * 0.6, 0.6, z + 0.95, 0.16);
+  lights.add({ x, y: 1.4, z: z + 0.6, r: 5, color: '#ffb060', intensity: 0.8, flicker: 0.3 });
+}
+
+function shrine(b, x, z, { pal, rnd, flames, lights, lit = true }) {
   const S = kitShapes();
   const P = place(x, 0, z);
   b.add(S.box, { parent: P, y: 0.15, sx: 2.4, sy: 0.3, sz: 2.4, color: pal.dark });
@@ -323,11 +354,8 @@ function shrine(b, x, z, { pal, rnd, flames, lights }) {
   b.add(S.kalasha, { parent: P, y: 3.38, s: 0.45, color: pal.trim });
   b.add(S.box, { parent: P, y: 0.75, sx: 0.8, sy: 0.6, sz: 0.8, color: pal.b });
   lily(b, x, z, 0.5, 1.08);
-  for (const sx of [-1, 1]) {
-    b.add(S.bowl, { parent: P, x: sx * 0.6, y: 0.42, z: 0.95, s: 0.28, color: pal.bronze });
-    flames.add(x + sx * 0.6, 0.6, z + 0.95, 0.16);
-  }
-  lights.add({ x, y: 1.4, z: z + 0.6, r: 5, color: '#ffb060', intensity: 0.8, flicker: 0.3 });
+  for (const sx of [-1, 1]) b.add(S.bowl, { parent: P, x: sx * 0.6, y: 0.42, z: 0.95, s: 0.28, color: pal.bronze });
+  if (lit) shrineLights(x, z, { flames, lights });
   void rnd;
 }
 
