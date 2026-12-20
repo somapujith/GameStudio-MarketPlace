@@ -1,6 +1,6 @@
 // Overlays' pure parts: toast icons, blessing toasts, the cleared banner line.
 import { describe, expect, it } from 'vitest';
-import { blessingToast, clearedLine, toastIcon } from './Overlays.jsx';
+import { bannerFor, blessingToast, clearedLine, toastIcon } from './Overlays.jsx';
 
 describe('overlays', () => {
   it('gives currency and healing toasts their painted icon', () => {
@@ -30,5 +30,15 @@ describe('overlays', () => {
     expect(clearedLine({ punya: 5 })).toBe('+5 Punya');
     expect(clearedLine({})).toBe('');
     expect(clearedLine(null)).toBe('');
+  });
+  it('picks the banner for each moment', () => {
+    expect(bannerFor('run:cleared', { punya: 3 })).toMatchObject({ kind: 'cleared', title: 'Chamber Cleared', sub: '+3 Punya' });
+    expect(bannerFor('kill', { boss: false })).toBeNull();
+    expect(bannerFor('kill', { boss: true, kind: 'nagaQueen' })).toMatchObject({ kind: 'boss', over: 'The Naga Queen', title: 'Vanquished' });
+    expect(bannerFor('kill', { boss: true, kind: 'indra' }, () => 'Indra, King of the Devas').over).toBe('Indra, King of the Devas');
+    expect(bannerFor('run:victory', { summary: { realm: 'svarga' } })).toMatchObject({ kind: 'victory', sub: 'Svarga is won' });
+    expect(bannerFor('death-defiance', {})).toMatchObject({ kind: 'defied', title: 'Death Defied' });
+    expect(bannerFor('player-revive')).toMatchObject({ kind: 'defied' });
+    expect(bannerFor('hit', {})).toBeNull();
   });
 });
