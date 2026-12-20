@@ -1,8 +1,10 @@
 // The Eternal Wars view (WORLD agent): createView({ canvas, ctx }) per ARCHITECTURE.md "Rendering" and "SLICE 1".
-//   { scene, camera, renderer, materials, quality, governor, gpuTimer, render(alpha, dt), resize(w, h), setChamber(chamber),
-//     screenToGround(sx, sy) -> {x, z} | null, setQuality(tier | 'auto'), cinematic(spec | null), cinematicActive, dispose() }
-// The renderer runs through the platform's governor (tiers low / medium / high, dynamic resolution, a 30 fps floor); the camera follows the
-// prince (camera.js); the painted materials (materials.js) light everything; the arena of the chamber (arena/) and the realm's backdrop (sky/)
+//   { scene, camera, renderer, materials, quality, governor, gpuTimer, aspect, rig, render(alpha, dt), resize(w, h), setChamber(chamber),
+//     worldToScreen(x, y, z) -> {x, y, visible}, screenToGround(sx, sy) -> {x, z} | null, setQuality(tier | 'auto'), cinematic(spec | null),
+//     cinematicActive, dispose() }
+// The renderer runs through the platform's governor (tiers low / medium / high, dynamic resolution, a 30 fps floor); the camera is the fixed
+// ORTHOGRAPHIC isometric view of camera.js (30 degrees down, turned 45 degrees; `camera` has no aspect: read view.aspect), following the
+// prince; the painted materials (materials.js) light everything; the arena of the chamber (arena/) and the realm's backdrop (sky/)
 // are rebuilt on setChamber; the transitions (transitions.js) move the camera and fade the scene; actors and vfx (ACTORS agent) are called
 // every frame. Additions to the contract (WORLD): view.setQuality, view.cinematic, view.cinematicActive, view.gfx, view.stats(), the event
 // 'view:cinematic' {active, letterbox, target}, the snapshot key `cinematic` {active, letterbox}, debug.world.* (dev / ?debug).
@@ -13,7 +15,7 @@ import { createVfx } from './vfx/index.js';
 import { createGfx } from './renderer.js';
 import { setupGovernor } from './adapt.js';
 import { TIERS, prefOf, tierConfig } from './quality.js';
-import { CAM, boundsOf, createCameraRig } from './camera.js';
+import { CAM, createCameraRig, toView, viewBoundsOf } from './camera.js';
 import { createLightRig } from './lights.js';
 import { buildArena } from './arena/index.js';
 import { createBackdrop } from './sky/index.js';
@@ -47,8 +49,11 @@ export function createView({ canvas, ctx }) {
   lights.setCount(tierConfig(tier).points);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#140e1f');
-  const camera = new THREE.PerspectiveCamera(CAM.fov, view0.w / Math.max(1, view0.h), 0.5, 240);
+  // the fixed isometric view (camera.js): orthographic; the rig writes left / right / top / bottom / zoom every frame from `aspect`
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, CAM.near, CAM.far);
+  let aspect = view0.w / Math.max(1, view0.h);
   const rig = createCameraRig(camera);
+  rig.update(0, { aspect });
 
   const safe = (name, fn, fallback) => {
     try {
@@ -66,11 +71,12 @@ export function createView({ canvas, ctx }) {
   let chamber = null;
   let bounds = null;
   let time = 0;
-  let kick = 0; // our own shake kick from heavy hits (the sim's shake is the main source)
   let tr = null; // the running transition { kind, phase, duration, t, anchors }
   let cine = null; // { target, zoom, letterbox }
   let exposure = 1;
   const playerAt = { x: 0, z: 0 };
+  const gamePose = { x: 0, z: 0, zoom: CAM.zoom };
+  const lookUV = { u: 0, v: 0 };
 
   function anchorsFor(ch) {
     const st = (id) => (ch?.stations || []).find((s) => s.id === id) || null;
@@ -97,11 +103,8 @@ export function createView({ canvas, ctx }) {
     } else if (type === 'camera:punch') {
       // { zoom (1.03 = 3 % closer; below 1 pulls out), in (s), hold (s), out (s) }: a short zoom accent (hits, last kill, death defiance)
       if (!ctx.quality.reducedMotion) rig.punch(data?.zoom ?? 1.03, data?.in ?? 0.045, data?.hold ?? 0, data?.out ?? 0.25);
-    } else if (type === 'hit' && data?.heavy) {
-      kick = Math.max(kick, 0.45);
-    } else if (type === 'player-hurt') {
-      kick = Math.max(kick, 0.35);
     }
+    // no shake of our own on heavy hits / player-hurt: the sim's state.shake (decayed in screen time by vfx/feel.js) is the one source
   });
 
   function rebuildArena() {
@@ -123,6 +126,13 @@ export function createView({ canvas, ctx }) {
     }
     for (const s of backdrop?.lights || []) lights.add(s);
     const pal = materials.setPalette(realm);
+    // the palette's distance haze (fogD) was tuned for a camera 24 m from the look point; the orthographic rig sits CAM.dist away
+    // (60 m) at the same framing, so the haze bands move out by the difference (the paint shader measures from cameraPosition)
+    const fog = materials.shared?.uFog?.value;
+    if (fog) {
+      fog.z += CAM.dist - 24;
+      fog.w += CAM.dist - 24;
+    }
     scene.background.set(pal.fog);
     arena = safe('arena', () => buildArena(chamber, { materials, cfg: tierConfig(tier), lights }), null);
     if (arena) scene.add(arena.group);
@@ -189,23 +199,30 @@ export function createView({ canvas, ctx }) {
     get cinematicActive() {
       return !!cine;
     },
+    /** The canvas aspect (width / height): the orthographic camera has none of its own. */
+    get aspect() {
+      return aspect;
+    },
+    /** The camera rig (camera.js): rig.pose, rig.look, rig.zoom, rig.punch(...). */
+    rig,
     setChamber(ch) {
       chamber = ch;
-      bounds = boundsOf(ch?.floor);
+      bounds = viewBoundsOf(ch?.floor);
+      const hall = ch?.realm === 'hall' || ch?.kind === 'hall';
+      rig.setZoom(ch?.zoom ?? (hall ? 0.8 : CAM.zoom));
       rebuildArena();
       const p = ctx.sim?.state?.player;
       const at = p ? { x: p.x, z: p.z } : ch?.entry || { x: 0, z: 0 };
-      rig.snap(at.x, at.z, bounds, camera.aspect);
+      rig.snap(at.x, at.z, bounds, aspect);
       cine = null;
       // build every program of the new area now (inside the transition's dark), not when it first shows
-      rig.update(0, { target: at, bounds, aspect: camera.aspect });
+      rig.update(0, { target: at, bounds, aspect });
       gfx.warm(scene, camera);
       gov.governor.hold?.(1000);
     },
     resize(w, h) {
       gfx.resize(w, h);
-      camera.aspect = w / Math.max(1, h);
-      camera.updateProjectionMatrix();
+      aspect = w / Math.max(1, h); // the rig rewrites the frustum on the next frame
     },
     /**
      * A world point -> page CSS pixels { x, y, visible } (for HUD anchors: damage numbers, enemy bars, door previews). Valid for the frame
@@ -236,10 +253,10 @@ export function createView({ canvas, ctx }) {
       }
       return tier;
     },
-    /** { target: {x, z} | 'npc:<id>' | 'player', zoom = 1.6, letterbox = true } pushes in slowly on a speaker; null returns. */
+    /** { target: {x, z} | 'npc:<id>' | 'player', zoom = 1.35 (x the room zoom), letterbox = true } pans and zooms onto a speaker; null returns. */
     cinematic(spec) {
       const was = !!cine;
-      cine = spec ? { zoom: 1.6, letterbox: true, ...spec } : null;
+      cine = spec ? { zoom: CAM.cineZoom, letterbox: true, ...spec } : null;
       if (!cine) rig.cinematic(null);
       if (was !== !!cine || cine) ctx.emit('view:cinematic', { active: !!cine, letterbox: !!cine?.letterbox, target: cine?.target ?? null });
     },
@@ -267,7 +284,12 @@ export function createView({ canvas, ctx }) {
           tr.anchors = anchorsFor(chamber);
           tr.inAnchored = true;
         }
-        const r = transitionPose(tr.kind, tr.phase, Math.max(0, Math.min(1, tr.t)), rig.pose, tr.anchors);
+        // the gameplay pose (not last frame's blended one): the look point and the room zoom the moves are multiples of
+        const lk = rig.look;
+        gamePose.x = lk.x;
+        gamePose.z = lk.z;
+        gamePose.zoom = rig.zoom;
+        const r = transitionPose(tr.kind, tr.phase, Math.max(0, Math.min(1, tr.t)), gamePose, tr.anchors);
         // with reduced motion the camera holds still and only the light fades
         override = ctx.quality.reducedMotion ? null : { pose: r.pose, weight: r.weight };
         exposure = r.exposure;
@@ -276,18 +298,18 @@ export function createView({ canvas, ctx }) {
         const pt = resolveTarget(cine.target) || { ...playerAt };
         rig.cinematic({ point: pt, zoom: cine.zoom });
       }
-      kick = Math.max(0, kick - dt * 2.5);
       rig.update(dt, {
         target: p ? playerAt : null,
         aim: ctx.input?.actions,
         bounds,
-        shake: Math.max(st?.shake || 0, kick),
+        shake: st?.shake || 0,
         time,
         reducedMotion: !!ctx.quality.reducedMotion,
-        aspect: camera.aspect,
+        aspect,
         override,
       });
       lights.update(rig.pose.x, rig.pose.z, time);
+      backdrop?.update?.(toView(rig.pose.x, rig.pose.z, CAM.yaw, lookUV)); // the painting's parallax
       try {
         arena?.update(dt, time, ctx.run?.state);
       } catch (err) {
@@ -349,6 +371,16 @@ export function createView({ canvas, ctx }) {
       lock(on = true) {
         gov.governor.setLock(on);
         return on;
+      },
+      /** The camera now: { pose, look, zoom, aspect }; with a page point (sx, sy) also the ground under it and back to the screen. */
+      cam(sx = null, sy = null) {
+        const out = { pose: { ...rig.pose }, look: { ...rig.look }, zoom: rig.zoom, aspect };
+        if (sx !== null) {
+          const g = view.screenToGround(sx, sy);
+          out.ground = g;
+          out.back = g ? view.worldToScreen(g.x, 0, g.z, {}) : null;
+        }
+        return out;
       },
     };
   }

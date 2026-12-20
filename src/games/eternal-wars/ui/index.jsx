@@ -5,14 +5,15 @@
 // Settings live in ctx.save 'settings' (settings.js). Keys pressed inside a menu are dropped when it closes, so the E that ended a
 // conversation does not also press E in the world.
 import './ew.css'; // first: the component sheets below override these base rules
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { EXIT_MS, MenuLeaving } from './menuExit.js';
 import { useTouchDevice, useViewport } from '@/lib/mobile.js';
 import Title from './Title.jsx';
 import Hud from './Hud.jsx';
 import Dialogue from './Dialogue.jsx';
 import Transition from './Transition.jsx';
 import TouchControls from './Touch.jsx';
-import { HurtVignette, Toasts } from './Overlays.jsx';
+import { ClearedBanner, HurtVignette, Toasts } from './Overlays.jsx';
 import Offer from './menus/Offer.jsx';
 import Rack from './menus/Rack.jsx';
 import Pause from './menus/Pause.jsx';
@@ -24,7 +25,7 @@ import { isCompact, uiScale } from './layout.js';
 import { applySettings, loadSettings } from './settings.js';
 import { installUiDebug } from './debug.js';
 import { flushInput } from './flush.js';
-import './menus/menus.css';
+import Gallery from './kit/Gallery.jsx';
 
 export { flushInput };
 
@@ -81,6 +82,24 @@ export default function UiRoot({ game, snap: liveSnap }) {
   if (snap?.dialogue) lastDialogue.current = snap.dialogue;
   const dlg = useLinger(menu === 'dialogue', 320);
 
+  // menus fade out: the closed menu stays mounted EXIT_MS with the data it last showed (menuExit.js)
+  const liveMenu = menu && menu !== 'dialogue' && !(title && menu === 'pause') ? menu : null;
+  const frozen = useRef(null);
+  if (liveMenu) frozen.current = { menu: liveMenu, snap };
+  const [leaving, setLeaving] = useState(null);
+  const prevMenu = useRef(liveMenu);
+  useLayoutEffect(() => {
+    const prev = prevMenu.current;
+    prevMenu.current = liveMenu;
+    if (prev && !liveMenu && frozen.current?.menu === prev) {
+      setLeaving(frozen.current);
+      const t = setTimeout(() => setLeaving(null), EXIT_MS);
+      return () => clearTimeout(t);
+    }
+    setLeaving(null);
+    return undefined;
+  }, [liveMenu]);
+
   if (!snap) return null;
   const scale = uiScale(vp.w, vp.h);
   const compact = isCompact(vp.w, vp.h);
@@ -97,17 +116,39 @@ export default function UiRoot({ game, snap: liveSnap }) {
     settingsFrom.current = null;
   };
   const changeSettings = (p) => setSettings(applySettings(ctx, p));
+  const host = liveMenu ? { menu: liveMenu, snap, leaving: false } : leaving ? { ...leaving, leaving: true } : null;
+  const renderMenu = (name, s) => {
+    switch (name) {
+      case 'offer':
+        return <Offer game={game} snap={s} device={device} reduced={reduced} />;
+      case 'rack':
+        return <Rack game={game} snap={s} device={device} />;
+      case 'pause':
+        return <Pause game={game} snap={s} onSettings={openSettings} />;
+      case 'settings':
+        return <Settings game={game} device={device} settings={settings} onChange={changeSettings} onBack={closeSettings} touch={touch} />;
+      case 'dead':
+        return <Dead game={game} snap={s} reduced={reduced} />;
+      case 'slice-end':
+        return <SliceEnd game={game} snap={s} reduced={reduced} />;
+      default:
+        return KNOWN.has(name) ? null : <Generic game={game} name={name} device={device} />;
+    }
+  };
 
   return (
     <div
       className={`ew-ui ${compact ? 'is-compact' : ''} ${reduced ? 'is-reduced' : ''} ${touch ? 'is-touch' : ''}`}
       style={{ '--ew-s': scale }}
       data-menu={menu || undefined}
+      data-realm={snap.realm || undefined}
     >
       {title ? (
         <Title game={game} device={device} active={!menu} onSettings={openSettings} />
       ) : (
-        dlg === 'off' && <Hud game={game} snap={snap} device={device} touch={touch} />
+        dlg === 'off' &&
+        menu !== 'dead' &&
+        menu !== 'slice-end' && <Hud game={game} snap={snap} device={device} touch={touch} reduced={reduced} />
       )}
       {!title && touch && !menu && dlg === 'off' && <TouchControls game={game} snap={snap} />}
       <HurtVignette game={game} reduced={reduced} />
@@ -120,15 +161,15 @@ export default function UiRoot({ game, snap: liveSnap }) {
           leaving={dlg === 'leaving'}
         />
       )}
-      {menu === 'offer' && <Offer game={game} snap={snap} device={device} />}
-      {menu === 'rack' && <Rack game={game} snap={snap} device={device} />}
-      {menu === 'pause' && !title && <Pause game={game} snap={snap} onSettings={openSettings} />}
-      {menu === 'settings' && (
-        <Settings game={game} device={device} settings={settings} onChange={changeSettings} onBack={closeSettings} touch={touch} />
+      {host && (
+        <MenuLeaving.Provider value={host.leaving}>
+          <div key={host.menu} className={`ew-menu-host ${host.leaving ? 'is-leaving' : ''}`} inert={host.leaving || undefined}>
+            {renderMenu(host.menu, host.snap)}
+          </div>
+        </MenuLeaving.Provider>
       )}
-      {menu === 'dead' && <Dead game={game} snap={snap} />}
-      {menu === 'slice-end' && <SliceEnd game={game} snap={snap} />}
-      {menu && !KNOWN.has(menu) && <Generic game={game} name={menu} device={device} />}
+      {snap.__kit && <Gallery />}
+      {!title && <ClearedBanner game={game} />}
       <Toasts game={game} />
       <Transition game={game} reduced={reduced} />
     </div>

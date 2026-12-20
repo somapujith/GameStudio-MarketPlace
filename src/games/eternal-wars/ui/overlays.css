@@ -1,0 +1,159 @@
+/* Overlays (UI agent): toasts and the chamber-cleared banner. */
+.ew-toasts {
+  position: absolute;
+  top: 5.6em;
+  left: 50%;
+  z-index: 45;
+  display: grid;
+  justify-items: center;
+  gap: 0.5em;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.ew-toast {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-height: 2.6em;
+  max-width: 34em;
+  padding: 0.45em 2.4em 0.4em 2.2em;
+  font: 600 1em/1.2 var(--ew-font-display);
+  color: var(--ew-parch);
+  text-shadow: 0 0.07em 0 var(--ew-ink);
+  background:
+    var(--ew-grain) 0 0 / 16em 16em,
+    linear-gradient(90deg, rgba(13, 9, 21, 0) 0%, rgba(13, 9, 21, 0.92) 16%, rgba(13, 9, 21, 0.92) 84%, rgba(13, 9, 21, 0) 100%);
+  animation: ew-toast-in 240ms var(--ew-ease-out) both;
+}
+.ew-toast::before,
+.ew-toast::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0.11em;
+  background: linear-gradient(90deg, transparent, var(--tone, var(--ew-gold-2)) 22%, var(--tone, var(--ew-gold-2)) 78%, transparent);
+}
+.ew-toast::before { top: 0; }
+.ew-toast::after { bottom: 0; }
+.ew-toast.is-gold { --tone: var(--ew-gold-1); color: var(--ew-gold-0); }
+.ew-toast.is-good { --tone: #7fdca0; color: #d9ffe5; }
+.ew-toast.is-bad { --tone: #ff7a62; color: #ffd6cc; }
+.ew-toast.is-leaving {
+  animation: ew-toast-out 300ms ease-in both;
+}
+@keyframes ew-toast-in {
+  from { opacity: 0; transform: translateY(-0.7em); }
+}
+@keyframes ew-toast-out {
+  to { opacity: 0; transform: translateY(-0.5em); }
+}
+.ew-toast-text {
+  display: grid;
+  gap: 0.1em;
+  padding-top: 0.1em;
+}
+.ew-toast-text small {
+  font: 600 0.68em/1.2 var(--ew-font-text);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ew-parch-dim);
+}
+.ew-toast.is-blessing {
+  font-size: 1.12em;
+  padding-left: 1.6em;
+}
+.ew-toast-iframe.ew-iframe {
+  --sz: 2.5em;
+}
+.ew-toast-icon {
+  display: block;
+  width: 1.8em;
+  height: 1.8em;
+}
+
+/* ---- chamber cleared */
+.ew-banner {
+  position: absolute;
+  top: 24%;
+  left: 0;
+  right: 0;
+  z-index: 44;
+  display: grid;
+  justify-items: center;
+  padding: 1.1em 0 1.2em;
+  pointer-events: none;
+  animation: ew-banner-life var(--banner-ms, 2100ms) linear both;
+}
+@keyframes ew-banner-life {
+  0% { opacity: 0; }
+  8% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.ew-banner-band {
+  position: absolute;
+  inset: 0;
+  background:
+    var(--ew-grain) 0 0 / 16em 16em,
+    linear-gradient(90deg, rgba(13, 9, 21, 0) 0%, rgba(13, 9, 21, 0.86) 26%, rgba(13, 9, 21, 0.86) 74%, rgba(13, 9, 21, 0) 100%);
+  transform-origin: 50% 50%;
+  animation: ew-banner-unfurl 360ms var(--ew-ease-out) both;
+}
+.ew-banner-band::before,
+.ew-banner-band::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0.13em;
+  background: linear-gradient(90deg, transparent 8%, var(--ew-gold-2) 30%, var(--ew-gold-1) 50%, var(--ew-gold-2) 70%, transparent 92%);
+}
+.ew-banner-band::before { top: 0.35em; }
+.ew-banner-band::after { bottom: 0.35em; }
+@keyframes ew-banner-unfurl {
+  from { transform: scaleX(0.2); opacity: 0; }
+}
+.ew-banner-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+}
+.ew-banner-fl {
+  width: 4.4em;
+  height: 1.3em;
+  animation: ew-fade-in 300ms 200ms ease-out backwards;
+}
+.ew-banner-title {
+  font: 800 2.6em/1 var(--ew-font-display);
+  letter-spacing: 0.2em;
+  margin-right: -0.2em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fff8dc 10%, var(--ew-gold-1) 45%, var(--ew-gold-2) 70%, var(--ew-gold-1) 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0.05em 0 var(--ew-ink));
+  animation: ew-banner-title 420ms 80ms var(--ew-ease-out) backwards;
+}
+@keyframes ew-banner-title {
+  from { opacity: 0; letter-spacing: 0.6em; }
+}
+.ew-banner-sub {
+  position: relative;
+  margin-top: 0.35em;
+  font: 700 1em/1 var(--ew-font-display);
+  letter-spacing: 0.12em;
+  color: var(--ew-parch);
+  text-shadow: 0 0.07em 0 var(--ew-ink);
+  animation: ew-fade-in 300ms 300ms ease-out backwards;
+}
+.ew-ui.is-reduced .ew-banner-band,
+.ew-ui.is-reduced .ew-banner-title {
+  animation: ew-fade-in 160ms ease-out both;
+}
+.ew-ui.is-reduced .ew-toast.is-leaving {
+  animation: ew-fade-out 200ms ease-in both !important;
+}
