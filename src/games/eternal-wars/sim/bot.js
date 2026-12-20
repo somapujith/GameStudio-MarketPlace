@@ -9,6 +9,7 @@
 //   - throws a divine cast at a far spear thrower when it has gems.
 import { PLAYER } from './tuning.js';
 import { inShape } from './geom.js';
+import { clearWalk, stepTowardFromTarget } from './nav.js';
 
 export const BOT_SKILL = Object.freeze({
   novice: Object.freeze({ dashFlank: 0.3, reaction: [0.3, 0.5], read: 0.62, pause: 0.55, pauseT: [0.4, 0.9], flank: 0.3, special: 0.35, cast: 0.25, margin: 0.15 }),
@@ -63,6 +64,16 @@ export function createBot({ rng, skill = 'average' } = {}) {
         a.moveZ /= l;
       }
     }
+  }
+
+  /** Walk toward (tx, tz): straight when the way is clear, else along the sim's nav field (people walk around pillars and gold). */
+  const wp = { x: 0, z: 0 };
+  function walkTo(sim, p, tx, tz) {
+    if (sim.nav && !clearWalk(sim.chamber?.obstacles, sim.hazards, p.x, p.z, tx, tz, p.r) && stepTowardFromTarget(sim.nav, tx, tz, wp)) {
+      move(wp.x - p.x, wp.z - p.z);
+      return;
+    }
+    move(tx - p.x, tz - p.z);
   }
 
   function aim(dx, dz) {
@@ -282,7 +293,7 @@ export function createBot({ rng, skill = 'average' } = {}) {
     // 4. close in and swing, with the odd pause
     aim(dx, dz);
     if (d > reach) {
-      move(dx, dz);
+      walkTo(sim, p, target.x, target.z);
       return a;
     }
     if (pauseLeft > 0) {

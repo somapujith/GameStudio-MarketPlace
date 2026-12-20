@@ -2,6 +2,7 @@
 // Contract: ARCHITECTURE.md "The simulation". Numbers: tuning.js (calibrated by calibration.test.js). Files:
 //   index.js (this: state, step order, waves, separation, the effects api, debug)   player.js (the prince)   enemies.js (Asura AI)
 //   combat.js (damage, kills, projectiles, zones, statuses)   geom.js (floor polygon, circles, telegraph shapes)   bot.js (a scripted player)
+//   nav.js (walking-distance field to the prince: enemies go round pillars and gold)   testkit.js (test chambers, harness, runChamber)
 //
 // ---------------------------------------------------------------------------------------------------------------------------------
 // FIELDS THE RENDERERS READ (ACTORS animates from these; every one is kept current each step)
@@ -61,6 +62,7 @@
 // ---------------------------------------------------------------------------------------------------------------------------------
 import { ENEMY, PACING, PLAYER, REALM_INDEX, enemyHealth } from './tuning.js';
 import { buildFloor, collide } from './geom.js';
+import { buildNav, createNav, updateNav } from './nav.js';
 import { chain, damageCircle, healPlayer, hurtPlayer, killEnemy, knockEnemy, nudgeInside, setStatus, spawnZone, stepProjectiles, stepZones, runEffects, NO_EFFECTS, UNBLOCKABLE } from './combat.js';
 import { notePresses, stepPlayer } from './player.js';
 import { dancerSeesSwing, makeEnemy, primeEnemy, stepEnemies } from './enemies.js';
@@ -97,6 +99,7 @@ export function createSim({ rng, emit = () => {} } = {}) {
     specPhase: null, specT: 0, lungeSpeed: 0, hazAcc: 0, hazT: PACING.hazardTick, hazardTick: PACING.hazardTick,
     shakeSlam: PLAYER.shake.slam, effectDepth: 0, god: false, kills: 0, damageTaken: 0, waveIndex: 0,
     projPool: [], zonePool: [],
+    nav: createNav(0.5), navT: 0,
     api: null,
     findEnemy(id) {
       const list = state.enemies;
@@ -173,6 +176,8 @@ export function createSim({ rng, emit = () => {} } = {}) {
       slow: h.slow || 0,
       minX: Math.min(h.x0, h.x1), maxX: Math.max(h.x0, h.x1), minZ: Math.min(h.z0, h.z1), maxZ: Math.max(h.z0, h.z1),
     }));
+    buildNav(W.nav, W.floor, c?.floor, W.obstacles, W.hazards, 0.45);
+    W.navT = 0;
     W.realmIndex = REALM_INDEX[c?.realm] ?? 0;
     W.maxAttackers = PACING.maxAttackers[W.realmIndex] ?? 2;
     state.waves = Array.isArray(c?.waves) ? c.waves.length : 0;
@@ -370,6 +375,9 @@ export function createSim({ rng, emit = () => {} } = {}) {
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 3);
 
     stepPlayer(W, dt, a);
+    // the walking-distance field to the prince: rebuilt when he changes cell, at most 5 times a second
+    if (W.navT > 0) W.navT -= dt;
+    if (W.navT <= 0 && state.player.alive && updateNav(W.nav, state.player.x, state.player.z)) W.navT = 0.2;
     stepEnemies(W, dt);
     separate();
     stepProjectiles(W, dt);
@@ -388,6 +396,14 @@ export function createSim({ rng, emit = () => {} } = {}) {
     },
     get mods() {
       return W.mods;
+    },
+    /** Addition: the navigation field (nav.js) - distances to the prince; the bot uses it to walk around pillars and gold. */
+    get nav() {
+      return W.nav;
+    },
+    /** Addition: the chamber's hazards with their bounds (minX, maxX, minZ, maxZ) as the sim uses them. */
+    get hazards() {
+      return W.hazards;
     },
     loadChamber,
     spawnWave,

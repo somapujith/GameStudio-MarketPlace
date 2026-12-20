@@ -4,6 +4,7 @@
 import { ENEMY, PACING } from './tuning.js';
 import { collide, inRect, inShape, lineOfSight, turnToward, floorDistance } from './geom.js';
 import { NO_DMG_MUL, NO_EFFECTS, UNBLOCKABLE, hitEnemy, hurtPlayer, releaseToken, spawnProjectile, takeToken, tickStatuses } from './combat.js';
+import { clearWalk, navDir } from './nav.js';
 
 export function makeEnemy(W, kind, x, z, hp) {
   const cfg = ENEMY[kind] || ENEMY.spear;
@@ -16,7 +17,7 @@ export function makeEnemy(W, kind, x, z, hp) {
     // internals
     _tg: { shape: 'circle', x: 0, z: 0, r: 0, len: 0, w: 0, arc: 0, fx: 0, fz: 1, t: 0, dur: 0, seq: 0 },
     _cd: 0, _token: false, _staggerT: 0, _backCd: 0, _fastTurn: 0, _strafe: 1, _strafeT: 0, _dodgeCd: 0,
-    _dodgeX: 0, _dodgeZ: 0, _landed: false, _kvx: 0, _kvz: 0, _burnAcc: 0, _burnT: 0, _sinceHit: 0, _hazAcc: 0, _hazT: 0,
+    _dodgeX: 0, _dodgeZ: 0, _landed: false, _nav: false, _kvx: 0, _kvz: 0, _burnAcc: 0, _burnT: 0, _sinceHit: 0, _hazAcc: 0, _hazT: 0,
   };
 }
 
@@ -60,8 +61,20 @@ function toMove(e) {
   e.attack = null;
 }
 
-// scratch for the AI (no allocations): desired velocity
+// scratch for the AI (no allocations): desired velocity, approach direction
 const V = { x: 0, z: 0 };
+const A = { x: 0, z: 0 };
+
+/** Which way to walk to reach the prince: straight when the way is clear, else along the nav field (around pillars and gold). */
+function approach(W, e, p, ux, uz) {
+  e._nav = false;
+  if (!clearWalk(W.obstacles, W.hazards, e.x, e.z, p.x, p.z, e.r) && navDir(W.nav, e.x, e.z, A)) {
+    e._nav = true;
+    return;
+  }
+  A.x = ux;
+  A.z = uz;
+}
 
 function aiSpear(W, e, cfg, p, dt) {
   const dx = p.x - e.x;
@@ -110,23 +123,29 @@ function aiSpear(W, e, cfg, p, dt) {
       let mx = 0;
       let mz = 0;
       const nearWall = floorDistance(W.floor, e.x, e.z) < 1.4;
-      if (d < cfg.keepMin && !nearWall) {
+      const los = lineOfSight(W.obstacles, e.x, e.z, p.x, p.z, 0.15);
+      e._nav = false;
+      if (!los || d > cfg.keepMax) {
+        // a pillar in the way, or too far: walk until it has a throw
+        approach(W, e, p, ux, uz);
+        mx = A.x;
+        mz = A.z;
+      } else if (d < cfg.keepMin && !nearWall) {
         mx = -ux;
         mz = -uz;
-      } else if (d > cfg.keepMax) {
-        mx = ux;
-        mz = uz;
       }
-      const sf = d < cfg.keepMin && nearWall ? 1 : cfg.strafe / cfg.speed;
-      mx += -uz * e._strafe * sf;
-      mz += ux * e._strafe * sf;
+      if (los) {
+        const sf = d < cfg.keepMin && nearWall ? 1 : cfg.strafe / cfg.speed;
+        mx += -uz * e._strafe * sf;
+        mz += ux * e._strafe * sf;
+      }
       const ml = Math.sqrt(mx * mx + mz * mz);
       if (ml > 1e-6) {
         V.x = (mx / ml) * cfg.speed * Math.min(1, ml);
         V.z = (mz / ml) * cfg.speed * Math.min(1, ml);
       }
       if (e._cd <= 0 && d >= cfg.minRange && d <= cfg.maxRange) {
-        if (lineOfSight(W.obstacles, e.x, e.z, p.x, p.z, 0.15) && takeToken(W, e)) {
+        if (los && takeToken(W, e)) {
           e.fx = ux;
           e.fz = uz;
           const tg = e._tg;
@@ -217,15 +236,22 @@ function aiBrute(W, e, cfg, p, dt) {
         break;
       }
       if (e.action !== 'move') toMove(e);
-      turnToward(e, ux, uz, (e._fastTurn > 0 ? cfg.recoverTurn : cfg.turn) * dt);
-      const facing = e.fx * ux + e.fz * uz;
-      if (d - p.r > cfg.reach - 0.5) {
+      const far = d - p.r > cfg.reach - 0.5;
+      if (far) approach(W, e, p, ux, uz);
+      else {
+        e._nav = false;
+        A.x = ux;
+        A.z = uz;
+      }
+      turnToward(e, A.x, A.z, (e._fastTurn > 0 ? cfg.recoverTurn : cfg.turn) * (e._nav ? 2 : 1) * dt);
+      const facing = e.fx * A.x + e.fz * A.z;
+      if (far) {
         // it walks where it faces: a slow turner the prince can circle
         const go = cfg.speed * Math.max(0.25, facing);
         V.x = e.fx * go;
         V.z = e.fz * go;
       }
-      if (e._cd <= 0 && d - p.r <= cfg.reach && facing > 0.8) {
+      if (e._cd <= 0 && !far && d - p.r <= cfg.reach && facing > 0.8) {
         if (takeToken(W, e)) {
           const tg = e._tg;
           tg.r = cfg.slamR;
@@ -301,14 +327,16 @@ function aiDancer(W, e, cfg, p, dt) {
       }
       let mx = 0;
       let mz = 0;
+      e._nav = false;
       if (d > cfg.engage) {
-        mx = ux;
-        mz = uz;
+        approach(W, e, p, ux, uz);
+        mx = A.x;
+        mz = A.z;
       } else if (d < cfg.engage - 0.6) {
         mx = -ux * 0.5;
         mz = -uz * 0.5;
       }
-      if (d < cfg.engage + 2) {
+      if (d < cfg.engage + 2 && !e._nav) {
         const o = cfg.orbit / cfg.speed;
         mx += -uz * e._strafe * o;
         mz += ux * e._strafe * o;
@@ -437,8 +465,9 @@ function aiDummy(W, e, cfg, dt) {
   if (e.action === 'move') e.action = 'idle';
 }
 
-/** Steer the desired velocity V around obstacles and away from damaging hazards. */
+/** Steer the desired velocity V around obstacles and away from damaging hazards (a nav path already does both). */
 function avoid(W, e) {
+  if (e._nav) return;
   const sp = Math.sqrt(V.x * V.x + V.z * V.z);
   if (sp < 1e-3) return;
   const ux = V.x / sp;

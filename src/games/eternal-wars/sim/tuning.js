@@ -127,12 +127,13 @@ export const PACING = Object.freeze({
 //    Measured at those numbers:
 //
 //      bot (BOT_SKILL in bot.js)  chambers  health lost / s  mean chamber  chambers in 25-55 s  health lost / chamber
-//      average                    48        0.506            32.8 s        42 / 48              16.6 (1.8 blows)
-//      novice                     48        0.716 (1.42x)    37.7 s        41 / 48              27.0 (2.8 blows)
-//      expert                     48        0.286 (0.57x)    31.4 s        45 / 48               9.0 (1.1 blows)
+//      average                    48        0.536            31.8 s        41 / 48              17.1 (1.8 blows)
+//      novice                     48        0.762 (1.42x)    38.2 s        40 / 48              29.1 (3.0 blows)
+//      expert                     48        0.315 (0.59x)    32.6 s        45 / 48              10.3 (1.3 blows)
 //    balance.json's skill multipliers are novice 1.42x and expert 0.65x: the bots bracket the model the same way.
 //
 // 4. What the average bot is (bot.js): reacts to a telegraph after 0.25-0.45 s, reads 70% of the blows aimed at it, attacks in reach
 //    with pauses (~55% uptime), flanks or dashes past a brute or charges the special at it, throws casts at far spear throwers, avoids
-//    the molten gold. Damage per blow is the knob to turn if the target pressure changes; attack cadence and telegraph times are the
+//    the molten gold, and walks round pillars and gold along the sim's nav field (nav.js) like the enemies do. A soak over 150 random
+//    convex rooms (6-10 sides, 0-5 pillars, gold channels) finishes every chamber. Damage per blow is the knob to turn if the target pressure changes; attack cadence and telegraph times are the
 //    knobs for how busy a fight feels (more attacks at lower damage keep the same pressure).
