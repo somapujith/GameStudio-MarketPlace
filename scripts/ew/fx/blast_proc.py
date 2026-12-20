@@ -21,7 +21,7 @@ HEAT = [  # heart -> rim: white-yellow, yellow, orange, red-orange, deep red
     np.array([0.93, 0.3, 0.08]),
     np.array([0.66, 0.12, 0.07]),
 ]
-SMOKE = [np.array([0.2, 0.15, 0.2]), np.array([0.32, 0.26, 0.31]), np.array([0.46, 0.41, 0.45])]
+SMOKE = [np.array([0.22, 0.15, 0.16]), np.array([0.34, 0.26, 0.27]), np.array([0.48, 0.41, 0.41])]
 EXPAND = [0.16, 0.42, 0.62, 0.78, 0.92, 1.0, 1.05, 1.1]
 
 
@@ -103,7 +103,7 @@ def frame(f, seed=7):
                     rr *= 0.7
                 disc(px, py, rr, tone, tone * 1.35 + 0.05, ink=True)
             else:
-                h = min(0.99, d * 0.75 + (1 - e) * 0.1 + cool * 0.45 + j * 0.15)
+                h = min(0.99, d * 0.6 + (1 - e) * 0.08 + cool * 0.45 + j * 0.12)
                 c = heat_col(h)
                 lc = heat_col(max(0.0, h - 0.25))
                 disc(px, py, rr, c, lc)

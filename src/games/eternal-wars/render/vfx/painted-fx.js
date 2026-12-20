@@ -73,11 +73,12 @@ export function createPaintedFx({ root, ctx }) {
   fire.mesh.renderOrder = 4.9; // under the painted air effects (a blast covers the tongues it leaves)
   // short-lived flames an event leaves (a fire blast): x, z, size, born, life, seed
   const bursts = [];
-  for (let i = 0; i < 16; i++) bursts.push({ on: false, x: 0, z: 0, s: 1, born: 0, life: 1, seed: 0 });
-  function burstFlame(x, z, s, life, delay = 0) {
+  for (let i = 0; i < 16; i++) bursts.push({ on: false, x: 0, z: 0, s: 1, born: 0, life: 1, seed: 0, glow: false });
+  /** A short-lived painted flame on the floor (glow = the flame's big soft halo alone: the light of a blast). */
+  function burstFlame(x, z, s, life, delay = 0, glow = false) {
     let b = bursts.find((q) => !q.on);
     if (!b) b = bursts.reduce((o, q) => (q.born < o.born ? q : o), bursts[0]);
-    Object.assign(b, { on: true, x, z, s, born: clock + delay, life, seed: rand() });
+    Object.assign(b, { on: true, x, z, s, born: clock + delay, life, seed: rand(), glow });
   }
   const pa = air.pools.air;
   const pan = air.pools.now;
@@ -508,7 +509,8 @@ export function createPaintedFx({ root, ctx }) {
   function lastKill(d) {
     const big = reduced() ? 0.8 : 1;
     // the room's last foe goes up in a great painted burst: a blob cluster, two more off it, the white star flash, a gold ring
-    blast(d.x, d.z, 3.4 * big, 1.0, { y: 1.3 });
+    burstFlame(d.x, d.z, 2.4 * big, 0.8, 0, true);
+    blast(d.x, d.z, 3.8 * big, 1.0, { y: 1.45 });
     for (let k = 0; k < (tier() === 'low' ? 1 : 2); k++) {
       const a = rand() * TAU;
       blast(d.x + Math.cos(a) * 1.3, d.z + Math.sin(a) * 1.0, 2.0 * big, 0.8, { y: 1.5 + rand() * 0.6, delay: 0.08 + k * 0.09 });
@@ -625,8 +627,9 @@ export function createPaintedFx({ root, ctx }) {
           const a = rand() * TAU;
           burstFlame(x + Math.cos(a) * 1.1, z + Math.sin(a) * 0.85, 0.45 + rand() * 0.2, 0.6 + rand() * 0.3, 0.38 + k * 0.06);
         }
-        // the explosion: a cluster of painted fire blobs, two smaller ones bursting off it a beat later
-        blast(x, z, 3.3, 0.75, { y: 1.3 });
+        // the explosion: a cluster of painted fire blobs, two smaller ones bursting off it a beat later, and its light
+        burstFlame(x, z, 2.0, 0.6, 0, true);
+        blast(x, z, 3.8, 0.78, { y: 1.45 });
         for (let k = 0; k < (tier() === 'low' ? 1 : 2); k++) {
           const a = rand() * TAU;
           blast(x + Math.cos(a) * 1.0, z + Math.sin(a) * 0.8, 1.6 + rand() * 0.3, 0.62, { y: 1.3 + rand() * 0.5, delay: 0.05 + k * 0.07 });
@@ -782,6 +785,12 @@ export function createPaintedFx({ root, ctx }) {
         continue;
       }
       // up fast, then down: the tongues collapse into the scorch
+      if (b.glow) {
+        // the blast's light: a big soft glow that flares and dies
+        const g = Math.min(1, age / 0.05) * Math.pow(1 - age / b.life, 1.6);
+        fire.halo(b.x, 0.2, b.z, b.s, b.seed, FLAME_KIND.agni, g * 1.6);
+        continue;
+      }
       const k = Math.min(1, age / 0.12) * (1 - Math.pow(age / b.life, 2.2));
       fire.flame(b.x, 0.05, b.z, b.s * (0.6 + 0.5 * k), b.seed, FLAME_KIND.agni, 0, 1.4, Math.min(1, k * 1.6));
     }
