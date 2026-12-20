@@ -98,7 +98,7 @@ describe('HUD', () => {
     const first = { ...baseSnap, depth: 1 };
     const h = html(Hud, { game: makeGame(), snap: first, device: 'kb', touch: false });
     for (const id of ['strike', 'cast', 'dash', 'special']) expect(h).toContain(`data-ability="${id}"`);
-    expect(h).toContain('>J<'); // the strike key
+    expect(h).toContain('>L-click<'); // the strike key (game/input.js BINDINGS: left click)
     expect(html(Hud, { game: makeGame(), snap: first, device: 'kb', touch: false, hints: 'off' })).not.toContain('ew-hints');
     expect(html(Hud, { game: makeGame(), snap: baseSnap, device: 'kb', touch: false, hints: 'always' })).toContain('ew-hints');
   });

@@ -111,23 +111,35 @@ export function takesPlate(o) {
  * The plate manager of the view: attach(chamber, groups) projects the room's painting when one exists (a HEAD probe: the dev server
  * answers missing files with index.html), detach() restores every material. One plate at a time.
  */
-export function createPlates({ scene, shared }) {
+export function createPlates({ scene, shared, tier = () => 'medium' }) {
   const cache = new Map(); // id -> Promise<{ tex, pose, aspect } | null>
   let active = null; // { id, swaps: [[mesh, material]], far, mat, hidden: [[obj, visible]] }
   let want = null;
   let disabled = false;
 
+  // one plate in memory at a time (a 3840 x 2160 painting is ~45 MB of GPU memory with mipmaps); the low tier loads the 1920 copy
+  function evictExcept(key) {
+    for (const [k, pr] of cache) {
+      if (k === key) continue;
+      cache.delete(k);
+      pr.then((p) => p?.tex?.dispose());
+    }
+  }
+
   function load(id) {
-    if (!cache.has(id)) {
+    const lo = tier() === 'low';
+    const key = lo ? `${id}-lo` : id;
+    if (!cache.has(key)) {
       cache.set(
-        id,
+        key,
         (async () => {
           try {
             if (typeof fetch !== 'function') return null;
             const head = await fetch(plateUrl(id, 'webp'), { method: 'HEAD' });
             if (!head.ok || !/^image\//.test(head.headers.get('content-type') || '')) return null;
             const meta = await (await fetch(plateUrl(id, 'json'))).json();
-            const tex = await new THREE.TextureLoader().loadAsync(plateUrl(id, 'webp'));
+            const tex = await new THREE.TextureLoader().loadAsync(plateUrl(lo ? `${id}-lo` : id, 'webp')).catch(() => (lo ? new THREE.TextureLoader().loadAsync(plateUrl(id, 'webp')) : null));
+            if (!tex) return null;
             tex.colorSpace = THREE.SRGBColorSpace;
             tex.anisotropy = 4;
             return { tex, pose: meta.pose, aspect: meta.aspect || PLATE_ASPECT };
@@ -137,7 +149,7 @@ export function createPlates({ scene, shared }) {
         })(),
       );
     }
-    return cache.get(id);
+    return cache.get(key);
   }
 
   function detach() {
@@ -157,6 +169,7 @@ export function createPlates({ scene, shared }) {
     const id = chamber?.plate || null;
     want = id;
     if (!id || disabled) return false;
+    evictExcept(tier() === 'low' ? `${id}-lo` : id);
     const plate = await load(id);
     if (!plate || want !== id || disabled) return false;
     const cam = plateCamera(plate.pose, plate.aspect);

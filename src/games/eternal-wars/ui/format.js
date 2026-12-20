@@ -248,7 +248,14 @@ export function bindingGlyphs(table) {
   for (const [k, v] of Object.entries(table)) {
     if (typeof v === 'string') (per[v] ||= []).push(k);
     else if (Array.isArray(v)) (per[k] ||= []).push(...v.map(String));
-    else if (v && typeof v === 'object') (per[k] ||= []).push(...[].concat(v.keys || [], v.mouse || [], v.codes || []).map(String));
+    else if (v && typeof v === 'object') {
+      // the input's own glyph wins (LMB / RMB / Shift / Q ...); a mouse button number reads as a click
+      if (typeof v.glyph === 'string' && v.glyph && !['WASD', 'Mouse'].includes(v.glyph)) {
+        out[k] = { LMB: 'L-click', RMB: 'R-click', MMB: 'M-click' }[v.glyph] || v.glyph;
+        continue;
+      }
+      (per[k] ||= []).push(...[].concat(v.mouse ?? [], v.keys || [], v.codes || []).map((c) => (typeof c === 'number' ? `Mouse${c}` : String(c))));
+    }
   }
   for (const [action, codes] of Object.entries(per)) {
     if (!codes.length || ['up', 'down', 'left', 'right', 'move'].includes(action)) continue;

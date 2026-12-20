@@ -50,9 +50,9 @@ export function applySettings(ctx, patch, { save = true, emit = true } = {}) {
 export const CONTROLS = Object.freeze([
   { action: 'Move', keys: 'W A S D / arrows', pad: 'Left stick', touch: 'Left thumb stick' },
   { action: 'Strike', keys: 'Left click / J', pad: 'X / Square', touch: 'Sword button' },
-  { action: 'Dash', keys: 'Space', pad: 'A / Cross', touch: 'Dash button' },
-  { action: 'Divine cast', keys: 'Right click / K', pad: 'RT', touch: 'Cast button' },
-  { action: 'Special (hold)', keys: 'Shift / L', pad: 'Y / Triangle', touch: 'Hold the special button' },
+  { action: 'Special (tap, hold to power)', keys: 'Right click / L', pad: 'Y / Triangle', touch: 'Special button' },
+  { action: 'Dash (2 charges)', keys: 'Shift / Space', pad: 'A / Cross', touch: 'Dash button' },
+  { action: 'Divine cast', keys: 'Q / K', pad: 'RT / R2', touch: 'Cast button' },
   { action: 'Interact', keys: 'E', pad: 'B / Circle', touch: 'Tap the prompt' },
-  { action: 'Pause', keys: 'Esc / P', pad: 'Start', touch: 'Pause button' },
+  { action: 'Pause', keys: 'Esc / P', pad: 'Menu / Options', touch: 'Pause button' },
 ]);
