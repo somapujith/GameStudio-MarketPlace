@@ -142,12 +142,14 @@ export const PACING = Object.freeze({
 // CALIBRATION: why the enemy numbers are what they are (measured by calibration.test.js; re-run it after any change here or in the AI)
 //
 // 1. What the model asks for. balance.json abstracts a fight into: enemy health = points x 30 (spear 60, dancer 90, brute 120), the
-//    prince's effective DPS = 30 (the Khadga's 55 DPS while swinging, ~55% of the time), ~6 s of overhead per wave, and an average
+//    prince's effective DPS = 30 (the Khadga's ~45 DPS while mashing (12 + 14 + 28 per 1.22 s) plus dash-strikes, ~55-65% of the time),
+//    ~6 s of overhead per wave, and an average
 //    player losing pressure[0] = 0.52 health per second of fighting in Paataala. A slice-1 chamber (depth 1-3) has 17-20 points =
 //    500-600 health in 3 waves, so the model predicts ~30-35 s per chamber and ~17 health lost per chamber.
 //
 // 2. Time. Chamber length is the enemies' health over the damage that actually lands, plus the waves' overhead. What stretches it:
-//    the brute blocks blows from the front (you must flank it, dash past it or break the shield with the special), the dancer skips
+//    the brute blocks blows from the front (flank it, dash past it, break the shield with the special, or pile 6 blows on the shield:
+//    its guard gives for 1.2 s; without the guard break a bot that whacks the shield made 50-70 s chambers), the dancer skips
 //    away from 35% of swings (but is open for 0.8 s after her double slash), the spear thrower keeps 6-9 m away and hops back when
 //    cornered (hopCd 3.5 s), enemies rise for 0.9 s before they can be hurt, and the next wave comes ~1.2 s after the last (the RUN
 //    agent's beat). With those the average bot clears a chamber in ~33 s, close to the model and inside 25-55 s. The shortest
@@ -157,14 +159,16 @@ export const PACING = Object.freeze({
 //    (cooldowns 1.2-2.4 s plus windup / recover), and at most 2 may telegraph at once in Paataala (maxAttackers), so a fight is a
 //    steady rhythm, never a pile-on. Every blow is telegraphed (spear line 0.7 s, brute circle 0.9 s, dancer cone 0.45 s per slash)
 //    and lands only inside its shape at t = 1, so a player who reads it walks or dashes out; the average one reads ~70% in time.
-//    That leaves ~2 blows landing per chamber, so the damage per blow sets the pressure: spear 9, brute slam 14 (the big, slow,
+//    That leaves ~2 blows landing per chamber, so the damage per blow sets the pressure: spear 9, brute slam 12 (the big, slow,
 //    obvious one), dancer slash 6 (one double slash lands once at most: the second slash only punishes a dodge the wrong way).
-//    Measured at those numbers:
+//    Measured at those numbers (2026-12-21, the reference-matched controls: S2 and S3 hold the prince where he stands, so the brute's
+//    slam lands more often on a swinging prince: it was 14, now 12; the bot dashes out of a swing it is locked in, as people do):
 //
 //      bot (BOT_SKILL in bot.js)  chambers  health lost / s  mean chamber  chambers in 25-55 s  health lost / chamber
-//      average                    48        0.564            29.8 s        38 / 48              16.8 (1.9 blows)
-//      novice                     48        0.858 (1.52x)    34.5 s        42 / 48              29.6 (3.2 blows)
-//      expert                     48        0.395 (0.70x)    30.4 s        46 / 48              12.0 (1.6 blows)
+//      average                    48        0.518            29.9 s        37 / 48              15.5
+//      novice                     48        0.753 (1.45x)    32.5 s        36 / 48              24.5
+//      expert                     48        0.329 (0.64x)    30.1 s        36 / 48               9.9
+//    (before the controls change: average 0.564 / 29.8 s / 38 of 48, novice 1.52x, expert 0.70x)
 //    balance.json's skill multipliers are novice 1.42x and expert 0.65x: the bots bracket the model the same way.
 //    (Measured in SIM seconds since hit-stop became a presentation time-scale (timescale.js). Before, the sim froze 45-80 ms per
 //    landed blow and those frozen steps counted as fighting time: 0.536 / 31.8 s. The health lost per chamber did not change; the
@@ -173,5 +177,6 @@ export const PACING = Object.freeze({
 // 4. What the average bot is (bot.js): reacts to a telegraph after 0.25-0.45 s, reads 70% of the blows aimed at it, attacks in reach
 //    with pauses (~55% uptime), flanks or dashes past a brute or charges the special at it, throws casts at far spear throwers, avoids
 //    the molten gold, and walks round pillars and gold along the sim's nav field (nav.js) like the enemies do. A soak over 150 random
-//    convex rooms (6-10 sides, 0-5 pillars, gold channels) finishes every chamber. Damage per blow is the knob to turn if the target pressure changes; attack cadence and telegraph times are the
-//    knobs for how busy a fight feels (more attacks at lower damage keep the same pressure).
+//    convex rooms (6-10 sides, 0-5 pillars, gold channels) finishes every chamber. Damage per blow is the knob to turn if the target
+//    pressure changes; attack cadence and telegraph times are the knobs for how busy a fight feels (more attacks at lower damage keep
+//    the same pressure).

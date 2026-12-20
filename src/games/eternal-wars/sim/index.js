@@ -9,14 +9,16 @@
 //
 // player.action      'idle' | 'run' | 'strike' | 'dash' | 'cast' | 'special' | 'hurt' | 'dead'
 // player.actionT     seconds since the current action began (restarts for every swing of the combo, and when idle <-> run flips)
-// player.combo       1..3 during 'strike' (which swing: 1 and 2 light, 3 the heavy wide one), 0 otherwise
-//                    swing timings (s): 1 and 2 active at 0.10, end 0.36; 3 active at 0.17, end 0.47 (all / mods.strikeSpeedMul)
-// player.specialPhase  during 'special': 'charge' (held; player.charge 0..1 over 0.6 s) -> 'lunge' (0.2 s dash forward) -> 'recover' (0.3 s)
+// player.combo       1..3 during 'strike' (which swing: 1 and 2 light, 3 the heavy overhead chop), 0 otherwise; the dash-strike is 1
+// player.dashStrike  true while the swing is the dash-strike
+// player.actionDur   s: the current swing / dash / cast / flinch lasts (swings: 17 / 24 / 42 frames, the dash-strike 18; / strikeSpeedMul)
+// player.hitAt       s: the current swing's active frame (4 / 8 / 15 frames, the dash-strike 2), 0 outside a swing
+// player.specialPhase  during 'special': 'charge' (0.1 s wind-up; held, player.charge 0..1 over 0.35 s more) -> 'lunge' (0.15 s) -> 'recover' (0.3 s)
 // player.charge      0..1 special charge (kept through the lunge so the slam can be sized), 0 otherwise
 // player.fx, fz      unit facing. Snaps to the move direction while running, to the aim when a swing / cast / special starts
 // player.speed       m/s this step;  player.vx, vz  velocity
-// player.iframes     s of invulnerability left (dash 0.22, after a hit 0.6);  player.hurtFlash 1 -> 0 over 0.35 s after a hit
-// player.dashCharges, dashMax   dash charges now / max (mods.dashCharges)
+// player.iframes     s of invulnerability left (dash 0.24, after a hit 0.6);  player.hurtFlash 1 -> 0 over 0.35 s after a hit
+// player.dashCharges, dashMax   dash charges now / max (2 + the extra ones of mods.dashCharges; the clip refills together)
 // player.gems, gemMax, gemT     divine-cast charges; gemT 0..1 progress of the next one (one every 4 s / mods.gemRegenMul, +0.25 per kill)
 //
 // enemy.kind         'spear' | 'brute' | 'dancer' | 'dummy'
@@ -41,7 +43,8 @@
 // zones:       { id, kind, owner, x, z, r, t, life, dps, element }
 //
 // EVENTS (contract + additions marked *):
-// swing {combo, x, z, fx, fz, heavy, *range, *arc}  at the swing's active frame (when the blade sweeps)
+// swing {combo, x, z, fx, fz, heavy, *range, *arc, *shape: 'arc'|'rect', *w, *dash}  at the swing's active frame (when the blade sweeps)
+// *dash-steer {x, z, fx, fz}  a direction pressed in the dash's first 3 frames re-aimed it   *guard-break {id, kind, x, z}  a brute's shield gave
 // hit {target, id, kind, x, z, amount, element, heavy, crit, blocked, *source: 'strike'|'special'|'cast'|'dash'|'effect'|'zone'|'status'|'hazard'|'spear'|'slam'|'slash'}
 // kill {id, kind, x, z, boss}   dash {x, z, fx, fz}   cast {kind, x, z, fx, fz}   special {x, z, fx, fz, charge} (on release)
 // player-hurt {amount, hp}   player-dead {x, z}   spawn {id, kind, x, z}   heal {amount, hp}   chain {from, to: [{x, z, *id}], element}
