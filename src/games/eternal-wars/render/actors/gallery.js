@@ -2,6 +2,7 @@
 // (and the effects read their telegraphs / deaths), plus an optional close debug camera. window.__eternalwars.debug.actors.gallery().
 import * as THREE from 'three';
 import { DUR } from './pose.js';
+import { CAM, posePosition, viewHalf } from '../camera.js';
 
 const KINDS = ['prince', 'spear', 'brute', 'dancer', 'vishasura', 'yama', 'chitragupta', 'dummy'];
 const ENEMY = new Set(['spear', 'brute', 'dancer', 'dummy']);
@@ -122,11 +123,13 @@ export function createGallery({ ctx, shared, emitFx = null }) {
     if (!cam) {
       const orig = renderer.render;
       const c = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 200);
-      cam = { mode, target, camera: c, orig };
+      // 'world' mode frames the gallery exactly as the game does: the fixed orthographic isometric view (camera.js)
+      const o = new THREE.OrthographicCamera(-1, 1, 1, -1, CAM.near, CAM.far);
+      cam = { mode, target, camera: c, ortho: o, orig };
       renderer.render = function render(scene, camIn) {
         if (cam && camIn === view.camera) {
           place();
-          return orig.call(renderer, scene, cam.camera);
+          return orig.call(renderer, scene, cam.mode === 'world' ? cam.ortho : cam.camera);
         }
         return orig.call(renderer, scene, camIn);
       };
@@ -138,7 +141,7 @@ export function createGallery({ ctx, shared, emitFx = null }) {
 
   function place() {
     const c = cam.camera;
-    c.aspect = ctx.view.camera.aspect || 16 / 9;
+    c.aspect = ctx.view.aspect || 16 / 9;
     const list = shared.gallery;
     let cx = 0;
     let cz = 0;
@@ -154,13 +157,15 @@ export function createGallery({ ctx, shared, emitFx = null }) {
       width = Math.abs(list[list.length - 1].x - list[0].x) + 2.4;
     }
     if (cam.mode === 'world') {
-      // the gameplay camera of ARCHITECTURE.md (FOV 32, pitched 52 degrees, 24 m from the look point): readability at real scale
-      c.fov = 32;
-      const pitchW = THREE.MathUtils.degToRad(52);
-      c.position.set(cx, Math.sin(pitchW) * 24, cz + Math.cos(pitchW) * 24);
-      c.lookAt(cx, 0, cz);
-      c.updateProjectionMatrix();
-      c.updateMatrixWorld();
+      // the gameplay camera of ARCHITECTURE.md (orthographic, 30 degrees down, turned 45 degrees, the room zoom): readability at real scale
+      const o = cam.ortho;
+      const { w, h } = viewHalf(c.aspect);
+      Object.assign(o, { left: -w, right: w, top: h, bottom: -h, zoom: CAM.zoom });
+      const at = posePosition({ x: cx, y: 0, z: cz, dist: CAM.dist, pitch: CAM.pitch, yaw: CAM.yaw });
+      o.position.set(at.x, at.y, at.z);
+      o.lookAt(cx, 0, cz);
+      o.updateProjectionMatrix();
+      o.updateMatrixWorld();
       return;
     }
     c.fov = 30;

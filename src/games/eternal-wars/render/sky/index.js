@@ -1,17 +1,43 @@
-// Backdrops (WORLD agent): what lies beyond the room. The camera looks down at 52 degrees, so "beyond" is mostly BELOW and at the top of the
-// screen past the far wall:
-//   Paataala: the depths under the floating chambers (tiers of ruined temples sinking into violet haze, rivers of molten gold far below),
-//             gem crystals hanging on chains around the room, and high above (seen only when the camera rises out of it in the descent) the
-//             cavern ceiling studded with gems.
+// Backdrops (WORLD agent): what lies beyond the room. The view is the fixed isometric one (camera.js: orthographic, 30 degrees down, turned
+// VIEW_YAW = 45 degrees), so "behind the room" is the FAR DIAGONAL (-x -z), the top of the screen past the two far walls, and "below" shows
+// around the room's edges. The scenery is built in a group turned by VIEW_YAW: in that group -z is straight up the screen and +x is screen
+// right, whatever the yaw (and the light specs it registers are turned the same way, into world space).
+//   Paataala: the depths under the floating chambers (tiers of ruined temples sinking into violet haze, rivers of molten gold far below) and
+//             gem crystals hanging on chains beside and behind the room (never on the near side: they would hang across the floor).
 //   hall:     the dark floor of the hall running on under the haze, and the far rows of pillars and lamps.
-// If the lead's painted backdrops exist (public/art/eternal-wars/backdrops/{hall,paataala}.webp) they are hung as the far plane.
+// If the lead's painted backdrops exist (public/art/eternal-wars/backdrops/{hall,paataala}.webp) they hang as a screen-facing plane far behind
+// and below the room (its upper part shows above the far walls) and drift at half the camera's pan (update(look)) so it reads as far away.
+// The dust motes stay in world space over the room.
 import * as THREE from 'three';
+import { VIEW_PITCH, VIEW_YAW } from '../../game/config.js';
 import { prng } from '../textures.js';
 import { createBuilder, kitShapes, pillar, STONE } from '../arena/kit.js';
 import { createFlames } from '../arena/common.js';
 import { createDust } from './dust.js';
 
 const BACKDROP_URL = (realm) => `/art/eternal-wars/backdrops/${realm}.webp`;
+
+/** Where the painting hangs in the turned group (m): far up-screen and low, tipped to face the camera. Width in m (height keeps its aspect). */
+export const PAINTED = Object.freeze({
+  hall: Object.freeze({ x: 0, y: -10, z: -32, width: 80 }),
+  paataala: Object.freeze({ x: 0, y: -10, z: -32, width: 80 }),
+  parallax: 0.5, // 0 = fixed in the world, 1 = fixed on the screen
+});
+
+/** Where the hall's dark outer floor ends, up the screen (turned group z, m). */
+const HALL_FLOOR_END = -22;
+
+/** The backdrop draws first: the depths at SKY_ORDER, the painting over them at SKY_ORDER + 1, then everything else (renderOrder >= -1). */
+export const SKY_ORDER = -1000;
+
+/** A point of the turned (backdrop) group -> world: rotation about +y by `yaw` (three.js convention). */
+export function turnToWorld(x, z, yaw = VIEW_YAW, out = { x: 0, z: 0 }) {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  out.x = x * c + z * s;
+  out.z = -x * s + z * c;
+  return out;
+}
 const probed = new Map();
 /**
  * Does the painted backdrop exist? A HEAD request (the hub's SPA fallback answers unknown paths with the page itself, 200 text/html, so the
@@ -44,24 +70,47 @@ uniform vec3 uTint;
 uniform float uHaze;
 uniform float uExposure;
 uniform vec3 uFogColor;
+uniform vec2 uFade; // (bottom, sides): the share of the height / width over which the edges fade out (0 = a hard edge)
 varying vec2 vUv;
 varying vec3 vWorld;
 void main() {
   vec3 c = texture2D(uMap, vUv).rgb * uTint;
   c = mix(c, uFogColor, uHaze);
-  gl_FragColor = vec4(c * uExposure, 1.0);
+  float a = 1.0;
+  if (uFade.x > 0.0) a *= smoothstep(0.0, uFade.x, vUv.y);
+  if (uFade.y > 0.0) a *= smoothstep(0.0, uFade.y, vUv.x) * smoothstep(1.0, 1.0 - uFade.y, vUv.x);
+  gl_FragColor = vec4(c * uExposure, a);
   #include <colorspace_fragment>
 }
 `;
-/** An unlit textured plane material for the far scenery (shares the scene exposure and fog colour). */
-function backMaterial(materials, map, { tint = '#ffffff', haze = 0.3 } = {}) {
-  return new THREE.ShaderMaterial({
-    name: 'ew-backdrop',
-    uniforms: { uMap: { value: map }, uTint: { value: new THREE.Color(tint) }, uHaze: { value: haze }, uExposure: materials.shared.uExposure, uFogColor: materials.shared.uFogColor },
+/**
+ * An unlit textured plane material for the far scenery (shares the scene exposure and fog colour). `sky: true` makes it a backdrop layer:
+ * drawn early in the opaque pass (give the mesh a low renderOrder), no depth test or write, edges faded by `fade` [bottom, sides] and
+ * blended over what is already there (the depths), so every piece of geometry draws over it.
+ */
+function backMaterial(materials, map, { tint = '#ffffff', haze = 0.3, sky = false, fade = [0, 0] } = {}) {
+  const mat = new THREE.ShaderMaterial({
+    name: sky ? 'ew-backdrop-sky' : 'ew-backdrop',
+    uniforms: {
+      uMap: { value: map },
+      uTint: { value: new THREE.Color(tint) },
+      uHaze: { value: haze },
+      uFade: { value: new THREE.Vector2(fade[0], fade[1]) },
+      uExposure: materials.shared.uExposure,
+      uFogColor: materials.shared.uFogColor,
+    },
     vertexShader: BACK_VERT,
     fragmentShader: BACK_FRAG,
-    depthWrite: true,
+    depthWrite: !sky,
+    depthTest: !sky,
   });
+  if (sky) {
+    // blended, but kept in the OPAQUE list (transparent objects draw after the room, which would put the painting over it)
+    mat.blending = THREE.CustomBlending;
+    mat.blendSrc = THREE.SrcAlphaFactor;
+    mat.blendDst = THREE.OneMinusSrcAlphaFactor;
+  }
+  return mat;
 }
 
 const canvas = (w, h) => {
@@ -109,19 +158,44 @@ function depthsTexture(size = 512) {
 }
 
 export function createBackdrop(realm, { materials, cfg }) {
-  // the light sources of the backdrop: the view adds them to the light rig after every chamber change (the rig is cleared then)
+  // the light sources of the backdrop: the view adds them to the light rig after every chamber change (the rig is cleared then); they are
+  // placed in the turned group's space and turned into world space here
   const lightSpecs = [];
-  const lights = { add: (spec) => (lightSpecs.push(spec), spec) };
-  const group = new THREE.Group();
+  const lights = {
+    add(spec) {
+      const w = turnToWorld(spec.x || 0, spec.z || 0);
+      const out = { ...spec, x: w.x, z: w.z };
+      lightSpecs.push(out);
+      return out;
+    },
+  };
+  const group = new THREE.Group(); // world space
   group.name = `backdrop:${realm}`;
+  const turned = new THREE.Group(); // turned with the view: -z = up the screen
+  turned.name = 'backdrop-turned';
+  turned.rotation.y = VIEW_YAW;
+  group.add(turned);
   const owned = [];
   const textures = [];
   let painted = null;
   let disposed = false;
   const rnd = prng(realm === 'hall' ? 11 : 29);
+  const spot = realm === 'hall' ? PAINTED.hall : PAINTED.paataala;
+  const sp = Math.sin(VIEW_PITCH);
+  const cp = Math.cos(VIEW_PITCH);
+  let lookU = 0;
+  let lookV = 0;
+  const placePainting = () => {
+    if (!painted) return;
+    // drift with the camera: along screen right (+x) and screen up ((0, cos, -sin) in the turned group); a floor pan of dv moves the view
+    // dv * sin(pitch) up the screen
+    const k = PAINTED.parallax;
+    const up = lookV * sp * k;
+    painted.position.set(spot.x + lookU * k, spot.y + up * cp, spot.z - up * sp);
+  };
 
-  if (realm === 'hall') buildHallBackdrop(group, { materials, cfg, rnd, owned });
-  else buildPaataalaBackdrop(group, { materials, cfg, rnd, owned, textures, lights });
+  if (realm === 'hall') buildHallBackdrop(turned, { materials, cfg, rnd, owned });
+  else buildPaataalaBackdrop(turned, { materials, cfg, rnd, owned, textures, lights });
   // motes drifting up through the light: embers in Paataala, warm dust in the hall (none on low)
   const dust = createDust(materials, { count: cfg.dust, color: realm === 'hall' ? '#ffd9a0' : '#ff9a5a', rect: realm === 'hall' ? { x0: -15, z0: -12, x1: 15, z1: 11 } : { x0: -13, z0: -10, x1: 13, z1: 10 } });
   if (dust) {
@@ -129,22 +203,23 @@ export function createBackdrop(realm, { materials, cfg }) {
     owned.push(dust.userData.ownMaterial);
   }
 
-  // the lead's painting, if there is one: hung far behind the far wall, tipped back toward the camera
+  // the lead's painting, if there is one: hung far behind the far walls and low, facing the camera (rotation.x = -pitch in the turned group)
   probeBackdrop(realm === 'hall' ? 'hall' : 'paataala').then((ok) => {
     if (!ok || disposed) return;
     new THREE.TextureLoader().load(BACKDROP_URL(realm === 'hall' ? 'hall' : 'paataala'), (tex) => {
       if (disposed) return tex.dispose();
       tex.colorSpace = THREE.SRGBColorSpace;
       textures.push(tex);
-      const mat = backMaterial(materials, tex, { haze: 0.18 });
+      const mat = backMaterial(materials, tex, { haze: 0.18, sky: true, fade: [0.45, 0.12] });
       owned.push(mat);
       // keep the painting's own proportions (the backdrops are wide panoramas, not 16:9)
       const aspect = tex.image?.width && tex.image?.height ? tex.image.width / tex.image.height : 16 / 9;
-      painted = new THREE.Mesh(new THREE.PlaneGeometry(96, 96 / aspect), mat);
-      painted.position.set(0, -4, -42);
-      painted.rotation.x = -0.45;
+      painted = new THREE.Mesh(new THREE.PlaneGeometry(spot.width, spot.width / aspect), mat);
+      painted.rotation.x = -VIEW_PITCH;
       painted.name = 'painted-backdrop';
-      group.add(painted);
+      painted.renderOrder = SKY_ORDER + 1; // after the depths, before everything else (the arena floor is -1); no depth test or write
+      placePainting();
+      turned.add(painted);
     });
   });
 
@@ -152,7 +227,13 @@ export function createBackdrop(realm, { materials, cfg }) {
     group,
     realm,
     lights: lightSpecs,
-    update() {},
+    /** Per frame: the camera's look point in view space { u, v } (camera.js toView) for the painting's parallax. */
+    update(look) {
+      if (!look) return;
+      lookU = look.u || 0;
+      lookV = look.v || 0;
+      placePainting();
+    },
     dispose() {
       disposed = true;
       group.traverse((o) => o.geometry && !o.userData.sharedGeometry && o.geometry.dispose());
@@ -173,6 +254,7 @@ function buildPaataalaBackdrop(group, { materials, cfg, rnd, owned, textures, li
   depths.rotation.x = -Math.PI / 2;
   depths.position.y = -16;
   depths.name = 'depths';
+  depths.renderOrder = SKY_ORDER; // the painting is laid over it, then everything else draws on top
   group.add(depths);
   // 2. ruined temples sinking into the haze around the platform (the abyss fog dims them with depth)
   const ruins = createBuilder(rnd);
@@ -196,7 +278,8 @@ function buildPaataalaBackdrop(group, { materials, cfg, rnd, owned, textures, li
   // 3. gem crystals hanging on chains around the room (teal, violet, rose) and their coloured light
   const gems = createBuilder(rnd);
   const chains = createBuilder(rnd);
-  const spots = [[-15, -12], [15, -12], [-17, 0], [17, 1], [-14, 10], [14, 11], [0, -17], [-8, -16], [9, -16]];
+  // in the turned group (-z up the screen): beside and behind the room only; a gem on the near side would hang across the floor
+  const spots = [[-15, -12], [15, -12], [-19, -3], [19, -2], [-21, -9], [21, -8], [0, -19], [-8, -17], [9, -17]];
   const cols = ['#3fe0c8', '#b060ff', '#ff4f9a', '#4fd8ff'];
   spots.forEach(([x, z], i) => {
     const col = cols[i % cols.length];
@@ -211,33 +294,7 @@ function buildPaataalaBackdrop(group, { materials, cfg, rnd, owned, textures, li
   group.add(new THREE.Mesh(gems.build(), materials.paint({ color: '#ffffff', vertexColors: true, emissive: '#3a2a50', rim: 2.0, ink: 0, brush: 0.1, halftone: 0.2 })));
   group.add(new THREE.Mesh(chains.build(), materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.2, rim: 0.5 })));
 
-  // 4. the cavern ceiling high above: rock and gem clusters (only the descent's rising camera sees it)
-  const ceil = createBuilder(rnd);
-  // a dome: the cap of a sphere (radius R, centre yc) whose rim hangs at ~18 m and whose crown is at ~40 m; seen from inside (winding reversed)
-  const R = 30;
-  const yc = 10;
-  const rock = new THREE.SphereGeometry(R, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.42);
-  const ix = rock.index.array;
-  for (let i = 0; i < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]];
-  const nr = rock.attributes.normal.array;
-  for (let i = 0; i < nr.length; i++) nr[i] = -nr[i];
-  ceil.add(rock, { y: yc, z: -4, color: '#2a1838', ao: false });
-  rock.dispose();
-  for (let i = 0; i < cfg.gems; i++) {
-    const a = rnd() * Math.PI * 2;
-    const d = Math.sqrt(rnd()) * R * 0.92;
-    const x = Math.cos(a) * d;
-    const z = Math.sin(a) * d - 4;
-    const y = yc + Math.sqrt(Math.max(0, R * R - d * d)) - 0.3;
-    const col = cols[Math.floor(rnd() * cols.length)];
-    const s = 0.8 + rnd() * 1.6;
-    ceil.add(S.gem, { x, y: y - s * 0.6, z, sx: s * 0.6, sy: s * 1.7, sz: s * 0.6, rx: (rnd() - 0.5) * 0.6, rz: (rnd() - 0.5) * 0.6, color: col, ao: false });
-    // stalactites between
-    if (rnd() < 0.6) ceil.add(S.cone8, { x: x + 2, y: y - 2.5, z: z + 1, sx: 1.2, sy: 5, sz: 1.2, rx: Math.PI, color: '#3a2448', ao: false });
-  }
-  const ceiling = new THREE.Mesh(ceil.build(), materials.paint({ color: '#ffffff', vertexColors: true, emissive: '#2a1a40', rim: 1.4, ink: 0.3, brush: 0.4 }));
-  ceiling.name = 'cavern-ceiling';
-  group.add(ceiling);
+  // (no cavern ceiling: the fixed view never looks up, and from outside its near gems would float over the room)
   // a few flames far below in the ruins (fires of the city)
   const flames = createFlames(materials);
   for (let i = 0; i < 12; i++) {
@@ -253,13 +310,17 @@ function buildHallBackdrop(group, { materials, cfg, rnd }) {
   // the hall goes on into the dark: a farther ring of giant pillars (beyond the arena's own colonnades) and a floor
   const b = createBuilder(rnd);
   const S = kitShapes();
-  b.add(S.box, { y: -0.7, z: -10, sx: 160, sy: 0.6, sz: 120, color: '#120e18', ao: false });
+  // (in the turned group: -z is up the screen) the floor runs on to HALL_FLOOR_END past the room's far corner (z -14.8), then the painting
+  // (endless colonnades) takes over above the far walls; the farther pillars stand only beside the room, never across the painting
+  const end = HALL_FLOOR_END;
+  b.add(S.box, { y: -0.7, z: (end + 50) / 2, sx: 160, sy: 0.6, sz: 50 - end, color: '#120e18', ao: false });
   const n = cfg.backdrop >= 2 ? 22 : 12;
   for (let i = 0; i < n; i++) {
     const t = i / n;
     const a = Math.PI * (1.05 + t * 0.9);
     const x = Math.cos(a) * 34;
     const z = Math.sin(a) * 26 - 6;
+    if (z < end + 2) continue;
     pillar(b, x, z, { h: 16, r: 1.2, pal: STONE.hall, rnd, y: -0.4 });
   }
   group.add(new THREE.Mesh(b.build(), materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.4, brush: 0.4, rim: 0.7 })));
