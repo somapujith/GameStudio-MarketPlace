@@ -105,16 +105,18 @@ export function fitSize(id, size, out) {
  * Indra blue/gold, Agni orange/red (the sheets are painted in fire: kept), Varuna teal, Vishasura violet/green.
  */
 export const RAMPS = Object.freeze({
-  khadga: Object.freeze({ mid: '#d8913c', hot: '#fffaf0' }), // the bare blade: white-hot with a gold body
+  khadga: Object.freeze({ mid: '#ffab2e', hot: '#fffdf2' }), // the bare blade: white-hot with a saturated gold body
   indra: Object.freeze({ mid: '#2f6bff', hot: '#fff1b8' }),
   agni: null,
   varuna: Object.freeze({ mid: '#12a8a4', hot: '#eafffb' }),
   vishasura: Object.freeze({ mid: '#7b36e8', hot: '#d6ff7a' }),
   // utility ramps for the greyscale particle sprites and recoloured hits
-  spark: Object.freeze({ mid: '#ffae3c', hot: '#fffbe6' }),
+  spark: Object.freeze({ mid: '#ff9a12', hot: '#fffbe6' }),
   blood: Object.freeze({ mid: '#d2182c', hot: '#ffd3c8' }),
   steel: Object.freeze({ mid: '#8f9bb3', hot: '#ffffff' }),
   ink: Object.freeze({ mid: '#2a1836', hot: '#5e4474' }),
+  inkFloor: Object.freeze({ mid: '#1c0f24', hot: '#3a2348' }),
+  smoke: Object.freeze({ mid: '#3b3040', hot: '#7a6a78' }),
   dust: Object.freeze({ mid: '#c9a77a', hot: '#f3e2c2' }),
   stone: Object.freeze({ mid: '#8a6a52', hot: '#e0b27a' }),
   ember: Object.freeze({ mid: '#ff5a12', hot: '#ffe27a' }),

@@ -75,7 +75,7 @@ void main() {
   if (a < 0.004) discard;
   vec3 s = tex.rgb / max(tex.a, 0.004);
   float L = sqrt(max(dot(s, vec3(0.2126, 0.7152, 0.0722)), 0.0));
-  vec3 rc = mix(mix(inkColor, vMid.rgb, smoothstep(0.07, 0.5, L)), vHot.rgb, smoothstep(0.52, 0.97, L));
+  vec3 rc = mix(mix(inkColor, vMid.rgb, smoothstep(0.07, 0.46, L)), vHot.rgb, smoothstep(0.6, 0.98, L));
   vec3 col = mix(s * vHot.rgb, rc, vMid.a);
   // the eaten edge turns to ink
   float rim = (1.0 - smoothstep(cut, cut + 0.16, er)) * step(0.001, vFx.y);
@@ -210,7 +210,7 @@ export function createPaintedLayer({ material, pools, immediate = 32, renderOrde
           free(p, i);
           continue;
         }
-        if (p.vx[i] || p.vy[i] || p.vz[i] || p.grav[i]) {
+        if (age > 0 && (p.vx[i] || p.vy[i] || p.vz[i] || p.grav[i])) {
           const d = p.drag[i] > 0 ? Math.exp(-p.drag[i] * dt) : 1;
           p.vx[i] *= d;
           p.vz[i] *= d;
@@ -246,6 +246,7 @@ export function createPaintedLayer({ material, pools, immediate = 32, renderOrde
 
   function writeOne(p, i, n) {
     const age = p.age[i];
+    if (age < 0) return n; // born later (a stacked burst)
     const life = p.life[i];
     envelope(ENV_LIST[p.env[i] | 0] || ENV_LIST[0], age, life, env, reduced);
     let id = p.el[i] | 0;

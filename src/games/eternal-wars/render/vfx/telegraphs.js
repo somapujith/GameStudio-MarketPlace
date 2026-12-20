@@ -134,6 +134,7 @@ export function createTelegraphs({ root }) {
     transparent: true,
     depthWrite: false,
     depthTest: true,
+    side: THREE.DoubleSide, // the local quad's +y runs along +z on the floor: its face points down
     premultipliedAlpha: true,
     blending: THREE.CustomBlending,
     blendSrc: THREE.OneFactor,
@@ -158,6 +159,7 @@ export function createTelegraphs({ root }) {
   }
   const bounds = new Float32Array(4);
   let n = 0;
+  let warm = 0;
 
   function slotFor(id) {
     let free = null;
@@ -237,7 +239,9 @@ export function createTelegraphs({ root }) {
         n++;
       }
       geo.instanceCount = n;
-      mesh.visible = n > 0;
+      // drawn empty for the first frames: the program compiles at load, not on the first wind-up
+      mesh.visible = n > 0 || warm < 12;
+      warm++;
       if (n) {
         ib.clearUpdateRanges();
         ib.addUpdateRange(0, n * STRIDE);

@@ -1,7 +1,7 @@
 // Eternal Wars painted-effects screenshots (vfx agent): like scripts/ew/shot.mjs, but the steps come from a JSON file and eval results print.
 //   node scripts/ew/fx/fx-shots.mjs --port 5334 --cdp 9334 --out <dir> --steps <file.json> [--gpu] [--w 1280 --h 720]
-// A step: { name?: shot file name, eval?: JS run in the page (its value is printed when `print` is true), step?: seconds (debug.step),
-//           wait?: ms of real time, crop?: [x, y, w, h] (also writes <name>-crop.png at 2x) }.
+// A step: { name?: shot file name, eval?: JS run in the page (a body with `return`, or an expression; its value prints when `print` is
+//           set), step?: seconds (debug.step), wait?: ms of real time }.
 // Useful in evals: __eternalwars.debug.vfx.freeze(true) stops the effects' clock; debug.vfx.tick(s) advances it by exactly s on the next
 // frame; debug.vfx.fire(type, payload) fires an effect; debug.vfx.show(family, key, x, z, size, life, 'air'|'floor'|'floorcam').
 import fs from 'node:fs';

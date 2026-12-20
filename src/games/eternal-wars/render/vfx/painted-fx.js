@@ -25,6 +25,17 @@ import { slashTangent } from './slashes.js';
 
 const TAU = Math.PI * 2;
 const FLOOR_Y = 0.022;
+/**
+ * Size multipliers (tuned against the reference: a hit star ~1.2x the prince's height, a heavy burst ~2x, an explosion or the last kill
+ * 3-4x; splats wider than a body). AIR applies to every billboard, BODY to projectiles, BITS to particles. Gameplay-sized floor shapes
+ * (zones, the slam) are drawn at their true radius.
+ */
+/** How far a strike arc's plane leans from the floor toward the camera (0 = flat on the floor, large = facing the screen). */
+const SLASH_LEAN = 0.85;
+/** How long a death's ink stays on the floor (s) before it is eaten away (over its last second). */
+export const SPLAT_LIFE = 8.5;
+const WARM_FRAMES = 12;
+export const FX_SCALE = Object.freeze({ air: 1.8, body: 1.65, bits: 1.7, flame: 1.5 });
 /** Pool sizes (the low tier spawns about half as much into the same pools). */
 export const PAINT_CAPS = Object.freeze({ air: 280, airNow: 40, floor: 48, decals: 28, floorNow: 28 });
 
@@ -61,6 +72,7 @@ export function createPaintedFx({ root, ctx }) {
   const pfn = floor.pools.now;
   let ready = false;
   let disposed = false;
+  let warm = 0;
   let textures = null;
   loadPaintedTextures(FX_ATLAS, (t) => {
     if (disposed) {
@@ -110,12 +122,21 @@ export function createPaintedFx({ root, ctx }) {
 
   /** A camera-facing painted shape in the air. rot = the screen angle its painted direction should take. */
   function A(id, x, y, z, size, life, env, rot = 0, bias = 1.2) {
-    fit(id, size);
+    fit(id, size * FX_SCALE.air);
     const i = air.spawn('air', id, MODE.BILL, x, y, z, WH.w, WH.h, life * lifeK(), env);
     pa.rot[i] = rot;
     pa.bias[i] = bias;
     pa.ink[i] = 0.55;
     return i;
+  }
+  /** Small stars popping round a big one a frame or two later: the stacked look of a heavy blow. */
+  function cluster(x, z, n, spread) {
+    for (let k = 0; k < cnt(n); k++) {
+      const a = rand() * TAU;
+      const r = spread * (0.5 + rand() * 0.5);
+      const i = A(idOf('impact', rand() < 0.5 ? 1 : 0), x + Math.cos(a) * r, 0.8 + rand() * 0.8, z + Math.sin(a) * r * 0.7, 1.0 + rand() * 0.5, 0.16, E.pop, rand() * TAU);
+      pa.age[i] = -(0.025 + rand() * 0.05);
+    }
   }
   /** A shape lying on the floor (pool 'floor' or 'decals'); FLOORCAM keeps a perspective-painted shape square to the camera. */
   function F(id, x, z, size, life, env, { pool = 'floor', mode = MODE.FLOOR, rot = 0 } = {}) {
@@ -150,7 +171,7 @@ export function createPaintedFx({ root, ctx }) {
         vx = vx * spread + dirX * s;
         vz = vz * spread + dirZ * s;
       }
-      const sz = size * (0.7 + rand() * 0.6);
+      const sz = size * FX_SCALE.bits * (0.7 + rand() * 0.6);
       fit(id, sz);
       const i = air.spawn('air', id, mode, x, y, z, WH.w, WH.h, life * (0.6 + rand() * 0.7) * lifeK(), E.particle);
       air.vel('air', i, vx, up * (0.4 + rand()) + rise, vz, grav, drag);
@@ -188,35 +209,42 @@ export function createPaintedFx({ root, ctx }) {
     const k = pick[Math.floor(rand() * pick.length)];
     const id = idOf('slash', k);
     const e = ELEMENTS[id];
-    // the plane: P = forward tilted up toward the camera, Q = the prince's local +x (the sweep runs -Q -> +Q, strike 2 the other way)
-    const tilt = 0.42;
-    const ct = Math.cos(tilt);
-    const st = Math.sin(tilt);
-    const Px = fx * ct;
-    const Py = st;
-    const Pz = fz * ct;
-    const Qx = fz;
-    const Qz = -fx;
+    // the plane: halfway between the floor and the screen (its normal = up blended toward the camera), so a swing reads in every
+    // direction; P = the facing laid in that plane, Q = N x P = the prince's local +x (the sweep runs -Q -> +Q, strike 2 the other way)
+    const cam = air.cam;
+    let Nx = -cam.fx * SLASH_LEAN;
+    let Ny = 1 - cam.fy * SLASH_LEAN;
+    let Nz = -cam.fz * SLASH_LEAN;
+    let nl = Math.hypot(Nx, Ny, Nz) || 1;
+    Nx /= nl;
+    Ny /= nl;
+    Nz /= nl;
+    const fn = fx * Nx + fz * Nz;
+    let Px = fx - fn * Nx;
+    let Py = -fn * Ny;
+    let Pz = fz - fn * Nz;
+    nl = Math.hypot(Px, Py, Pz) || 1;
+    Px /= nl;
+    Py /= nl;
+    Pz /= nl;
+    const Qx = Ny * Pz - Nz * Py;
+    const Qy = Nz * Px - Nx * Pz;
+    const Qz = Nx * Py - Ny * Px;
     const sweep = d.combo === 2 && !heavy ? -1 : 1;
-    // size: the lateral span (perpendicular to the bulge) ~ 2.5x the reach; the depth (along the bulge) capped at ~1.05x the reach
-    const span = reach * (heavy ? 2.7 : 2.45) * sizeK();
-    const depthMax = reach * (heavy ? 1.2 : 1.0) * sizeK();
+    // size: uniform (the painted stroke keeps its proportions); the longer extent ~2.5x the reach, placed so the bulge reaches ~1.25x
+    // the reach in front: the dry-brush tails wrap back round the prince
     const sb = Math.abs(Math.sin(e.dir));
     const cb = Math.abs(Math.cos(e.dir));
     const lat = e.w * sb + e.h * cb;
     const dep = e.w * cb + e.h * sb;
-    let sx = span / lat;
-    let sy = sx;
-    const depth = dep * sx;
-    if (depth > depthMax) {
-      if (cb >= sb) sx *= depthMax / depth;
-      else sy *= depthMax / depth;
-    }
+    const sx = (reach * (heavy ? 2.75 : 2.45) * sizeK()) / Math.max(lat, dep * 0.8);
+    const sy = sx;
     const life = (heavy ? 0.3 : 0.22) * lifeK();
-    const cx = d.x + fx * reach * 0.6;
-    const cz = d.z + fz * reach * 0.6;
+    const ahead = reach * (heavy ? 1.35 : 1.25) - (dep * sx) / 2;
+    const cx = d.x + fx * ahead;
+    const cz = d.z + fz * ahead;
     const i = air.spawn('air', id, MODE.PLANE, cx, heavy ? 0.8 : 0.95, cz, e.w * sx, e.h * sy, life, E.slash);
-    air.axes('air', i, Px, Py, Pz, Qx, 0, Qz);
+    air.axes('air', i, Px, Py, Pz, Qx, Qy, Qz);
     pa.mirror[i] = sweep;
     // it keeps turning a little along the swing while it is eaten from its tail
     pa.rot[i] = -sweep * 0.22;
@@ -227,7 +255,7 @@ export function createPaintedFx({ root, ctx }) {
     air.ramp('air', i, giverRamp(strikeGiver()));
     if (heavy && !reduced()) {
       // the heavy blow drags a ring of grit across the floor in front
-      F(idOf('impact', 4), d.x + fx * reach * 0.75, d.z + fz * reach * 0.75, reach * 1.3, 0.3, E.ring, { mode: MODE.FLOORCAM });
+      F(idOf('impact', 4), d.x + fx * reach * 0.75, d.z + fz * reach * 0.75, reach * 1.8, 0.3, E.ring, { mode: MODE.FLOORCAM });
     }
   }
 
@@ -299,45 +327,65 @@ export function createPaintedFx({ root, ctx }) {
   function impact(d) {
     const w = d.weight;
     if (w === 'heavy') {
-      F(idOf('impact', 4), d.x, d.z, 2.3, 0.32, E.ring, { mode: MODE.FLOORCAM });
-      particles('puff', cnt(3), d.x, 0.2, d.z, R.dust, { speed: 2.5, up: 0.6, grav: 0, drag: 4, life: 0.5, size: 0.55 });
+      F(idOf('impact', 4), d.x, d.z, 3.4, 0.32, E.ring, { mode: MODE.FLOORCAM });
+      cluster(d.x, d.z, 2, 0.9);
     } else if (w === 'veryHeavy') {
       A(idOf('impact', 5), d.x, 1.0, d.z, 2.5, 0.3, E.burst, rand() * TAU, 1.6);
-      F(idOf('impact', 4), d.x, d.z, 3.4, 0.4, E.ring, { mode: MODE.FLOORCAM });
-      F(idOf('dust', 1), d.x, d.z, 3.4, 0.55, E.ring, { rot: rand() * TAU });
-      F(idOf('dust', 3), d.x, d.z, 2.3, 5, E.decal, { pool: 'decals', rot: rand() * TAU });
+      cluster(d.x, d.z, 3, 1.2);
+      F(idOf('impact', 4), d.x, d.z, 5.0, 0.4, E.ring, { mode: MODE.FLOORCAM });
+      F(idOf('dust', 1), d.x, d.z, 5.0, 0.55, E.ring, { rot: rand() * TAU });
+      F(idOf('dust', 3), d.x, d.z, 3.4, 5, E.decal, { pool: 'decals', rot: rand() * TAU });
       particles('chip', cnt(6), d.x, 0.4, d.z, R.stone, { speed: 6, up: 5, grav: 16, drag: 1, life: 0.6, size: 0.22, spin: 14 });
     }
   }
 
   // ------------------------------------------------------------------ deaths
-  function inkSplat(x, z, big) {
-    const s = big ? 2.5 : 1.8;
-    const i = F(idOf('decal', 2), x, z, s, 8 + rand() * 0.8, E.decal, { pool: 'decals', mode: MODE.FLOORCAM, rot: (rand() - 0.5) * 0.5 });
+  /** An ink splat that stays: a pool under the body, a spatter thrown along the blow (dx, dz), a trail of drops. */
+  function inkSplat(x, z, big, dx = 0, dz = 0) {
+    const s = big ? 3.6 : 2.6;
+    const i = F(idOf('decal', 2), x, z, s, SPLAT_LIFE + rand() * 0.8, E.decal, { pool: 'decals', mode: MODE.FLOORCAM, rot: (rand() - 0.5) * 0.5 });
     if (rand() < 0.5) pd.mirror[i] = -1;
     pd.ink[i] = 0.2;
-    // two small drops round it
-    for (let k = 0; k < (tier() === 'low' ? 1 : 2); k++) {
+    const l = Math.hypot(dx, dz);
+    if (l < 1e-3) {
       const a = rand() * TAU;
-      const r = s * (0.55 + rand() * 0.25);
-      F(idOf('decal', 2), x + Math.cos(a) * r, z + Math.sin(a) * r * 0.8, 0.35 + rand() * 0.25, 7 + rand(), E.decal, { pool: 'decals', mode: MODE.FLOORCAM, rot: rand() * TAU });
+      dx = Math.cos(a);
+      dz = Math.sin(a);
+    } else {
+      dx /= l;
+      dz /= l;
+    }
+    // the spatter: the painted splash, inked, its drops pointing along the blow
+    const j = F(idOf('impact', 3), x + dx * s * 0.45, z + dz * s * 0.45, s * 1.05, SPLAT_LIFE - 0.5 + rand() * 0.6, E.decal, { pool: 'decals', rot: floorAng(dx, dz) });
+    floor.ramp('decals', j, R.inkFloor);
+    pd.ink[j] = 0.2;
+    // drops flung further out along the blow
+    const n = tier() === 'low' ? 2 : 4;
+    for (let k = 0; k < n; k++) {
+      const r = s * (0.7 + rand() * 0.7);
+      const side = (rand() - 0.5) * 0.9;
+      const px = x + (dx - dz * side) * r;
+      const pz = z + (dz + dx * side) * r;
+      F(idOf('decal', 2), px, pz, 0.35 + rand() * 0.45, SPLAT_LIFE - 1 + rand(), E.decal, { pool: 'decals', mode: MODE.FLOORCAM, rot: rand() * TAU });
     }
   }
-  function kill(d) {
+  function kill(d, player) {
     const big = !!d.boss || d.kind === 'brute';
-    inkSplat(d.x, d.z, big);
-    A(idOf('impact', 3), d.x, 0.9, d.z, big ? 2.0 : 1.5, 0.24, E.pop, rand() * TAU, 1.4);
+    const dx = player ? d.x - player.x : 0;
+    const dz = player ? d.z - player.z : 0;
+    inkSplat(d.x, d.z, big, dx, dz);
+    A(idOf('impact', 3), d.x, 0.9, d.z, big ? 2.0 : 1.5, 0.24, E.pop, ang(dx, dz), 1.4);
     if (big) A(idOf('impact', 7), d.x, 1.0, d.z, 1.9, 0.18, E.pop, rand() * TAU);
-    particles('drop', cnt(big ? 12 : 8), d.x, 0.9, d.z, R.ink, { speed: big ? 6 : 4.5, up: 4, grav: 15, drag: 0.6, life: 0.55, size: 0.24, mode: MODE.VEL, die: 1 });
+    particles('drop', cnt(big ? 12 : 8), d.x, 0.9, d.z, R.ink, { speed: big ? 6 : 4.5, dirX: dx * 0.15, dirZ: dz * 0.15, up: 4, grav: 15, drag: 0.6, life: 0.55, size: 0.24, mode: MODE.VEL, die: 1 });
   }
   function lastKill(d) {
     const big = reduced() ? 0.8 : 1;
     A(idOf('impact', 7), d.x, 1.1, d.z, 4.2 * big, 0.8, E.finale, rand() * TAU, 2.0);
     A(idOf('impact', 5), d.x, 1.0, d.z, 3.0 * big, 0.62, E.finale, rand() * TAU, 1.8);
-    const r = F(idOf('slash', 3), d.x, d.z, 6.5 * big, 0.75, E.ring, { rot: rand() * TAU });
+    const r = F(idOf('slash', 3), d.x, d.z, 9.5 * big, 0.75, E.ring, { rot: rand() * TAU });
     floor.ramp('floor', r, R.khadga);
     pf.spin[r] = 2.2;
-    F(idOf('dust', 1), d.x, d.z, 5.2 * big, 0.85, E.ring, { rot: rand() * TAU });
+    F(idOf('dust', 1), d.x, d.z, 7.5 * big, 0.85, E.ring, { rot: rand() * TAU });
     particles('shard', cnt(16), d.x, 1.0, d.z, R.spark, { speed: 15, up: 3, grav: 6, drag: 2.5, life: 0.5, size: 0.6, stretch: 0.02, mode: MODE.VEL });
     particles('twinkle', cnt(6), d.x, 1.2, d.z, R.spark, { speed: 4, up: 3, grav: 0, drag: 2, life: 0.7, size: 0.45, spin: 4 });
   }
@@ -350,7 +398,7 @@ export function createPaintedFx({ root, ctx }) {
     const a = ang(-fx, -fz);
     const i = A(idOf('dust', 0), d.x - fx * 0.2, 0.35, d.z - fz * 0.2, 1.7, 0.5, E.puff, a, 1.0);
     aim(pa, i, a);
-    F(idOf('dust', 6), d.x + fx * 0.6, d.z + fz * 0.6, 2.2, 1.4, E.decal, { rot: floorAng(fx, fz) });
+    F(idOf('dust', 6), d.x + fx * 0.8, d.z + fz * 0.8, 3.2, 1.4, E.decal, { rot: floorAng(fx, fz) });
     particles('puff', cnt(3), d.x, 0.2, d.z, R.dust, { speed: 1.6, dirX: -fx, dirZ: -fz, spread: 0.6, up: 0.5, grav: 0, drag: 3, life: 0.55, size: 0.42 });
   }
   function slam(d) {
@@ -386,7 +434,7 @@ export function createPaintedFx({ root, ctx }) {
     switch (d.kind) {
       case 'lightning': {
         A(idOf('lightning', 6), hx, 1.25, hz, 1.2, 0.16, E.pop, rand() * TAU);
-        const r = F(idOf('lightning', 3), d.x, d.z, 2.8, 0.36, E.ring, { rot: rand() * TAU });
+        const r = F(idOf('lightning', 3), d.x, d.z, 3.8, 0.36, E.ring, { rot: rand() * TAU });
         pf.spin[r] = 3;
         for (let k = 0; k < (tier() === 'low' ? 1 : 2); k++) {
           const b = A(idOf('lightning', rand() < 0.5 ? 0 : 7), hx + (rand() - 0.5) * 0.6, 1.3, hz + (rand() - 0.5) * 0.6, 1.3, 0.12, E.pop, a + (rand() - 0.5) * 1.4);
@@ -425,32 +473,44 @@ export function createPaintedFx({ root, ctx }) {
     const z = d.z;
     switch (d.kind) {
       case 'fire': {
-        const i = A(idOf('fire', 0), x, 1.0, z, 3.1, 0.62, E.flip, rand() * TAU, 1.6);
+        const i = A(idOf('fire', 0), x, 1.0, z, 3.4, 0.62, E.flip, rand() * TAU, 1.6);
         pa.frames[i] = 8;
+        // two more blooms stacked on it a beat later, and the comic flash
+        for (let k = 0; k < (tier() === 'low' ? 1 : 2); k++) {
+          const a = rand() * TAU;
+          const j = A(idOf('fire', 0), x + Math.cos(a) * 0.9, 1.3 + rand() * 0.6, z + Math.sin(a) * 0.7, 2.3, 0.55, E.flip, rand() * TAU, 1.7);
+          pa.frames[j] = 8;
+          pa.age[j] = -(0.05 + k * 0.05);
+        }
+        A(idOf('impact', 2), x, 1.0, z, 2.6, 0.2, E.pop, rand() * TAU, 1.8);
+        // dark smoke curls up out of it once the bloom has burst
+        const n0 = pa.n;
+        particles('puff', cnt(4), x, 1.9, z, R.smoke, { speed: 1.2, up: 1.2, grav: -0.6, drag: 1.5, life: 0.8, size: 0.75 });
+        for (let k = n0; k < pa.n; k++) pa.age[k] = -(0.26 + rand() * 0.12);
         particles('ember', cnt(10), x, 0.8, z, R.ember, { speed: 4, up: 3, grav: -0.8, drag: 2.2, life: 0.8, size: 0.22, spin: 6 });
-        const s = F(idOf('decal', 1), x, z, 2.8, 6, E.decal, { pool: 'decals', rot: rand() * TAU });
+        const s = F(idOf('decal', 1), x, z, 4.0, 6, E.decal, { pool: 'decals', rot: rand() * TAU });
         floor.tint('decals', s, 1.0, 0.62, 0.48);
-        F(idOf('impact', 4), x, z, 2.6, 0.3, E.ring, { mode: MODE.FLOORCAM });
+        F(idOf('impact', 4), x, z, 4.2, 0.3, E.ring, { mode: MODE.FLOORCAM });
         break;
       }
       case 'lightning': {
         A(idOf('lightning', 2), x, 0.0, z, 2.7, 0.22, E.pop, 0, 1.6);
-        const r = F(idOf('lightning', 3), x, z, 2.2, 0.3, E.ring, { rot: rand() * TAU });
+        const r = F(idOf('lightning', 3), x, z, 3.4, 0.3, E.ring, { rot: rand() * TAU });
         pf.spin[r] = -4;
-        const s = F(idOf('decal', 1), x, z, 1.3, 3, E.decal, { pool: 'decals', rot: rand() * TAU });
+        const s = F(idOf('decal', 1), x, z, 2.0, 3, E.decal, { pool: 'decals', rot: rand() * TAU });
         floor.tint('decals', s, 0.7, 0.75, 1.0);
         break;
       }
       case 'wave': {
         A(idOf('water', 1), x, 0.0, z, 2.1, 0.42, E.burst, 0, 1.6);
-        F(idOf('water', 5), x, z, 3.0, 0.6, E.ring, { mode: MODE.FLOORCAM });
+        F(idOf('water', 5), x, z, 4.4, 0.6, E.ring, { mode: MODE.FLOORCAM });
         particles('drop', cnt(8), x, 0.8, z, R.water, { speed: 5, up: 4, grav: 13, drag: 0.6, life: 0.55, size: 0.22, mode: MODE.VEL, die: 1 });
         break;
       }
       case 'shadow': {
         A(idOf('shadow', 6), x, 0.9, z, 1.7, 0.3, E.burst, 0, 1.6);
         A(idOf('shadow', 2), x, 0.0, z, 1.4, 0.45, E.burst, 0, 1.6);
-        F(idOf('shadow', 5), x, z, 1.9, 5, E.decal, { pool: 'decals', mode: MODE.FLOORCAM });
+        F(idOf('shadow', 5), x, z, 2.8, 5, E.decal, { pool: 'decals', mode: MODE.FLOORCAM });
         particles('drop', cnt(5), x, 1.0, z, R.venom, { speed: 2.5, up: 2, grav: 12, drag: 0.6, life: 0.6, size: 0.2, mode: MODE.VEL, die: 1 });
         break;
       }
@@ -549,7 +609,7 @@ export function createPaintedFx({ root, ctx }) {
   function body(id, x, y, z, size, age, a, ramp, turn = true) {
     const p = pan;
     if (p.n >= p.cap) return -1;
-    fit(id, size);
+    fit(id, size * FX_SCALE.body);
     const i = air.spawn('now', id, MODE.BILL, x, y, z, WH.w, WH.h, 1e6, E.body);
     p.age[i] = age;
     p.bias[i] = 1.2;
@@ -582,7 +642,7 @@ export function createPaintedFx({ root, ctx }) {
     const p = pan;
     if (p.n >= p.cap) return -1;
     const wob = 1 + 0.08 * Math.sin(t * 11 + k * 2.1);
-    fit(id, size);
+    fit(id, size * FX_SCALE.flame);
     const i = air.spawn('now', id, MODE.BILL, x, 0.0, z, WH.w * wob, WH.h * (2 - wob), life, E.body);
     p.age[i] = t;
     p.bias[i] = 1.0;
@@ -666,7 +726,7 @@ export function createPaintedFx({ root, ctx }) {
       const len = Math.hypot(sx, sy);
       if (len > 0.2) {
         const id = idOf('lightning', 5);
-        const i = air.spawn('air', id, MODE.BILL, (from.x + to.x) / 2, 1.1, (from.z + to.z) / 2, len * 1.08, Math.min(1.1, Math.max(0.5, len / ELEMENTS[id].aspect)), 0.2 * lifeK(), E.pop);
+        const i = air.spawn('air', id, MODE.BILL, (from.x + to.x) / 2, 1.1, (from.z + to.z) / 2, len * 1.08, Math.min(1.8, Math.max(0.9, len / ELEMENTS[id].aspect)), 0.2 * lifeK(), E.pop);
         pa.rot[i] = Math.atan2(sy, sx);
         pa.bias[i] = 1.4;
         pa.ink[i] = 0.5;
@@ -679,7 +739,7 @@ export function createPaintedFx({ root, ctx }) {
 
   function spawnFx(d) {
     A(idOf('shadow', 1), d.x, 0.1, d.z, 1.7, 0.7, E.puff, 0, 1.0);
-    F(idOf('shadow', 5), d.x, d.z, 1.5, 1.1, E.decal, { mode: MODE.FLOORCAM });
+    F(idOf('shadow', 5), d.x, d.z, 2.3, 1.1, E.decal, { mode: MODE.FLOORCAM });
     particles('puff', cnt(5), d.x, 0.25, d.z, R.violet, { speed: 1.8, up: 1.2, grav: 0, drag: 2.5, life: 0.6, size: 0.45 });
   }
 
@@ -697,7 +757,7 @@ export function createPaintedFx({ root, ctx }) {
         impact(d);
         break;
       case 'kill':
-        kill(d);
+        kill(d, player);
         break;
       case 'last-kill':
         lastKill(d);
@@ -776,6 +836,13 @@ export function createPaintedFx({ root, ctx }) {
       const red = reduced();
       floor.commit(ready, red);
       air.commit(ready, red);
+      if (ready && warm < WARM_FRAMES) {
+        // draw the (empty) layers for a few frames once the atlas is in: the program compiles and the textures upload now, not on the
+        // first blow of the fight
+        warm++;
+        floor.mesh.visible = true;
+        air.mesh.visible = true;
+      }
     },
     clear() {
       floor.clear();
