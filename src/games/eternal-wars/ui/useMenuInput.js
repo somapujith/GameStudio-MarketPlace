@@ -42,11 +42,12 @@ const uiId = (el) => el?.getAttribute?.('data-ui') || el?.getAttribute?.('aria-l
 
 /**
  * opts: { game, menu (name for menu:back), rootRef, active = true, onBack?, onKey?(e) -> true when handled, onPad?(button) -> true when
- * handled, nav = true (arrows / d-pad move the focus; the first button is focused on open) }
+ * handled, nav = true (arrows / d-pad move the focus; the first button is focused on open), onMove?(el) after a keyboard / pad move
+ * (focus events do not fire while the window itself is unfocused, so a menu that follows the focus also listens here) }
  */
-export function useMenuInput({ game, menu, rootRef, active = true, onBack, onKey, onPad, nav = true }) {
+export function useMenuInput({ game, menu, rootRef, active = true, onBack, onKey, onPad, onMove, nav = true }) {
   const cb = useRef({});
-  cb.current = { onBack, onKey, onPad };
+  cb.current = { onBack, onKey, onPad, onMove };
 
   useEffect(() => {
     if (!active || !game) return undefined;
@@ -70,7 +71,8 @@ export function useMenuInput({ game, menu, rootRef, active = true, onBack, onKey
         // a focused slider keeps left / right for its value
         if (t?.type === 'range' && (dir === 'left' || dir === 'right') && e.code.startsWith('Arrow')) return;
         e.preventDefault();
-        moveFocus(root, dir);
+        const el = moveFocus(root, dir);
+        if (el) cb.current.onMove?.(el);
         return;
       }
       if ((e.code === 'Enter' || e.code === 'Space') && !root?.contains(document.activeElement)) {
@@ -136,7 +138,10 @@ export function useMenuInput({ game, menu, rootRef, active = true, onBack, onKey
             if (dir === 'right') a.stepUp();
             else a.stepDown();
             a.dispatchEvent(new Event('input', { bubbles: true }));
-          } else moveFocus(root, dir);
+          } else {
+            const el = moveFocus(root, dir);
+            if (el) cb.current.onMove?.(el);
+          }
         }
       } else held = { dir: null, next: 0 };
       for (let i = 0; i < down.length; i++) {

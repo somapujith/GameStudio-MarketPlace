@@ -1,6 +1,8 @@
 // UI debug hooks (UI agent): window.__eternalwars.debug.ui (dev and ?debug only). Shows any screen with sample data, for screenshots
 // before the RUN / COMBAT parts publish the real keys:  __eternalwars.debug.ui.demo('offer')   ... .demo(null) clears.
+// device('touch' | 'pad' | 'kb') switches the glyphs and the touch controls.
 // demo names: hud, dialogue, dialogue-prince, dialogue-chitragupta, offer, rack, dead, slice-end, pause, settings, descent, rebirth, toast, hurt
+import { setDevice } from './device.js';
 
 export const SAMPLE = {
   hud: {
@@ -65,6 +67,8 @@ export function installUiDebug(game, setPatch) {
   if (typeof window === 'undefined' || !window.__eternalwars?.debug) return () => {};
   const ctx = game.ctx;
   const ui = {
+    /** Pretend the player uses 'kb' | 'pad' | 'touch' (glyphs, touch controls). */
+    device: (d) => setDevice(d),
     /** Merge keys into the UI's snapshot (sample data); null clears. */
     show(patch) {
       setPatch(patch || null);

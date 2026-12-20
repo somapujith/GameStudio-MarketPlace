@@ -16,6 +16,8 @@ import TouchControls, { stickVector } from './Touch.jsx';
 import { hurtStrength } from './Overlays.jsx';
 import { DEFAULTS } from './settings.js';
 import { SAMPLE } from './debug.js';
+import { EternalWarsCover, EternalWarsIcon } from '@/components/art/hub/index.js';
+import manifest from '../manifest.js';
 
 function makeGame() {
   const ctx = {
@@ -244,6 +246,17 @@ describe('title, touch and the root', () => {
     expect(html(UiRoot, { game: g, snap: { ...baseSnap, menu: 'dead' } })).toContain('Yama awaits');
     expect(html(UiRoot, { game: g, snap: { ...baseSnap, menu: 'wheel' } })).toContain('The Wheel of Karma');
     expect(html(UiRoot, { game: g, snap: { ...baseSnap, menu: 'dialogue', ...SAMPLE.dialogue } })).toContain('ew-dlg');
+  });
+  it('the hub cover and icon paint the key art and the prince over a flat stand-in', () => {
+    const cover = html(EternalWarsCover, { title: 'Eternal Wars' });
+    expect(cover).toContain('/art/eternal-wars/cover.webp');
+    expect(cover).toContain('preserveAspectRatio="xMidYMid slice"');
+    expect(cover).toContain('aria-label="Eternal Wars"');
+    const icon = html(EternalWarsIcon, { size: 48, rounded: true });
+    expect(icon).toContain('/art/eternal-wars/icon.webp');
+    expect(icon).toContain('clip-path');
+    expect(manifest.art.cover).toBe(EternalWarsCover);
+    expect(manifest.art.icon).toBe(EternalWarsIcon);
   });
   it('flushes the keys pressed inside a menu', () => {
     const g = makeGame();

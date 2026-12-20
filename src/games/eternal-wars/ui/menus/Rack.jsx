@@ -63,7 +63,15 @@ export default function Rack({ game, snap, device }) {
   const close = () => {
     if (ctx.state?.menu === 'rack') ctx.closeMenu();
   };
-  useMenuInput({ game, menu: 'rack', rootRef: root, onBack: close });
+  useMenuInput({
+    game,
+    menu: 'rack',
+    rootRef: root,
+    onBack: close,
+    onMove: (el) => {
+      if (el.dataset.weapon) setSel(el.dataset.weapon);
+    },
+  });
 
   const equip = (w) => {
     ctx.run?.equip?.(w.id);
@@ -102,6 +110,7 @@ export default function Rack({ game, snap, device }) {
                   onClick={() => setSel(w.id)}
                   data-autofocus={w.id === selId ? '' : undefined}
                   data-ui={`weapon-${w.id}`}
+                  data-weapon={w.id}
                 >
                   <span className="ew-wtile-icon">
                     <Icon name={w.id} size="100%" />

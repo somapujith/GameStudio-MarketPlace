@@ -87,11 +87,8 @@ def main():
 
     key = Image.open(os.path.join(src, 'concepts', '12-title-key-art.png')).convert('RGB')
     save_webp(key, os.path.join(OUT, 'title.webp'), quality=74)
-    # 16:9 crop centred a little low (the prince's head stays in), 960 x 540
-    w, h = key.size
-    ch = round(w * 9 / 16)
-    top = round((h - ch) * 0.45)
-    save_webp(key.crop((0, top, w, top + ch)).resize((960, 540), Image.LANCZOS), os.path.join(OUT, 'cover.webp'), quality=72)
+    # the hub cover: the whole 3:2 painting, smaller; the SVG cover slices it to any frame (16:9 cards, 2:3 posters keep the prince)
+    save_webp(key.resize((1080, 720), Image.LANCZOS), os.path.join(OUT, 'cover.webp'), quality=70)
 
     hero = Image.open(os.path.join(src, 'characters', 'final', 'portrait-hero.png')).convert('RGB')
     save_webp(hero.crop((372, 40, 812, 480)).resize((256, 256), Image.LANCZOS), os.path.join(OUT, 'icon.webp'), quality=80)
