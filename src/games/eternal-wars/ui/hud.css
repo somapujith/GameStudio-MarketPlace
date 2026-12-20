@@ -1,0 +1,297 @@
+/* The HUD (UI agent): concept 07 layout. Health + gems + abilities bottom left, currencies top right, realm + blessings top left. */
+.ew-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  animation: ew-fade-in 0.4s ease-out both;
+}
+@keyframes ew-fade-in {
+  from { opacity: 0; }
+}
+.ew-hud-tl {
+  position: absolute;
+  top: 1em;
+  left: 1.3em;
+  display: grid;
+  gap: 0.55em;
+  justify-items: start;
+}
+.ew-hud-tr {
+  position: absolute;
+  top: 1em;
+  right: 1.3em;
+}
+.ew-hud-bl {
+  position: absolute;
+  left: 1.5em;
+  bottom: 1.3em;
+  display: flex;
+  align-items: flex-end;
+  gap: 1.6em;
+}
+
+/* ---- realm + chamber */
+.ew-realm {
+  display: grid;
+  gap: 0.05em;
+  text-shadow: var(--ew-shadow);
+}
+.ew-realm-title {
+  font: 800 1.05em/1.1 var(--ew-head);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ew-gold);
+}
+.ew-realm-sub {
+  font: 650 0.85em/1.2 var(--ew-head);
+  color: var(--ew-peach);
+  letter-spacing: 0.04em;
+}
+
+/* ---- held blessings */
+.ew-blessings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em;
+  max-width: 16em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ew-bless {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.1em;
+  height: 2.1em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--el, #ffe998) 38%, #1a1030) 0%, #140f26 75%);
+  box-shadow: inset 0 0 0 0.13em var(--rar, #e2d3b6), 0 0.12em 0 #0b0817;
+  pointer-events: auto;
+}
+.ew-bless.is-asura {
+  border-radius: 42% 58% 50% 50% / 50% 46% 54% 50%;
+}
+.ew-bless-lv {
+  position: absolute;
+  right: -0.25em;
+  bottom: -0.2em;
+  min-width: 1.15em;
+  height: 1.15em;
+  border-radius: 0.6em;
+  background: var(--ew-gold);
+  color: var(--ew-indigo);
+  font: 800 0.62em/1.15em var(--ew-head);
+  text-align: center;
+}
+
+/* ---- currencies */
+.ew-currencies {
+  display: flex;
+  gap: 0.5em;
+}
+.ew-cur {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.25em 0.8em 0.25em 0.4em;
+  border-radius: 0.5em 1.1em 0.6em 1em / 1em 0.6em 1.1em 0.5em;
+  background: #120e24d9;
+  box-shadow: inset 0 0 0 0.1em #ffce9433, 0 0.14em 0 #0b081799;
+  font: 800 1.05em/1 var(--ew-head);
+  color: var(--ew-text);
+  font-variant-numeric: tabular-nums;
+}
+.ew-cur.is-lotus .ew-cur-n { color: #ffc3cf; }
+.ew-cur.is-coin .ew-cur-n { color: var(--ew-gold); }
+.ew-cur.is-ashtadhatu .ew-cur-n { color: #f0d2b0; }
+.ew-cur-n {
+  display: inline-block;
+  min-width: 1.2em;
+  animation: ew-bump 0.35s ease-out;
+}
+@keyframes ew-bump {
+  40% { transform: scale(1.25); }
+}
+
+/* ---- health */
+.ew-health {
+  position: relative;
+  width: 22em;
+  height: 4.4em;
+}
+.ew-health-bar {
+  position: absolute;
+  left: 2em;
+  top: 0.35em;
+  width: 20em;
+  height: 2.3em;
+  overflow: visible;
+}
+.ew-health-fill {
+  fill: #e3283f;
+  transition: fill 0.3s;
+}
+.ew-health.is-low .ew-health-fill {
+  fill: #ff3a52;
+}
+.ew-health-cap {
+  position: absolute;
+  left: 0;
+  top: -0.25em;
+  width: 3.3em;
+  height: 3.3em;
+}
+.ew-health-num {
+  position: absolute;
+  left: 4.1em;
+  top: 0.82em;
+  font: 800 0.78em/1 var(--ew-head);
+  color: #fff4e6;
+  text-shadow: 0 0.1em 0 #3a0a14;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.ew-health.is-low .ew-health-cap circle:nth-child(2) {
+  fill: var(--ew-coral);
+}
+.ew-gems {
+  position: absolute;
+  left: 3.6em;
+  top: 2.85em;
+  display: flex;
+  gap: 0.45em;
+}
+.ew-gem {
+  --g: 0;
+  position: relative;
+  width: 1.15em;
+  height: 1.4em;
+  clip-path: polygon(50% 0, 100% 45%, 50% 100%, 0 45%);
+  background: #0f2a33;
+}
+.ew-gem::before {
+  /* the refill: rises from the bottom */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #b8fff6 0%, #3fd6cc 45%, #138a92 100%);
+  clip-path: inset(calc((1 - var(--g)) * 100%) 0 0 0);
+  opacity: 0.55;
+}
+.ew-gem.is-full::before {
+  opacity: 1;
+}
+.ew-gem::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(50% 0, 50% 45%, 0 45%);
+  background: #ffffff38;
+}
+
+/* ---- abilities */
+.ew-abilities {
+  display: flex;
+  gap: 0.6em;
+  padding-bottom: 0.65em;
+}
+.ew-ability {
+  --cd: 0;
+  --charge: 0;
+  --el: var(--ew-gold);
+  position: relative;
+  width: 3.5em;
+  height: 3.5em;
+}
+.ew-ability-disc {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, #4a2a4e 0%, #231536 62%, #150d24 100%);
+  box-shadow: inset 0 0 0 0.2em #c99540, inset 0 0 0 0.3em #2a1a12, 0 0.16em 0 #0b0817;
+  color: var(--ew-peach);
+  overflow: hidden;
+}
+.ew-ability.is-cast .ew-ability-disc {
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--el) 40%, #231536) 0%, #231536 62%, #150d24 100%);
+}
+.ew-ability-disc::after {
+  /* cooldown: a dark sweep that unwinds clockwise */
+  content: '';
+  position: absolute;
+  inset: 0.3em;
+  border-radius: 50%;
+  background: conic-gradient(#0b0817c4 calc(var(--cd) * 360deg), transparent 0);
+}
+.ew-ability::before {
+  /* the special's charge: a gold ring filling around the rim */
+  content: '';
+  position: absolute;
+  inset: -0.22em;
+  border-radius: 50%;
+  background: conic-gradient(var(--ew-gold) calc(var(--charge) * 360deg), transparent 0);
+  -webkit-mask: radial-gradient(circle, transparent 64%, #000 65%);
+  mask: radial-gradient(circle, transparent 64%, #000 65%);
+}
+.ew-ability.is-active .ew-ability-disc {
+  box-shadow: inset 0 0 0 0.2em var(--ew-gold), inset 0 0 0 0.3em #2a1a12, 0 0.16em 0 #0b0817;
+}
+.ew-ability.is-cooling .ew-icon {
+  opacity: 0.6;
+}
+.ew-ability-key {
+  position: absolute;
+  left: 50%;
+  bottom: -0.65em;
+  transform: translateX(-50%);
+  font-size: 0.82em;
+}
+
+/* ---- the prompt pill */
+.ew-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 7.4em;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.45em 1.2em 0.45em 0.5em;
+  border: 0;
+  border-radius: 1.4em 1.8em 1.5em 1.7em / 1.7em 1.4em 1.8em 1.5em;
+  background: #120e24e6;
+  box-shadow: inset 0 0 0 0.12em #ffce9455, 0 0.16em 0 #0b0817;
+  color: var(--ew-text);
+  font: 700 1.02em/1.2 var(--ew-head);
+  white-space: nowrap;
+  animation: ew-prompt-in 0.22s ease-out both;
+  z-index: 12;
+}
+.ew-prompt.is-touch {
+  min-height: 3em;
+  padding: 0.5em 1.3em 0.5em 0.9em;
+  color: var(--ew-gold);
+  cursor: pointer;
+  bottom: 10.5em;
+}
+@keyframes ew-prompt-in {
+  from { opacity: 0; transform: translate(-50%, 0.5em); }
+}
+
+/* ---- touch layout: the stick owns bottom left, so the health goes to the top left */
+.ew-hud.is-touch .ew-hud-bl {
+  top: 0.8em;
+  bottom: auto;
+  left: 1em;
+}
+.ew-hud.is-touch .ew-hud-tl {
+  top: 5.1em;
+  left: 1.2em;
+}
+.ew-hud.is-touch .ew-hud-tr {
+  right: 5em;
+}

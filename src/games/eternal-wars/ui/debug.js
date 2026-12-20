@@ -1,0 +1,91 @@
+// UI debug hooks (UI agent): window.__eternalwars.debug.ui (dev and ?debug only). Shows any screen with sample data, for screenshots
+// before the RUN / COMBAT parts publish the real keys:  __eternalwars.debug.ui.demo('offer')   ... .demo(null) clears.
+// demo names: hud, dialogue, dialogue-prince, dialogue-chitragupta, offer, rack, dead, slice-end, pause, settings, descent, rebirth, toast, hurt
+
+export const SAMPLE = {
+  hud: {
+    blessings: [
+      { id: 'indra-strike', giver: 'indra', side: 'deva', name: 'Vajra Strike', rarity: 'rare', slot: 'strike', level: 1 },
+      { id: 'vishasura-cast', giver: 'vishasura', side: 'asura', name: 'Venom Bolt', rarity: 'epic', slot: 'cast', level: 2 },
+      { id: 'agni-dash', giver: 'agni', side: 'deva', name: 'Ember Step', rarity: 'common', slot: 'dash', level: 1 },
+    ],
+    currency: { punya: 42, gold: 135, ashtadhatu: 3 },
+    realm: 'paataala',
+    depth: 2,
+    phase: 'chamber',
+    prompt: { id: 'door', text: 'Take the door of Agni', key: 'E' },
+  },
+  dialogue: {
+    dialogue: {
+      id: 'vishasura-intro',
+      speaker: 'vishasura',
+      name: 'Vishasura',
+      text: 'So Yama sends us a prince. Welcome to Paataala, the ruins of Tripura. Up there the Devas and my Asuras have been at war since before your grandfathers were born.',
+      index: 1,
+      total: 7,
+    },
+  },
+  'dialogue-yama': {
+    dialogue: { id: 'yama-first', speaker: 'yama', name: 'Yama', text: 'Rise, Amarendra. Your body lies in Mahishmati; your soul stands in my hall.', index: 0, total: 6 },
+  },
+  'dialogue-prince': {
+    dialogue: { id: 'yama-first', speaker: 'prince', name: 'Amarendra', text: 'Then I will fight my way back to it, realm by realm, if that is the price.', index: 2, total: 6 },
+  },
+  'dialogue-chitragupta': {
+    dialogue: { id: 'chitragupta-1', speaker: 'chitragupta', name: 'Chitragupta', text: 'Every deed is written here, prince. Even the ones you would rather I forgot.', index: 0, total: 4 },
+  },
+  'dialogue-indra': {
+    dialogue: { id: 'indra-1', speaker: 'indra', name: 'Indra', text: 'Lightning answers those who strike first.', index: 0, total: 1 },
+  },
+  offer: {
+    offer: [
+      { id: 'indra-strike', giver: 'indra', side: 'deva', name: 'Vajra Strike', text: 'Your strikes call down lightning that leaps to 2 more foes.', rarity: 'rare', slot: 'strike' },
+      { id: 'indra-dash', giver: 'indra', side: 'deva', name: 'Thunder Step', text: 'Your dash leaves a storm cloud that shocks foes inside it.', rarity: 'common', slot: 'dash' },
+      { id: 'vishasura-cast', giver: 'vishasura', side: 'asura', name: 'Venom Bolt', text: 'Your cast poisons: foes take 30 damage over 4 seconds and deal less.', rarity: 'epic', slot: 'cast' },
+    ],
+  },
+  rack: {
+    forge: {
+      weapons: [
+        { id: 'khadga', name: 'Khadga', unlocked: true, equipped: true, price: 0 },
+        { id: 'gada', name: 'Gada', unlocked: false, equipped: false, price: 3 },
+        { id: 'dhanush', name: 'Dhanush', unlocked: false, equipped: false, price: 4 },
+        { id: 'chakra', name: 'Chakra', unlocked: false, equipped: false, price: 5 },
+        { id: 'urumi', name: 'Urumi', unlocked: false, equipped: false, price: 6 },
+        { id: 'katar', name: 'Katar', unlocked: false, equipped: false, price: 8 },
+      ],
+      ashtadhatu: 2,
+    },
+  },
+  dead: { summary: { realm: 'paataala', depth: 2, chambers: 1, kills: 9, punya: 11, gold: 64, time: 143 } },
+  'slice-end': { summary: { realm: 'paataala', depth: 3, chambers: 3, kills: 21, punya: 26, gold: 152, ashtadhatu: 1, time: 412 } },
+};
+
+export function installUiDebug(game, setPatch) {
+  if (typeof window === 'undefined' || !window.__eternalwars?.debug) return () => {};
+  const ctx = game.ctx;
+  const ui = {
+    /** Merge keys into the UI's snapshot (sample data); null clears. */
+    show(patch) {
+      setPatch(patch || null);
+    },
+    demo(name) {
+      setPatch(null);
+      if (!name) {
+        if (ctx.state.menu) ctx.closeMenu();
+        return;
+      }
+      if (name === 'descent' || name === 'rebirth' || name === 'chamber') return ctx.transition?.(name, () => {});
+      if (name === 'toast') return ctx.toast('The door of Agni opens', { tone: 'gold' });
+      if (name === 'hurt') return ctx.emit('player-hurt', { amount: 18, hp: 60 });
+      const menu = name.startsWith('dialogue') ? 'dialogue' : name === 'hud' ? null : name;
+      setPatch({ ...SAMPLE.hud, ...(SAMPLE[name] || {}) });
+      if (menu) ctx.openMenu(menu);
+      else if (ctx.state.menu) ctx.closeMenu();
+    },
+  };
+  window.__eternalwars.debug.ui = ui;
+  return () => {
+    if (window.__eternalwars?.debug?.ui === ui) delete window.__eternalwars.debug.ui;
+  };
+}

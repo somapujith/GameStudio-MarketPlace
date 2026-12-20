@@ -1,0 +1,118 @@
+/* The title screen (UI agent). The key art fills the screen (cover); a deep indigo scrim rises from the bottom for the wordmark. */
+.ew-title {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: auto;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  background: var(--ew-indigo);
+  animation: ew-fade-in 0.6s ease-out both;
+}
+.ew-title-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: 50% 30%;
+  animation: ew-title-drift 26s ease-in-out infinite alternate;
+}
+@keyframes ew-title-drift {
+  from { transform: scale(1.04); }
+  to { transform: scale(1.1) translateY(-1%); }
+}
+.ew-ui.is-reduced .ew-title-bg {
+  animation: none;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-title-bg { animation: none; }
+}
+.ew-title-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, #18152f00 0%, #18152f00 46%, #18152fa8 66%, #120e25f2 86%, #0d0a1c 100%),
+    linear-gradient(180deg, #0d0a1c80 0%, #0d0a1c00 18%);
+}
+.ew-title-main {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.5em;
+  padding: 0 1em 2.4em;
+  text-align: center;
+}
+.ew-title-kicker {
+  margin-top: 0.3em;
+  font: 650 1em/1.2 var(--ew-head);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--ew-peach);
+  text-shadow: var(--ew-shadow);
+}
+.ew-wordmark {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  line-height: 0.86;
+  font-family: var(--ew-head);
+  text-transform: uppercase;
+  color: var(--ew-gold);
+  isolation: isolate;
+}
+.ew-wordmark-a {
+  font-weight: 650;
+  font-size: 1.75em;
+  letter-spacing: 0.6em;
+  margin-right: -0.6em;
+  color: var(--ew-peach);
+  text-shadow: 0 0.07em 0 #0b0817;
+}
+.ew-wordmark-b {
+  font-weight: 850;
+  font-size: 5.2em;
+  letter-spacing: 0.06em;
+  margin-right: -0.06em;
+  color: var(--ew-gold);
+  -webkit-text-stroke: 0.035em #2a0d1c;
+  paint-order: stroke fill;
+  text-shadow: 0 0.05em 0 #2a0d1c, 0 0.09em 0 #0b0817;
+}
+.ew-wordmark-stroke {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  bottom: 0.05em;
+  width: 21em;
+  height: 2.8em;
+  transform: translateX(-50%) rotate(-1.5deg);
+  opacity: 0.92;
+}
+.ew-title-actions {
+  display: flex;
+  gap: 1em;
+  margin-top: 1.4em;
+}
+.ew-title-begin {
+  font-size: 1.3em;
+  padding-inline: 2.2em;
+}
+.ew-title-foot {
+  position: absolute;
+  right: 1.4em;
+  bottom: 1em;
+  font: 700 0.78em/1 var(--ew-head);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #ffce9499;
+}
+.ew-ui.is-compact .ew-wordmark-b {
+  font-size: 4.6em;
+}
+.ew-ui.is-compact .ew-title-main {
+  padding-bottom: 1.6em;
+}
+.ew-ui.is-compact .ew-title-kicker {
+  display: none;
+}

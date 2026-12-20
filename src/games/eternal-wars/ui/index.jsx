@@ -1,34 +1,144 @@
-// STAND-IN (lead) until the UI agent replaces this folder: a title card, a text HUD, the prompt and a pause card.
-import './ew.css';
+// The Eternal Wars UI root (UI agent), mounted by EternalWarsGame.jsx as <UiRoot game snap />. It talks to the game only through
+// game.ctx and its events; `snap` is the ~10 Hz snapshot (missing keys are fine: the other parts fill them in parallel).
+//   title (snap.phase 'title')  HUD  dialogue ('dialogue')  menus: offer, rack, pause, settings, dead, slice-end
+//   transitions (`transition` events)  toasts  the hurt vignette  touch controls on touch devices
+// Settings live in ctx.save 'settings' (settings.js). Keys pressed inside a menu are dropped when it closes, so the E that ended a
+// conversation does not also press E in the world.
+import './ew.css'; // first: the component sheets below override these base rules
+import { useEffect, useRef, useState } from 'react';
+import { useTouchDevice, useViewport } from '@/lib/mobile.js';
+import Title from './Title.jsx';
+import Hud from './Hud.jsx';
+import Dialogue from './Dialogue.jsx';
+import Transition from './Transition.jsx';
+import TouchControls from './Touch.jsx';
+import { HurtVignette, Toasts } from './Overlays.jsx';
+import Offer from './menus/Offer.jsx';
+import Rack from './menus/Rack.jsx';
+import Pause from './menus/Pause.jsx';
+import Settings from './menus/Settings.jsx';
+import Dead, { SliceEnd } from './menus/Dead.jsx';
+import Generic from './menus/Generic.jsx';
+import { useDevice, watchDevice } from './device.js';
+import { isCompact, uiScale } from './layout.js';
+import { applySettings, loadSettings } from './settings.js';
+import { installUiDebug } from './debug.js';
+import './menus/menus.css';
 
-export default function UiRoot({ game, snap }) {
-  if (!snap) return null;
-  const { ctx } = game;
-  if (snap.phase === 'title') {
-    return (
-      <div className="ew-title">
-        <h1>Eternal Wars</h1>
-        <button type="button" onClick={() => ctx.run.toHall()}>Begin</button>
-      </div>
-    );
+/** The core drops nothing while a menu is open: clear what was pressed there (input.flush when the lead adds it). */
+export function flushInput(ctx) {
+  const i = ctx?.input;
+  if (!i) return;
+  if (typeof i.flush === 'function') i.flush();
+  else if (typeof i.setEnabled === 'function') {
+    i.setEnabled(false);
+    i.setEnabled(true);
   }
+}
+
+/** Keep something mounted `ms` after it turns off (exit animations): 'on' | 'leaving' | 'off'. */
+function useLinger(on, ms) {
+  const [state, setState] = useState(on ? 'on' : 'off');
+  useEffect(() => {
+    if (on) {
+      setState('on');
+      return undefined;
+    }
+    setState((s) => (s === 'off' ? 'off' : 'leaving'));
+    const t = setTimeout(() => setState('off'), ms);
+    return () => clearTimeout(t);
+  }, [on, ms]);
+  return on ? 'on' : state;
+}
+
+const KNOWN = new Set(['dialogue', 'offer', 'rack', 'pause', 'settings', 'dead', 'slice-end']);
+
+export default function UiRoot({ game, snap: liveSnap }) {
+  const ctx = game.ctx;
+  const vp = useViewport();
+  const coarse = useTouchDevice();
+  const device = useDevice();
+  const [settings, setSettings] = useState(() => loadSettings(ctx));
+  const [patch, setPatch] = useState(null);
+  const settingsFrom = useRef(null);
+  const lastDialogue = useRef(null);
+
+  useEffect(() => watchDevice(), []);
+  useEffect(() => {
+    applySettings(ctx, loadSettings(ctx), { save: false }); // the saved quality / motion / volumes, once, for everyone listening
+  }, [ctx]);
+  useEffect(
+    () =>
+      ctx.on('menu', (d) => {
+        if (d?.name == null) flushInput(ctx);
+      }),
+    [ctx],
+  );
+  useEffect(() => installUiDebug(game, setPatch), [game]);
+
+  const snap = liveSnap && patch ? { ...liveSnap, ...patch } : liveSnap;
+  const phase = snap?.phase;
+  const menu = snap?.menu || null;
+  const title = phase === 'title';
+
+  // the title screen has no pause menu: Esc there would only dim it
+  useEffect(() => {
+    if (title && menu === 'pause') ctx.closeMenu();
+  }, [ctx, title, menu]);
+
+  if (snap?.dialogue) lastDialogue.current = snap.dialogue;
+  const dlg = useLinger(menu === 'dialogue', 320);
+
+  if (!snap) return null;
+  const scale = uiScale(vp.w, vp.h);
+  const compact = isCompact(vp.w, vp.h);
+  const reduced = !!(settings.reducedMotion || ctx.quality?.reducedMotion);
+  const touch = coarse || device === 'touch';
+
+  const openSettings = () => {
+    settingsFrom.current = ctx.state.menu;
+    ctx.openMenu('settings');
+  };
+  const closeSettings = () => {
+    if (settingsFrom.current === 'pause' && !title) ctx.openMenu('pause');
+    else ctx.closeMenu();
+    settingsFrom.current = null;
+  };
+  const changeSettings = (p) => setSettings(applySettings(ctx, p));
+
   return (
-    <div className="ew-ui">
-      <div className="ew-hud">
-        <span>HP {snap.hp}/{snap.maxHp}</span> <span>Gems {snap.gems}/{snap.gemMax}</span> <span>{snap.realmName} {snap.depth || ''}</span>{' '}
-        <span>{snap.fps} fps</span>
-      </div>
-      {snap.prompt && (
-        <div className="ew-prompt">
-          <kbd>{snap.prompt.key}</kbd> {snap.prompt.text}
-        </div>
+    <div
+      className={`ew-ui ${compact ? 'is-compact' : ''} ${reduced ? 'is-reduced' : ''} ${touch ? 'is-touch' : ''}`}
+      style={{ '--ew-s': scale }}
+      data-menu={menu || undefined}
+    >
+      {title ? (
+        <Title game={game} device={device} active={!menu} onSettings={openSettings} />
+      ) : (
+        dlg === 'off' && <Hud game={game} snap={snap} device={device} touch={touch} />
       )}
-      {snap.menu === 'pause' && (
-        <div className="ew-pause">
-          <h2>Paused</h2>
-          <button type="button" onClick={() => ctx.closeMenu()}>Resume</button>
-        </div>
+      {!title && touch && !menu && dlg === 'off' && <TouchControls game={game} snap={snap} />}
+      <HurtVignette game={game} reduced={reduced} />
+      {dlg !== 'off' && (
+        <Dialogue
+          game={game}
+          snap={menu === 'dialogue' ? snap : { ...snap, dialogue: lastDialogue.current }}
+          device={device}
+          reduced={reduced}
+          leaving={dlg === 'leaving'}
+        />
       )}
+      {menu === 'offer' && <Offer game={game} snap={snap} device={device} />}
+      {menu === 'rack' && <Rack game={game} snap={snap} device={device} />}
+      {menu === 'pause' && !title && <Pause game={game} snap={snap} onSettings={openSettings} />}
+      {menu === 'settings' && (
+        <Settings game={game} device={device} settings={settings} onChange={changeSettings} onBack={closeSettings} touch={touch} />
+      )}
+      {menu === 'dead' && <Dead game={game} snap={snap} />}
+      {menu === 'slice-end' && <SliceEnd game={game} snap={snap} />}
+      {menu && !KNOWN.has(menu) && <Generic game={game} name={menu} device={device} />}
+      <Toasts game={game} />
+      <Transition game={game} reduced={reduced} />
     </div>
   );
 }

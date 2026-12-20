@@ -1,0 +1,119 @@
+/* Touch controls (UI agent). Sizes never drop under 46 px whatever the UI scale. */
+.ew-touch {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  touch-action: none;
+}
+.ew-stick {
+  --size: max(130px, 11em);
+  position: absolute;
+  left: max(18px, 2.4em);
+  bottom: max(16px, 2em);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+}
+.ew-stick-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #18152f40 0%, #18152f8c 70%);
+  box-shadow: inset 0 0 0 3px #ffce9455;
+}
+.ew-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42%;
+  height: 42%;
+  margin: -21% 0 0 -21%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 45% 38%, #ffe0b0 0%, #ffce94 45%, #c98a4a 100%);
+  box-shadow: 0 3px 0 #0b0817;
+  opacity: 0.85;
+}
+.ew-stick.is-on .ew-stick-knob {
+  opacity: 1;
+}
+.ew-tcluster {
+  --b: max(52px, 4.8em);
+  position: absolute;
+  right: max(18px, 2.2em);
+  bottom: max(16px, 1.8em);
+  width: calc(var(--b) * 3.1);
+  height: calc(var(--b) * 2.9);
+  pointer-events: none;
+}
+.ew-tbtn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--b);
+  height: var(--b);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, #4a2a4ee6 0%, #231536e6 62%, #150d24e6 100%);
+  box-shadow: inset 0 0 0 3px #c99540, 0 3px 0 #0b0817;
+  color: var(--ew-peach);
+  pointer-events: auto;
+  touch-action: none;
+  transition: transform 0.06s;
+}
+.ew-tbtn.is-down {
+  transform: scale(0.92);
+  box-shadow: inset 0 0 0 3px var(--ew-gold), 0 1px 0 #0b0817;
+}
+.ew-tbtn.is-big {
+  width: calc(var(--b) * 1.45);
+  height: calc(var(--b) * 1.45);
+  right: 0;
+  bottom: 0;
+}
+.ew-tbtn.is-dash {
+  right: calc(var(--b) * 1.65);
+  bottom: 0;
+}
+.ew-tbtn.is-cast {
+  right: calc(var(--b) * 0.25);
+  bottom: calc(var(--b) * 1.65);
+}
+.ew-tbtn.is-special {
+  right: calc(var(--b) * 1.45);
+  bottom: calc(var(--b) * 1.2);
+}
+.ew-tbtn.is-empty {
+  opacity: 0.55;
+}
+.ew-tbtn-count {
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #3fd6cc;
+  color: #0d2a30;
+  font: 800 12px/20px var(--ew-head);
+}
+.ew-tpause {
+  position: absolute;
+  top: max(8px, 0.8em);
+  right: max(10px, 1em);
+  display: grid;
+  place-items: center;
+  width: max(46px, 3.6em);
+  height: max(46px, 3.6em);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #120e24d9;
+  box-shadow: inset 0 0 0 2px #ffce9455;
+  color: var(--ew-peach);
+  pointer-events: auto;
+}
