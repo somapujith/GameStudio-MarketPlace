@@ -25,9 +25,9 @@ const wrap = (a) => a - TAU * Math.floor((a + Math.PI) / TAU);
 const FADE = { strike1: 0.035, strike2: 0.035, strike3: 0.05, dash: 0.05, hurt: 0.05, stagger: 0.05, attack: 0.05, release: 0.05, dead: 0.1, idle: 0.18, run: 0.14 };
 const CLIP_ID = Object.fromEntries(['idle', 'run', 'strike1', 'strike2', 'strike3', 'dash', 'cast', 'special', 'release', 'hurt', 'stagger', 'dead', 'rise', 'spawn', 'talk', 'windup', 'attack', 'recover', 'block'].map((c, i) => [c, i + 1]));
 const SIM_TIMED = new Set(['strike1', 'strike2', 'strike3', 'dash', 'cast', 'hurt', 'stagger', 'windup', 'attack', 'recover', 'block']);
-// the prince's facing: shown at once for these actions; a run turns at PLAYER_TURN rad/s (180 degrees in ~45 ms: under 3 frames at 60 Hz)
+// the prince's facing: shown at once for these actions; a run turns at PLAYER_TURN rad/s (180 degrees in 26 ms: one in-between frame)
 const SNAP_ACTIONS = new Set(['strike', 'dash', 'cast', 'special', 'hurt']);
-const PLAYER_TURN = 70;
+const PLAYER_TURN = 120;
 const SHADOW_R = { brute: 0.75, yama: 0.42, dummy: 0.4 };
 // cloth chain tuning per family: rest angle, swing gain, parent compensation and which parents carry it
 const CHAIN = {
@@ -350,7 +350,7 @@ export function createActors({ scene, materials, ctx }) {
     const speed = Number.isFinite(rawSpeed) ? Math.min(rawSpeed, 30) : 0; // a sim may report NaN while idle
 
     // facing. The prince: every action (swing, dash, cast, special, flinch) shows its facing on the frame the sim sets it; running turns
-    // at a fixed PLAYER_TURN (a reversal in ~3 frames, a quarter turn in one or two). Everyone else eases toward the sim's facing.
+    // at a fixed PLAYER_TURN (a reversal in 26 ms, a quarter turn inside one frame). Everyone else eases toward the sim's facing.
     const fx = e.fx ?? 0;
     const fz = e.fz ?? 1;
     const targetYaw = fx || fz ? rotYFor(fx, fz) : a.yaw;
