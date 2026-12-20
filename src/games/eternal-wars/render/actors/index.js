@@ -44,7 +44,7 @@ const CHAIN = {
 // a model's size over its stand-in's (the models are built at the sheets' heights; Yama fills his giant's throne)
 const GLB_SCALE = { yama: 1.25 };
 // the models' ink hull (metres along the normals): a little bolder than the stand-ins' so a detailed texture still reads as one shape
-const GLB_INK = 0.055;
+const GLB_INK = 0.045;
 // the held weapons' ink hull: thin (a blade is 2 cm thick; a body-width hull would swallow it)
 const HELD_INK = 0.016;
 
@@ -124,7 +124,7 @@ export function createActors({ scene, materials, ctx }) {
   const toon = createToonKit({ materials });
   const lib = createLibrary(materials, toon);
   const ink = createInk();
-  const inkGlb = createInk(undefined, GLB_INK);
+  const inkGlb = createInk(undefined, GLB_INK, { smooth: true });
   const inkHeld = createInk(undefined, HELD_INK);
   const flashLv = createShellLevels('#b8b0a8', 4);
   const emberLv = createInkLevels('#0e0816', 4); // a death floods the body with ink

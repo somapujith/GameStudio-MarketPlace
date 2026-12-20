@@ -8,6 +8,7 @@
 // One material per texture (kinds share it); skinned and plain meshes; vertex colours (USE_COLOR) for the stand-ins and props.
 import * as THREE from 'three';
 import { PAINT_VERT } from '../paint-shader.js';
+import { VIEW_PITCH, VIEW_YAW } from '../../game/config.js';
 
 export const TOON_FRAG = /* glsl */ `
 #include <common>
@@ -23,6 +24,7 @@ uniform float uSat;
 uniform float uLift;
 uniform float uMid;
 uniform float uOpacity;
+uniform vec3 uActorKey;
 uniform vec3 uKeyDir;
 uniform vec3 uKeyColor;
 uniform vec3 uSky;
@@ -74,13 +76,15 @@ void main() {
   base = max(mix(vec3(l), base, uSat), 0.0);
   base = base * (1.0 - uLift) + uLift * 0.12;
 
-  // three hard bands of the key light: shadow (the realm's violet), mid, lit (warm)
-  float ndl = dot(N, uKeyDir);
-  float b1 = band(ndl, -0.05);
-  float b2 = band(ndl, 0.42);
-  vec3 hemi = mix(uGround, uSky, N.y * 0.5 + 0.5);
-  vec3 shadowCol = base * (uShade * 1.55 + hemi * 0.35);
-  vec3 litCol = base * (uKeyColor * 1.02 + hemi * 0.12);
+  // three hard bands of the CHARACTER key (from the screen's upper left, toward the eye: the faces we see are mostly lit, the
+  // far side falls into the realm's violet), tinted by the realm's light but never recoloured by it (cream stays cream)
+  float ndl = dot(N, uActorKey);
+  float b1 = band(ndl, 0.02);
+  float b2 = band(ndl, 0.4);
+  vec3 keyHue = uKeyColor / max(max(uKeyColor.r, uKeyColor.g), max(uKeyColor.b, 1e-3));
+  vec3 shadeHue = uShade / max(max(uShade.r, uShade.g), max(uShade.b, 1e-3));
+  vec3 litCol = base * mix(vec3(1.0), keyHue, 0.22) * 1.06;
+  vec3 shadowCol = base * mix(vec3(1.0), shadeHue, 0.5) * 0.56;
   vec3 midCol = mix(shadowCol, litCol, uMid);
   vec3 col = mix(shadowCol, mix(midCol, litCol, b2), b1);
 
@@ -99,7 +103,7 @@ void main() {
 
   // a hard warm rim on the silhouette, on the side the light comes from (and the top): the characters' edge catches the lamplight
   float fres = 1.0 - clamp(dot(N, V), 0.0, 1.0);
-  float rimSide = clamp(dot(N, uKeyDir) * 0.6 + N.y * 0.5 + 0.15, 0.0, 1.0);
+  float rimSide = clamp(dot(N, uKeyDir) * 0.45 + dot(N, uActorKey) * 0.3 + N.y * 0.35 + 0.1, 0.0, 1.0);
   col += uRimColor * base * 2.2 * band(fres, 0.64) * band(rimSide, 0.3) * uRim;
   col += uRimColor * band(fres, 0.74) * band(rimSide, 0.45) * uRim * 0.35;
 
@@ -119,15 +123,26 @@ void main() {
 }
 `;
 
+// the characters' own key light (world space): from the upper left of the screen and toward the eye of the fixed isometric view
+// (game/config.js VIEW_YAW / VIEW_PITCH), so the faces the camera sees read lit and the shadow band takes the far side
+export function actorKey(yaw = VIEW_YAW, pitch = VIEW_PITCH) {
+  const toEye = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+  const left = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
+  return toEye.multiplyScalar(0.55).add(new THREE.Vector3(0, 0.65, 0)).add(left.multiplyScalar(0.45)).normalize();
+}
+
 const SCENE_KEYS = ['uKeyDir', 'uKeyColor', 'uSky', 'uGround', 'uRimColor', 'uInkColor', 'uFogColor', 'uFog', 'uExposure', 'uResolution', 'uVignette', 'uPointPos', 'uPointCol'];
 
 /** The look per kind (texture gain, chroma, rim): the prince pops (warmer, brighter, a stronger rim), Yama stays dark and heavy. */
 export const LOOK = Object.freeze({
-  default: { gain: 1.3, sat: 1.12, lift: 0.06, rim: 1, ink: 0.85, mid: 0.62 },
-  prince: { gain: 1.45, sat: 1.18, lift: 0.05, rim: 1.25, ink: 0.85, mid: 0.66 },
-  yama: { gain: 1.1, sat: 1.05, lift: 0.04, rim: 0.8, ink: 0.85, mid: 0.6 },
-  weapon: { gain: 1.25, sat: 1.1, lift: 0.04, rim: 1.1, ink: 0.6, mid: 0.66 },
-  standin: { gain: 1.0, sat: 1.05, lift: 0.04, rim: 1, ink: 0.85, mid: 0.62 },
+  default: { gain: 1.25, sat: 1.1, lift: 0.04, rim: 1, ink: 0.85, mid: 0.7 },
+  prince: { gain: 1.08, sat: 1.06, lift: 0.03, rim: 1.25, ink: 0.85, mid: 0.72 },
+  spear: { gain: 1.08, sat: 1.04, lift: 0.03, rim: 1, ink: 0.85, mid: 0.7 },
+  brute: { gain: 1.08, sat: 1.04, lift: 0.03, rim: 1, ink: 0.85, mid: 0.7 },
+  dancer: { gain: 1.08, sat: 1.04, lift: 0.03, rim: 1, ink: 0.85, mid: 0.7 },
+  yama: { gain: 1.1, sat: 1.05, lift: 0.04, rim: 0.8, ink: 0.85, mid: 0.66 },
+  weapon: { gain: 1.1, sat: 1.05, lift: 0.03, rim: 1.1, ink: 0.6, mid: 0.72 },
+  standin: { gain: 1.0, sat: 1.05, lift: 0.04, rim: 1, ink: 0.85, mid: 0.7 },
 });
 
 /**
@@ -159,6 +174,7 @@ export function createToonKit({ materials = null, points = 8 } = {}) {
     uPointCol: { value: [] },
   };
   const shade = scene?.uShade ?? { value: new THREE.Color('#7c63b8') };
+  const key = { value: actorKey() };
   const cache = new Map();
   const all = new Set();
 
@@ -174,6 +190,7 @@ export function createToonKit({ materials = null, points = 8 } = {}) {
       uLift: { value: lk.lift },
       uMid: { value: lk.mid },
       uOpacity: { value: 1 },
+      uActorKey: key,
     };
     for (const k of SCENE_KEYS) u[k] = scene?.[k] ?? own[k];
     if (map) u.uMap = { value: map };
@@ -196,8 +213,9 @@ export function createToonKit({ materials = null, points = 8 } = {}) {
       return cache.get(key);
     },
     materials: () => [...all],
-    /** Live tuning: tune({ gain, sat, lift, rim, ink, mid }) on every textured toon material. */
+    /** Live tuning: tune({ gain, sat, lift, rim, ink, mid, key: [x, y, z] }) on every textured toon material. */
     tune(o = {}) {
+      if (Array.isArray(o.key)) key.value.fromArray(o.key).normalize();
       for (const m of all) {
         const u = m.uniforms;
         if (o.gain != null && u.uMap) u.uColor.value.setScalar(o.gain);

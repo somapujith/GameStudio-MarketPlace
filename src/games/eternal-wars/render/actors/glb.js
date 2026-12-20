@@ -97,7 +97,10 @@ export function prepareModel(model) {
   gltf.scene.updateMatrixWorld(true);
   const skinned = [];
   gltf.scene.traverse((o) => o.isSkinnedMesh && skinned.push(o));
-  for (const mesh of skinned) dequantize(mesh);
+  for (const mesh of skinned) {
+    dequantize(mesh);
+    smoothInkNormals(mesh.geometry);
+  }
   // the skeleton scale k (the hips sit at 0.98 m on the 1.85 m skeleton) and the hand sockets
   const bone = (n) => gltf.scene.getObjectByName(n);
   const hips = bone('hips');
@@ -128,6 +131,67 @@ function constantTrack(tr) {
   const n = tr.getValueSize();
   for (let i = n; i < v.length; i++) if (Math.abs(v[i] - v[i % n]) > 1e-5) return false;
   return true;
+}
+
+/**
+ * 'inkNormal': the vertex normals averaged over the mesh's neighbourhood (positions welded, a few Laplacian passes), for the ink hull
+ * (shells.js createInk smooth): a hull pushed along the raw normals of a generated model bristles at every hair strand and fold.
+ */
+export function smoothInkNormals(g, passes = 6) {
+  const pos = g.attributes.position;
+  const nor = g.attributes.normal;
+  if (!pos || !nor || g.attributes.inkNormal) return;
+  const n = pos.count;
+  // weld by position (UV seams split vertices; the hull must not crack along them)
+  const key = new Map();
+  const rep = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const k = `${Math.round(pos.getX(i) * 2000)},${Math.round(pos.getY(i) * 2000)},${Math.round(pos.getZ(i) * 2000)}`;
+    let r = key.get(k);
+    if (r === undefined) key.set(k, (r = i));
+    rep[i] = r;
+  }
+  let a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = rep[i] * 3;
+    a[r] += nor.getX(i);
+    a[r + 1] += nor.getY(i);
+    a[r + 2] += nor.getZ(i);
+  }
+  const idx = g.index ? g.index.array : null;
+  const tri = idx ? idx.length : n;
+  let b = new Float32Array(n * 3);
+  for (let p = 0; p < passes; p++) {
+    b.set(a);
+    for (let t = 0; t < tri; t += 3) {
+      const i0 = rep[idx ? idx[t] : t] * 3;
+      const i1 = rep[idx ? idx[t + 1] : t + 1] * 3;
+      const i2 = rep[idx ? idx[t + 2] : t + 2] * 3;
+      for (let c = 0; c < 3; c++) {
+        const s = a[i0 + c] + a[i1 + c] + a[i2 + c];
+        b[i0 + c] += s;
+        b[i1 + c] += s;
+        b[i2 + c] += s;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      if (rep[i] !== i) continue;
+      const o = i * 3;
+      const l = Math.hypot(b[o], b[o + 1], b[o + 2]) || 1;
+      b[o] /= l;
+      b[o + 1] /= l;
+      b[o + 2] /= l;
+    }
+    [a, b] = [b, a];
+  }
+  const out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = rep[i] * 3;
+    out[i * 3] = a[r];
+    out[i * 3 + 1] = a[r + 1];
+    out[i * 3 + 2] = a[r + 2];
+  }
+  g.setAttribute('inkNormal', new THREE.BufferAttribute(out, 3));
 }
 
 /** Quantised positions (KHR_mesh_quantization through meshopt) back to float metres; the inverse bind matrices lose the dequantisation. */

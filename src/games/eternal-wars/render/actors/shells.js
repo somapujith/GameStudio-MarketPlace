@@ -3,20 +3,24 @@
 // actors share them) and the soft blob shadows (one InstancedMesh for every actor). All shared: no per-actor materials.
 import * as THREE from 'three';
 
-function pushed(material, width, key) {
+function pushed(material, width, key, along = 'normal') {
   const u = { value: width };
   material.onBeforeCompile = (sh) => {
     sh.uniforms.uPush = u;
-    sh.vertexShader = `uniform float uPush;\n${sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed += normal * uPush;')}`;
+    const decl = along === 'normal' ? 'uniform float uPush;\n' : `uniform float uPush;\nattribute vec3 ${along};\n`;
+    sh.vertexShader = `${decl}${sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n\ttransformed += ${along} * uPush;`)}`;
   };
   material.customProgramCacheKey = () => key;
   material.userData.push = u;
   return material;
 }
 
-/** The ink outline (back faces of a hull pushed out by `width` metres). */
-export function createInk(color = '#1a0f14', width = 0.028) {
-  return pushed(new THREE.MeshBasicMaterial({ color, side: THREE.BackSide }), width, 'ew-ink');
+/**
+ * The ink outline (back faces of a hull pushed out by `width` metres). smooth: push along the geometry's 'inkNormal' attribute (a
+ * heavily smoothed normal, glb.js), so a detailed model's hair and cloth edges get one clean contour instead of spikes.
+ */
+export function createInk(color = '#1a0f14', width = 0.028, { smooth = false } = {}) {
+  return pushed(new THREE.MeshBasicMaterial({ color, side: THREE.BackSide }), width, smooth ? 'ew-ink-smooth' : 'ew-ink', smooth ? 'inkNormal' : 'normal');
 }
 
 /** Additive shells in `levels` brightness steps of a colour (index 0 = brightest). */
