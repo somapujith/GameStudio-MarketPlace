@@ -112,15 +112,27 @@ export function createVfx({ scene, materials, ctx }) {
   // ------------------------------------------------------------------ per frame
   let flakeAcc = 0;
   let debugDone = false;
+  // debug (screenshots): freeze the world's effects and advance them by exact amounts (debug.vfx.freeze(true); debug.vfx.tick(0.05))
+  let frozen = false;
+  let pendingTick = 0;
   function update(sim, run, alpha = 1, dtIn = 1 / 60) {
     // screen time for what is read (numbers, bars, the vignette); the presentation time-scale for the world's effects
     const rdt = Math.min(Math.max(dtIn || 0, 0), 0.1);
     const ts = ctx?.feel?.scale ?? 1;
-    const dt = rdt * (Number.isFinite(ts) ? Math.max(0, Math.min(1, ts)) : 1);
+    let dt = rdt * (Number.isFinite(ts) ? Math.max(0, Math.min(1, ts)) : 1);
+    if (frozen) {
+      dt = pendingTick;
+      pendingTick = 0;
+    }
     clock += rdt;
     if (!debugDone && typeof window !== 'undefined' && window.__eternalwars?.debug && window.__eternalwars.ctx === ctx) {
       debugDone = true;
-      window.__eternalwars.debug.vfx = { fire: onEvent, stats: () => api.stats(), clear, feel: () => feel.state(), numbers: numbers.nums, bars: bars.bars, show: paint.show };
+      window.__eternalwars.debug.vfx = {
+        fire: onEvent, stats: () => api.stats(), clear, feel: () => feel.state(), numbers: numbers.nums, bars: bars.bars, show: paint.show,
+        freeze: (on = true) => ((frozen = !!on), (pendingTick = 0), frozen),
+        tick: (s = 1 / 60) => ((pendingTick += Math.max(0, s)), pendingTick),
+        ready: () => paint.ready,
+      };
     }
     const tr = tier();
     const p = sim?.player;
