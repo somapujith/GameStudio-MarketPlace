@@ -1,7 +1,7 @@
-// The prince (COMBAT agent): movement, the Khadga combo, the dash and the dash-strike, the divine cast, the special, hurt and death.
+// The prince (COMBAT agent): movement, the weapon's combo, the dash and the dash-strike, the divine cast, the special, hurt and death.
 // Internal to sim/ (see index.js for the public fields). One call per fixed step; no allocations except event payloads.
 //
-// Feel (numbers in tuning.js PLAYER, matched to the reference roguelite's frame data):
+// Feel (numbers in tuning.js PLAYER and weapons.js, matched to the reference roguelite's frame data):
 //   - moving: the velocity meets the keys in one step and the facing snaps to the move: no acceleration, no turn lag;
 //   - every press is BUFFERED for its own window (dash 0.15 s, strike 0.25 s, special / cast 0.2 s) and fires on the first step it is
 //     legal; the newest press wins, and when one fires every older press is dropped (so a click then a Shift dashes, a Shift then a
@@ -9,10 +9,15 @@
 //   - the dash fires the step it is pressed, in the held direction (else the facing; a direction pressed in its first 3 frames re-aims
 //     it), cancels a swing's wind-up and its recovery (not the few commit frames right after the blade lands), chains into a second
 //     dash or into the dash-strike from 0.12 s;
-//   - a swing faces the aim (mouse / right stick, else the move, else the facing) and turns onto a foe inside its lock cone; its
-//     facing is then locked until it ends; moving releases it at its chain point.
+//   - a swing faces the aim (mouse / right stick, else the move, else the facing) and turns onto the best foe inside its lock cone
+//     (aim assist: wider for keys and the stick, narrow for the mouse, never through a pillar); its facing is then locked until it
+//     ends; moving releases it at its chain point.
+//   - each stage of each weapon lands its own way (weapons.js): its shape against the enemies' hurtboxes (hurtbox.js, exact tests),
+//     its knockback, stagger, hit-stop weight, shake and the throw it gives a body it kills.
 import { CASTS, DASH_KINDS, PLAYER } from './tuning.js';
-import { collide, inRect } from './geom.js';
+import { collide, inRect, lineOfSight } from './geom.js';
+import { coneScore, makeShape, reachOf, shapeHits } from './hurtbox.js';
+import { nextStage, weaponOf } from './weapons.js';
 import { BREAKS, UNBLOCKABLE, BLOCKED, KILLED, MISS, damageCircle, drainPlayer, hitEnemy, checkPlayerDeath, runEffects, spawnProjectile, spawnZone } from './combat.js';
 
 const T = PLAYER;
@@ -73,6 +78,7 @@ function setIdle(W) {
   p.combo = 0;
   p.charge = 0;
   p.dashStrike = false;
+  p.stage = null;
   W.specPhase = null;
   p.specialPhase = null;
 }
@@ -82,7 +88,7 @@ function endSwing(W) {
   const p = W.state.player;
   const s = W.swing;
   const sc = W.strikeScale;
-  const next = p.dashStrike ? 2 : p.combo < 3 ? p.combo + 1 : 1;
+  const next = p.dashStrike ? 2 : nextStage(W.weapon, p.combo);
   const left = s && s.window > 0 && W.strikeHit ? s.window * sc - (p.actionT - s.hitAt * sc) : 0;
   setIdle(W);
   W.nextCombo = next;
@@ -90,10 +96,13 @@ function endSwing(W) {
 }
 
 /**
- * Face the aim: the mouse / right stick, else the move (input.js gives the move as the aim then), else the facing. `lock` (a swing's
- * own cone) turns it onto the best foe in range inside the cone; without a lock, the keyboard / pad facing assist (tuning.assist).
+ * The aim assist. Face the aim: the mouse / right stick, else the move (input.js gives the move as the aim then), else the facing.
+ * `lock` (a swing's own cone) turns it onto the best foe in range inside the cone: the keys and the stick get the wide cone (lock.cos),
+ * the mouse the narrow one (lock.mouseCos: the cursor is the player's own aim). A foe counts by its hurtbox (a big body near the cone's
+ * edge is inside it), only with a clear line (never through a pillar), and the best is the nearest, straightest ahead. Without a lock,
+ * the keyboard / pad facing assist (tuning.assist). Returns the locked foe (or null).
  */
-function aimFacing(W, a, lock = null) {
+export function aimFacing(W, a, lock = null) {
   const p = W.state.player;
   let ax = a.aimX || 0;
   let az = a.aimZ || 0;
@@ -104,10 +113,11 @@ function aimFacing(W, a, lock = null) {
   let l = Math.sqrt(ax * ax + az * az);
   ax /= l;
   az /= l;
+  const wide = !a.aiming || a.aimDevice === 'stick' || a.aimDevice === 'keys';
   const range = lock ? lock.range : T.assist.range;
-  const cone = lock ? (a.aiming ? lock.mouseCos : lock.cos) : a.aiming ? 2 : T.assist.cos;
+  const cone = lock ? (wide ? lock.cos : lock.mouseCos) : wide ? T.assist.cos : 2;
+  let best = null;
   if (cone <= 1) {
-    let best = null;
     let bestScore = Infinity;
     const list = W.state.enemies;
     for (let i = 0; i < list.length; i++) {
@@ -116,14 +126,12 @@ function aimFacing(W, a, lock = null) {
       const dx = e.x - p.x;
       const dz = e.z - p.z;
       const d = Math.sqrt(dx * dx + dz * dz);
-      if (d > range + e.r || d < 1e-6) continue;
-      const cos = (dx * ax + dz * az) / d;
-      if (cos < cone) continue;
-      const score = d * (2 - cos);
-      if (score < bestScore) {
-        bestScore = score;
-        best = e;
-      }
+      if (d < 1e-6 || d - reachOf(e) > range) continue;
+      const score = coneScore(p.x, p.z, ax, az, cone, range, e);
+      if (!(score < bestScore)) continue;
+      if (!lineOfSight(W.obstacles, p.x, p.z, e.x, e.z, -0.1)) continue;
+      bestScore = score;
+      best = e;
     }
     if (best) {
       ax = best.x - p.x;
@@ -135,25 +143,35 @@ function aimFacing(W, a, lock = null) {
   }
   p.fx = ax;
   p.fz = az;
+  return best;
 }
 
 function startStrike(W, a, combo, dashStrike) {
   const p = W.state.player;
   consume(W, 'strike');
-  const s = dashStrike ? T.dashStrike : T.strikes[combo - 1];
+  const wpn = W.weapon;
+  const s = dashStrike ? wpn.dashStrike : wpn.strikes[Math.min(wpn.strikes.length, Math.max(1, combo)) - 1];
   W.swing = s;
   W.strikeScale = 1 / Math.max(0.3, W.mods.strikeSpeedMul || 1);
-  aimFacing(W, a, s.lock);
+  const target = aimFacing(W, a, s.lock);
   p.action = 'strike';
   p.actionT = 0;
   p.combo = dashStrike ? 1 : combo;
   p.dashStrike = !!dashStrike;
+  p.stage = s.id;
   p.charge = 0;
   W.specPhase = null;
   p.specialPhase = null;
   W.strikeHit = false;
+  W.multiLeft = 0;
   W.comboT = 0;
   W.sinceDash = 99;
+  p.target = target ? target.id : null;
+  W.emit('swing-start', {
+    weapon: wpn.id, stage: s.id, name: s.name, combo: p.combo, dash: !!dashStrike, x: p.x, z: p.z, fx: p.fx, fz: p.fz,
+    hitAt: s.hitAt * W.strikeScale, dur: s.dur * W.strikeScale, shape: s.shape, range: s.range || 0, arc: s.arc || 0, w: s.w || 0,
+    r: s.r || 0, ahead: s.ahead || 0, weight: s.weight, target: p.target,
+  });
   // dancers may skip back from a swing they see coming
   const list = W.state.enemies;
   for (let i = 0; i < list.length; i++) {
@@ -162,54 +180,145 @@ function startStrike(W, a, combo, dashStrike) {
   }
 }
 
-/** Does the swing s, from the prince facing (fx, fz), reach a body at (dx, dz) from him (distance d) with radius r? */
+/**
+ * Does the swing s, from the prince facing (fx, fz), reach a body at (dx, dz) from him (distance d) with radius r? (One circle: the
+ * old single-body test, kept for callers that have no enemy. The sim itself tests every swing against the hurtboxes: shapeHits.)
+ */
 export function swingReaches(s, fx, fz, dx, dz, d, r, bodyR = T.r) {
-  if (d <= r + bodyR * 0.5) return true; // pressed against him: always
+  const sh = SH1;
+  fillShape(sh, s, 0, 0, fx, fz, bodyR);
+  const body = BODY1;
+  body.x = dx;
+  body.z = dz;
+  body.fx = fx;
+  body.fz = fz;
+  body.r = r;
+  return !!shapeHits(sh, body);
+}
+const SH1 = makeShape();
+const BODY1 = { kind: '', x: 0, z: 0, fx: 0, fz: 1, r: 0.45 };
+
+/** The blow shape of stage s for a prince at (x, z) facing (fx, fz). */
+function fillShape(sh, s, x, z, fx, fz, bodyR = T.r) {
+  sh.fx = fx;
+  sh.fz = fz;
+  sh.pad = bodyR * 0.5; // a body pressed against him is always reached
   if (s.shape === 'rect') {
-    const along = dx * fx + dz * fz;
-    const across = Math.abs(dx * -fz + dz * fx);
-    return along >= -r * 0.5 && along <= s.range + r && across <= s.w / 2 + r;
+    sh.kind = 'rect';
+    sh.x = x;
+    sh.z = z;
+    sh.range = s.range;
+    sh.near = s.near ?? 0;
+    sh.w = s.w;
+  } else if (s.shape === 'circle') {
+    sh.kind = 'circle';
+    sh.x = x + fx * (s.ahead || 0);
+    sh.z = z + fz * (s.ahead || 0);
+    sh.r = s.r;
+    sh.pad = s.ahead ? 0 : sh.pad;
+  } else {
+    sh.kind = 'sector';
+    sh.x = x;
+    sh.z = z;
+    sh.range = s.range;
+    sh.half = s.arc / 2;
   }
-  if (d > s.range + r) return false;
-  return (dx * fx + dz * fz) / d >= Math.cos(s.arc / 2);
+  return sh;
 }
 
-function strikeHit(W, s) {
+const SHAPE = makeShape();
+const CONTACT = { x: 0, z: 0, part: 'body' };
+const INFO = { hx: 0, hz: 0, part: 'body', weapon: '', stage: '', weight: 'light', stagger: 0, launch: 0, critMul: 0, fx: 0, fz: 0 };
+
+/** Fill the shared hit info for a blow of stage-like spec s (weapon / stage / weight / stagger / launch). */
+function infoFor(W, s, hx, hz, part, fx, fz) {
+  INFO.hx = hx;
+  INFO.hz = hz;
+  INFO.part = part;
+  INFO.weapon = W.weapon.id;
+  INFO.stage = s.id || 'special';
+  INFO.weight = s.weight || 'light';
+  INFO.stagger = s.stagger || 0;
+  INFO.launch = s.launch || 0;
+  INFO.critMul = 0;
+  INFO.fx = fx;
+  INFO.fz = fz;
+  return INFO;
+}
+
+/** The active frame of a swing: the swing event, then every foe whose hurtbox the shape touches takes the blow (or projectiles fly). */
+function strikeHit(W, s, index = 0) {
   const p = W.state.player;
   W.emit('swing', {
-    combo: p.combo, x: p.x, z: p.z, fx: p.fx, fz: p.fz, heavy: s.heavy, range: s.range, arc: s.arc,
-    shape: s.shape, w: s.w || 0, dash: !!p.dashStrike,
+    combo: p.combo, x: p.x, z: p.z, fx: p.fx, fz: p.fz, heavy: s.heavy, range: s.range || 0, arc: s.arc || 0,
+    shape: s.shape === 'circle' ? 'circle' : s.shape, w: s.w || 0, r: s.r || 0, ahead: s.ahead || 0, near: s.near || 0, dash: !!p.dashStrike,
+    weapon: W.weapon.id, stage: s.id, name: s.name, weight: s.weight, hitIndex: index, target: p.target || null,
   });
+  if (s.shape === 'proj') {
+    fireProjectiles(W, s, s.proj, s.dmg, 'strike');
+    return;
+  }
+  const sh = fillShape(SHAPE, s, p.x, p.z, p.fx, p.fz);
   let hits = 0;
   let blocked = 0;
   let kills = 0;
+  let crits = 0;
   let cx = 0;
   let cz = 0;
   const big0 = W.bigKills;
   const list = W.state.enemies;
+  const flags = s.breaks ? BREAKS : 0;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
     if (!e.alive || e.spawn < 1) continue;
-    const dx = e.x - p.x;
-    const dz = e.z - p.z;
-    const d = Math.sqrt(dx * dx + dz * dz);
-    if (!swingReaches(s, p.fx, p.fz, dx, dz, d, e.r)) continue;
-    const ex = e.x;
-    const ez = e.z;
-    const res = hitEnemy(W, e, s.dmg, 'physical', s.heavy, p.x, p.z, 'strike', s.knock, 0);
+    if (!shapeHits(sh, e, CONTACT)) continue;
+    const info = infoFor(W, s, CONTACT.x, CONTACT.z, CONTACT.part, p.fx, p.fz);
+    // the Urumi's tip: the outer part of the lash is a critical hit
+    if (s.tip && Math.hypot(CONTACT.x - p.x, CONTACT.z - p.z) >= s.tip.from) info.critMul = s.tip.mul;
+    // the Katar from behind: a critical hit
+    if (s.backstab) {
+      const bx = e.x - p.x;
+      const bz = e.z - p.z;
+      const bl = Math.sqrt(bx * bx + bz * bz) || 1;
+      if ((bx * e.fx + bz * e.fz) / bl > 0.34) info.critMul = Math.max(info.critMul, s.backstab);
+    }
+    const res = hitEnemy(W, e, s.dmg, 'physical', s.heavy, p.x, p.z, 'strike', s.knock, flags, info);
     if (res === MISS) continue;
     hits++;
-    cx += ex;
-    cz += ez;
+    cx += CONTACT.x;
+    cz += CONTACT.z;
     if (res === BLOCKED) blocked++;
     if (res === KILLED) kills++;
+    if (W.lastCrit) crits++;
   }
   if (hits) {
     const st = W.state;
     const solid = hits > blocked;
-    st.shake = Math.max(st.shake, !solid ? T.shake.block : s.heavy ? T.shake.heavy : T.shake.light);
-    const weight = !solid ? 'block' : W.bigKills > big0 ? 'veryHeavy' : s.heavy ? 'heavy' : 'light';
-    W.emit('impact', { weight, source: 'strike', x: cx / hits, z: cz / hits, fx: p.fx, fz: p.fz, combo: p.combo, dash: !!p.dashStrike, hits, kills });
+    st.shake = Math.max(st.shake, !solid ? T.shake.block : s.shake ?? (s.heavy ? T.shake.heavy : T.shake.light));
+    const weight = !solid ? 'block' : W.bigKills > big0 ? 'veryHeavy' : s.weight || (s.heavy ? 'heavy' : 'light');
+    W.emit('impact', {
+      weight, source: 'strike', x: cx / hits, z: cz / hits, fx: p.fx, fz: p.fz, combo: p.combo, dash: !!p.dashStrike, hits, kills, crits,
+      weapon: W.weapon.id, stage: s.id, shake: st.shake,
+    });
+  }
+}
+
+/** Fire a stage's or a special's projectiles (`spec` = { kind, speed, r, life, pierce, returns, count, spread }) along the facing. */
+function fireProjectiles(W, s, spec, dmg, source, count = spec.count || 1) {
+  const p = W.state.player;
+  const n = Math.max(1, count | 0);
+  for (let i = 0; i < n; i++) {
+    const a = n === 1 ? 0 : (i - (n - 1) / 2) * (spec.spread || 0);
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    const fx = p.fx * c - p.fz * sn;
+    const fz = p.fx * sn + p.fz * c;
+    const x = p.x + fx * (p.r + 0.15);
+    const z = p.z + fz * (p.r + 0.15);
+    spawnProjectile(W, spec.kind, 'player', x, z, fx, fz, spec.speed, spec.r, spec.life, dmg, 'physical', !!spec.pierce, null, {
+      source, knock: s.knock || 0, heavy: !!s.heavy, weight: s.weight || 'light', weapon: W.weapon.id, stage: s.id || 'special',
+      stagger: s.stagger || 0, launch: s.launch || 0, shake: s.shake || 0, returns: !!spec.returns, flags: s.breaks ? BREAKS : 0,
+    });
   }
 }
 
@@ -233,6 +342,7 @@ function startDash(W, a) {
   p.combo = 0;
   p.charge = 0;
   p.dashStrike = false;
+  p.stage = null;
   W.specPhase = null;
   p.specialPhase = null;
   W.comboT = 0;
@@ -242,7 +352,7 @@ function startDash(W, a) {
   // peak speed: the speed falls linearly to endSpeed x peak, so the mean is (1 + endSpeed) / 2 of it
   W.dashSpeed = (T.dash.dist * (W.mods.dashDistMul || 1)) / (T.dash.time * (1 + T.dash.endSpeed) * 0.5);
   p.iframes = Math.max(p.iframes, T.dash.iframes);
-  const ev = { x: p.x, z: p.z, fx: dx, fz: dz };
+  const ev = { x: p.x, z: p.z, fx: dx, fz: dz, kind: W.mods.dashKind || null, charges: p.dashCharges };
   W.emit('dash', ev);
   const dk = W.mods.dashKind && DASH_KINDS[W.mods.dashKind];
   if (W.mods.dashKind === 'fire' && dk) spawnZone(W, 'fire', 'player', p.x, p.z, dk.zoneR, dk.zoneT, dk.dps, dk.element);
@@ -286,11 +396,13 @@ function startCast(W, a) {
     return false;
   }
   p.gems--;
-  aimFacing(W, a, a.aiming ? null : CAST_LOCK);
+  const t = aimFacing(W, a, a.aiming && a.aimDevice !== 'stick' ? null : CAST_LOCK);
+  p.target = t ? t.id : null;
   p.action = 'cast';
   p.actionT = 0;
   p.combo = 0;
   p.dashStrike = false;
+  p.stage = null;
   W.specPhase = null;
   p.specialPhase = null;
   W.comboT = 0;
@@ -312,7 +424,7 @@ function fireCast(W) {
   const x = p.x + p.fx * (p.r + 0.2);
   const z = p.z + p.fz * (p.r + 0.2);
   spawnProjectile(W, kind, 'player', x, z, p.fx, p.fz, c.speed, c.r, c.life, c.dmg * (W.mods.castDamageMul || 1), c.element, c.pierce, null);
-  const ev = { kind, x: p.x, z: p.z, fx: p.fx, fz: p.fz };
+  const ev = { kind, x: p.x, z: p.z, fx: p.fx, fz: p.fz, element: c.element, target: p.target || null };
   W.emit('cast', ev);
   runEffects(W, 'cast', ev);
 }
@@ -326,54 +438,92 @@ function startSpecial(W, a) {
   p.combo = 0;
   p.charge = 0;
   p.dashStrike = false;
+  p.stage = 'special';
   W.specPhase = 'charge';
   p.specialPhase = 'charge';
   W.specT = 0;
   W.comboT = 0;
   W.sinceDash = 99;
+  W.specMulti = 0;
+  const S = W.weapon.special;
+  W.emit('special-start', { weapon: W.weapon.id, kind: S.kind, name: S.name, x: p.x, z: p.z, fx: p.fx, fz: p.fz, windup: S.windup, charge: S.charge });
 }
 const SPECIAL_LOCK = Object.freeze({ range: 4.5, cos: 0.7, mouseCos: 0.87 });
 
 function releaseSpecial(W, a) {
   const p = W.state.player;
-  p.charge = Math.max(T.special.minCharge, p.charge);
+  const S = W.weapon.special;
+  p.charge = Math.max(S.minCharge || 0, p.charge);
   if (a.aiming) aimFacing(W, a, SPECIAL_LOCK);
   W.specPhase = 'lunge';
   p.specialPhase = 'lunge';
   W.specT = 0;
-  W.lungeSpeed = (T.special.dist0 + T.special.dist1 * p.charge) / T.special.lungeT;
-  W.emit('special', { x: p.x, z: p.z, fx: p.fx, fz: p.fz, charge: p.charge });
+  W.lungeSpeed = ((S.dist0 || 0) + (S.dist1 || 0) * p.charge) / Math.max(1e-3, S.lungeT);
+  W.emit('special', { x: p.x, z: p.z, fx: p.fx, fz: p.fz, charge: p.charge, weapon: W.weapon.id, kind: S.kind, name: S.name });
 }
 
-function slam(W) {
+/** The special lands: the slam (a circle ahead), a burst around the prince, a volley of arrows, or a grinding wheel thrown ahead. */
+function specialFire(W, index = 0) {
   const p = W.state.player;
-  const S = T.special;
-  const cx = p.x + p.fx * S.ahead;
-  const cz = p.z + p.fz * S.ahead;
-  const r = S.r0 + S.r1 * p.charge;
-  const dmg = (S.dmg0 + S.dmg1 * p.charge) * (W.mods.specialDamageMul || 1);
-  W.emit('slam', { x: cx, z: cz, r, charge: p.charge });
+  const S = W.weapon.special;
+  const dmg = ((S.dmg0 || 0) + (S.dmg1 || 0) * p.charge) * (W.mods.specialDamageMul || 1);
+  const r = (S.r0 || 0) + (S.r1 || 0) * p.charge;
+  const st = W.state;
+  if (S.kind === 'volley') {
+    fireProjectiles(W, S, S.proj, dmg, 'special', (S.proj.count || 1) + Math.round(2 * p.charge));
+    st.shake = Math.max(st.shake, 0.2);
+    return;
+  }
+  if (S.kind === 'wheel') {
+    const cx = p.x + p.fx * (S.ahead || 0);
+    const cz = p.z + p.fz * (S.ahead || 0);
+    // a grinding zone: dmg per tick (zones tick every 0.25 s)
+    spawnZone(W, 'chakra', 'player', cx, cz, r, S.life || 0.8, dmg * 4, 'physical');
+    W.emit('slam', { x: cx, z: cz, r, charge: p.charge, weapon: W.weapon.id, kind: S.kind });
+    st.shake = Math.max(st.shake, 0.25);
+    return;
+  }
+  const ahead = S.kind === 'burst' ? 0 : S.ahead;
+  const cx = p.x + p.fx * ahead;
+  const cz = p.z + p.fz * ahead;
+  W.emit('slam', { x: cx, z: cz, r, charge: p.charge, weapon: W.weapon.id, kind: S.kind, hitIndex: index });
+  if (S.zone && index === 0) spawnZone(W, S.zone, 'player', cx, cz, r, 0.4, 0, 'physical');
   let hits = 0;
   let kills = 0;
+  let cxSum = 0;
+  let czSum = 0;
   const big0 = W.bigKills;
+  const sh = SHAPE;
+  sh.kind = 'circle';
+  sh.x = cx;
+  sh.z = cz;
+  sh.r = r;
+  sh.fx = p.fx;
+  sh.fz = p.fz;
+  sh.pad = 0;
+  const flags = S.kind === 'slam' ? BREAKS : 0;
   const list = W.state.enemies;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
     if (!e.alive || e.spawn < 1) continue;
-    const dx = e.x - cx;
-    const dz = e.z - cz;
-    const R = r + e.r;
-    if (dx * dx + dz * dz > R * R) continue;
-    const res = hitEnemy(W, e, dmg, 'physical', true, p.x, p.z, 'special', S.knock, BREAKS);
-    if (res !== MISS) hits++;
+    if (!shapeHits(sh, e, CONTACT)) continue;
+    const info = infoFor(W, S, CONTACT.x, CONTACT.z, CONTACT.part, p.fx, p.fz);
+    info.stage = 'special';
+    info.stagger = S.kind === 'slam' ? S.stagger : 0;
+    const res = hitEnemy(W, e, dmg, 'physical', S.kind === 'slam' || S.weight === 'heavy', p.x, p.z, 'special', S.knock, flags, info);
+    if (res !== MISS) {
+      hits++;
+      cxSum += CONTACT.x;
+      czSum += CONTACT.z;
+    }
     if (res === KILLED) kills++;
   }
-  const st = W.state;
   // the slam shakes the floor whether or not it lands: 0.6 at the least charge .. 0.8 at full
-  st.shake = Math.max(st.shake, T.shake.special * (0.75 + 0.25 * p.charge));
+  if (S.kind === 'slam') st.shake = Math.max(st.shake, T.shake.special * (0.75 + 0.25 * p.charge));
+  else st.shake = Math.max(st.shake, 0.25);
   if (hits) {
-    const weight = p.charge >= T.special.fullCharge || W.bigKills > big0 ? 'veryHeavy' : 'heavy';
-    W.emit('impact', { weight, source: 'special', x: cx, z: cz, fx: p.fx, fz: p.fz, charge: p.charge, hits, kills });
+    const weight = (S.kind === 'slam' && p.charge >= (S.fullCharge ?? 1)) || W.bigKills > big0 ? 'veryHeavy' : S.kind === 'slam' ? 'heavy' : S.weight || 'medium';
+    W.emit('impact', { weight, source: 'special', x: S.kind === 'slam' ? cx : cxSum / hits, z: S.kind === 'slam' ? cz : czSum / hits, fx: p.fx, fz: p.fz, charge: p.charge, hits, kills, weapon: W.weapon.id, stage: 'special', shake: st.shake });
   }
 }
 
@@ -436,7 +586,7 @@ function dashLegal(W, p) {
       return !W.strikeHit || p.actionT >= (s.hitAt + s.commit) * sc - EPS;
     }
     case 'special':
-      return W.specPhase === 'charge' || (W.specPhase === 'recover' && W.specT >= T.special.commit - EPS);
+      return W.specPhase === 'charge' || (W.specPhase === 'recover' && W.specT >= W.weapon.special.commit - EPS);
     case 'hurt':
       return p.actionT >= T.hurt.dashAfter - EPS;
     default:
@@ -451,13 +601,13 @@ function actLegal(W, p) {
     case 'run':
       return true;
     case 'dash':
-      return p.actionT >= T.dashStrike.from - EPS;
+      return p.actionT >= W.weapon.dashStrike.from - EPS;
     case 'strike':
-      return W.strikeHit && p.actionT >= W.swing.chainAt * W.strikeScale - EPS;
+      return W.strikeHit && W.multiLeft <= 0 && p.actionT >= W.swing.chainAt * W.strikeScale - EPS;
     case 'cast':
       return p.actionT >= T.cast.lock - EPS;
     case 'special':
-      return W.specPhase === 'recover' && W.specT >= T.special.chain - EPS;
+      return W.specPhase === 'recover' && W.specMulti <= 0 && W.specT >= W.weapon.special.chain - EPS;
     default:
       return false;
   }
@@ -473,10 +623,10 @@ function startPressed(W, a) {
   }
   if (!actLegal(W, p)) return;
   if (has(W, 'strike')) {
-    const fromDash = p.action === 'dash' || ((p.action === 'idle' || p.action === 'run') && W.sinceDash <= T.dashStrike.after);
+    const fromDash = p.action === 'dash' || ((p.action === 'idle' || p.action === 'run') && W.sinceDash <= W.weapon.dashStrike.after);
     if (p.action === 'dash') endDash(W);
     if (fromDash) startStrike(W, a, 1, true);
-    else if (p.action === 'strike') startStrike(W, a, p.dashStrike ? 2 : p.combo < 3 ? p.combo + 1 : 1, false);
+    else if (p.action === 'strike') startStrike(W, a, p.dashStrike ? 2 : nextStage(W.weapon, p.combo), false);
     else startStrike(W, a, W.comboT > 0 ? W.nextCombo : 1, false);
     return;
   }
@@ -506,9 +656,16 @@ function runAction(W, dt, a) {
       const sc = W.strikeScale;
       if (!W.strikeHit && p.actionT >= s.hitAt * sc - EPS) {
         W.strikeHit = true;
-        strikeHit(W, s);
+        W.multiLeft = (s.multi?.n || 1) - 1;
+        W.multiAt = s.hitAt + (s.multi?.every || 0);
+        strikeHit(W, s, 0);
+      } else if (W.multiLeft > 0 && p.actionT >= W.multiAt * sc - EPS) {
+        // a multi-hit stage strikes again
+        W.multiLeft--;
+        W.multiAt += s.multi.every;
+        strikeHit(W, s, (s.multi.n || 1) - 1 - W.multiLeft);
       }
-      if (W.strikeHit && ((moving(a) && p.actionT >= s.chainAt * sc - EPS) || p.actionT >= s.dur * sc - EPS)) endSwing(W);
+      if (W.strikeHit && W.multiLeft <= 0 && ((moving(a) && p.actionT >= s.chainAt * sc - EPS) || p.actionT >= s.dur * sc - EPS)) endSwing(W);
       break;
     }
     case 'cast':
@@ -519,25 +676,32 @@ function runAction(W, dt, a) {
       if ((moving(a) && p.actionT >= T.cast.lock - EPS) || p.actionT >= T.cast.time - EPS) setIdle(W);
       break;
     case 'special': {
-      const S = T.special;
+      const S = W.weapon.special;
       if (W.specPhase === 'charge') {
         if (p.actionT >= S.windup - EPS) {
-          if (a.special) p.charge = Math.min(1, (p.actionT - S.windup) / S.charge);
-          if (!a.special || p.charge >= 1) releaseSpecial(W, a);
+          if (a.special && S.charge > 0) p.charge = Math.min(1, (p.actionT - S.windup) / S.charge);
+          if (!a.special || p.charge >= 1 || !(S.charge > 0)) releaseSpecial(W, a);
           else if (a.aiming) aimFacing(W, a, null);
         } else if (a.aiming) aimFacing(W, a, null);
       } else if (W.specPhase === 'lunge') {
         W.specT += dt;
         if (W.specT >= S.lungeT - EPS) {
-          slam(W);
+          specialFire(W, 0);
           W.specPhase = 'recover';
           p.specialPhase = 'recover';
           W.specT = 0;
           W.specCd = S.cooldown;
+          W.specMulti = (S.multi?.n || 1) - 1;
+          W.specMultiAt = S.multi?.every || 0;
         }
       } else {
         W.specT += dt;
-        if ((moving(a) && W.specT >= S.chain - EPS) || W.specT >= S.recover - EPS) setIdle(W);
+        if (W.specMulti > 0 && W.specT >= W.specMultiAt - EPS) {
+          W.specMulti--;
+          W.specMultiAt += S.multi.every;
+          specialFire(W, (S.multi.n || 1) - 1 - W.specMulti);
+        }
+        if (W.specMulti <= 0 && ((moving(a) && W.specT >= S.chain - EPS) || W.specT >= S.recover - EPS)) setIdle(W);
       }
       break;
     }
@@ -629,7 +793,7 @@ export function stepPlayer(W, dt, a) {
       const sc = W.strikeScale;
       const t0 = s.lungeAt[0] * sc;
       const t1 = s.lungeAt[1] * sc;
-      if (s.lunge > 0 && p.actionT >= t0 - EPS && p.actionT < t1 - EPS) {
+      if (s.lunge !== 0 && t1 > t0 && p.actionT >= t0 - EPS && p.actionT < t1 - EPS) {
         const v = s.lunge / Math.max(dt, t1 - t0);
         p.vx = p.fx * v;
         p.vz = p.fz * v;
@@ -655,8 +819,9 @@ export function stepPlayer(W, dt, a) {
       break;
     case 'special':
       if (W.specPhase === 'charge') {
-        p.vx += (mx * speed * T.special.moveMul - p.vx) * k;
-        p.vz += (mz * speed * T.special.moveMul - p.vz) * k;
+        const mm = W.weapon.special.moveMul ?? T.special.moveMul;
+        p.vx += (mx * speed * mm - p.vx) * k;
+        p.vz += (mz * speed * mm - p.vz) * k;
       } else if (W.specPhase === 'lunge') {
         p.vx = p.fx * W.lungeSpeed;
         p.vz = p.fz * W.lungeSpeed;
@@ -692,6 +857,7 @@ export function stepPlayer(W, dt, a) {
 
 /** The timing fields the renderers read: the current action's length and its swing's active frame (s, after strikeSpeedMul). */
 function sync(p, W) {
+  p.weapon = W.weapon.id;
   if (p.action === 'strike' && W.swing) {
     p.actionDur = W.swing.dur * W.strikeScale;
     p.hitAt = W.swing.hitAt * W.strikeScale;
@@ -700,3 +866,5 @@ function sync(p, W) {
     p.hitAt = 0;
   }
 }
+
+export { weaponOf };

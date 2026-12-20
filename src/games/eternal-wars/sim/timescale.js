@@ -11,6 +11,7 @@
 /**
  * The derived reference timings. Hit-stop is a dip, not a freeze: wait ~20 ms of screen time (the impact frame shows), drop, ease back.
  *   light      a landed light strike, a cast or dash burst landing           0.3 for 20 ms, back over 70 ms
+ *   medium     a second-stage blow, a mace swing, a dash-pounce               0.2 for 30 ms, back over 80 ms
  *   heavy      the third strike, the special slam                             0.1 for 40 ms, back over 100 ms
  *   veryHeavy  a fully charged special, the kill of a big foe (brute, boss)   0.01 for 40 ms, back over 80 ms
  *   block      a blow stopped by a shield                                     0.3 for 20 ms, back over 60 ms
@@ -20,6 +21,7 @@
  */
 export const TIMESCALE = Object.freeze({
   light: Object.freeze({ delay: 0.02, in: 0, scale: 0.3, hold: 0.02, out: 0.07 }),
+  medium: Object.freeze({ delay: 0.02, in: 0, scale: 0.2, hold: 0.03, out: 0.08 }),
   heavy: Object.freeze({ delay: 0.02, in: 0, scale: 0.1, hold: 0.04, out: 0.1 }),
   veryHeavy: Object.freeze({ delay: 0.02, in: 0, scale: 0.01, hold: 0.04, out: 0.08 }),
   block: Object.freeze({ delay: 0.02, in: 0, scale: 0.3, hold: 0.02, out: 0.06 }),
