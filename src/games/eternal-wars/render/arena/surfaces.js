@@ -40,10 +40,15 @@ export function surface(name, lo = false) {
     e.then = (fn) => (e.ready ? fn(e.tex) : e.waiters.push(fn));
     cache.set(url, e);
     if (typeof document !== 'undefined') {
-      loader = loader || new THREE.TextureLoader();
+      // decoded off the main thread where the browser can (an ImageBitmap is uploaded without a decode stall), else the plain loader
+      const bitmaps = typeof createImageBitmap === 'function';
+      loader = loader || (bitmaps ? new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' }) : new THREE.TextureLoader());
       loader.load(
         url,
-        (t) => {
+        (img) => {
+          const t = img.isTexture ? img : new THREE.Texture(img);
+          if (!img.isTexture) t.flipY = false; // the bitmap is decoded already flipped
+          t.needsUpdate = true;
           t.colorSpace = THREE.SRGBColorSpace;
           t.wrapS = t.wrapT = THREE.RepeatWrapping;
           t.anisotropy = 4;
