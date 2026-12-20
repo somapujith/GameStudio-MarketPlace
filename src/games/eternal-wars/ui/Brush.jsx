@@ -45,6 +45,17 @@ export const HEALTH_STROKE =
 /** A short brush underline (viewBox 0 0 300 30) for titles and name plates. */
 export const UNDERLINE = 'M6 16C40 8 120 7 200 9C240 10 270 8 292 6L286 13L298 16L284 19L290 25C230 24 150 23 90 24C50 25 20 26 8 23C2 21 2 18 6 16Z';
 
+/** A fat brush stroke (viewBox 0 0 300 30) to sit text on: toasts. */
+export const STROKE = 'M8 5C60 1 160 2 240 3C270 3 288 2 296 5L290 11L299 15L291 20L297 27C240 29 150 28 80 29C40 29 15 30 6 26C1 21 1 11 8 5Z';
+
+export const BrushStroke = memo(function BrushStroke({ color = '#120e24e8', className = '' }) {
+  return (
+    <svg className={`ew-stroke ${className}`} viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path d={STROKE} fill={color} />
+    </svg>
+  );
+});
+
 export const BrushUnderline = memo(function BrushUnderline({ color = 'var(--ew-coral)', className = '' }) {
   return (
     <svg className={`ew-underline ${className}`} viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true" focusable="false">

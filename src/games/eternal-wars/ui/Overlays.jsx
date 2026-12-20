@@ -1,6 +1,6 @@
 // Small overlays (UI agent): toasts (`toast {text, tone, ms}`) and the red hurt vignette (`player-hurt {amount, hp}`).
 import { useEffect, useRef, useState } from 'react';
-import { InkPanel } from './Brush.jsx';
+import { BrushStroke } from './Brush.jsx';
 
 let toastId = 0;
 
@@ -32,7 +32,7 @@ export function Toasts({ game }) {
     <div className="ew-toasts" role="status" aria-live="polite">
       {list.map((t) => (
         <div key={t.id} className={`ew-toast is-${t.tone} ${t.leaving ? 'is-leaving' : ''}`}>
-          <InkPanel variant={t.id % 4} tone="#120e24e6" edge={null} />
+          <BrushStroke />
           {t.text}
         </div>
       ))}

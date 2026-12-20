@@ -220,10 +220,18 @@
   z-index: 45;
   pointer-events: none;
 }
+.ew-stroke {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
 .ew-toast {
   position: relative;
   isolation: isolate;
-  padding: 0.55em 1.3em;
+  padding: 0.7em 2em 0.75em 1.8em;
   font: 650 0.95em/1.25 var(--ew-head);
   color: var(--ew-text);
   text-shadow: var(--ew-shadow);

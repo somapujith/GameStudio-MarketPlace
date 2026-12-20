@@ -44,19 +44,19 @@
   display: block;
 }
 .ew-tr.is-ltr.is-out .ew-tr-ink {
-  animation: ew-wipe-ltr-out var(--tr-dur) cubic-bezier(0.55, 0.1, 0.35, 1) both;
+  animation: ew-wipe-ltr-out var(--tr-dur) cubic-bezier(0.45, 0.05, 0.3, 1) both;
 }
 .ew-tr.is-ltr.is-in .ew-tr-ink {
-  animation: ew-wipe-ltr-in var(--tr-dur) cubic-bezier(0.55, 0.1, 0.35, 1) both;
+  animation: ew-wipe-ltr-in var(--tr-dur) cubic-bezier(0.45, 0.05, 0.3, 1) both;
 }
 .ew-tr.is-rtl .ew-tr-sheet {
   transform: scaleX(-1);
 }
 .ew-tr.is-rtl.is-out .ew-tr-ink {
-  animation: ew-wipe-rtl-out var(--tr-dur) cubic-bezier(0.55, 0.1, 0.35, 1) both;
+  animation: ew-wipe-rtl-out var(--tr-dur) cubic-bezier(0.45, 0.05, 0.3, 1) both;
 }
 .ew-tr.is-rtl.is-in .ew-tr-ink {
-  animation: ew-wipe-rtl-in var(--tr-dur) cubic-bezier(0.55, 0.1, 0.35, 1) both;
+  animation: ew-wipe-rtl-in var(--tr-dur) cubic-bezier(0.45, 0.05, 0.3, 1) both;
 }
 @keyframes ew-wipe-ltr-out {
   from { transform: translateX(-172vw); }
@@ -89,7 +89,8 @@
   animation: ew-card 3.2s ease-out both;
 }
 .ew-realmcard-title {
-  font: 800 4.2em/1 var(--ew-head);
+  white-space: nowrap;
+  font: 800 min(4.2em, 7.5vw)/1 var(--ew-head);
   letter-spacing: 0.22em;
   margin-right: -0.22em;
   text-transform: uppercase;
