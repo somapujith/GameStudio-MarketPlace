@@ -1,7 +1,7 @@
 // UI debug hooks (UI agent): window.__eternalwars.debug.ui (dev and ?debug only). Shows any screen with sample data, for screenshots
 // before the RUN / COMBAT parts publish the real keys:  __eternalwars.debug.ui.demo('offer')   ... .demo(null) clears.
 // device('touch' | 'pad' | 'kb') switches the glyphs and the touch controls.
-// demo names: hud, dialogue, dialogue-prince, dialogue-chitragupta, offer, rack, dead, slice-end, pause, settings, descent, rebirth, toast, hurt
+// demo names: kit (every kit piece), hud, dialogue, dialogue-prince, dialogue-chitragupta, offer, rack, dead, slice-end, pause, settings, descent, rebirth, toast, hurt
 import { setDevice } from './device.js';
 
 export const SAMPLE = {
@@ -35,6 +35,9 @@ export const SAMPLE = {
   },
   'dialogue-chitragupta': {
     dialogue: { id: 'chitragupta-1', speaker: 'chitragupta', name: 'Chitragupta', text: 'Every deed is written here, prince. Even the ones you would rather I forgot.', index: 0, total: 4 },
+  },
+  'dialogue-stranger': {
+    dialogue: { id: 'gate-1', speaker: 'gatekeeper', name: 'The Gatekeeper', text: 'None pass while I stand.', index: 0, total: 1 },
   },
   'dialogue-indra': {
     dialogue: { id: 'indra-1', speaker: 'indra', name: 'Indra', text: 'Lightning answers those who strike first.', index: 0, total: 1 },
@@ -75,6 +78,7 @@ export function installUiDebug(game, setPatch) {
     },
     demo(name) {
       setPatch(null);
+      if (ctx.state.menu === 'dialogue' && name && !name.startsWith('dialogue')) ctx.dialogue?.skip?.(); // the hall's greeting
       if (!name) {
         if (ctx.state.menu) ctx.closeMenu();
         return;
@@ -82,6 +86,7 @@ export function installUiDebug(game, setPatch) {
       if (name === 'descent' || name === 'rebirth' || name === 'chamber') return ctx.transition?.(name, () => {});
       if (name === 'toast') return ctx.toast('The door of Agni opens', { tone: 'gold' });
       if (name === 'hurt') return ctx.emit('player-hurt', { amount: 18, hp: 60 });
+      if (name === 'kit') return setPatch({ ...SAMPLE.hud, __kit: true });
       const menu = name.startsWith('dialogue') ? 'dialogue' : name === 'hud' ? null : name;
       setPatch({ ...SAMPLE.hud, ...(SAMPLE[name] || {}) });
       if (menu) ctx.openMenu(menu);

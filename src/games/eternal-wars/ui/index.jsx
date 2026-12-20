@@ -25,6 +25,7 @@ import { applySettings, loadSettings } from './settings.js';
 import { installUiDebug } from './debug.js';
 import { flushInput } from './flush.js';
 import './menus/menus.css';
+import Gallery from './kit/Gallery.jsx';
 
 export { flushInput };
 
@@ -103,11 +104,12 @@ export default function UiRoot({ game, snap: liveSnap }) {
       className={`ew-ui ${compact ? 'is-compact' : ''} ${reduced ? 'is-reduced' : ''} ${touch ? 'is-touch' : ''}`}
       style={{ '--ew-s': scale }}
       data-menu={menu || undefined}
+      data-realm={snap.realm || undefined}
     >
       {title ? (
         <Title game={game} device={device} active={!menu} onSettings={openSettings} />
       ) : (
-        dlg === 'off' && <Hud game={game} snap={snap} device={device} touch={touch} />
+        dlg === 'off' && <Hud game={game} snap={snap} device={device} touch={touch} reduced={reduced} />
       )}
       {!title && touch && !menu && dlg === 'off' && <TouchControls game={game} snap={snap} />}
       <HurtVignette game={game} reduced={reduced} />
@@ -129,6 +131,7 @@ export default function UiRoot({ game, snap: liveSnap }) {
       {menu === 'dead' && <Dead game={game} snap={snap} />}
       {menu === 'slice-end' && <SliceEnd game={game} snap={snap} />}
       {menu && !KNOWN.has(menu) && <Generic game={game} name={menu} device={device} />}
+      {snap.__kit && <Gallery />}
       <Toasts game={game} />
       <Transition game={game} reduced={reduced} />
     </div>

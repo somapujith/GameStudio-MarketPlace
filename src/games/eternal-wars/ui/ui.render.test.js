@@ -43,8 +43,14 @@ const baseSnap = { phase: 'chamber', realm: 'paataala', depth: 2, hp: 64, maxHp:
 describe('HUD', () => {
   it('draws health, three gems, abilities, currencies, the realm and blessings', () => {
     const h = html(Hud, { game: makeGame(), snap: { ...baseSnap, ...SAMPLE.hud, prompt: null }, device: 'kb', touch: false });
-    expect(h).toContain('64 / 100');
+    expect(h).toMatch(/>64<\/b><span class="ew-hpbar-max"> \/ 100</);
+    expect(h).toContain('aria-label="Health"');
     expect(h.match(/class="ew-gem[ "]/g)).toHaveLength(3);
+    expect(h.match(/class="ew-hpbar-tick"/g)).toHaveLength(3); // every 25 health
+    expect(h).toContain('/art/eternal-wars/icons/currency/punya.webp');
+    expect(h).toContain('/art/eternal-wars/icons/slots/strike.webp');
+    expect(h).toContain('/art/eternal-wars/icons/blessings/indra-strike.webp');
+    expect(h).toContain('पाताल');
     expect(h).toContain('2 of 3 gem charges');
     for (const id of ['strike', 'cast', 'dash', 'special']) expect(h).toContain(`data-ability="${id}"`);
     expect(h).toContain('>42<');
@@ -96,16 +102,17 @@ describe('dialogue box', () => {
   });
   it('puts the prince on the right and falls back to a name plate without art', () => {
     expect(html(Dialogue, { game: makeGame(), snap: { ...snap, ...SAMPLE['dialogue-prince'] }, device: 'kb' })).toContain('is-right');
-    const h = html(Dialogue, { game: makeGame(), snap: { ...snap, ...SAMPLE['dialogue-indra'] }, device: 'kb' });
+    const h = html(Dialogue, { game: makeGame(), snap: { ...snap, ...SAMPLE['dialogue-stranger'] }, device: 'kb' });
     expect(h).toContain('no-portrait');
     expect(h).not.toContain('<img');
-    expect(h).toContain('Indra');
+    expect(h).toContain('The Gatekeeper');
   });
   it('says Close on the last line and uses pad glyphs on a gamepad', () => {
     const last = { ...snap, dialogue: { ...snap.dialogue, index: 6, total: 7 } };
     const h = html(Dialogue, { game: makeGame(), snap: last, device: 'pad', reduced: true });
     expect(h).toContain('ew-pad');
-    expect(portraitFor({ speaker: 'indra' })).toBeNull();
+    expect(portraitFor({ speaker: 'gatekeeper' })).toBeNull();
+    expect(portraitFor({ speaker: 'indra' })).toBe('/art/eternal-wars/portraits/indra.webp');
     expect(portraitFor({ speaker: 'yama' })).toBe('/art/eternal-wars/portraits/yama.webp');
     expect(portraitFor({ speaker: 'x', portrait: '/a.webp' })).toBe('/a.webp');
     expect(portraitFor(null)).toBeNull();

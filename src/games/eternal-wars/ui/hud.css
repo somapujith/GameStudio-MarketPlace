@@ -1,294 +1,660 @@
-/* The HUD (UI agent): concept 07 layout. Health + gems + abilities bottom left, currencies top right, realm + blessings top left. */
+/* The HUD (UI agent): vitals bottom left, abilities bottom right, realm + blessings top left, currencies top right, boss top centre,
+   the prompt plate lower centre. Safe margins of 1.6em (38 px at 1080p). Everything here is pointer-events: none except the touch prompt. */
 .ew-hud {
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 10;
-  animation: ew-fade-in 0.4s ease-out both;
+  transition: opacity 260ms var(--ew-ease-out);
+}
+.ew-hud.is-hidden {
+  opacity: 0;
 }
 .ew-hud-tl {
   position: absolute;
-  top: 1em;
-  left: 1.3em;
+  top: 1.3em;
+  left: 1.6em;
   display: grid;
-  gap: 0.55em;
+  gap: 0.9em;
   justify-items: start;
 }
 .ew-hud-tr {
   position: absolute;
-  top: 1em;
-  right: 1.3em;
+  top: 1.3em;
+  right: 1.6em;
 }
 .ew-hud-bl {
   position: absolute;
-  left: 1.5em;
+  left: 1.4em;
   bottom: 1.3em;
-  display: flex;
-  align-items: flex-end;
-  gap: 1.6em;
+}
+.ew-hud-br {
+  position: absolute;
+  right: 1.8em;
+  bottom: 1.6em;
+}
+.ew-hud .ew-anim {
+  animation: ew-fade-in 320ms var(--ew-ease-out) both;
 }
 
-/* ---- realm + chamber */
+/* ------------------------------------------------------------------ realm plate: a carved lintel that fades to the right */
 .ew-realm {
-  display: grid;
-  gap: 0.05em;
-  text-shadow: var(--ew-shadow);
-}
-.ew-realm-title {
-  font: 800 1.05em/1.1 var(--ew-head);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ew-gold);
-}
-.ew-realm-sub {
-  font: 650 0.85em/1.2 var(--ew-head);
-  color: var(--ew-peach);
-  letter-spacing: 0.04em;
-}
-
-/* ---- held blessings */
-.ew-blessings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35em;
-  max-width: 16em;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ew-bless {
   position: relative;
   display: grid;
-  place-items: center;
-  width: 2.1em;
-  height: 2.1em;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--el, #ffe998) 38%, #1a1030) 0%, #140f26 75%);
-  box-shadow: inset 0 0 0 0.13em var(--rar, #e2d3b6), 0 0.12em 0 #0b0817;
-  pointer-events: auto;
+  gap: 0.05em;
+  min-width: 13em;
+  padding: 0.45em 2.8em 0.6em 1.6em;
+  background:
+    var(--ew-grain) 0 0 / 16em 16em,
+    linear-gradient(90deg, rgba(13, 9, 21, 0.9) 0%, rgba(13, 9, 21, 0.72) 55%, rgba(13, 9, 21, 0) 100%);
 }
-.ew-bless.is-asura {
-  border-radius: 42% 58% 50% 50% / 50% 46% 54% 50%;
+.ew-realm::before,
+.ew-realm::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0.12em;
+  background: linear-gradient(90deg, var(--ew-gold-1), var(--ew-gold-2) 45%, transparent);
+  box-shadow: 0 0.05em 0 rgba(7, 5, 11, 0.8);
+}
+.ew-realm::before { top: 0; }
+.ew-realm::after { bottom: 0; }
+.ew-realm-corner {
+  position: absolute;
+  top: -0.32em;
+  left: -0.32em;
+  width: 2.2em;
+  height: 2.2em;
+}
+.ew-realm-deva {
+  font: 600 0.78em/1.25 var(--ew-font-display);
+  letter-spacing: 0.08em;
+  color: var(--ew-gold-2);
+  padding-left: 0.6em;
+}
+.ew-realm-title {
+  font: 800 1.45em/1 var(--ew-font-display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, var(--ew-gold-0) 15%, var(--ew-gold-1) 50%, var(--ew-gold-2) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0.07em 0 var(--ew-ink));
+}
+.ew-realm-sub {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  margin-top: 0.15em;
+  font: 600 0.84em/1.2 var(--ew-font-text);
+  letter-spacing: 0.06em;
+  color: var(--ew-parch);
+  text-shadow: 0 0.07em 0 var(--ew-ink);
+}
+.ew-realm-dot {
+  width: 0.42em;
+  height: 0.42em;
+  transform: rotate(45deg);
+  background: var(--realm-accent);
+  box-shadow: 0 0 0 0.07em var(--ew-ink);
+}
+
+/* ------------------------------------------------------------------ held blessings: a column of rarity-framed icons */
+.ew-blessings {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(6, auto);
+  gap: 0.25em 0.45em;
+  margin: 0;
+  padding: 0 0 0 0.2em;
+  list-style: none;
+}
+.ew-hud .ew-bless {
+  position: relative;
+  animation: ew-fade-in 300ms var(--ew-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+.ew-bless .ew-iframe {
+  --sz: 2.65em;
 }
 .ew-bless-lv {
   position: absolute;
-  right: -0.25em;
-  bottom: -0.2em;
-  min-width: 1.15em;
+  right: -0.15em;
+  bottom: -0.05em;
+  display: grid;
+  place-items: center;
+  width: 1.15em;
   height: 1.15em;
-  border-radius: 0.6em;
-  background: var(--ew-gold);
-  color: var(--ew-indigo);
-  font: 800 0.62em/1.15em var(--ew-head);
-  text-align: center;
+  font-size: 0.72em;
+  font-weight: 800;
+  color: var(--ew-ink);
+  background: linear-gradient(135deg, var(--ew-gold-0), var(--ew-gold-2));
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
-/* ---- currencies */
+/* ------------------------------------------------------------------ currencies: a plate fading to the left */
 .ew-currencies {
+  position: relative;
   display: flex;
-  gap: 0.5em;
+  align-items: center;
+  gap: 1.25em;
+  padding: 0.45em 0.9em 0.45em 2.8em;
+  background:
+    var(--ew-grain) 0 0 / 16em 16em,
+    linear-gradient(270deg, rgba(13, 9, 21, 0.9) 0%, rgba(13, 9, 21, 0.72) 60%, rgba(13, 9, 21, 0) 100%);
 }
+.ew-currencies::before,
+.ew-currencies::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0.12em;
+  background: linear-gradient(270deg, var(--ew-gold-1), var(--ew-gold-2) 45%, transparent);
+  box-shadow: 0 0.05em 0 rgba(7, 5, 11, 0.8);
+}
+.ew-currencies::before { top: 0; }
+.ew-currencies::after { bottom: 0; }
 .ew-cur {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.35em;
-  padding: 0.25em 0.8em 0.25em 0.4em;
-  border-radius: 0.5em 1.1em 0.6em 1em / 1em 0.6em 1.1em 0.5em;
-  background: #120e24d9;
-  box-shadow: inset 0 0 0 0.1em #ffce9433, 0 0.14em 0 #0b081799;
-  font: 800 1.05em/1 var(--ew-head);
-  color: var(--ew-text);
-  font-variant-numeric: tabular-nums;
 }
-.ew-cur.is-lotus .ew-cur-n { color: #ffc3cf; }
-.ew-cur.is-coin .ew-cur-n { color: var(--ew-gold); }
-.ew-cur.is-ashtadhatu .ew-cur-n { color: #f0d2b0; }
+.ew-cur-icon {
+  display: block;
+  width: 2em;
+  height: 2em;
+  filter: drop-shadow(0 0.08em 0 rgba(7, 5, 11, 0.85));
+}
 .ew-cur-n {
-  display: inline-block;
-  min-width: 1.2em;
-  animation: ew-bump 0.35s ease-out;
+  min-width: 1.4em;
+  font: 700 1.2em/1 var(--ew-font-display);
+  color: var(--ew-parch);
+  text-shadow: 0 0.07em 0 var(--ew-ink);
+  padding-top: 0.1em;
 }
-@keyframes ew-bump {
-  40% { transform: scale(1.25); }
+.ew-cur.is-pop .ew-cur-n {
+  animation: ew-cur-pop 420ms var(--ew-ease-back);
+  color: var(--ew-gold-0);
+}
+@keyframes ew-cur-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+.ew-cur-gain {
+  position: absolute;
+  right: -0.2em;
+  top: 100%;
+  font: 800 0.92em/1 var(--ew-font-display);
+  color: var(--ew-gold-1);
+  text-shadow: 0 0.07em 0 var(--ew-ink);
+  animation: ew-cur-gain 1200ms var(--ew-ease-out) forwards !important;
+}
+@keyframes ew-cur-gain {
+  0% { opacity: 0; transform: translateY(-0.3em); }
+  15% { opacity: 1; transform: translateY(0.35em); }
+  70% { opacity: 1; transform: translateY(0.35em); }
+  100% { opacity: 0; transform: translateY(-0.2em); }
 }
 
-/* ---- health */
-.ew-health {
+/* ------------------------------------------------------------------ vitals: medallion + health bar + gems */
+.ew-vitals {
   position: relative;
-  width: 22em;
-  height: 4.4em;
+  display: flex;
+  align-items: center;
 }
-.ew-health-bar {
+.ew-medal {
+  position: relative;
+  z-index: 2;
+  width: 5.4em;
+  height: 5.4em;
+  flex: none;
+}
+.ew-medal-rosette {
   position: absolute;
-  left: 2em;
-  top: 0.35em;
-  width: 20em;
-  height: 2.3em;
-  overflow: visible;
+  inset: -0.55em;
+  width: calc(100% + 1.1em);
+  height: calc(100% + 1.1em);
+  --orn-gem: var(--ew-maroon);
 }
-.ew-health-fill {
-  fill: #e3283f;
-  transition: fill 0.3s;
-}
-.ew-health.is-low .ew-health-fill {
-  fill: #ff3a52;
-}
-.ew-health-cap {
+.ew-medal-ring {
   position: absolute;
-  left: 0;
-  top: -0.25em;
-  width: 3.3em;
-  height: 3.3em;
+  inset: 0.35em;
+  border-radius: 50%;
+  background: conic-gradient(from 210deg, var(--ew-gold-0), var(--ew-gold-2) 20%, var(--ew-gold-4) 45%, var(--ew-gold-2) 65%, var(--ew-gold-1) 85%, var(--ew-gold-0));
+  box-shadow: 0 0 0 0.08em var(--ew-ink), inset 0 0 0 0.08em var(--ew-ink);
+  transition: background 300ms;
 }
-.ew-health-num {
+.ew-medal-face {
   position: absolute;
-  left: 4.1em;
-  top: 0.82em;
-  font: 800 0.78em/1 var(--ew-head);
-  color: #fff4e6;
-  text-shadow: 0 0.1em 0 #3a0a14;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
+  inset: 0.72em;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #3a2350, var(--ew-lac-0) 80%);
+  box-shadow: 0 0 0 0.08em var(--ew-ink);
 }
-.ew-health.is-low .ew-health-cap circle:nth-child(2) {
-  fill: var(--ew-coral);
+.ew-medal-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ew-vitals-main {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.4em;
+  margin-left: -1.1em;
+  padding-top: 1.35em;
+}
+.ew-hpbar {
+  --cut: 0.75em;
+  position: relative;
+  display: block;
+  width: 19em;
+  height: 1.75em;
+  isolation: isolate;
+}
+.ew-hpbar::before,
+.ew-hpbar::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+.ew-hpbar::before {
+  inset: -0.08em -0.1em -0.08em 0;
+  z-index: -2;
+  background: var(--ew-ink);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, 0 100%);
+}
+.ew-hpbar::after {
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, var(--ew-gold-1) 0%, var(--ew-gold-2) 30%, var(--ew-gold-4) 70%, var(--ew-gold-2) 100%);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, 0 100%);
+}
+.ew-hpbar-well {
+  position: absolute;
+  inset: 0.16em 0.16em 0.16em 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #07040b, #1a0f1c);
+  clip-path: polygon(0 0, calc(100% - var(--cut) + 0.08em) 0, 100% 50%, calc(100% - var(--cut) + 0.08em) 100%, 0 100%);
+  box-shadow: inset 0 0.12em 0 rgba(0, 0, 0, 0.6);
+}
+.ew-hpbar-well::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 232, 210, 0.28) 0 18%, transparent 30%),
+    var(--ew-grain) 0 0 / 16em 16em;
+  pointer-events: none;
+}
+.ew-hpbar-fill,
+.ew-hpbar-trail {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(var(--f, 1));
+  transform-origin: 0 50%;
+}
+.ew-hpbar-trail {
+  background: linear-gradient(180deg, #fff3d0, #e6bf72);
+}
+.ew-hpbar-fill {
+  background:
+    linear-gradient(180deg, #f2747a 0%, #cf2f45 32%, #9c1a2f 70%, #6a0f20 100%);
+  transition: transform 90ms linear;
+}
+.ew-hpbar-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #ffd3cf;
+  opacity: 0;
+}
+.ew-hpbar-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0.12em;
+  margin-left: -0.06em;
+  background: rgba(7, 5, 11, 0.75);
+  box-shadow: 0.06em 0 0 rgba(255, 220, 180, 0.18);
+}
+.ew-hpbar-num {
+  position: absolute;
+  right: 1.3em;
+  top: 50%;
+  z-index: 2;
+  transform: translateY(-48%);
+  font-size: 0.95em;
+  line-height: 1;
+  color: var(--ew-parch);
+  text-shadow: 0 0.08em 0 var(--ew-ink), 0.06em 0 0 var(--ew-ink), -0.06em 0 0 var(--ew-ink), 0 -0.06em 0 var(--ew-ink);
+  white-space: nowrap;
+}
+.ew-hpbar-num b {
+  font-weight: 800;
+  font-size: 1.12em;
+  color: #fffaf0;
+}
+.ew-hpbar-max {
+  color: var(--ew-stone-1);
+}
+.ew-vitals-sub {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding-left: 1.6em;
 }
 .ew-gems {
-  position: absolute;
-  left: 3.6em;
-  top: 2.85em;
   display: flex;
-  gap: 0.45em;
+  gap: 0.3em;
 }
 .ew-gem {
   --g: 0;
   position: relative;
-  width: 1.15em;
-  height: 1.4em;
-  clip-path: polygon(50% 0, 100% 45%, 50% 100%, 0 45%);
-  background: #0f2a33;
+  width: 1.2em;
+  height: 1.55em;
+  background: var(--ew-ink);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
-.ew-gem::before {
-  /* the refill: rises from the bottom */
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, #b8fff6 0%, #3fd6cc 45%, #138a92 100%);
-  clip-path: inset(calc((1 - var(--g)) * 100%) 0 0 0);
-  opacity: 0.55;
-}
-.ew-gem.is-full::before {
-  opacity: 1;
-}
+.ew-gem::before,
 .ew-gem::after {
   content: '';
   position: absolute;
-  inset: 0;
-  clip-path: polygon(50% 0, 50% 45%, 0 45%);
-  background: #ffffff38;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.ew-gem::before {
+  inset: 0.09em;
+  background: linear-gradient(160deg, var(--ew-gold-1), var(--ew-gold-3));
+}
+.ew-gem::after {
+  inset: 0.22em;
+  background: linear-gradient(0deg, #2a9e93 calc(var(--g) * 100%), #12151f calc(var(--g) * 100%));
+}
+.ew-gem.is-full::after {
+  background: linear-gradient(135deg, #e9fffb 0 22%, #74e6d6 22% 48%, #2ba497 48% 72%, #156560 72%);
+  animation: ew-gem-fill 300ms var(--ew-ease-back);
+}
+@keyframes ew-gem-fill {
+  0% { transform: scale(0.6); }
+  100% { transform: scale(1); }
+}
+.ew-defiance .ew-pip {
+  width: 1.3em;
+  height: 1.08em;
+}
+/* low health: the fill breathes (a pale tint, not a glow), the medallion ring turns crimson and beats */
+.ew-vitals[data-low='1'] .ew-hpbar-fill::after,
+.ew-vitals[data-low='2'] .ew-hpbar-fill::after {
+  animation: ew-low-tint 1s ease-in-out infinite;
+}
+.ew-vitals[data-low='2'] .ew-hpbar-fill::after {
+  animation-duration: 0.6s;
+}
+@keyframes ew-low-tint {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 0.42; }
+}
+.ew-vitals[data-low='1'] .ew-medal-ring,
+.ew-vitals[data-low='2'] .ew-medal-ring {
+  background: conic-gradient(from 210deg, #ffb3b3, #d63a4e 20%, #5e0d1c 45%, #b3263d 65%, #ff8d8d 85%, #ffb3b3);
+}
+.ew-vitals[data-low='1'] .ew-medal,
+.ew-vitals[data-low='2'] .ew-medal {
+  animation: ew-heartbeat 1s ease-in-out infinite;
+}
+.ew-vitals[data-low='2'] .ew-medal {
+  animation-duration: 0.6s;
+}
+@keyframes ew-heartbeat {
+  0%, 100% { transform: scale(1); }
+  14% { transform: scale(1.07); }
+  28% { transform: scale(0.99); }
+  42% { transform: scale(1.04); }
+}
+.ew-ui.is-reduced .ew-vitals .ew-medal {
+  animation: none;
 }
 
-/* ---- abilities */
+/* ------------------------------------------------------------------ ability slots */
 .ew-abilities {
   display: flex;
-  gap: 0.6em;
-  padding-bottom: 0.65em;
+  align-items: flex-end;
+  gap: 1em;
 }
-.ew-ability {
+.ew-slot {
+  --sz: 3.5em;
   --cd: 0;
   --charge: 0;
-  --el: var(--ew-gold);
   position: relative;
-  width: 3.5em;
-  height: 3.5em;
+  width: var(--sz);
+  height: var(--sz);
+  margin-bottom: 0.75em;
+  transition: transform 120ms var(--ew-ease-out);
 }
-.ew-ability-disc {
+.ew-slot.is-strike {
+  --sz: 4.5em;
+}
+.ew-slot-ring,
+.ew-slot-disc,
+.ew-slot-flash {
   position: absolute;
+  border-radius: 50%;
+}
+.ew-slot-ring {
   inset: 0;
+  background: conic-gradient(from 210deg, var(--ew-gold-0), var(--ew-gold-2) 20%, var(--ew-gold-4) 45%, var(--ew-gold-2) 65%, var(--ew-gold-1) 85%, var(--ew-gold-0));
+  box-shadow: 0 0 0 0.08em var(--ew-ink), inset 0 0 0 0.08em var(--ew-ink), 0 0.14em 0 0.06em rgba(7, 5, 11, 0.6);
+}
+.ew-slot-disc {
+  inset: 0.24em;
+  overflow: hidden;
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 38%, #4a2a4e 0%, #231536 62%, #150d24 100%);
-  box-shadow: inset 0 0 0 0.2em #c99540, inset 0 0 0 0.3em #2a1a12, 0 0.16em 0 #0b0817;
-  color: var(--ew-peach);
-  overflow: hidden;
+  background: radial-gradient(circle at 50% 38%, var(--ew-lac-3), var(--ew-lac-0) 80%);
+  box-shadow: 0 0 0 0.07em var(--ew-ink);
 }
-.ew-ability.is-cast .ew-ability-disc {
-  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--el) 40%, #231536) 0%, #231536 62%, #150d24 100%);
+.ew-slot-disc .ew-articon {
+  position: absolute;
+  inset: 0;
 }
-.ew-ability-disc::after {
-  /* cooldown: a dark sweep that unwinds clockwise */
+.ew-slot-disc .ew-articon img {
+  object-fit: cover;
+  transition: filter 160ms;
+}
+.ew-slot-cd {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(rgba(7, 5, 11, 0.8) calc(var(--cd) * 360deg), transparent 0);
+}
+.ew-slot.is-cooling .ew-slot-disc img,
+.ew-slot.is-empty .ew-slot-disc img {
+  filter: saturate(0.35) brightness(0.72);
+}
+.ew-slot.is-special::before {
   content: '';
   position: absolute;
-  inset: 0.3em;
+  inset: -0.16em;
+  z-index: 1;
   border-radius: 50%;
-  background: conic-gradient(#0b0817c4 calc(var(--cd) * 360deg), transparent 0);
-}
-.ew-ability::before {
-  /* the special's charge: a gold ring filling around the rim */
-  content: '';
-  position: absolute;
-  inset: -0.22em;
-  border-radius: 50%;
-  background: conic-gradient(var(--ew-gold) calc(var(--charge) * 360deg), transparent 0);
+  background: conic-gradient(var(--ew-gold-0) calc(var(--charge) * 360deg), transparent 0);
   -webkit-mask: radial-gradient(circle, transparent 64%, #000 65%);
   mask: radial-gradient(circle, transparent 64%, #000 65%);
 }
-.ew-ability.is-active .ew-ability-disc {
-  box-shadow: inset 0 0 0 0.2em var(--ew-gold), inset 0 0 0 0.3em #2a1a12, 0 0.16em 0 #0b0817;
+.ew-slot.is-active {
+  transform: scale(1.07);
 }
-.ew-ability.is-cooling .ew-icon {
-  opacity: 0.6;
+.ew-slot-flash {
+  inset: -0.1em;
+  border: 0.16em solid var(--ew-gold-0);
+  opacity: 0;
+  pointer-events: none;
 }
-.ew-ability-key {
+.ew-slot.is-ready .ew-slot-flash {
+  animation: ew-slot-ready 420ms var(--ew-ease-out);
+}
+@keyframes ew-slot-ready {
+  0% { opacity: 1; transform: scale(0.92); }
+  100% { opacity: 0; transform: scale(1.38); }
+}
+.ew-slot-badge.ew-iframe {
+  --sz: 1.8em;
+  position: absolute;
+  top: -0.45em;
+  right: -0.55em;
+  z-index: 3;
+}
+.ew-slot.is-strike .ew-slot-badge.ew-iframe {
+  --sz: 2.1em;
+}
+.ew-slot-count {
+  position: absolute;
+  left: -0.3em;
+  top: -0.25em;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.55em;
+  font-size: 0.8em;
+  font-weight: 800;
+  color: var(--ew-ink);
+  background: linear-gradient(135deg, #e9fffb, #74e6d6 45%, #2ba497);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.ew-slot.is-empty .ew-slot-count {
+  background: linear-gradient(135deg, #ffb3b3, #b3263d);
+  color: #fff;
+}
+.ew-slot-key {
   position: absolute;
   left: 50%;
-  bottom: -0.65em;
+  bottom: -0.95em;
+  z-index: 4;
   transform: translateX(-50%);
-  font-size: 0.82em;
 }
 
-/* ---- the prompt pill */
+/* ------------------------------------------------------------------ boss bar */
+.ew-boss {
+  position: absolute;
+  top: 1.2em;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.25em;
+  width: 36em;
+  transform: translateX(-50%);
+}
+.ew-boss-name {
+  font: 800 1.1em/1 var(--ew-font-display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ew-gold-1);
+  text-shadow: 0 0.08em 0 var(--ew-ink);
+}
+.ew-hpbar.is-boss {
+  width: 100%;
+  height: 1.15em;
+}
+.ew-hpbar.is-boss::before {
+  inset: -0.08em -0.1em;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%);
+}
+.ew-hpbar.is-boss::after {
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%);
+}
+.ew-hpbar.is-boss .ew-hpbar-well {
+  inset: 0.16em;
+  clip-path: polygon(calc(var(--cut) - 0.08em) 0, calc(100% - var(--cut) + 0.08em) 0, 100% 50%, calc(100% - var(--cut) + 0.08em) 100%, calc(var(--cut) - 0.08em) 100%, 0 50%);
+}
+.ew-hpbar-tick.is-phase {
+  width: 0.2em;
+  background: var(--ew-gold-2);
+  box-shadow: 0 0 0 0.06em var(--ew-ink);
+}
+
+/* ------------------------------------------------------------------ the interaction prompt */
 .ew-prompt {
   position: absolute;
   left: 50%;
-  bottom: 7.4em;
-  transform: translateX(-50%);
+  bottom: 7.2em;
   display: flex;
   align-items: center;
-  gap: 0.6em;
-  padding: 0.45em 1.2em 0.45em 0.5em;
-  border: 0;
-  border-radius: 1.4em 1.8em 1.5em 1.7em / 1.7em 1.4em 1.8em 1.5em;
-  background: #120e24e6;
-  box-shadow: inset 0 0 0 0.12em #ffce9455, 0 0.16em 0 #0b0817;
-  color: var(--ew-text);
-  font: 700 1.02em/1.2 var(--ew-head);
+  gap: 0.7em;
+  min-height: 2.6em;
+  padding: 0.35em 1.5em 0.3em 0.75em;
+  transform: translateX(-50%);
+  isolation: isolate;
+  color: var(--ew-parch);
   white-space: nowrap;
-  animation: ew-prompt-in 0.22s ease-out both;
-  z-index: 12;
+  animation: ew-prompt-in 220ms var(--ew-ease-out) both;
+}
+.ew-prompt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    var(--ew-grain) 0 0 / 16em 16em,
+    linear-gradient(180deg, rgba(42, 31, 66, 0.96), rgba(13, 9, 21, 0.96));
+  clip-path: polygon(0.7em 0, calc(100% - 0.7em) 0, 100% 50%, calc(100% - 0.7em) 100%, 0.7em 100%, 0 50%);
+  box-shadow: inset 0 0.12em 0 var(--ew-gold-2), inset 0 -0.12em 0 var(--ew-gold-2), inset 0 0.18em 0 var(--ew-ink), inset 0 -0.18em 0 var(--ew-ink);
+}
+.ew-prompt-text {
+  font: 600 1.05em/1 var(--ew-font-display);
+  letter-spacing: 0.03em;
+  text-shadow: 0 0.07em 0 var(--ew-ink);
+  padding-top: 0.1em;
+}
+.ew-prompt-fin {
+  position: absolute;
+  top: 50%;
+  width: 0.95em;
+  height: 0.8em;
+  margin-top: -0.4em;
+}
+.ew-prompt-fin.is-l { left: -1.2em; transform: rotate(90deg); }
+.ew-prompt-fin.is-r { right: -1.2em; transform: rotate(-90deg); }
+@keyframes ew-prompt-in {
+  from { opacity: 0; transform: translate(-50%, 0.6em); }
 }
 .ew-prompt.is-touch {
+  border: 0;
+  background: none;
   min-height: 3em;
-  padding: 0.5em 1.3em 0.5em 0.9em;
-  color: var(--ew-gold);
+  padding: 0.5em 1.5em 0.5em 1em;
+  color: var(--ew-gold-0);
   cursor: pointer;
   bottom: 10.5em;
-}
-@keyframes ew-prompt-in {
-  from { opacity: 0; transform: translate(-50%, 0.5em); }
+  pointer-events: auto;
+  font: 600 1em/1 var(--ew-font-display);
 }
 
-/* ---- touch layout: the stick owns bottom left, so the health goes to the top left */
+/* ------------------------------------------------------------------ touch + compact */
 .ew-hud.is-touch .ew-hud-bl {
   top: 0.8em;
   bottom: auto;
   left: 1em;
 }
 .ew-hud.is-touch .ew-hud-tl {
-  top: 5.7em;
+  top: 7.6em;
   left: 1.2em;
+}
+.ew-hud.is-touch .ew-realm {
+  display: none;
 }
 .ew-hud.is-touch .ew-hud-tr {
   right: 5em;
+}
+.ew-ui.is-compact .ew-hpbar {
+  width: 14em;
+}
+.ew-ui.is-compact .ew-blessings {
+  grid-template-rows: repeat(4, auto);
 }

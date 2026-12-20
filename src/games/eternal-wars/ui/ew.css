@@ -1,35 +1,123 @@
-/* Eternal Wars UI base (UI agent): palette, type, the scale, painted buttons and panels, key glyphs. Class prefix ew-.
-   Every size is in em of the root font-size: 16px x --ew-s (layout.js uiScale, written by UiRoot). No glow anywhere: shadows are
-   hard, offset, ink-coloured (painted), never blurred halos. */
+/* Eternal Wars UI base (UI agent): fonts, tokens, the scale, base rules, key glyphs, the hurt edge, reduced motion. Prefix ew-.
+   Material language: carved temple stone and beaten gold / bronze on deep lacquer (indigo, maroon, oxblood), hand-inked borders.
+   Every size is in em of the root font-size: 16px x --ew-s (layout.js uiScale: 1 at 720p, 1.5 at 1080p, 3 at 4K).
+   NO glow anywhere: shadows are hard, offset and ink-coloured; light is painted (flat highlight shapes, gradients of gold leaf).
+   Fonts (SIL OFL 1.1, self-hosted, licences beside them): Eczar (Rosetta, display) and Mukta (Ek Type, text). */
+
+@font-face {
+  font-family: 'EW Eczar';
+  src: url('/fonts/eternal-wars/eczar-var.woff2') format('woff2');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'EW Mukta';
+  src: url('/fonts/eternal-wars/mukta-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'EW Mukta';
+  src: url('/fonts/eternal-wars/mukta-medium.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'EW Mukta';
+  src: url('/fonts/eternal-wars/mukta-semibold.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'EW Mukta';
+  src: url('/fonts/eternal-wars/mukta-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
 .ew-ui {
   --ew-s: 1;
-  --ew-indigo: #18152f;
-  --ew-ink: #0d0a1c;
-  --ew-coral: #ff5367;
-  --ew-peach: #ffce94;
-  --ew-gold: #ffe998;
-  --ew-brass: #c99540;
-  --ew-violet: #8f5cd6;
-  --ew-panel: #201a3c;
-  --ew-panel-2: #2b2150;
-  --ew-panel-edge: #0b0817;
-  --ew-text: #f7ead3;
-  --ew-dim: #bfb0cf;
-  --ew-head: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', system-ui, sans-serif;
-  --ew-body: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Bricolage Grotesque Variable', system-ui, sans-serif;
-  --ew-shadow: 0 0.09em 0 #0b0817;
+  /* lacquer */
+  --ew-ink: #07050b;
+  --ew-lac-0: #0d0915;
+  --ew-lac-1: #140e1f;
+  --ew-lac-2: #1d1530;
+  --ew-lac-3: #2a1f42;
+  --ew-maroon: #5e1c2c;
+  --ew-maroon-hi: #7e2a3c;
+  --ew-oxblood: #34101a;
+  --ew-crimson: #b3263d;
+  --ew-vermilion: #e0543a;
+  /* gold leaf and bronze (hi -> deep) */
+  --ew-gold-0: #fff3cf;
+  --ew-gold-1: #f3d48a;
+  --ew-gold-2: #d6a54e;
+  --ew-gold-3: #9e6d2e;
+  --ew-gold-4: #5c3b17;
+  --ew-bronze: #8b5c2e;
+  /* carved stone */
+  --ew-stone-0: #efe4cd;
+  --ew-stone-1: #cdbd9e;
+  --ew-stone-2: #8e8170;
+  --ew-stone-3: #4d453c;
+  /* text */
+  --ew-parch: #f4e8d0;
+  --ew-parch-dim: #c2b195;
+  --ew-parch-faint: #8d7f6b;
+  --ew-teal: #45c7b6;
+  /* the realm (index.jsx sets data-realm) */
+  --realm-accent: var(--ew-gold-2);
+  --realm-tint: #241b3d;
+  /* ornament layers (kit/Ornaments.jsx) */
+  --orn-ink: var(--ew-ink);
+  --orn-lo: var(--ew-gold-3);
+  --orn-mid: var(--ew-gold-2);
+  --orn-hi: var(--ew-gold-0);
+  --orn-void: var(--ew-lac-1);
+  --orn-gem: var(--ew-crimson);
+  /* type */
+  --ew-font-display: 'EW Eczar', 'Eczar', Georgia, serif;
+  --ew-font-text: 'EW Mukta', 'Mukta', 'Segoe UI', system-ui, sans-serif;
+  /* motion */
+  --ew-ease-out: cubic-bezier(0.2, 0.8, 0.25, 1);
+  --ew-ease-back: cubic-bezier(0.3, 1.45, 0.45, 1);
+  --ew-enter: 240ms;
+  /* textures */
+  --ew-grain: url('/art/eternal-wars/ui/grain.webp');
+  /* legacy aliases (touch.css) */
+  --ew-indigo: var(--ew-lac-1);
+  --ew-coral: var(--ew-crimson);
+  --ew-peach: var(--ew-gold-1);
+  --ew-gold: var(--ew-gold-1);
+  --ew-brass: var(--ew-gold-2);
+  --ew-text: var(--ew-parch);
+  --ew-dim: var(--ew-parch-dim);
+  --ew-head: var(--ew-font-display);
+  --ew-body: var(--ew-font-text);
+  --ew-panel: var(--ew-lac-2);
+  --ew-panel-edge: var(--ew-ink);
+  --ew-shadow: 0 0.08em 0 var(--ew-ink);
+
   position: fixed;
   inset: 0;
   z-index: 2;
   pointer-events: none;
   font-size: calc(16px * var(--ew-s));
-  font-family: var(--ew-body);
-  color: var(--ew-text);
+  font-family: var(--ew-font-text);
+  font-weight: 400;
+  color: var(--ew-parch);
   line-height: 1.35;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   overflow: hidden;
+  font-kerning: normal;
+  font-variant-numeric: lining-nums;
+}
+.ew-ui[data-realm='paataala'] {
+  --realm-accent: #e7a93c;
+  --realm-tint: #0f3a3f;
 }
 .ew-ui *,
 .ew-ui *::before,
@@ -40,12 +128,20 @@
 .ew-ui input,
 .ew-ui [data-nav] {
   pointer-events: auto;
+  font-family: inherit;
 }
 .ew-ui h1,
 .ew-ui h2,
 .ew-ui h3,
-.ew-ui p {
+.ew-ui p,
+.ew-ui dl,
+.ew-ui dd,
+.ew-ui ul,
+.ew-ui ol {
   margin: 0;
+}
+.ew-ui :focus {
+  outline: none;
 }
 .ew-sr {
   position: absolute;
@@ -59,144 +155,77 @@
   display: block;
   flex: none;
 }
+.ew-num {
+  font-family: var(--ew-font-display);
+  font-variant-numeric: tabular-nums lining-nums;
+}
 
-/* ---- painted panels (Brush.jsx InkPanel sits behind the content) */
-.ew-inkpanel {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-  pointer-events: none;
-  overflow: visible;
-}
-.ew-underline {
-  display: block;
-  pointer-events: none;
-}
-.ew-panel {
+/* ---- key glyphs: a carved stone keycap in a bronze bevel; gamepad buttons are bronze coins with the conventional letter colours */
+.ew-key,
+.ew-pad {
+  --k-h: 1.7em;
   position: relative;
-  isolation: isolate;
-  padding: 1.4em 1.6em;
-}
-
-/* ---- buttons: hand-painted corners (uneven radii), a hard ink shadow under, a gold ring when focused */
-.ew-btn {
-  --b-bg: var(--ew-peach);
-  --b-fg: var(--ew-indigo);
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5em;
-  min-height: 2.75em;
-  min-width: 2.75em;
-  padding: 0.55em 1.4em;
-  border: 0;
-  border-radius: 0.35em 0.95em 0.45em 0.85em / 0.85em 0.4em 0.95em 0.45em;
-  background: var(--b-bg);
-  color: var(--b-fg);
-  font: 750 1.05em/1.1 var(--ew-head);
-  letter-spacing: 0.01em;
-  box-shadow: 0 0.2em 0 var(--ew-panel-edge);
-  cursor: pointer;
-  transition: transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
-}
-.ew-btn:hover,
-.ew-btn:focus-visible {
-  --b-bg: var(--ew-gold);
-  transform: translateY(-0.08em);
-}
-.ew-btn:focus {
-  outline: none;
-}
-.ew-btn:focus-visible {
-  outline: 0.16em solid var(--ew-gold);
-  outline-offset: 0.22em;
-}
-.ew-btn:active {
-  transform: translateY(0.1em);
-  box-shadow: 0 0.08em 0 var(--ew-panel-edge);
-}
-.ew-btn[disabled] {
-  --b-bg: #4a3f62;
-  --b-fg: #a99cbc;
-  cursor: default;
-  transform: none;
-}
-.ew-btn.is-coral {
-  --b-bg: var(--ew-coral);
-  --b-fg: #fff4e6;
-}
-.ew-btn.is-coral:hover,
-.ew-btn.is-coral:focus-visible {
-  --b-bg: #ff7083;
-}
-.ew-btn.is-ghost {
-  --b-bg: #ffffff10;
-  --b-fg: var(--ew-text);
-  box-shadow: inset 0 0 0 0.12em #ffce9466, 0 0.2em 0 #0b081780;
-}
-.ew-btn.is-ghost:hover,
-.ew-btn.is-ghost:focus-visible {
-  --b-bg: #ffce9426;
-  --b-fg: var(--ew-gold);
-}
-.ew-btn.is-small {
-  min-height: 2.75em;
-  padding: 0.35em 0.9em;
-  font-size: 0.92em;
-}
-.ew-btn .ew-key,
-.ew-btn .ew-pad {
-  font-size: 0.78em;
-}
-
-/* ---- key glyphs */
-.ew-key {
   display: inline-grid;
   place-items: center;
-  min-width: 1.75em;
-  height: 1.75em;
-  padding: 0 0.35em;
-  border-radius: 0.3em 0.45em 0.32em 0.42em;
-  background: #f7ead3;
-  color: var(--ew-indigo);
-  font: 800 0.85em/1 var(--ew-head);
-  box-shadow: 0 0.16em 0 #8f7f9f;
+  flex: none;
+  min-width: var(--k-h);
+  height: var(--k-h);
+  padding: 0 0.42em;
+  font: 700 0.82em/1 var(--ew-font-display);
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+.ew-key {
+  color: var(--ew-ink);
+  border-radius: 0.22em;
+  background:
+    linear-gradient(180deg, var(--ew-stone-0) 0%, var(--ew-stone-1) 78%, #b19f7f 100%) padding-box,
+    linear-gradient(180deg, var(--ew-gold-1), var(--ew-gold-3)) border-box;
+  border: 0.13em solid transparent;
+  box-shadow:
+    0 0 0 0.07em var(--ew-ink),
+    0 0.16em 0 0.07em var(--ew-ink),
+    inset 0 -0.14em 0 #9a8868;
+  padding-bottom: 0.08em;
 }
 .ew-key.is-wide {
-  font-size: 0.72em;
-  padding: 0 0.5em;
+  font-size: 0.7em;
+  padding: 0 0.6em 0.08em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 .ew-pad {
-  display: inline-grid;
-  place-items: center;
-  width: 1.75em;
-  height: 1.75em;
+  --pad-c: var(--ew-parch);
+  width: var(--k-h);
+  padding: 0;
   border-radius: 50%;
-  color: #fff;
-  font: 800 0.85em/1 var(--ew-head);
-  box-shadow: 0 0.14em 0 #0b0817;
+  color: var(--pad-c);
+  background:
+    radial-gradient(circle at 50% 42%, var(--ew-lac-3) 0%, var(--ew-lac-0) 72%) padding-box,
+    linear-gradient(160deg, var(--ew-gold-0), var(--ew-gold-2) 45%, var(--ew-gold-4)) border-box;
+  border: 0.14em solid transparent;
+  box-shadow: 0 0 0 0.07em var(--ew-ink), 0 0.14em 0 0.07em var(--ew-ink);
+  font-size: 0.86em;
 }
-.ew-pad-a { background: #3fa34d; }
-.ew-pad-b { background: #d8453b; }
-.ew-pad-x { background: #3b74d8; }
-.ew-pad-y { background: #d8a23b; color: #1a1030; }
+.ew-pad-a { --pad-c: #7fdc6c; }
+.ew-pad-b { --pad-c: #ff7a62; }
+.ew-pad-x { --pad-c: #7fb2ff; }
+.ew-pad-y { --pad-c: #ffd25e; }
 .ew-pad-wide {
   width: auto;
+  min-width: 2.2em;
   padding: 0 0.5em;
-  border-radius: 0.6em;
-  background: #3a3150;
-  font-size: 0.72em;
+  border-radius: 0.8em;
+  font-size: 0.68em;
+  letter-spacing: 0.04em;
 }
 
-/* ---- the hurt vignette (no blur, no glow: a red painted edge that fades) */
+/* ---- the hurt edge: a crimson painted edge that fades (no blur, no glow) */
 .ew-hurt {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 52%, rgba(196, 16, 40, 0.55) 100%);
+  background: radial-gradient(ellipse 75% 70% at center, transparent 58%, rgba(120, 8, 24, 0.5) 88%, rgba(70, 0, 12, 0.75) 100%);
   opacity: 0;
   z-index: 3;
 }
@@ -208,87 +237,45 @@
   100% { opacity: 0; }
 }
 
-/* ---- toasts */
-.ew-toasts {
-  position: absolute;
-  top: 4.6em;
-  left: 50%;
-  transform: translateX(-50%);
-  display: grid;
-  justify-items: center;
-  gap: 0.4em;
-  z-index: 45;
-  pointer-events: none;
-}
-.ew-stroke {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-  pointer-events: none;
-}
-.ew-toast {
-  position: relative;
-  isolation: isolate;
-  padding: 0.7em 2em 0.75em 1.8em;
-  font: 650 0.95em/1.25 var(--ew-head);
-  color: var(--ew-text);
-  text-shadow: var(--ew-shadow);
-  animation: ew-toast-in 0.25s ease-out both;
-  max-width: 34em;
-  text-align: center;
-}
-.ew-toast.is-good { color: #b9f5c8; }
-.ew-toast.is-bad { color: #ffb0b8; }
-.ew-toast.is-gold { color: var(--ew-gold); }
-.ew-toast.is-leaving {
-  animation: ew-toast-out 0.3s ease-in both;
-}
-@keyframes ew-toast-in {
-  from { opacity: 0; transform: translateY(-0.6em); }
-}
-@keyframes ew-toast-out {
-  to { opacity: 0; transform: translateY(-0.4em); }
-}
-
+/* ---- generic keyframes */
 @keyframes ew-fade-in {
   from { opacity: 0; }
 }
 @keyframes ew-fade-out {
   to { opacity: 0; }
 }
+@keyframes ew-rise-in {
+  from { opacity: 0; transform: translateY(0.9em); }
+}
+@keyframes ew-drop-in {
+  from { opacity: 0; transform: translateY(-0.9em); }
+}
+@keyframes ew-pop-in {
+  0% { opacity: 0; transform: scale(0.86); }
+  60% { opacity: 1; }
+}
 
 /* reduced motion (the player's setting or the system's): things fade, nothing slides, scales or drifts */
-.ew-ui.is-reduced .ew-card,
-.ew-ui.is-reduced .ew-dlg-portrait,
-.ew-ui.is-reduced .ew-dlg-box,
-.ew-ui.is-reduced .ew-letterbox,
-.ew-ui.is-reduced .ew-prompt,
-.ew-ui.is-reduced .ew-toast,
-.ew-ui.is-reduced .ew-cur-n {
+.ew-ui.is-reduced *,
+.ew-ui.is-reduced *::before,
+.ew-ui.is-reduced *::after {
+  transition-duration: 0.01ms !important;
+}
+.ew-ui.is-reduced .ew-anim {
   animation-name: ew-fade-in !important;
+  animation-duration: 160ms !important;
+  animation-delay: 0ms !important;
 }
-.ew-ui.is-reduced .ew-dlg.is-leaving .ew-letterbox,
-.ew-ui.is-reduced .ew-toast.is-leaving {
-  animation-name: ew-fade-out !important;
+.ew-ui.is-reduced .ew-anim-loop {
+  animation: none !important;
 }
-.ew-ui.is-reduced .ew-btn:hover,
-.ew-ui.is-reduced .ew-btn:focus-visible,
-.ew-ui.is-reduced .ew-card:hover,
-.ew-ui.is-reduced .ew-card:focus-visible {
-  transform: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ew-ui *,
   .ew-ui *::before,
   .ew-ui *::after {
     transition-duration: 0.01ms !important;
   }
-}
-.ew-ui.is-reduced *,
-.ew-ui.is-reduced *::before,
-.ew-ui.is-reduced *::after {
-  transition-duration: 0.01ms !important;
+  .ew-ui .ew-anim-loop {
+    animation: none !important;
+  }
 }
