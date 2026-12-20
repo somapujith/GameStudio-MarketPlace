@@ -23,10 +23,11 @@ export const CAM = Object.freeze({
   keepNear: 0.6,
   keepFar: 0.72,
   keepSide: 0.8,
-  // m of void beyond the room's screen-space bounds that may show (far: the walls and gates rise above the far edge)
-  marginNear: 2,
-  marginFar: 9,
-  marginSide: 3,
+  // m of void beyond the room's screen-space bounds that may show (far: the walls and gates rise above the far edge). Generous, as in the
+  // reference: the camera keeps following the prince toward the room's edges (he stays near the centre) and stops only well past the floor
+  marginNear: 4.5,
+  marginFar: 10,
+  marginSide: 6,
   shakePx: 9, // px of shake at level 1 on a 1080 px tall screen
   cineIn: 1.3, // s to push in
   cineOut: 0.8, // s to return

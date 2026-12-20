@@ -210,7 +210,8 @@ export function createBackdrop(realm, { materials, cfg }) {
       if (disposed) return tex.dispose();
       tex.colorSpace = THREE.SRGBColorSpace;
       textures.push(tex);
-      const mat = backMaterial(materials, tex, { haze: 0.18, sky: true, fade: [0.45, 0.12] });
+      // dimmed and hazed so it recedes behind the room (the reference keeps everything beyond the floor dark; a bright painting pulls the eye)
+      const mat = backMaterial(materials, tex, { tint: '#9890b4', haze: 0.34, sky: true, fade: [0.45, 0.12] });
       owned.push(mat);
       // keep the painting's own proportions (the backdrops are wide panoramas, not 16:9)
       const aspect = tex.image?.width && tex.image?.height ? tex.image.width / tex.image.height : 16 / 9;
@@ -266,6 +267,7 @@ function buildPaataalaBackdrop(group, { materials, cfg, rnd, owned, textures, li
     const x = Math.cos(a) * d * 1.25;
     const z = Math.sin(a) * d;
     if (z > 10 && Math.abs(x) < 18) continue; // not right under the camera
+    if (z < -12) continue; // not up the screen behind the room: the painting is there (a tower standing on the hidden depths would float)
     const top = -2.5 - rnd() * 7;
     const w = 2 + rnd() * 5;
     const h = top + 16;
