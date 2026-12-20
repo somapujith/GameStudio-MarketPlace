@@ -153,10 +153,21 @@ export function createGallery({ ctx, shared, emitFx = null }) {
       cz = list[0].z;
       width = Math.abs(list[list.length - 1].x - list[0].x) + 2.4;
     }
+    if (cam.mode === 'world') {
+      // the gameplay camera of ARCHITECTURE.md (FOV 32, pitched 52 degrees, 24 m from the look point): readability at real scale
+      c.fov = 32;
+      const pitchW = THREE.MathUtils.degToRad(52);
+      c.position.set(cx, Math.sin(pitchW) * 24, cz + Math.cos(pitchW) * 24);
+      c.lookAt(cx, 0, cz);
+      c.updateProjectionMatrix();
+      c.updateMatrixWorld();
+      return;
+    }
+    c.fov = 30;
     const halfH = width / 2 / c.aspect;
     const dist = Math.max(3, (halfH * 1.35) / Math.tan(THREE.MathUtils.degToRad(c.fov / 2)));
     const pitch = cam.mode === 'top' ? 0.9 : 0.32;
-    const lookY = one ? 1.0 : 1.0;
+    const lookY = 1.0;
     c.position.set(cx, lookY + Math.sin(pitch) * dist, cz + Math.cos(pitch) * dist);
     c.lookAt(cx, lookY, cz);
     c.updateProjectionMatrix();

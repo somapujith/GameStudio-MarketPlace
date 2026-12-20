@@ -129,11 +129,11 @@ export const SPEAR = {
   ],
 };
 
-const BRUTE_STAND = P({ spine: [0.12, 0, 0], head: [-0.08, 0, 0], uArmL: [-0.55, -0.3, 0.1], fArmL: [-1.15, 0, 0], _shield: 0, uArmR: [-0.1, 0, -0.3], fArmR: [-0.5, 0, 0], _blade: 0.75, thighL: [-0.05, 0, 0.16], shinL: [0.12, 0, 0], thighR: [0.05, 0, -0.16], shinR: [0.12, 0, 0], _y: -0.04 });
+const BRUTE_STAND = P({ spine: [0.12, 0, 0], head: [-0.08, 0, 0], uArmL: [-0.55, -0.3, 0.1], fArmL: [-1.15, 0, 0], _shield: -0.45, uArmR: [-0.1, 0, -0.3], fArmR: [-0.5, 0, 0], _blade: 0.75, thighL: [-0.05, 0, 0.16], shinL: [0.12, 0, 0], thighR: [0.05, 0, -0.16], shinR: [0.12, 0, 0], _y: -0.04 });
 export const BRUTE = {
   stand: BRUTE_STAND,
   run: P({ spine: [0.22, 0, 0], uArmR: [-0.2, 0, -0.35], fArmR: [-0.7, 0, 0], _blade: 0.3 }, BRUTE_STAND),
-  windup: P({ spine: [-0.2, -0.2, 0], chest: [-0.1, 0, 0], head: [0.05, 0.15, 0], uArmR: [-2.95, 0.05, -0.1], fArmR: [-0.55, 0, 0], _blade: -2.8, uArmL: [-0.45, -0.1, 0.35], fArmL: [-1.0, 0, 0], _shield: 0.2, thighL: [-0.25, 0, 0.18], shinL: [0.3, 0, 0], thighR: [0.2, 0, -0.18], shinR: [0.25, 0, 0], _y: -0.05 }),
+  windup: P({ spine: [-0.2, -0.2, 0], chest: [-0.1, 0, 0], head: [0.05, 0.15, 0], uArmR: [-2.95, 0.05, -0.1], fArmR: [-0.55, 0, 0], _blade: -2.8, uArmL: [-0.45, -0.1, 0.35], fArmL: [-1.0, 0, 0], _shield: -0.25, thighL: [-0.25, 0, 0.18], shinL: [0.3, 0, 0], thighR: [0.2, 0, -0.18], shinR: [0.25, 0, 0], _y: -0.05 }),
   attack: [
     [0, null],
     [0.3, P({ spine: [0.55, 0.1, 0], chest: [0.15, 0, 0], head: [-0.15, 0, 0], uArmR: [-0.95, 0.15, 0], fArmR: [-0.1, 0, 0], _blade: 1.05, uArmL: [-0.4, -0.2, 0.3], fArmL: [-1.0, 0, 0], _shield: -0.45, thighL: [-0.6, 0, 0.2], shinL: [0.7, 0, 0], thighR: [0.45, 0, -0.18], shinR: [0.5, 0, 0], _y: -0.2 }), easeIn],
