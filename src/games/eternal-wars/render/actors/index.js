@@ -15,8 +15,8 @@ import { DUR, HERO_SPECIAL_WINDUP, HERO_SWING, PL, R_P, R_ROLL, R_S, R_Y, R_YAW,
 import { createFlash, createInk, createInkLevels, createShadows, createShellLevels, recoilAt, shellLevel } from './shells.js';
 import { createGhosts } from './ghosts.js';
 import { createGallery } from './gallery.js';
-import { instantiateModel, modelNow } from './glb.js';
-import { ARMS, attachHeld, disposeHeld, heldShown, heldTip, setHeldModel, weaponNow } from './held.js';
+import { instantiateModel, modelNow, preloadModels } from './glb.js';
+import { ARMS, attachHeld, disposeHeld, heldShown, heldTip, loadWeapon, setHeldModel, weaponNow } from './held.js';
 import { createToonKit } from './toon.js';
 import { createLean, updateLean } from './lean.js';
 import { npcsForChamber, sharedFor } from './shared.js';
@@ -128,6 +128,11 @@ function skinned(geometry, material, skeleton) {
 export function createActors({ scene, materials, ctx }) {
   const shared = sharedFor(ctx);
   const toon = createToonKit({ materials, anisotropy: 8 });
+  // every character and weapon model starts loading now (a kind's first entrance is its model, never its stand-in); in a browser only
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    preloadModels(['prince', 'spear', 'brute', 'dancer', 'vishasura', 'yama', 'chitragupta']);
+    for (const list of Object.values(ARMS)) for (const w of list) loadWeapon(w.id);
+  }
   const lib = createLibrary(materials, toon);
   const ink = createInk();
   const inkGlb = createInk(undefined, GLB_INK, { smooth: true });

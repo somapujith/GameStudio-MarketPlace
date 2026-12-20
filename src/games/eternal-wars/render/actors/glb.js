@@ -60,6 +60,11 @@ export function modelNow(kind) {
   return undefined;
 }
 
+/** Start loading every kind now (the actor manager does it at start), so a kind's first appearance is its model, not its stand-in. */
+export function preloadModels(kinds) {
+  for (const k of kinds) modelNow(k);
+}
+
 // arms that keep the model's own pose in every clip: the generated NPC grips a prop (Vishasura's spear, Yama's mace) with an arm the
 // stand-in animation would swing elsewhere; held at rest the prop stays upright in the hand as sculpted
 export const HOLD = Object.freeze({ vishasura: ['uArmL', 'fArmL', 'handL'], yama: ['uArmR', 'fArmR', 'handR'] });
