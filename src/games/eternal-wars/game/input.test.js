@@ -99,6 +99,27 @@ describe('screen-relative movement and aim (the view is turned VIEW_YAW)', () =>
     input.dispose();
   });
 
+  it('reports the cursor place on the view for the camera lead (x right, y up, -1..1), only while the mouse is in use', () => {
+    const target = new EventTarget();
+    const canvas = { getBoundingClientRect: () => ({ left: 100, top: 50, width: 800, height: 400 }) };
+    const input = createInput({ target, canvas });
+    const c = ctx({ view: { screenToGround: () => ({ x: 0, z: 0 }) }, sim: { state: { hitstop: 0, player: { x: 0, z: 0 } } } });
+    let a = input.sample(c);
+    expect(a.looking).toBe(false);
+    target.dispatchEvent(Object.assign(new Event('mousemove'), { clientX: 900, clientY: 50 })); // the top-right corner
+    a = input.sample(c);
+    expect(a.looking).toBe(true);
+    expect(a.lookX).toBeCloseTo(1, 9);
+    expect(a.lookY).toBeCloseTo(1, 9);
+    target.dispatchEvent(Object.assign(new Event('mousemove'), { clientX: 500, clientY: 350 })); // the centre, a quarter down
+    a = input.sample(c);
+    expect(a.lookX).toBeCloseTo(0, 9);
+    expect(a.lookY).toBeCloseTo(-0.5, 9);
+    for (let i = 0; i < 9 * 60; i++) a = input.sample(c); // 9 s idle: the mouse is no longer leading
+    expect(a.looking).toBe(false);
+    input.dispose();
+  });
+
   it('screenToWorldDir is a rotation: lengths kept, screen axes onto the view axes', () => {
     close(screenToWorldDir(1, 0), VIEW_RIGHT);
     close(screenToWorldDir(0, -1), VIEW_FWD);
