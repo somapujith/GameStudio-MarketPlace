@@ -12,6 +12,9 @@ import {
   lowLevel,
   markSeen,
   reduceHudVisibility,
+  roomKey,
+  showKeyHints,
+  shownCurrencies,
   seenSet,
   slotBlessing,
   stepTrail,
@@ -137,6 +140,27 @@ describe('death defiance, currencies, the ledger and slots', () => {
     expect(slotBlessing(list, 'dash').id).toBe('agni-dash');
     expect(slotBlessing(list, 'cast')).toBeNull();
     expect(slotBlessing(null, 'cast')).toBeNull();
-    expect(SLOT_ORDER).toEqual(['dash', 'cast', 'special', 'strike']);
+    expect(SLOT_ORDER).toEqual(['strike', 'special', 'cast', 'dash']);
+  });
+  it('shows key hints in the first chamber only, unless the player chose always / off', () => {
+    expect(showKeyHints({ phase: 'chamber', depth: 1 })).toBe(true);
+    expect(showKeyHints({ phase: 'chamber', depth: 2 })).toBe(false);
+    expect(showKeyHints({ phase: 'hall' })).toBe(false);
+    expect(showKeyHints({ phase: 'chamber', depth: 1, boss: { hp: 1 } })).toBe(false);
+    expect(showKeyHints({ phase: 'chamber', depth: 4 }, 'always')).toBe(true);
+    expect(showKeyHints({ phase: 'chamber', depth: 1 }, 'off')).toBe(false);
+    expect(showKeyHints({ phase: 'chamber', depth: 1 }, 'always', true)).toBe(false);
+  });
+  it('keys the room title by realm and chamber', () => {
+    expect(roomKey({})).toBe('');
+    expect(roomKey({ phase: 'title' })).toBe('');
+    expect(roomKey({ phase: 'hall', realm: 'hall' })).toBe('hall');
+    expect(roomKey({ phase: 'chamber', realm: 'paataala', depth: 2 })).toBe('paataala|2|');
+    expect(roomKey({ phase: 'chamber', realm: 'paataala', depth: 3 })).not.toBe(roomKey({ phase: 'chamber', realm: 'paataala', depth: 2 }));
+  });
+  it('shows gold always and the other currencies once there are some', () => {
+    expect(shownCurrencies({ gold: 0, punya: 0, ashtadhatu: 0 })).toEqual(['gold']);
+    expect(shownCurrencies({ gold: 5, punya: 3, ashtadhatu: 1 })).toEqual(['gold', 'punya', 'ashtadhatu']);
+    expect(shownCurrencies({})).toEqual(['gold']);
   });
 });

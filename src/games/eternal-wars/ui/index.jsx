@@ -148,7 +148,7 @@ export default function UiRoot({ game, snap: liveSnap }) {
       ) : (
         dlg === 'off' &&
         menu !== 'dead' &&
-        menu !== 'slice-end' && <Hud game={game} snap={snap} device={device} touch={touch} reduced={reduced} />
+        menu !== 'slice-end' && <Hud game={game} snap={snap} device={device} touch={touch} reduced={reduced} hints={settings.hints} />
       )}
       {!title && touch && !menu && dlg === 'off' && <TouchControls game={game} snap={snap} />}
       <HurtVignette game={game} reduced={reduced} />
