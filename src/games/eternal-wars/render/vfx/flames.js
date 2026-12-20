@@ -181,11 +181,13 @@ void main() {
     bias = -H * 0.05;
   } else if (type < 5.5) {
     // HALO: a big soft glow shape round the flame's heart
-    float R = H * (kind < 0.5 ? 1.15 : 0.95);
+    float R = H * (kind < 0.5 ? 1.45 : 1.3);
     vec2 l = q * 2.0 * R;
     p = base + camU * H * 0.4 + camR * l.x + camU * l.y;
     vQ = q * 2.0;
-    bias = H * 0.2;
+    // pulled toward the camera by as much as it dips under the floor (a blast's glow low on the ground): the floor never cuts it, while a
+    // raised brazier's glow keeps its depth and does not wash over a character in front of it
+    bias = H * 0.2 + max(0.0, R - base.y - H * 0.4) * 2.2;
   } else {
     // COALS: a disc lying in the brazier's bowl, a little under the flame's base
     float R = H * 0.33;
@@ -334,13 +336,15 @@ void main() {
     col = mix(mix(pal(tone, 2), vec3(0.32, 0.27, 0.33), 0.72), vec3(0.92, 0.9, 0.95), thin);
   } else if (type < 5.5) {
     // ------------------------------------------------ the halo: a broad soft glow shape (slightly faceted), breathing with the flame
-    float r = length(vQ);
+    // painted in BANDS (three flat soft-edged rings, faceted like the flame), all breathing with it: the rings swell and brighten together
+    float r = length(vQ) / (0.9 + 0.12 * br);
     float ang = atan(vQ.y, vQ.x);
-    float rp = r * (1.0 + 0.05 * cos(6.0 * ang + seed * 6.28));
-    float plate = 1.0 - smoothstep(0.62, 0.98, rp);
-    float core = pow(max(0.0, 1.0 - r * 1.25), 2.0);
-    float glow = (plate * 0.12 + core * 0.22) * (0.65 + 0.5 * br) * (kind < 0.5 ? 0.85 : 1.0);
-    col = mix(pal(tone, 2), pal(tone, 3), core) * glow;
+    float rp = r * (1.0 + 0.045 * cos(6.0 * ang + seed * 6.28) + 0.03 * cos(9.0 * ang - seed * 3.1));
+    float b1 = 1.0 - smoothstep(0.82, 0.98, rp);
+    float b2 = 1.0 - smoothstep(0.52, 0.64, rp);
+    float b3 = 1.0 - smoothstep(0.26, 0.36, rp);
+    float glow = (b1 * 0.05 + b2 * 0.06 + b3 * 0.09) * (0.55 + 0.6 * br) * (kind < 0.5 ? 0.9 : 1.0);
+    col = mix(pal(tone, 2), pal(tone, 3), b3) * glow;
     a = glow;
     add = 1.0;
   } else {
@@ -359,7 +363,7 @@ void main() {
   if (a < 0.003) discard;
   float fogD = smoothstep(uFog.z, uFog.w, length(cameraPosition - vWorld));
   col = mix(col, uFogColor, fogD * 0.8) * uExposure;
-  gl_FragColor = add > 0.5 ? vec4(col, 0.0) : vec4(col * a, a);
+  gl_FragColor = add > 0.5 ? vec4(col * vJ.y, 0.0) : vec4(col * a, a); // additive glows scale by the instance alpha too
   #include <colorspace_fragment>
 }`;
 

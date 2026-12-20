@@ -1,5 +1,6 @@
 // Eternal Wars painted-effects stress bench (vfx agent), on the machine's real GPU (vsync and the frame cap off).
 //   node scripts/ew/fx/fx-bench.mjs --port 5334 --cdp 9334 [--tiers low,medium,high] [--enemies 12] [--seconds 6] [--warm 2] [--lock-scale]
+//        [--room hall|pa-arrival-d1|...: a painted plate room with its flames instead of the combat preview]
 // Per tier: the combat preview (debug.world.preview / doors / wave, as scripts/ew/bench.mjs), measured twice: QUIET (the fight as it is)
 // and STORM (a much heavier effect load than real play: every 100 ms a swing + 3 hits, every 250 ms a heavy impact, a kill + ink splat
 // every 400 ms, a cast + its blast in a random element every 300 ms, a last-kill burst every 2.5 s, all enemies telegraphing).
@@ -18,6 +19,7 @@ const tiers = String(opt('tiers', 'low,medium,high')).split(',');
 const enemies = Number(opt('enemies', 12));
 const seconds = Number(opt('seconds', 6));
 const warm = Number(opt('warm', 2));
+const room = opt('room', null); // a painted plate room (debug.plate.load) instead of the combat preview
 
 const MEASURE = (sec) => `(async () => {
   const dts = []; let peakLive = 0;
@@ -63,7 +65,7 @@ try {
   await c.ev('__eternalwars.ctx.run.toHall && __eternalwars.ctx.run.toHall(), __eternalwars.debug.step(0.1), 1');
   await c.sleep(500);
   for (const t of tiers) {
-    await c.ev(`(() => { const d = __eternalwars.debug; d.world.quality('${t}'); d.world.preview('combat3'); d.world.doors('combat3'); d.world.wave(${enemies}); d.teleport(0, 1); d.god(true); ${flag('lock-scale') ? `d.world.view.governor.setTier('${t}', { lock: true, scale: 1 });` : ''} return 1; })()`);
+    await c.ev(`(() => { const d = __eternalwars; const D = d.debug; D.world.quality('${t}'); ${room ? `D.plate.load('${room}'); for (let i = 0; i < 5; i++) if (d.ctx.state.menu === 'dialogue') d.ctx.emit('menu:back', { name: 'dialogue' });` : `D.world.preview('combat3'); D.world.doors('combat3');`} D.world.wave(${enemies}); D.teleport(0, 1); D.god(true); ${flag('lock-scale') ? `D.world.view.governor.setTier('${t}', { lock: true, scale: 1 });` : ''} return 1; })()`);
     await c.sleep(warm * 1000);
     for (const mode of ['quiet', 'storm']) {
       if (mode === 'storm') {

@@ -74,6 +74,13 @@ void main() {
   // the outline: a thin crisp line, thicker and brighter where the wind-up has reached, throbbing in the last 15 %
   float w = mix(0.85, 1.3, lit) + hot * 0.55;
   float line = clamp(w + 0.5 - abs(d) / px, 0.0, 1.0);
+  // a big ring (a boss's area, r >= 3.5 m) is drawn as painted dashes round its edge, solid where the wind-up has reached
+  if (shape < 0.5 && r >= 3.5) {
+    float u = fract(atan(vP.x, vP.y) / 6.2831853 * floor(r * 7.0));
+    float fu = max(fwidth(u), 1e-4);
+    float dash = smoothstep(0.0, fu, u) * (1.0 - smoothstep(0.62 - fu, 0.62, u));
+    line *= max(dash, lit);
+  }
   // a dark rim just outside it keeps it readable over a busy painted floor
   float rim = clamp(1.0 - abs(d / px - (w + 1.6)) / 1.1, 0.0, 1.0) * (1.0 - line);
   // the sweep: a thin line running out from the attacker (a ring growing inside a circle) to the outline as t -> 1

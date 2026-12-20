@@ -70,13 +70,15 @@ export function createPaintedFx({ root, ctx }) {
   // Agni's fire: the same painted flame as the room's braziers (vfx/flames.js), one more draw call, on the effects' clock (it slows with a hit-stop)
   const fire = createFlameLayer({ cap: 72, tier: () => ctx?.quality?.tier || 'medium' });
   root.add(fire.mesh);
+  fire.mesh.renderOrder = 4.9; // under the painted air effects (a blast covers the tongues it leaves)
   // short-lived flames an event leaves (a fire blast): x, z, size, born, life, seed
   const bursts = [];
-  for (let i = 0; i < 16; i++) bursts.push({ on: false, x: 0, z: 0, s: 1, born: 0, life: 1, seed: 0 });
-  function burstFlame(x, z, s, life, delay = 0) {
+  for (let i = 0; i < 16; i++) bursts.push({ on: false, x: 0, z: 0, s: 1, born: 0, life: 1, seed: 0, glow: false });
+  /** A short-lived painted flame on the floor (glow = the flame's big soft halo alone: the light of a blast). */
+  function burstFlame(x, z, s, life, delay = 0, glow = false) {
     let b = bursts.find((q) => !q.on);
     if (!b) b = bursts.reduce((o, q) => (q.born < o.born ? q : o), bursts[0]);
-    Object.assign(b, { on: true, x, z, s, born: clock + delay, life, seed: rand() });
+    Object.assign(b, { on: true, x, z, s, born: clock + delay, life, seed: rand(), glow });
   }
   const pa = air.pools.air;
   const pan = air.pools.now;
@@ -207,6 +209,21 @@ export function createPaintedFx({ root, ctx }) {
   /** The recolour of a giver's work (null = keep the painted fire). */
   const giverRamp = (g) => (g === 'agni' ? null : R[g] || R.khadga);
 
+  /**
+   * The explosion: a dense cluster of round flat painted blobs with dark ink outlines (the 'blast' flipbook: a hot core, the cluster
+   * growing, its biggest with flying chunks, then curling smoke with embers, then wisps), at 12-ish frames a second like a 2D film.
+   * size = the frame's longer side (m, before FX_SCALE.air); ramp recolours it (null = the painted fire).
+   */
+  function blast(x, z, size, life, { y = 1.0, delay = 0, ramp = null, rot = (rand() - 0.5) * 0.4 } = {}) {
+    const i = A(idOf('blast', 0), x, y, z, size, life, E.flip, rot, 2.2);
+    pa.frames[i] = 8;
+    pa.ink[i] = 0.35;
+    if (rand() < 0.5) pa.mirror[i] = -1;
+    if (delay) pa.age[i] = -delay;
+    if (ramp) air.ramp('air', i, ramp);
+    return i;
+  }
+
   // ------------------------------------------------------------------ strikes
   const lastSwing = { combo: 1, heavy: false, x: 0, z: 0, fx: 0, fz: 1, t: -9 };
   let clock = 0;
@@ -266,16 +283,62 @@ export function createPaintedFx({ root, ctx }) {
     pa.wipe[i] = 0.75;
     pa.ink[i] = 0.7;
     pa.bias[i] = 1.4;
-    air.ramp('air', i, giverRamp(strikeGiver()));
+    const giver = strikeGiver();
+    air.ramp('air', i, giverRamp(giver));
+    const a = ang(fx, fz);
+    if (d.shape === 'rect' || d.dash) {
+      // a lunge (the heavy third strike, the dash-strike): a thrust streak driven along the facing on top of the arc
+      const j = A(idOf('slash', 4), d.x + fx * reach * 0.75, heavy ? 0.85 : 0.95, d.z + fz * reach * 0.75, reach * (heavy ? 1.55 : 1.3), heavy ? 0.24 : 0.2, E.slash, a, 1.5);
+      aim(pa, j, a);
+      pa.wipe[j] = 0.8;
+      air.ramp('air', j, giverRamp(giver));
+      if (d.dash) {
+        const k = A(idOf('dust', 0), d.x - fx * 0.5, 0.3, d.z - fz * 0.5, 1.5, 0.4, E.puff, ang(-fx, -fz), 1.0);
+        aim(pa, k, ang(-fx, -fz));
+      }
+    }
     if (heavy && !reduced()) {
       // the heavy blow drags a ring of grit across the floor in front
       F(idOf('impact', 4), d.x + fx * reach * 0.75, d.z + fz * reach * 0.75, reach * 1.8, 0.3, E.ring, { mode: MODE.FLOORCAM });
+    }
+    if (giver && RIDE[giver]) rideArc(d.x, d.z, fx, fz, reach, sweep, heavy, giver);
+  }
+
+  /** A strike blessing's element rides the blade: bits of it strewn along the swing's arc, following the sweep. */
+  const RIDE = { indra: 1, agni: 1, varuna: 1, vishasura: 1 };
+  function rideArc(x, z, fx, fz, reach, sweep, heavy, giver) {
+    const n = cnt(heavy ? 6 : 4);
+    const a0 = Math.atan2(fz, fx);
+    for (let k = 0; k < n; k++) {
+      const u = n > 1 ? k / (n - 1) : 0.5;
+      const phi = a0 + (u * 2 - 1) * 1.05 * sweep;
+      const ox = Math.cos(phi);
+      const oz = Math.sin(phi);
+      const px = x + ox * reach * 0.95;
+      const pz = z + oz * reach * 0.95;
+      const delay = u * 0.07;
+      const n0 = pa.n;
+      if (giver === 'indra') {
+        const b = A(idOf('lightning', rand() < 0.5 ? 0 : 7), px, 1.0, pz, 0.55, 0.13, E.pop, rand() * TAU);
+        if (rand() < 0.5) pa.mirror[b] = -1;
+        if (k % 2 === 0) particles('twinkle', 1, px, 1.05, pz, R.bolt, O.trailTwinkle);
+      } else if (giver === 'agni') {
+        particles('ember', 2, px, 0.95, pz, R.ember, { speed: 2.5, dirX: ox, dirZ: oz, spread: 0.7, up: 1.6, grav: -1.5, drag: 2, life: 0.55, size: 0.24 });
+      } else if (giver === 'varuna') {
+        particles('drop', 2, px, 1.0, pz, R.water, { speed: 4.2, dirX: ox, dirZ: oz, spread: 0.6, up: 2.6, grav: 13, drag: 0.6, life: 0.55, size: 0.2, mode: MODE.VEL, die: 1 });
+      } else {
+        particles('puff', 1, px, 1.0, pz, R.violet, { speed: 1.0, dirX: ox, dirZ: oz, spread: 0.5, up: 0.6, grav: 0, drag: 2.5, life: 0.45, size: 0.36 });
+        if (k % 2) particles('drop', 1, px, 1.0, pz, R.venom, { speed: 3, dirX: ox, dirZ: oz, up: 2, grav: 12, drag: 0.6, life: 0.5, size: 0.17, mode: MODE.VEL, die: 1 });
+      }
+      for (let q = n0; q < pa.n; q++) pa.age[q] = -delay;
     }
   }
 
   // ------------------------------------------------------------------ hits
   const tan = { x: 0, z: 0, drop: 0 };
   const ELEMENT_RAMP = { physical: 'spark', fire: 'ember', lightning: 'bolt', water: 'water', shadow: 'violet', venom: 'venom' };
+  /** The colour a foe's debris and the embers of its dissolving body take (its own palette). */
+  const KIND_RAMP = { spear: 'bronze', brute: 'ember', dancer: 'violet', boss: 'khadga', dummy: 'stone' };
   function hit(d, player) {
     const y = d.target === 'player' ? 1.1 : 1.0;
     if (d.target === 'player') {
@@ -435,14 +498,24 @@ export function createPaintedFx({ root, ctx }) {
     inkSplat(d.x, d.z, big, dx, dz);
     spatter(d.x, d.z, dx, dz, big ? 12 : 8, big ? 3.4 : 2.6);
     A(idOf('impact', 3), d.x, 0.9, d.z, big ? 2.0 : 1.5, 0.24, E.pop, ang(dx, dz), 1.4);
-    if (big) A(idOf('impact', 7), d.x, 1.0, d.z, 1.9, 0.18, E.pop, rand() * TAU);
+    // a brief white flash at the heart of it, debris of the foe's own colour
+    const fl = A(idOf('impact', 7), d.x, 1.0, d.z, big ? 1.9 : 1.3, big ? 0.18 : 0.12, E.pop, rand() * TAU, 1.8);
+    air.ramp('air', fl, R.flash);
+    const kr = R[KIND_RAMP[d.kind]] || R.ember;
+    particles('chip', cnt(big ? 7 : 4), d.x, 0.9, d.z, kr, { speed: 5, dirX: (dx / (Math.hypot(dx, dz) || 1)) * 0.4, dirZ: (dz / (Math.hypot(dx, dz) || 1)) * 0.4, up: 4.5, grav: 16, drag: 0.8, life: 0.75, size: 0.2, spin: 14 });
     const l = Math.hypot(dx, dz) || 1;
     particles('drop', cnt(big ? 12 : 8), d.x, 0.9, d.z, R.ink, { speed: big ? 6 : 4.5, dirX: (dx / l) * 0.6, dirZ: (dz / l) * 0.6, spread: 0.8, up: 4, grav: 15, drag: 0.6, life: 1.2, size: 0.24, mode: MODE.VEL, die: 1, stain: 1 });
   }
   function lastKill(d) {
     const big = reduced() ? 0.8 : 1;
-    A(idOf('impact', 7), d.x, 1.1, d.z, 4.2 * big, 0.8, E.finale, rand() * TAU, 2.0);
-    A(idOf('impact', 5), d.x, 1.0, d.z, 3.0 * big, 0.62, E.finale, rand() * TAU, 1.8);
+    // the room's last foe goes up in a great painted burst: a blob cluster, two more off it, the white star flash, a gold ring
+    burstFlame(d.x, d.z, 2.4 * big, 0.8, 0, true);
+    blast(d.x, d.z, 3.8 * big, 1.0, { y: 1.45 });
+    for (let k = 0; k < (tier() === 'low' ? 1 : 2); k++) {
+      const a = rand() * TAU;
+      blast(d.x + Math.cos(a) * 1.3, d.z + Math.sin(a) * 1.0, 2.0 * big, 0.8, { y: 1.5 + rand() * 0.6, delay: 0.08 + k * 0.09 });
+    }
+    A(idOf('impact', 7), d.x, 1.1, d.z, 3.4 * big, 0.3, E.finale, rand() * TAU, 2.6);
     const r = F(idOf('slash', 3), d.x, d.z, 9.5 * big, 0.75, E.ring, { rot: rand() * TAU });
     floor.ramp('floor', r, R.khadga);
     pf.spin[r] = 2.2;
@@ -470,7 +543,21 @@ export function createPaintedFx({ root, ctx }) {
     F(rand() < 0.5 ? idOf('dust', 3) : idOf('decal', 0), d.x, d.z, r * 1.6, 6, E.decal, { pool: 'decals', rot: rand() * TAU });
     A(idOf('dust', 2), d.x, 0.7, d.z, 1.9, 0.38, E.burst, ang(0, -1), 1.6);
     A(idOf('dust', 7), d.x, 0.5, d.z, 2.4, 0.6, E.puff, rand() < 0.5 ? 0.6 : 2.5, 1.6);
-    if (full) A(idOf('impact', 5), d.x, 0.9, d.z, 2.4, 0.26, E.burst, rand() * TAU, 1.8);
+    if (full) {
+      A(idOf('impact', 5), d.x, 0.9, d.z, 2.4, 0.26, E.burst, rand() * TAU, 1.8);
+      blast(d.x, d.z, r * 0.9, 0.6, { y: 0.5, ramp: R.slamDust });
+    }
+    particles('chip', cnt(8), d.x, 0.4, d.z, R.stone, { speed: 6, up: 6, grav: 18, drag: 0.8, life: 0.7, size: 0.24, spin: 14 });
+  }
+  /** The brute's mace lands: a cluster of stone-dust blobs bursts over the circle, a dust ring runs out, the floor cracks (it stays). */
+  function bruteSlam(d) {
+    const r = d.r || 2.5;
+    blast(d.x, d.z, r * 0.95, 0.62, { y: 0.55, ramp: R.slamDust });
+    const c = A(idOf('impact', 7), d.x, 0.6, d.z, r * 0.8, 0.1, E.pop, rand() * TAU, 1.8);
+    air.ramp('air', c, R.fireCore);
+    F(idOf('dust', 1), d.x, d.z, r * 2.3, 0.6, E.ring, { rot: rand() * TAU });
+    F(idOf('impact', 4), d.x, d.z, r * 2.2, 0.35, E.ring, { mode: MODE.FLOORCAM });
+    F(idOf('dust', 3), d.x, d.z, r * 1.4, SPLAT_LIFE, E.decal, { pool: 'decals', rot: rand() * TAU });
     particles('chip', cnt(8), d.x, 0.4, d.z, R.stone, { speed: 6, up: 6, grav: 18, drag: 0.8, life: 0.7, size: 0.24, spin: 14 });
   }
   function special(d) {
@@ -534,31 +621,25 @@ export function createPaintedFx({ root, ctx }) {
     const z = d.z;
     switch (d.kind) {
       case 'fire': {
-        // tongues of the painted fire left burning where it burst
-        burstFlame(x, z, 1.05, 0.8);
+        // tongues of the painted fire left burning on the scorch once the blast has cleared
+        burstFlame(x, z, 0.85, 0.9, 0.34);
         for (let k = 0; k < (tier() === 'low' ? 1 : 3); k++) {
           const a = rand() * TAU;
-          burstFlame(x + Math.cos(a) * 1.0, z + Math.sin(a) * 0.8, 0.6 + rand() * 0.2, 0.55 + rand() * 0.25, 0.04 + k * 0.05);
+          burstFlame(x + Math.cos(a) * 1.1, z + Math.sin(a) * 0.85, 0.45 + rand() * 0.2, 0.6 + rand() * 0.3, 0.38 + k * 0.06);
         }
-        const i = A(idOf('fire', 0), x, 1.0, z, 3.4, 0.62, E.flip, rand() * TAU, 1.6);
-        pa.frames[i] = 8;
-        // two more blooms stacked on it a beat later, and the comic flash
+        // the explosion: a cluster of painted fire blobs, two smaller ones bursting off it a beat later, and its light
+        burstFlame(x, z, 2.0, 0.6, 0, true);
+        blast(x, z, 3.8, 0.78, { y: 1.45 });
         for (let k = 0; k < (tier() === 'low' ? 1 : 2); k++) {
           const a = rand() * TAU;
-          const j = A(idOf('fire', 0), x + Math.cos(a) * 0.9, 1.3 + rand() * 0.6, z + Math.sin(a) * 0.7, 2.3, 0.55, E.flip, rand() * TAU, 1.7);
-          pa.frames[j] = 8;
-          pa.age[j] = -(0.05 + k * 0.05);
+          blast(x + Math.cos(a) * 1.0, z + Math.sin(a) * 0.8, 1.6 + rand() * 0.3, 0.62, { y: 1.3 + rand() * 0.5, delay: 0.05 + k * 0.07 });
         }
-        A(idOf('impact', 2), x, 1.0, z, 2.6, 0.2, E.pop, rand() * TAU, 1.8);
-        // the hot core: a yellow-white star on top for the first frames
-        const c = A(idOf('impact', 7), x, 1.0, z, 2.4, 0.15, E.pop, rand() * TAU, 2.0);
+        // the white-hot flash for the first frames
+        const c = A(idOf('impact', 7), x, 1.0, z, 2.2, 0.12, E.pop, rand() * TAU, 2.4);
         air.ramp('air', c, R.fireCore);
-        // dark smoke curls up out of it once the bloom has burst
-        const n0 = pa.n;
-        particles('puff', cnt(4), x, 1.9, z, R.smoke, { speed: 1.2, up: 1.2, grav: -0.6, drag: 1.5, life: 0.8, size: 0.75 });
-        for (let k = n0; k < pa.n; k++) pa.age[k] = -(0.26 + rand() * 0.12);
-        particles('ember', cnt(10), x, 0.8, z, R.ember, { speed: 4, up: 3, grav: -0.8, drag: 2.2, life: 0.8, size: 0.22, spin: 6 });
-        const s = F(idOf('decal', 1), x, z, 4.0, 6, E.decal, { pool: 'decals', rot: rand() * TAU });
+        particles('ember', cnt(10), x, 0.8, z, R.ember, { speed: 4.5, up: 3.5, grav: -0.8, drag: 2.2, life: 0.9, size: 0.22, spin: 6 });
+        particles('chip', cnt(5), x, 0.6, z, R.ink, { speed: 6, up: 5, grav: 16, drag: 0.8, life: 0.7, size: 0.2, spin: 14 });
+        const s = F(idOf('decal', 1), x, z, 4.0, SPLAT_LIFE, E.decal, { pool: 'decals', rot: rand() * TAU });
         floor.tint('decals', s, 1.0, 0.62, 0.48);
         F(idOf('impact', 4), x, z, 4.2, 0.3, E.ring, { mode: MODE.FLOORCAM });
         break;
@@ -704,7 +785,13 @@ export function createPaintedFx({ root, ctx }) {
         continue;
       }
       // up fast, then down: the tongues collapse into the scorch
-      const k = Math.min(1, age / 0.08) * (1 - Math.pow(age / b.life, 2.2));
+      if (b.glow) {
+        // the blast's light: a big soft glow that flares and dies
+        const g = Math.min(1, age / 0.05) * Math.pow(1 - age / b.life, 1.6);
+        fire.halo(b.x, 0.2, b.z, b.s, b.seed, FLAME_KIND.agni, g * 1.6);
+        continue;
+      }
+      const k = Math.min(1, age / 0.12) * (1 - Math.pow(age / b.life, 2.2));
       fire.flame(b.x, 0.05, b.z, b.s * (0.6 + 0.5 * k), b.seed, FLAME_KIND.agni, 0, 1.4, Math.min(1, k * 1.6));
     }
   }
@@ -865,6 +952,9 @@ export function createPaintedFx({ root, ctx }) {
       case 'slam':
         slam(d);
         break;
+      case 'enemy-attack':
+        if (d.attack === 'slam') bruteSlam(d);
+        break;
       case 'special':
         special(d);
         break;
@@ -909,6 +999,8 @@ export function createPaintedFx({ root, ctx }) {
         air.ramp('air', i, R.ink);
       }
     },
+    /** The ramp name of a foe kind's own colour (its debris, the embers of its dissolving body). */
+    kindRamp: (kind) => KIND_RAMP[kind] || 'ember',
     /** Small rising embers / motes in a ramp ('ember', 'heal', 'violet', ...). */
     motes(x, y0, y1, z, n, r = 0.3, ramp = 'ember', kind = 'ember') {
       for (let k = 0; k < n; k++) {

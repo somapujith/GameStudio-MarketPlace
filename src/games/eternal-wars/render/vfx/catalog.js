@@ -5,10 +5,11 @@
 //   pivot   the anchor inside the element (0..1 from the top-left) when it is not the centre: a splash or a flame stands on its base.
 //   oblique the height/width ratio of a ground shape that was PAINTED already seen from an angle (a ring drawn as an ellipse): laid on the
 //           floor it is stretched back by 1/oblique so the camera (about 30 degrees above the floor) sees it as painted.
-// Families and indices follow the sheets (2 rows x 4, reading order); `decal` keeps the ground sheet's crack, scorch and ink spill.
+// Families and indices follow the sheets (2 rows x 4, reading order); `decal` keeps the ground sheet's crack, scorch and ink spill; `blast` is
+// the explosion blob cluster flipbook (8 frames: core, growing cluster, biggest with chunks, smoke with embers, wisps).
 import { FX_ATLAS, FX_RECTS } from './atlas-index.js';
 
-export const FAMILIES = Object.freeze(['slash', 'impact', 'fire', 'lightning', 'water', 'shadow', 'dust', 'decal']);
+export const FAMILIES = Object.freeze(['slash', 'impact', 'fire', 'lightning', 'water', 'shadow', 'dust', 'decal', 'blast']);
 export const PRIMS = Object.freeze(['shard', 'drop', 'ember', 'chip', 'flake', 'twinkle', 'puff', 'blot']);
 
 /** Hand annotations: family -> index -> { dir, pivot: [u, v], oblique }. */
@@ -127,6 +128,9 @@ export const RAMPS = Object.freeze({
   violet: Object.freeze({ mid: '#7a3ad8', hot: '#e2c8ff' }),
   heal: Object.freeze({ mid: '#6fd04a', hot: '#f0ffd0' }),
   red: Object.freeze({ mid: '#e01e32', hot: '#ffd0c0' }),
+  slamDust: Object.freeze({ mid: '#d89a52', hot: '#fff0c8' }), // the brute's slam: a burst of warm stone dust
+  bronze: Object.freeze({ mid: '#c98a2e', hot: '#ffe6a8' }), // the spearmen's bronze
+  flash: Object.freeze({ mid: '#fff3d6', hot: '#ffffff' }), // a kill's white flash
 });
 
 /** The giver behind an element (casts and elemental hits). */

@@ -191,7 +191,7 @@ export function createVfx({ scene, materials, ctx }) {
         const top = 1.4 * (1 - (e.dying || 0) * 0.6);
         const nEmber = flakeN > 2 ? 1 : 0;
         paint.flakes(x, 0.2, top, z, flakeN - nEmber, 0.3);
-        if (nEmber) paint.motes(x, 0.2, top, z, nEmber, 0.3, 'ember', 'ember');
+        if (nEmber) paint.motes(x, 0.2, top, z, nEmber, 0.3, paint.kindRamp(e.kind), 'ember');
       }
     }
   }

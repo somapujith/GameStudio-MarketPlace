@@ -61,7 +61,7 @@ describe('the fx atlas', () => {
   it('has 8 painted elements per sheet, the 3 ground decals and the particle sprites', () => {
     for (const f of FAMILIES) expect(FX_RECTS[f].length).toBe(f === 'decal' ? 3 : 8);
     for (const p of PRIMS) expect(FX_RECTS.prim[p]).toBeTruthy();
-    expect(ELEMENTS.length).toBe(7 * 8 + 3 + PRIMS.length);
+    expect(ELEMENTS.length).toBe(8 * 8 + 3 + PRIMS.length);
   });
   it('every rect lies inside the power-of-two atlas and none overlap', () => {
     const S = FX_ATLAS.size;
@@ -103,7 +103,12 @@ describe('the fx atlas', () => {
     expect(T.PIV[sp * 2 + 1]).toBeCloseTo(0.9); // a splash stands on its base
     expect(T.OBL[el('impact', 4)]).toBeLessThan(1); // the ring is painted in perspective
   });
-  it('the fire flipbook frames share one size and are centred on their cell', () => {
+  it('the fire and blast flipbook frames share one size and are centred', () => {
+    for (const fr of [FX_RECTS.fire, FX_RECTS.blast]) for (const r of fr) {
+      expect(r[2]).toBe(fr[0][2]);
+      expect(r[3]).toBe(fr[0][3]);
+      expect(r[4]).toBeCloseTo(0.5, 1);
+    }
     const fr = FX_RECTS.fire;
     for (const r of fr) {
       expect(r[2]).toBe(fr[0][2]);
