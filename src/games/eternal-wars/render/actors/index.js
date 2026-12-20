@@ -35,6 +35,7 @@ const CHAIN = {
 function createLibrary(materials) {
   const designs = new Map();
   let vc;
+  let own = null;
   return {
     design(kind) {
       if (!designs.has(kind)) designs.set(kind, DESIGNS[kind]());
@@ -43,9 +44,20 @@ function createLibrary(materials) {
     /** The painted material with vertex colours when the WORLD materials support it (paint({ vertexColors: true })), else null. */
     vertexMaterial() {
       if (vc === undefined) {
+        vc = null;
         try {
           const m = materials.paint({ color: '#ffffff', vertexColors: true });
-          vc = m && m.vertexColors === true ? m : null;
+          if (m && m.vertexColors === true) vc = m;
+          else if (m && !m.isShaderMaterial && m.color) {
+            // the painted material does not take the option yet: our own white copy with vertex colours, keeping its shader hooks
+            own = m.clone();
+            own.onBeforeCompile = m.onBeforeCompile;
+            own.customProgramCacheKey = m.customProgramCacheKey;
+            own.color.set('#ffffff');
+            own.vertexColors = true;
+            own.needsUpdate = true;
+            vc = own;
+          }
         } catch {
           vc = null;
         }
@@ -53,6 +65,7 @@ function createLibrary(materials) {
       return vc;
     },
     dispose() {
+      own?.dispose();
       for (const d of designs.values()) {
         d.geo.all.dispose();
         for (const s of d.geo.slots) s.geometry.dispose();
