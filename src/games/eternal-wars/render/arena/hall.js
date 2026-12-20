@@ -30,7 +30,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
   const stone = createBuilder(rnd);
   const brass = createBuilder(rnd);
   const cloth = createBuilder(rnd);
-  const hull = cfg.hull ? createBuilder(rnd) : null;
+  const hull = cfg.hull ? createBuilder(prng(99)) : null; // (its own random: the stone layout must not change with the tier)
   const flames = createFlames(materials);
   const lamps = createLamps(materials, flames);
   const poly = ch.floor;
@@ -218,26 +218,33 @@ function throne(stone, brass, cloth, s, { hull, flames, lights, lamps }) {
 function buffalo(stone, brass, x, z, { ry = 0, hull }) {
   const S = kitShapes();
   const P = place(x, 0, z, ry, 1.05);
-  const body = '#2c2536';
-  stone.add(S.box, { parent: P, y: 0.25, sx: 2.0, sy: 0.5, sz: 2.8, color: '#1c1724' });
-  brass.add(S.box, { parent: P, y: 0.51, sx: 2.05, sy: 0.04, sz: 2.85, color: STONE.hall.trim, ao: false });
-  stone.add(S.ball, { parent: P, y: 1.05, z: -0.2, sx: 1.6, sy: 1.15, sz: 2.4, color: body });
-  hull?.add(S.ball, { parent: P, y: 1.05, z: -0.2, sx: 1.6, sy: 1.15, sz: 2.4, ao: false });
-  stone.add(S.ball, { parent: P, y: 1.5, z: -0.5, sx: 1.3, sy: 0.7, sz: 1.2, color: body }); // the hump
-  stone.add(S.ball, { parent: P, y: 1.2, z: 1.15, sx: 0.9, sy: 0.85, sz: 1.0, color: body }); // the head
-  stone.add(S.box, { parent: P, y: 0.95, z: 1.62, sx: 0.62, sy: 0.45, sz: 0.4, color: '#251f2e' }); // the muzzle
+  const body = '#3a3248';
+  const trim = STONE.hall.trim;
+  // the plinth, a brass border around its top
+  stone.add(S.box, { parent: P, y: 0.22, sx: 2.2, sy: 0.44, sz: 3.4, color: '#1e1828' });
+  for (const [bx, bz, w, d] of [[0, 1.68, 2.2, 0.06], [0, -1.68, 2.2, 0.06], [1.08, 0, 0.06, 3.4], [-1.08, 0, 0.06, 3.4]]) brass.add(S.box, { parent: P, x: bx, y: 0.45, z: bz, sx: w, sy: 0.04, sz: d, color: trim, ao: false });
+  // the body lying down, the shoulder hump, the head held low and forward
+  stone.add(S.ball, { parent: P, y: 0.95, z: -0.35, sx: 1.7, sy: 1.05, sz: 2.5, color: body });
+  hull?.add(S.ball, { parent: P, y: 0.95, z: -0.35, sx: 1.7, sy: 1.05, sz: 2.5, ao: false });
+  stone.add(S.ball, { parent: P, y: 1.3, z: 0.35, sx: 1.45, sy: 0.95, sz: 1.2, color: body });
+  stone.add(S.ball, { parent: P, y: 1.05, z: 1.25, sx: 0.78, sy: 0.72, sz: 0.95, color: body });
+  stone.add(S.box, { parent: P, y: 0.86, z: 1.7, sx: 0.56, sy: 0.4, sz: 0.42, color: '#2e2838' });
   for (const sx of [-1, 1]) {
-    // the great swept horns: half tori curving out and back
-    const horn = new THREE.TorusGeometry(0.62, 0.11, 6, 12, Math.PI * 0.85);
-    brass.add(horn, { parent: P, x: sx * 0.62, y: 1.55, z: 1.0, rz: sx < 0 ? Math.PI * 0.1 : Math.PI * 0.05 + Math.PI * 0.85, ry: sx * 0.35, color: '#8a7a60', ao: false });
+    // a crescent horn sweeping out, back and up from the top of the head
+    const pts = [[0.22, 0, 0], [0.6, 0.08, -0.05], [0.95, 0.28, -0.3], [1.08, 0.58, -0.62]].map(([px, py, pz]) => new THREE.Vector3(sx * px, py, pz));
+    const horn = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.09, 6, false);
+    brass.add(horn, { parent: P, y: 1.38, z: 1.15, color: '#5a4c44', ao: false });
+    hull?.add(horn, { parent: P, y: 1.38, z: 1.15, ao: false });
     horn.dispose();
-    brass.add(S.cone8, { parent: P, x: sx * 1.28, y: 1.9, z: 0.85, s: 0.16, sy: 0.3, color: STONE.hall.trim, ao: false });
-    stone.add(S.box, { parent: P, x: sx * 0.6, y: 0.62, z: 0.75, sx: 0.36, sy: 0.24, sz: 0.8, color: '#221c2b' }); // folded forelegs
+    brass.add(S.cone8, { parent: P, x: sx * 1.09, y: 2.0, z: 0.5, rx: -0.5, sx: 0.17, sy: 0.32, sz: 0.17, color: trim, ao: false });
+    stone.add(S.ball, { parent: P, x: sx * 0.42, y: 1.22, z: 1.0, sx: 0.32, sy: 0.16, sz: 0.2, color: body }); // the ears
+    stone.add(S.box, { parent: P, x: sx * 0.55, y: 0.55, z: 1.05, sx: 0.32, sy: 0.22, sz: 0.85, color: '#2a2434' }); // folded forelegs
+    brass.add(S.ball, { parent: P, x: sx * 0.2, y: 1.15, z: 1.68, s: 0.08, color: trim, ao: false }); // the eyes, gilded
   }
-  brass.add(S.torus, { parent: P, y: 1.0, z: 0.82, rx: 0.4, sx: 1.0, sy: 1.0, sz: 0.6, color: STONE.hall.trim, ao: false }); // the collar
-  brass.add(S.ball, { parent: P, y: 0.82, z: 1.25, s: 0.2, color: STONE.hall.trim, ao: false }); // the bell
+  brass.add(S.torus, { parent: P, y: 1.0, z: 0.95, rx: 0.35, sx: 1.05, sy: 1.05, sz: 0.5, color: trim, ao: false }); // the collar
+  brass.add(S.ball, { parent: P, y: 0.7, z: 1.32, s: 0.2, color: trim, ao: false }); // the bell
+  brass.add(S.box, { parent: P, y: 1.5, z: -0.1, sx: 1.3, sy: 0.06, sz: 1.6, color: '#8a1d3a', ao: false }); // a saddle cloth
 }
-
 function desk(stone, brass, cloth, s, c, { lamps, lights }) {
   const S = kitShapes();
   const ry = faceCentre(s, c) * 0.6;

@@ -21,7 +21,7 @@ export const PALETTES = Object.freeze({
   },
   hall: {
     key: '#ffdcb4', keyI: 1.15, keyDir: [-0.3, 0.85, 0.42], sky: '#8c6aa4', ground: '#2a1c34', shade: '#8a6cb0', rim: '#ffc890', rimI: 0.6,
-    ink: '#0d0a16', fog: '#140e1f', fogA: [0.5, 6], fogD: [46, 85], vignette: 0.6,
+    ink: '#0d0a16', fog: '#1e1226', fogA: [0.5, 6], fogD: [46, 85], vignette: 0.5, exposure: 1.12,
   },
   mahatala: {
     key: '#e8fff4', keyI: 0.95, keyDir: [-0.4, 0.82, 0.4], sky: '#3f8c8c', ground: '#123038', shade: '#3f7f9a', rim: '#ff9c86', rimI: 0.5,
@@ -63,6 +63,7 @@ export function createMaterials({ quality = 'medium' } = {}) {
   const owned = new Set(); // every material made here (cached or not), for setTier / dispose
   let tier = quality;
   let cfg = tierConfig(tier);
+  let exposureBase = 1; // the realm's own brightness (palette.exposure)
   const shared = createShared(12);
   let brushTex = null;
   try {
@@ -218,12 +219,13 @@ export function createMaterials({ quality = 'medium' } = {}) {
       shared.uFogColor.value.set(p.fog);
       shared.uFog.value.set(p.fogA[0], p.fogA[1], p.fogD[0], p.fogD[1]);
       shared.uVignette.value = p.vignette;
+      exposureBase = p.exposure ?? 1;
       return p;
     },
     /** Per frame: time, exposure (0..1), the drawn size in device pixels and the halftone cell in device pixels. */
     frame({ time, exposure, width, height, dot }) {
       if (time != null) shared.uTime.value = time;
-      if (exposure != null) shared.uExposure.value = exposure;
+      if (exposure != null) shared.uExposure.value = exposure * exposureBase;
       if (width && height) shared.uResolution.value.set(width, height);
       if (dot) shared.uDot.value = dot;
     },

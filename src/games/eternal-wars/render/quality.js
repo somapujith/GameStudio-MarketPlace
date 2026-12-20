@@ -11,7 +11,7 @@ export const TIERS = ['low', 'medium', 'high'];
 export const QUALITY = Object.freeze({
   low: Object.freeze({
     pixelRatio: 1, // never above the device's own
-    pixelBudget: 1.1, // megapixels the scene may shade at render scale 1
+    pixelBudget: 1.5, // megapixels the scene may shade at render scale 1 (1080p: ratio 0.85; the governor lowers the scale further if it must)
     msaa: 0,
     points: 6, // point lights the paint shader adds (braziers, gold, lamps nearest the camera)
     brush: 1, // brush texture samples per pixel (0 none, 1 top-down, 2 biplanar)
@@ -26,7 +26,7 @@ export const QUALITY = Object.freeze({
   }),
   medium: Object.freeze({
     pixelRatio: 1.25,
-    pixelBudget: 1.9,
+    pixelBudget: 2.2,
     msaa: 2,
     points: 8,
     brush: 2,

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { prng } from '../textures.js';
 import { createBuilder, kitShapes, pillar, STONE } from '../arena/kit.js';
 import { createFlames } from '../arena/common.js';
+import { createDust } from './dust.js';
 
 const BACKDROP_URL = (realm) => `/art/eternal-wars/backdrops/${realm}.webp`;
 const probed = new Map();
@@ -121,6 +122,12 @@ export function createBackdrop(realm, { materials, cfg }) {
 
   if (realm === 'hall') buildHallBackdrop(group, { materials, cfg, rnd, owned });
   else buildPaataalaBackdrop(group, { materials, cfg, rnd, owned, textures, lights });
+  // motes drifting up through the light: embers in Paataala, warm dust in the hall (none on low)
+  const dust = createDust(materials, { count: cfg.dust, color: realm === 'hall' ? '#ffd9a0' : '#ff9a5a', rect: realm === 'hall' ? { x0: -15, z0: -12, x1: 15, z1: 11 } : { x0: -13, z0: -10, x1: 13, z1: 10 } });
+  if (dust) {
+    group.add(dust);
+    owned.push(dust.userData.ownMaterial);
+  }
 
   // the lead's painting, if there is one: hung far behind the far wall, tipped back toward the camera
   probeBackdrop(realm === 'hall' ? 'hall' : 'paataala').then((ok) => {

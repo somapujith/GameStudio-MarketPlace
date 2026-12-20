@@ -23,7 +23,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
   const group = new THREE.Group();
   group.name = `paataala:${ch.id}`;
   const stone = createBuilder(rnd);
-  const hull = cfg.hull ? createBuilder(rnd) : null;
+  const hull = cfg.hull ? createBuilder(prng(99)) : null; // (its own random: the stone layout must not change with the tier)
   const cloth = createBuilder(rnd);
   const flames = createFlames(materials);
   const arrival = isArrival(ch);
@@ -291,17 +291,24 @@ function lily(b, x, z, r = 0.5, y = 0.05) {
   b.add(S.ball, { x, y: y + 0.16, z, s: r * 0.4, color: '#f2c55a', ao: false });
 }
 
-/** Vishasura's dais: dark obsidian steps, violet-flamed braziers, two coiled serpents. */
+/** Vishasura's dais: obsidian steps with a violet inlay ring, a great black cobra rearing behind, violet-flamed braziers. */
 function vishasuraDais(b, x, z, { pal, flames, lights }) {
   const S = kitShapes();
   const P = place(x, 0, z);
-  b.add(S.cyl8, { parent: P, y: 0.12, sx: 3.6, sy: 0.24, sz: 3.6, color: '#2a1a38' });
-  b.add(S.cyl8, { parent: P, y: 0.34, sx: 2.8, sy: 0.22, sz: 2.8, color: '#3a2450' });
-  b.add(S.cyl8, { parent: P, y: 0.47, sx: 2.86, sy: 0.05, sz: 2.86, color: '#8a5ad0', jitter: 0.02 });
+  b.add(S.cyl8, { parent: P, y: 0.12, sx: 3.6, sy: 0.24, sz: 3.6, color: '#2a2034' });
+  b.add(S.cyl8, { parent: P, y: 0.33, sx: 2.9, sy: 0.2, sz: 2.9, color: '#3a2c48' });
+  const ring = new THREE.TorusGeometry(1.2, 0.045, 5, 32);
+  b.add(ring, { parent: P, y: 0.44, rx: Math.PI / 2, color: '#b080ff', ao: false });
+  ring.dispose();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    b.add(S.gem, { parent: P, x: Math.cos(a) * 1.55, y: 0.36, z: Math.sin(a) * 1.55, sx: 0.12, sy: 0.08, sz: 0.12, color: '#b080ff', ao: false });
+  }
+  serpent(b, x, z - 1.7, { s: 1.15, pal: { ...pal, dark: '#1e1626', trim: '#8a5ad0' }, metal: '#2e2438' });
   for (const sx of [-1, 1]) {
     const bx = x + sx * 1.9;
-    const fl = brazier(b, bx, z - 0.6, { pal: { ...pal, bronze: '#5a3a7a', trim: '#a070e0' }, s: 0.85, tall: 1.2 });
-    flames.add(fl.x, fl.y, fl.z, 0.38);
+    const fl = brazier(b, bx, z - 0.6, { pal: { ...pal, bronze: '#4a3460', trim: '#a070e0', dark: '#1e1626' }, s: 0.85, tall: 1.2 });
+    flames.add(fl.x, fl.y, fl.z, 0.5);
     lights.add({ x: fl.x, y: fl.y + 0.3, z: fl.z, r: 5.5, color: '#b070ff', intensity: 1.1, flicker: 0.4 });
   }
 }

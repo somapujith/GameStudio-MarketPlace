@@ -41,18 +41,21 @@ const MEASURE = (sec) => `(async () => {
     enemies: __eternalwars.ctx.sim.state.enemies.length };
 })()`;
 
-const c = await launch({ port: cdp, w: W, h: H, gl: flag('soft') ? SOFT_FLAGS : GPU_FLAGS });
+// --vsync: the display's pace (as a player sees it): fps tops out at the refresh rate and 'over33' counts the frames that broke the 30 fps floor
+const VSYNC_FLAGS = GPU_FLAGS.filter((f) => f !== '--disable-gpu-vsync' && f !== '--disable-frame-rate-limit');
+const c = await launch({ port: cdp, w: W, h: H, gl: flag('soft') ? SOFT_FLAGS : flag('vsync') ? VSYNC_FLAGS : GPU_FLAGS });
 const rows = [];
 try {
   await c.viewport(W, H, DPR, false);
   await c.goto(`http://127.0.0.1:${port}/play/eternal-wars?debug`);
   await c.waitFor('!!(window.__eternalwars && window.__eternalwars.debug.world)', 120000);
-  await c.ev('__eternalwars.ctx.run.toHall && __eternalwars.ctx.run.toHall(), 1');
+  await c.ev('__eternalwars.ctx.run.toHall && __eternalwars.ctx.run.toHall(), __eternalwars.debug.step(0.1), 1'); // (the run loads its hall on the next step: before the previews)
+  await c.sleep(500);
   for (const t of tiers) {
     await c.ev(`(() => { const d = __eternalwars.debug; d.world.quality('${t}'); d.world.preview('${scene}'); ${scene.startsWith('combat') ? `d.world.doors('${scene}'); d.world.wave(${enemies});` : ''} d.teleport(${scene === 'hall' ? '0, 2' : '0, 1'}); ${flag('lock-scale') ? "d.world.view.governor.setTier('" + t + "', { lock: true, scale: 1 });" : ''} return 1; })()`);
     await c.sleep(warm * 1000);
     const m = await c.ev(MEASURE(seconds));
-    const row = { scene, tierAsked: t, viewport: `${W}x${H}@${DPR}`, ...m };
+    const row = { scene, tierAsked: t, viewport: `${W}x${H}@${DPR}`, vsync: flag('vsync'), ...m };
     rows.push(row);
     console.log(JSON.stringify(row));
     if (shots) {
