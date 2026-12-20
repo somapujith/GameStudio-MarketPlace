@@ -16,7 +16,7 @@ import { createFlash, createInk, createInkLevels, createShadows, createShellLeve
 import { createGhosts } from './ghosts.js';
 import { createGallery } from './gallery.js';
 import { instantiateModel, modelNow } from './glb.js';
-import { ARMS, attachHeld, disposeHeld, heldTip, setHeldModel, weaponNow } from './held.js';
+import { ARMS, attachHeld, disposeHeld, heldShown, heldTip, setHeldModel, weaponNow } from './held.js';
 import { createToonKit } from './toon.js';
 import { npcsForChamber, sharedFor } from './shared.js';
 import { createRack } from './rack.js';
@@ -614,7 +614,11 @@ export function createActors({ scene, materials, ctx }) {
       }
       a.heldPending = pending;
     }
-    for (const h of a.held) if (h.inkMesh) h.inkMesh.visible = a.inkMesh.visible;
+    const shown = a.held.length ? heldShown(a.dk, clip, clamp01((t || 0) / clipDur(a.family, clip))) : true;
+    for (const h of a.held) {
+      h.group.visible = shown;
+      if (h.inkMesh) h.inkMesh.visible = a.inkMesh.visible;
+    }
     // the dash after-images (player only)
     if (a.id === 'player' || e.galleryClip === 'dash') {
       a.ghostT -= dt;

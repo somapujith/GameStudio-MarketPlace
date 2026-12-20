@@ -22,7 +22,8 @@ const GLB_MAGIC = 0x46546c67;
 export const ARMS = Object.freeze({
   prince: [{ hand: 'R', id: 'khadga' }],
   spear: [{ hand: 'R', id: 'spear' }],
-  brute: [{ hand: 'R', id: 'mace', scale: 1.1 }, { hand: 'L', id: 'shield', at: [-0.03, 0.02, 0.16], scale: 1.05 }],
+  // the shield strapped along the forearm (up the arm from the fist, a little outward), not held out in front of the face
+  brute: [{ hand: 'R', id: 'mace', scale: 1.1 }, { hand: 'L', id: 'shield', at: [0.07, 0.16, 0.1], scale: 0.92 }],
   dancer: [{ hand: 'R', id: 'crescent' }, { hand: 'L', id: 'crescent', mirror: true }],
 });
 
@@ -182,6 +183,14 @@ export function setHeldModel(h, weapon, materialFor, ink) {
   h.painted = !!weapon;
   if (weapon) h.tip.copy(weapon.tip);
   else h.tip.set(0, 0, geo.boundingBox ? geo.boundingBox.max.z : 1);
+  return true;
+}
+
+/** The spearman's javelin leaves his hand as he throws (the effects fly it) and he draws the next one from his quiver. */
+export function heldShown(kind, clip, u) {
+  if (kind !== 'spear') return true;
+  if (clip === 'attack') return u < 0.42;
+  if (clip === 'recover') return u > 0.55;
   return true;
 }
 

@@ -132,7 +132,7 @@ HERO.rise = [
 const EASE_SNAP = (t) => 1 - (1 - t) ** 4; // reaches the pose almost at once: a recoil, an impact
 const EASE_WHIP = (t) => t * t * t * t; // slow start, violent finish: the strike's acceleration into the hit
 
-const ASURA_STAND = P({ spine: [0.16, 0, 0], head: [-0.08, 0, 0], uArmL: [-0.15, 0, 0.26], fArmL: [-0.55, 0, 0], uArmR: [-0.3, 0, -0.2], fArmR: [-0.95, 0, 0], _blade: -0.4, thighL: [-0.3, 0, 0.15], shinL: [0.38, 0, 0], thighR: [0.18, 0, -0.15], shinR: [0.32, 0, 0], _y: -0.06 });
+const ASURA_STAND = P({ spine: [0.16, 0, 0], head: [-0.08, 0, 0], uArmL: [-0.15, 0, 0.26], fArmL: [-0.55, 0, 0], uArmR: [-0.25, 0, -0.32], fArmR: [-0.85, 0, 0], _blade: -1.3, thighL: [-0.3, 0, 0.15], shinL: [0.38, 0, 0], thighR: [0.18, 0, -0.15], shinR: [0.32, 0, 0], _y: -0.06 });
 const SPEAR_DRAW = P({ hips: [0, -0.25, 0], spine: [-0.18, -0.6, 0.06], chest: [-0.06, -0.3, 0], head: [0.06, 0.9, -0.04], uArmR: [-2.55, -0.35, -0.5], fArmR: [-0.75, 0, 0], _blade: -0.55, uArmL: [-1.6, 0.35, 0.25], fArmL: [-0.05, 0, 0], thighL: [-0.6, 0, 0.16], shinL: [0.3, 0, 0], thighR: [0.42, 0, -0.16], shinR: [0.6, 0, 0], _y: -0.09, _z: -0.06 });
 const SPEAR_THROWN = P({ hips: [0, 0.3, 0], spine: [0.62, 0.55, -0.06], chest: [0.2, 0.32, 0], head: [0.04, -0.65, 0], uArmR: [-1.05, 0.65, 0.1], fArmR: [-0.1, 0, 0], _blade: 0.85, uArmL: [0.6, -0.2, 0.5], fArmL: [-0.6, 0, 0], thighL: [-0.85, 0, 0.16], shinL: [0.6, 0, 0], thighR: [0.62, 0, -0.12], shinR: [0.22, 0, 0], _y: -0.16, _z: 0.22 });
 const SPEAR_HURT = P({ spine: [-0.42, 0.18, 0.1], chest: [-0.16, 0, 0], head: [-0.45, 0.1, 0.12], uArmL: [0.35, 0, 0.8], fArmL: [-0.4, 0, 0], uArmR: [0.3, 0, -0.75], fArmR: [-0.5, 0, 0], _blade: 1.2, thighL: [-0.15, 0, 0.14], shinL: [0.28, 0, 0], thighR: [0.32, 0, -0.12], shinR: [0.2, 0, 0], _y: -0.04, _z: -0.17, _p: -0.07 });
@@ -177,8 +177,8 @@ export const SPEAR = {
   ],
 };
 
-const BRUTE_STAND = P({ spine: [0.16, 0, 0], head: [-0.12, 0, 0], uArmL: [-0.6, -0.3, 0.12], fArmL: [-1.2, 0, 0], _shield: -0.45, uArmR: [-0.15, 0, -0.34], fArmR: [-0.6, 0, 0], _blade: 0.7, thighL: [-0.12, 0, 0.2], shinL: [0.24, 0, 0], thighR: [0.08, 0, -0.2], shinR: [0.22, 0, 0], _y: -0.07 });
-const BRUTE_RAISED = P({ spine: [-0.3, -0.15, 0], chest: [-0.12, 0, 0], head: [0.12, 0.12, 0], uArmR: [-2.95, 0.05, -0.15], fArmR: [-0.8, 0, 0], _blade: -2.6, uArmL: [-0.65, -0.25, 0.32], fArmL: [-1.1, 0, 0], _shield: -0.3, thighL: [-0.3, 0, 0.22], shinL: [0.3, 0, 0], thighR: [0.24, 0, -0.2], shinR: [0.28, 0, 0], _y: -0.02 });
+const BRUTE_STAND = P({ spine: [0.16, 0, 0], head: [-0.12, 0, 0], uArmL: [-0.22, -0.15, 0.32], fArmL: [-0.95, 0, 0], _shield: -0.2, uArmR: [-0.15, 0, -0.34], fArmR: [-0.6, 0, 0], _blade: 0.7, thighL: [-0.12, 0, 0.2], shinL: [0.24, 0, 0], thighR: [0.08, 0, -0.2], shinR: [0.22, 0, 0], _y: -0.07 });
+const BRUTE_RAISED = P({ spine: [-0.3, -0.15, 0], chest: [-0.12, 0, 0], head: [0.12, 0.12, 0], uArmR: [-2.95, 0.05, -0.15], fArmR: [-0.8, 0, 0], _blade: -2.6, uArmL: [-0.3, -0.2, 0.42], fArmL: [-1.0, 0, 0], _shield: -0.15, thighL: [-0.3, 0, 0.22], shinL: [0.3, 0, 0], thighR: [0.24, 0, -0.2], shinR: [0.28, 0, 0], _y: -0.02 });
 // the slam's contact: the mace head on the floor at the centre of the slam circle (sim/tuning.js ENEMY.brute.ahead, 0.9 m), tested
 const BRUTE_IMPACT = P({ spine: [0.75, 0.1, 0], chest: [0.2, 0, 0], head: [-0.22, 0, 0], uArmR: [-0.5, 0.12, 0], fArmR: [-0.05, 0, 0], _blade: -0.4, uArmL: [0.22, -0.2, 0.6], fArmL: [-0.85, 0, 0], _shield: -0.6, thighL: [-0.88, 0, 0.24], shinL: [1.05, 0, 0], thighR: [0.26, 0, -0.2], shinR: [0.95, 0, 0], _y: -0.36, _z: 0 });
 const BRUTE_HURT = P({ spine: [-0.24, 0.12, 0.06], chest: [-0.1, 0, 0], head: [-0.32, 0.1, 0.08], uArmL: [-0.2, -0.2, 0.45], fArmL: [-1.0, 0, 0], _shield: -0.3, uArmR: [0.25, 0, -0.55], fArmR: [-0.4, 0, 0], _blade: 1.0, thighL: [-0.1, 0, 0.2], shinL: [0.25, 0, 0], thighR: [0.2, 0, -0.18], shinR: [0.2, 0, 0], _y: -0.06, _z: -0.1, _p: -0.04 });

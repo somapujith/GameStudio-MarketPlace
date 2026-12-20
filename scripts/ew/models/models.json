@@ -9,7 +9,7 @@
   },
   "kinds": {
     "prince": {
-      "src": "final2/prince-hq/prince-s2-rigged.glb",
+      "src": "final2/prince-hq/prince-s2-rigged3.glb",
       "painted": true,
       "tris": 24000,
       "texture": {
@@ -101,7 +101,7 @@
       "src": "final/r04-chitragupta/chitragupta-s1-rigged.glb"
     },
     "brute": {
-      "src": "final2/brute-hq/brute-s3-rigged2.glb",
+      "src": "final2/brute-hq/brute-s3-rigged3.glb",
       "painted": true,
       "tris": 18000,
       "texture": {
@@ -112,7 +112,7 @@
       }
     },
     "dancer": {
-      "src": "final2/dancer-hq/dancer-s2-rigged2.glb",
+      "src": "final2/dancer-hq/dancer-s2-rigged3.glb",
       "painted": true,
       "tris": 18000,
       "texture": {
@@ -123,7 +123,7 @@
       }
     },
     "spear": {
-      "src": "final2/spear-hq/spear-s2-rigged.glb",
+      "src": "final2/spear-hq/spear-s2-rigged3.glb",
       "painted": true,
       "tris": 18000,
       "texture": {
