@@ -226,7 +226,7 @@ export function createFeel({ ctx, root }) {
       quad.visible = vig > 0.003;
       if (quad.visible) {
         mat.uniforms.uK.value = vig;
-        mat.uniforms.uAspect.value = ctx?.view?.camera?.aspect || 16 / 9;
+        mat.uniforms.uAspect.value = ctx?.view?.aspect || ctx?.view?.camera?.aspect || 16 / 9;
       }
     },
     /** Debug: the state of the sequence. */
