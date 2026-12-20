@@ -2,12 +2,14 @@
 // player, hidden), clear(), dispose() }. One glyph atlas painted once on a canvas (ink outline + drop shadow, a brushed fill, our palette),
 // every digit an instance of ONE InstancedBufferGeometry (one draw call), camera-facing, drawn over the scene. Pooled: no per-frame
 // allocations. Numbers pop and rise on a slight random arc; rapid hits on one target stack into one growing number; heavy and critical
-// blows are bigger; a number never sits over the prince (it slides sideways off him). Reduced motion: no pop, no arc, a slow rise.
+// blows are bigger (a crit shudders as it lands); a number never sits over the prince (it slides sideways off him). Words from the
+// same atlas: "BREAK!" when a shield's guard gives (`guard-break`), "DODGE" when a foe skips away (`dodge`): they stamp in over the
+// foe's bar and rise straight up. Reduced motion: no pop, no arc, no shudder, a slow rise.
 import * as THREE from 'three';
 
 export const NUM = Object.freeze({
   cap: 32,
-  glyphsPer: 5,
+  glyphsPer: 6,
   life: 0.9,
   lifeBig: 1.15,
   stackWindow: 0.45, // s: another hit on the same target within this adds to its number
@@ -23,11 +25,17 @@ export const NUM = Object.freeze({
 /** Fill colours (the base palette #18152f #ff5367 #ffce94 #ffe998, plus the element colours of the vfx). */
 export const NUM_COLOURS = Object.freeze({
   physical: '#ffe998', heavy: '#ffc070', crit: '#ff5367', fire: '#ff9a4a', lightning: '#c4e6ff', water: '#7ae8dc', shadow: '#cfa6ff',
-  venom: '#b6f06a', player: '#ff5367', heal: '#b9f27a', block: '#c9d3e0',
+  venom: '#b6f06a', player: '#ff5367', heal: '#b9f27a', block: '#c9d3e0', break: '#ffd166', dodge: '#dfe6f2',
 });
 
-/** The glyphs in the atlas: digits, '+', '!', and '#' drawn as a small shield (a blow stopped by armour). */
-export const GLYPHS = '0123456789+!#';
+/** The words a foe's moment shows (event -> text, colour, size). */
+export const WORDS = Object.freeze({
+  'guard-break': Object.freeze({ text: 'BREAK!', colour: NUM_COLOURS.break, size: 'heavy' }),
+  dodge: Object.freeze({ text: 'DODGE', colour: NUM_COLOURS.dodge, size: 'small' }),
+});
+
+/** The glyphs in the atlas: digits, '+', '!', '#' drawn as a small shield (a blow stopped by armour), and the letters of WORDS. */
+export const GLYPHS = '0123456789+!#BREAKDOG';
 
 const TICK_SOURCES = new Set(['status', 'zone', 'hazard']);
 
@@ -47,7 +55,7 @@ export function classifyHit(d) {
 export function createNumbers(cap = NUM.cap) {
   const list = [];
   for (let i = 0; i < cap; i++) {
-    list.push({ alive: false, target: '', kind: '', value: 0, crit: false, x: 0, y: 0, z: 0, age: 0, life: 1, size: 0.4, colour: '#ffffff', vx: 0, pop: 0, repop: 0, last: 0, stacks: 0, push: 0, pushTo: 0, born: 0 });
+    list.push({ alive: false, target: '', kind: '', text: '', value: 0, crit: false, x: 0, y: 0, z: 0, age: 0, life: 1, size: 0.4, colour: '#ffffff', vx: 0, pop: 0, repop: 0, last: 0, stacks: 0, push: 0, pushTo: 0, born: 0 });
   }
   return { list, clock: 0, seq: 0 };
 }
@@ -59,7 +67,7 @@ export function createNumbers(cap = NUM.cap) {
 export function addNumber(nums, o) {
   const now = nums.clock;
   const list = nums.list;
-  if (o.kind !== 'block') {
+  if (o.kind !== 'block' && o.kind !== 'word') {
     for (let i = 0; i < list.length; i++) {
       const n = list[i];
       if (!n.alive || n.target !== o.target || n.kind !== o.kind || now - n.last > NUM.stackWindow) continue;
@@ -90,6 +98,7 @@ export function addNumber(nums, o) {
   slot.alive = true;
   slot.target = o.target || '';
   slot.kind = o.kind || 'enemy';
+  slot.text = o.kind === 'word' ? String(o.text || '').slice(0, NUM.glyphsPer) : '';
   slot.value = o.amount || 0;
   slot.crit = !!o.crit;
   slot.x = o.x;
@@ -99,7 +108,8 @@ export function addNumber(nums, o) {
   slot.life = big ? NUM.lifeBig : NUM.life;
   slot.size = NUM.size[o.size] || NUM.size.normal;
   slot.colour = o.colour || NUM_COLOURS.physical;
-  slot.vx = (r() < 0.5 ? -1 : 1) * (NUM.drift[0] + r() * (NUM.drift[1] - NUM.drift[0]));
+  slot.vx = o.kind === 'word' ? 0 : (r() < 0.5 ? -1 : 1) * (NUM.drift[0] + r() * (NUM.drift[1] - NUM.drift[0]));
+  if (o.kind === 'word') slot.life = NUM.lifeBig;
   slot.pop = 0;
   slot.repop = 0;
   slot.last = now;
@@ -123,9 +133,10 @@ export function stepNumbers(nums, dt) {
   }
 }
 
-/** What a number reads: '12', '+5', '30!', '#' (the shield). */
+/** What a number reads: '12', '+5', '30!', '#' (the shield), or its word ('BREAK!'). */
 export function numberText(n) {
   if (n.kind === 'block') return '#';
+  if (n.kind === 'word') return n.text || '';
   const v = Math.max(1, Math.round(n.value));
   if (n.kind === 'heal') return `+${v}`;
   return n.crit ? `${v}!` : `${v}`;
@@ -135,11 +146,20 @@ export function numberText(n) {
 export function popScale(n, reduced = false) {
   if (reduced) return 1;
   const a = n.age;
+  // words and crits stamp in from bigger
+  const peak = n.kind === 'word' ? 1.75 : n.crit ? 1.6 : 1.38;
+  const from = n.kind === 'word' ? 2.2 : 0.55;
   let s;
-  if (a < 0.06) s = 0.55 + (1.38 - 0.55) * (a / 0.06);
-  else if (a < 0.17) s = 1.38 - 0.38 * ((a - 0.06) / 0.11);
+  if (a < 0.06) s = from + (peak - from) * (a / 0.06);
+  else if (a < 0.17) s = peak - (peak - 1) * ((a - 0.06) / 0.11);
   else s = 1;
   return s * (1 + 0.22 * n.repop);
+}
+
+/** A crit's shudder as it lands (view metres, sideways): a few fast swings that die out in 0.22 s. 0 for anything else. */
+export function shudderOf(n, reduced = false) {
+  if (reduced || !n.crit || n.age > 0.22) return 0;
+  return Math.sin(n.age * 95) * 0.06 * (1 - n.age / 0.22);
 }
 
 export function alphaOf(n) {
@@ -156,7 +176,13 @@ export function offsetOf(n, reduced = false, out = { x: 0, y: 0 }) {
     out.y = 0.45 * t;
     return out;
   }
-  out.x = n.vx * t + n.push;
+  if (n.kind === 'word') {
+    // straight up, easing out
+    out.x = n.push;
+    out.y = 0.9 * (1 - Math.exp(-t * 2.2));
+    return out;
+  }
+  out.x = n.vx * t + n.push + shudderOf(n);
   out.y = NUM.rise * t - 0.5 * NUM.grav * t * t;
   return out;
 }
@@ -392,6 +418,15 @@ export function createNumberLayer({ ctx, root, anchors = null }) {
   const v = new THREE.Vector3();
   const off = { x: 0, y: 0 };
 
+  /** A word over a foe (WORDS[type]) at (x, z), above where its bar sits. */
+  function word(type, d) {
+    const w = WORDS[type];
+    if (!w || !d || !Number.isFinite(d.x) || !Number.isFinite(d.z)) return;
+    addNumber(nums, { target: d.id || '', x: d.x, y: anchorY(d.id) + NUM.above + 0.35, z: d.z, amount: 0, kind: 'word', text: w.text, size: w.size, colour: w.colour, rand });
+  }
+  const offs = [];
+  if (typeof ctx?.on === 'function') for (const type of Object.keys(WORDS)) offs.push(ctx.on(type, (d) => word(type, d)));
+
   function place(d, cls, x, z) {
     addNumber(nums, { target: d.target === 'player' ? 'player' : d.id || '', x, y: anchorY(d.target === 'player' ? 'player' : d.id) + NUM.above, z, amount: d.amount || 0, kind: cls.kind, size: cls.size, colour: cls.colour, crit: !!d.crit, rand });
   }
@@ -414,7 +449,8 @@ export function createNumberLayer({ ctx, root, anchors = null }) {
       geo.instanceCount = 0;
     },
     /** dt: REAL seconds (numbers are read in screen time). player: {x, z} interpolated, or null. hidden: hide them all. */
-    update(dt, player, hidden) {
+    update(dtIn, player, hidden) {
+      const dt = dtIn * (ctx?.__hudSlow || 1); // (debug captures slow the read-outs down with the page's animations)
       stepNumbers(nums, dt);
       const cam = ctx?.view?.camera;
       if (hidden || !cam) {
@@ -454,6 +490,7 @@ export function createNumberLayer({ ctx, root, anchors = null }) {
         const s = n.size * popScale(n, red);
         let width = 0;
         for (let c = 0; c < text.length && c < NUM.glyphsPer; c++) width += (atlas.advance[glyphIndex(text[c])] || 0.6) * s;
+        width *= 0.88; // (the glyphs overlap, below)
         offsetOf(n, red, off);
         // keep it off the prince: compare boxes in NDC, push sideways in view space
         if (pIn && n.kind !== 'player') {
@@ -481,7 +518,7 @@ export function createNumberLayer({ ctx, root, anchors = null }) {
           aSize.setX(gi, s);
           aU.setXY(gi, gIdx / GLYPHS.length, (gIdx + 1) / GLYPHS.length);
           aTint.setXYZW(gi, tint.r, tint.g, tint.b, a);
-          x0 += adv * 0.92; // the ink outlines overlap a little, like hand lettering
+          x0 += adv * 0.88; // the ink outlines overlap a little, like hand lettering
           gi++;
         }
       }
@@ -496,6 +533,8 @@ export function createNumberLayer({ ctx, root, anchors = null }) {
     },
     dispose() {
       disposed = true;
+      for (const off of offs) off?.();
+      offs.length = 0;
       root.remove(mesh);
       geo.dispose();
       plane.dispose();
