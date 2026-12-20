@@ -21,6 +21,7 @@ export const CAM = Object.freeze({
   cineOut: 0.8, // s to return
   cinePitch: (38 * Math.PI) / 180, // a lower, more dramatic angle while a speaker talks
   cineLift: 1.5, // m: the look point rises to a speaker's chest
+  minHalfWidth: 6.5, // m: a narrow (portrait) screen pulls the camera back until at least 13 m of width shows
 });
 
 const DEG = Math.PI / 180;
@@ -30,6 +31,12 @@ export const smooth01 = (t) => {
   const x = clamp(t, 0, 1);
   return x * x * (3 - 2 * x);
 };
+
+/** The gameplay distance for a screen shape: 24 m, farther on a screen so narrow that less than 2 x minHalfWidth of the room would show. */
+export function distFor(aspect, m = CAM) {
+  const half = Math.tan(((m.fov * Math.PI) / 180) / 2) * Math.max(0.1, aspect);
+  return Math.max(m.dist, m.minHalfWidth / half);
+}
 
 /** Frame-rate independent exponential follow: the share of the remaining distance to cover this frame for a time constant `tau` (s). */
 export const dampFactor = (dt, tau) => (tau <= 0 ? 1 : 1 - Math.exp(-Math.max(0, dt) / tau));
@@ -179,7 +186,7 @@ export function createCameraRig(camera, opts = {}) {
     const key = `${bounds.minX},${bounds.maxX},${bounds.minZ},${bounds.maxZ},${aspect.toFixed(3)}`;
     if (key !== rangeKey) {
       rangeKey = key;
-      range = lookRange(bounds, groundExtents({ dist: m.dist, pitch: m.pitch, fov: m.fov, aspect }), m);
+      range = lookRange(bounds, groundExtents({ dist: distFor(aspect, m), pitch: m.pitch, fov: m.fov, aspect }), m);
     }
     return range;
   }
@@ -226,6 +233,7 @@ export function createCameraRig(camera, opts = {}) {
       game.x = look.x;
       game.y = 0;
       game.z = look.z;
+      game.dist = distFor(aspect, m);
       // the cinematic push-in: eased in and out on its own clock
       const want = cineSpec ? 1 : 0;
       const rate = dt / (want ? m.cineIn : m.cineOut);
@@ -238,7 +246,7 @@ export function createCameraRig(camera, opts = {}) {
         cine.x = s.point.x;
         cine.z = s.point.z;
         cine.y = m.cineLift;
-        cine.dist = m.dist / Math.max(1, s.zoom || 1.6);
+        cine.dist = game.dist / Math.max(1, s.zoom || 1.6);
         cine.pitch = m.cinePitch;
         p = mixPose(game, cine, smooth01(cineW), tmp);
       }

@@ -251,7 +251,8 @@ export function createView({ canvas, ctx }) {
           tr.inAnchored = true;
         }
         const r = transitionPose(tr.kind, tr.phase, Math.max(0, Math.min(1, tr.t)), rig.pose, tr.anchors);
-        override = { pose: r.pose, weight: r.weight };
+        // with reduced motion the camera holds still and only the light fades
+        override = ctx.quality.reducedMotion ? null : { pose: r.pose, weight: r.weight };
         exposure = r.exposure;
       }
       if (cine) {

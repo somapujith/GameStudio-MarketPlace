@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAM, boundsOf, clampLook, createCameraRig, dampFactor, groundExtents, leanFor, lookRange, posePosition, shakeOffset } from './camera.js';
+import { CAM, boundsOf, clampLook, createCameraRig, dampFactor, distFor, groundExtents, leanFor, lookRange, posePosition, shakeOffset } from './camera.js';
 
 const DEG = Math.PI / 180;
 const fakeCamera = () => ({
@@ -26,6 +26,16 @@ describe('camera pose', () => {
     expect(CAM.dist).toBe(24);
     expect(CAM.damping).toBeCloseTo(0.15, 6);
     expect(CAM.leanMax).toBeCloseTo(1.5, 6);
+  });
+});
+
+describe('screen shape', () => {
+  it('keeps 24 m on landscape and 4:3 screens, pulls back on a portrait phone so ~13 m of width shows', () => {
+    expect(distFor(16 / 9)).toBe(24);
+    expect(distFor(4 / 3)).toBe(24);
+    const d = distFor(430 / 900);
+    expect(d).toBeGreaterThan(24);
+    expect(groundExtents({ dist: d, aspect: 430 / 900 }).half).toBeCloseTo(CAM.minHalfWidth, 6);
   });
 });
 
