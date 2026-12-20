@@ -16,7 +16,7 @@ from scipy.cluster.vq import kmeans2
 ap = argparse.ArgumentParser()
 ap.add_argument("dir")
 ap.add_argument("--colors", type=int, default=16)
-ap.add_argument("--line", type=float, default=2.0)
+ap.add_argument("--line", type=float, default=1.0)
 ap.add_argument("--keep", type=float, default=0.25)
 ap.add_argument("--force", action="store_true")
 a = ap.parse_args()
@@ -66,7 +66,7 @@ for name in cams["views"]:
     dl = np.zeros((h, w), np.float32)
     dl[:, 1:] = np.maximum(dl[:, 1:], np.linalg.norm(cl[:, 1:] - cl[:, :-1], axis=-1))
     dl[1:, :] = np.maximum(dl[1:, :], np.linalg.norm(cl[1:, :] - cl[:-1, :], axis=-1))
-    e_col = dl > 22
+    e_col = dl > 28
     # ink 2: depth jumps; ink 3: creases (normals of the visible points)
     pos = vp[..., :3]
     pix = cams["height"] * 1.12 / h
@@ -80,7 +80,7 @@ for name in cams["views"]:
     nb = np.zeros((h, w), np.float32)
     nb[:, 1:] = np.maximum(nb[:, 1:], 1 - (nrm[:, 1:] * nrm[:, :-1]).sum(-1))
     nb[1:, :] = np.maximum(nb[1:, :], 1 - (nrm[1:, :] * nrm[:-1, :]).sum(-1))
-    e_crease = (ndimage.median_filter(nb, 3) > 0.35) & cov
+    e_crease = (ndimage.median_filter(nb, 3) > 0.5) & cov
     sil = cov & ~ndimage.binary_erosion(cov, iterations=1)
     ink = e_col | e_depth | e_crease | sil
     ink = ndimage.binary_opening(ink, structure=np.ones((1, 2))) | ndimage.binary_opening(ink, structure=np.ones((2, 1)))

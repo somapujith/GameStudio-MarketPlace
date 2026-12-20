@@ -137,9 +137,10 @@ const SCENE_KEYS = ['uKeyDir', 'uKeyColor', 'uSky', 'uGround', 'uRimColor', 'uIn
 export const LOOK = Object.freeze({
   default: { gain: 1.25, sat: 1.1, lift: 0.04, rim: 1, ink: 0.85, mid: 0.7 },
   prince: { gain: 1.08, sat: 1.06, lift: 0.03, rim: 1.25, ink: 0.85, mid: 0.72 },
-  spear: { gain: 1.08, sat: 1.04, lift: 0.03, rim: 1, ink: 0.85, mid: 0.7 },
-  brute: { gain: 1.08, sat: 1.04, lift: 0.03, rim: 1, ink: 0.85, mid: 0.7 },
-  dancer: { gain: 1.08, sat: 1.04, lift: 0.03, rim: 1, ink: 0.85, mid: 0.7 },
+  // the enemies a touch lighter than their paint: purple skin on a purple floor needs the value step
+  spear: { gain: 1.22, sat: 1.08, lift: 0.04, rim: 1.1, ink: 0.85, mid: 0.72 },
+  brute: { gain: 1.15, sat: 1.06, lift: 0.04, rim: 1.1, ink: 0.85, mid: 0.72 },
+  dancer: { gain: 1.22, sat: 1.08, lift: 0.04, rim: 1.1, ink: 0.85, mid: 0.72 },
   yama: { gain: 1.1, sat: 1.05, lift: 0.04, rim: 0.8, ink: 0.85, mid: 0.66 },
   weapon: { gain: 1.1, sat: 1.05, lift: 0.03, rim: 1.1, ink: 0.6, mid: 0.72 },
   standin: { gain: 1.0, sat: 1.05, lift: 0.04, rim: 1, ink: 0.85, mid: 0.7 },
