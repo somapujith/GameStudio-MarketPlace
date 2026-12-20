@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { B, NB, makeLayout } from './rig.js';
 import { DESIGNS, KINDS, designKindFor } from './designs.js';
-import { DUR, PL, R_S, R_Y, R_YAW, addLayers, blendPose, clipOf, clipPose, compilePose, createChain, familyOf, runPhaseRate, sampleTrack, spring, updateChain } from './pose.js';
+import { DUR, PL, R_S, R_Y, R_YAW, addLayers, blendPose, clipDur, clipOf, clipPose, compilePose, createChain, familyOf, runPhaseRate, sampleTrack, spring, updateChain } from './pose.js';
+import { ENEMY } from '../../sim/tuning.js';
 import { chooseClip, CLIP_NAMES } from './clips.js';
 import { npcsForChamber, sharedFor } from './shared.js';
 import { shellLevel } from './shells.js';
@@ -100,12 +101,29 @@ describe('poses', () => {
     const b = Float32Array.from(clipPose(out, 'brute', 'windup', 0, { telegraphT: 1 }));
     expect(b[B.uArmR * 3]).toBeLessThan(a[B.uArmR * 3] - 1); // the mace goes up overhead
   });
-  it('the dancer spins whole turns, so the spin ends where it started', () => {
+  it('the dancer whirls one whole turn out of her lunge, so the spin ends where it started', () => {
     const out = new Float32Array(PL);
-    const mid = clipPose(out, 'dancer', 'attack', DUR.attack * 0.45)[R_YAW];
+    const d = clipDur('dancer', 'recover');
+    const mid = clipPose(out, 'dancer', 'recover', d * 0.3)[R_YAW];
     expect(mid).toBeGreaterThan(1);
-    const end = clipPose(out, 'dancer', 'attack', DUR.attack)[R_YAW];
-    expect(end).toBeCloseTo(Math.PI * 4, 3);
+    const end = clipPose(out, 'dancer', 'recover', d)[R_YAW];
+    expect(end).toBeCloseTo(Math.PI * 2, 3);
+  });
+  it('the enemies time their clips with the sim, and strike in beats: snap, overshoot, settle', () => {
+    for (const f of ['spear', 'brute', 'dancer']) {
+      expect(clipDur(f, 'windup')).toBe(ENEMY[f].windup);
+      expect(clipDur(f, 'attack')).toBe(ENEMY[f].attackT);
+      expect(clipDur(f, 'recover')).toBe(ENEMY[f].recover);
+      const out = new Float32Array(PL);
+      // the attack's end is the recover's start (no pop between the two clips)
+      const end = Float32Array.from(clipPose(out, f, 'attack', clipDur(f, 'attack')));
+      const start = Float32Array.from(clipPose(out, f, 'recover', 0));
+      for (let i = 0; i < PL; i++) if (i !== R_YAW) expect(Math.abs(end[i] - start[i])).toBeLessThan(1e-4);
+      // the held windup trembles in its last beat, and the attack starts from the windup's extreme
+      const w = Float32Array.from(clipPose(out, f, 'windup', 0, { telegraphT: 0.86 }));
+      const a0 = Float32Array.from(clipPose(out, f, 'attack', 0));
+      expect(Math.abs(w[B.uArmR * 3] - a0[B.uArmR * 3])).toBeLessThan(0.05);
+    }
   });
   it('the special charges with the charge and every family has a stand pose', () => {
     const out = new Float32Array(PL);

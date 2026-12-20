@@ -4,7 +4,7 @@
 // each frame = the pose array (bone Euler angles YXZ, three.js axes, the model facing +z) + root channels (R_Y, R_Z, R_S, R_P, R_YAW, R_ROLL).
 //   node scripts/ew/bake-clips.mjs [out.json]
 import fs from 'node:fs';
-import { DUR, PL, addLayers, clipPose, runPhaseRate } from '../../src/games/eternal-wars/render/actors/pose.js';
+import { PL, addLayers, clipDur, clipPose, runPhaseRate } from '../../src/games/eternal-wars/render/actors/pose.js';
 import { BONES } from '../../src/games/eternal-wars/render/actors/rig.js';
 
 const FPS = 60;
@@ -37,7 +37,7 @@ function bake(len, loop, fn) {
 function familyClips(fam, { speed, scale }) {
   const clips = {};
   const shot = (name, clip = name, ex = {}) => {
-    const d = ex.dur || DUR[clip] || 0.4;
+    const d = ex.dur || clipDur(fam, clip);
     clips[name] = bake(d, false, (o, t) => {
       clipPose(o, fam, clip, t, ex);
       addLayers(o, fam, clip, { time: t });
