@@ -65,6 +65,7 @@ export function createGame({ canvas, seed = (Date.now() >>> 0) ^ 0x5eed, onSnaps
   const snapshotters = [];
   const disposers = [];
   const rng = createRng(seed);
+  const queuedTransitions = [];
 
   const ctx = {
     STEP,
@@ -133,6 +134,10 @@ export function createGame({ canvas, seed = (Date.now() >>> 0) ^ 0x5eed, onSnaps
     transition(kind, between = null) {
       const durations = { descent: [1.6, 1.2], rebirth: [1.2, 1.4], chamber: [0.45, 0.45], 'slice-end': [1.2, 1.0] };
       const [outS, inS] = durations[kind] || [0.6, 0.6];
+      if (ctx.state.transition) {
+        // one at a time: a transition asked for during another starts when the running one has finished
+        return new Promise((resolve) => queuedTransitions.push(() => ctx.transition(kind, between).then(resolve)));
+      }
       return new Promise((resolve) => {
         ctx.state.transition = { kind, phase: 'out', left: outS, inS, between, resolve };
         ctx.state.paused = true;
@@ -162,6 +167,8 @@ export function createGame({ canvas, seed = (Date.now() >>> 0) ^ 0x5eed, onSnaps
     ctx.state.paused = false;
     ctx.emit('transition:done', { kind: t.kind });
     t.resolve();
+    const next = queuedTransitions.shift();
+    if (next) next();
   }
 
   const install = (name, fn) => {

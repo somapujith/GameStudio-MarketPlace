@@ -116,11 +116,10 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
       actions.moveX = actions.moveZ = 0;
       actions.special = false;
       specialWas = false;
-      // pause still works while a menu is open, so Esc can close it
-      if (queued.has('pause')) {
-        actions.pause = true;
-        queued.delete('pause');
-      }
+      // pause still works while a menu is open, so Esc can close it; every other press made in a menu is dropped,
+      // so a click or E used inside a menu never fires as an attack or interaction once the menu closes
+      if (queued.has('pause')) actions.pause = true;
+      queued.clear();
       return actions;
     }
     let kx = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);

@@ -24,3 +24,18 @@ describe('ctx.transition', () => {
     game.dispose();
   });
 });
+
+describe('ctx.transition queueing', () => {
+  it('runs a second transition after the first instead of overwriting it', async () => {
+    const game = createGame({ canvas: null, seed: 4 });
+    const order = [];
+    const a = game.ctx.transition('chamber', () => order.push('a'));
+    const b = game.ctx.transition('chamber', () => order.push('b'));
+    game.advance(1.0);
+    await a;
+    game.advance(1.0);
+    await b;
+    expect(order).toEqual(['a', 'b']);
+    game.dispose();
+  });
+});

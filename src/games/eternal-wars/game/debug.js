@@ -19,6 +19,8 @@ export function installDebug(game) {
     boss: (kind) => ctx.run?.debug?.boss?.(kind),
     give: (blessingId) => ctx.run?.debug?.give?.(blessingId),
     quality: (tier) => ctx.view?.setQuality?.(tier),
+    die: () => ctx.run?.debug?.die?.(),
+    clear: () => ctx.run?.debug?.clear?.(),
   };
   window.__eternalwars = { ctx, game, debug };
 }
