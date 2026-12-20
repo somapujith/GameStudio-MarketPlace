@@ -1,0 +1,126 @@
+/* Transitions (UI agent): ink wipes and painted fades over everything, then the realm title card. */
+.ew-tr {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: auto;
+  overflow: hidden;
+}
+.ew-tr-fade {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, #241b44 0%, #110d22 70%, #07050f 100%);
+}
+.ew-tr.is-crimson .ew-tr-fade {
+  background: radial-gradient(ellipse at 50% 45%, #3a0f22 0%, #1a0812 70%, #07050f 100%);
+}
+.ew-tr.is-out .ew-tr-fade {
+  animation: ew-tr-fade-out var(--tr-dur) ease-in both;
+}
+.ew-tr.is-in .ew-tr-fade {
+  animation: ew-tr-fade-in var(--tr-dur) ease-out both;
+}
+@keyframes ew-tr-fade-out {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ew-tr-fade-in {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* the ink sheet is 170vw wide: its solid middle covers the screen when it sits at -35vw */
+.ew-tr-ink {
+  position: absolute;
+  top: -2vh;
+  bottom: -2vh;
+  left: 0;
+  width: 170vw;
+  will-change: transform;
+}
+.ew-tr-sheet {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ew-tr.is-ltr.is-out .ew-tr-ink {
+  animation: ew-wipe-ltr-out var(--tr-dur) cubic-bezier(0.45, 0.05, 0.3, 1) both;
+}
+.ew-tr.is-ltr.is-in .ew-tr-ink {
+  animation: ew-wipe-ltr-in var(--tr-dur) cubic-bezier(0.45, 0.05, 0.3, 1) both;
+}
+.ew-tr.is-rtl .ew-tr-sheet {
+  transform: scaleX(-1);
+}
+.ew-tr.is-rtl.is-out .ew-tr-ink {
+  animation: ew-wipe-rtl-out var(--tr-dur) cubic-bezier(0.45, 0.05, 0.3, 1) both;
+}
+.ew-tr.is-rtl.is-in .ew-tr-ink {
+  animation: ew-wipe-rtl-in var(--tr-dur) cubic-bezier(0.45, 0.05, 0.3, 1) both;
+}
+@keyframes ew-wipe-ltr-out {
+  from { transform: translateX(-172vw); }
+  to { transform: translateX(-35vw); }
+}
+@keyframes ew-wipe-ltr-in {
+  from { transform: translateX(-35vw); }
+  to { transform: translateX(102vw); }
+}
+@keyframes ew-wipe-rtl-out {
+  from { transform: translateX(102vw); }
+  to { transform: translateX(-35vw); }
+}
+@keyframes ew-wipe-rtl-in {
+  from { transform: translateX(-35vw); }
+  to { transform: translateX(-172vw); }
+}
+
+/* the realm title card */
+.ew-realmcard {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  z-index: 61;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  pointer-events: none;
+  animation: ew-card 3.2s ease-out both;
+}
+.ew-realmcard-title {
+  white-space: nowrap;
+  font: 800 min(4.2em, 7.5vw)/1 var(--ew-head);
+  letter-spacing: 0.22em;
+  margin-right: -0.22em;
+  text-transform: uppercase;
+  color: var(--ew-gold);
+  text-shadow: 0 0.06em 0 #2a0d1c, 0 0.12em 0 #0b0817;
+}
+.ew-realmcard-line {
+  width: 18em;
+  height: 1.3em;
+  margin-top: 0.2em;
+}
+.ew-realmcard-sub {
+  margin-top: 0.45em;
+  font: 600 italic 1.45em/1.2 var(--ew-head);
+  color: var(--ew-peach);
+  letter-spacing: 0.04em;
+  text-shadow: 0 0.1em 0 #0b0817;
+}
+@keyframes ew-card {
+  0% { opacity: 0; transform: translate(-50%, -40%); }
+  14% { opacity: 1; transform: translate(-50%, -50%); }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.ew-realmcard.is-reduced {
+  animation-name: ew-card-still;
+}
+@keyframes ew-card-still {
+  0% { opacity: 0; }
+  14% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}

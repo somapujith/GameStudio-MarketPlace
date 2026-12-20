@@ -2,8 +2,7 @@
 // Amarendra Baahubali, murdered in Mahishmati, fights up through the realms of the afterlife, chamber by chamber, choosing
 // blessings from Devas and Asuras; every death returns him to the hall of Yama. No room, no server adapter: runs are saved through
 // the Worker's solo run API (docs/ADDING_A_GAME.md section 9). Keep this file TINY: no engine, no pages. Contracts: ARCHITECTURE.md.
-import { createElement } from 'react';
-import { ComingSoonCover, ComingSoonIcon } from '@/platform/game/hubArt.jsx';
+import { EternalWarsCover, EternalWarsIcon } from '@/components/art/hub/index.js';
 
 export default {
   id: 'eternal-wars',
@@ -18,10 +17,7 @@ export default {
   players: { min: 1, max: 1 },
   duration: '15-40 min',
   theme: { accent: '#ff5367', accent2: '#ffce94', bg: '#18152f' },
-  art: {
-    cover: (props) => createElement(ComingSoonCover, { id: 'eternal-wars', ...props }), // the UI agent replaces these with EternalWarsArt
-    icon: (props) => createElement(ComingSoonIcon, { id: 'eternal-wars', rounded: true, ...props }),
-  },
+  art: { cover: EternalWarsCover, icon: EternalWarsIcon }, // the painted key art and the prince's face (src/components/art/hub/EternalWarsArt.jsx)
   modes: { friends: false, open: false },
   // WebGL 2 is asked for BEFORE the 3D chunks load
   loaders: { soloGame: async () => ((await import('@/platform/gfx/webgl.js')).probeWebgl2().ok ? import('./EternalWarsGame.jsx') : import('./NoWebgl.jsx')) },

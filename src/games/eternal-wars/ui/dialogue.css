@@ -1,0 +1,157 @@
+/* The dialogue box (UI agent): letterbox, painted portrait, name plate, typewriter text, Next and Skip. */
+.ew-dlg {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: auto;
+}
+.ew-letterbox {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 10vh;
+  background: #07050f;
+  transform: scaleY(1);
+  animation: ew-bar-in 0.38s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.ew-letterbox.is-top {
+  top: 0;
+  transform-origin: top;
+}
+.ew-letterbox.is-bottom {
+  bottom: 0;
+  transform-origin: bottom;
+}
+.ew-dlg.is-leaving .ew-letterbox {
+  animation: ew-bar-out 0.3s ease-in both;
+}
+@keyframes ew-bar-in {
+  from { transform: scaleY(0); }
+}
+@keyframes ew-bar-out {
+  to { transform: scaleY(0); }
+}
+
+.ew-dlg-skip {
+  position: absolute;
+  top: calc(10vh + 0.9em);
+  right: 1.4em;
+  z-index: 3;
+  animation: ew-fade-in 0.4s 0.15s ease-out both;
+}
+
+.ew-dlg-portrait {
+  position: absolute;
+  bottom: 0;
+  left: 1vw;
+  height: min(86vh, 46em);
+  width: auto;
+  max-width: 42vw;
+  object-fit: contain;
+  object-position: bottom;
+  z-index: 1;
+  pointer-events: none;
+  animation: ew-portrait-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.ew-dlg.is-right .ew-dlg-portrait {
+  left: auto;
+  right: 1vw;
+  animation-name: ew-portrait-in-r;
+}
+.ew-dlg.is-leaving .ew-dlg-portrait,
+.ew-dlg.is-leaving .ew-dlg-box,
+.ew-dlg.is-leaving .ew-dlg-skip {
+  animation: ew-dlg-out 0.25s ease-in both;
+}
+@keyframes ew-portrait-in {
+  from { opacity: 0; transform: translateX(-2.5em); }
+}
+@keyframes ew-portrait-in-r {
+  from { opacity: 0; transform: translateX(2.5em); }
+}
+@keyframes ew-dlg-out {
+  to { opacity: 0; }
+}
+
+.ew-dlg-box {
+  position: absolute;
+  z-index: 2;
+  left: max(30vw, 19em);
+  right: 3vw;
+  bottom: 3.2vh;
+  min-height: 9.5em;
+  padding: 1.7em 2em 1.2em 2.1em;
+  cursor: pointer;
+  --ew-panel: #1d1736f2;
+  animation: ew-box-in 0.35s 0.08s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.ew-dlg.is-right .ew-dlg-box {
+  left: 3vw;
+  right: max(30vw, 19em);
+}
+.ew-dlg.no-portrait .ew-dlg-box {
+  left: 50%;
+  right: auto;
+  width: min(58em, 92vw);
+  transform: translateX(-50%);
+  animation-name: ew-box-in-c;
+}
+@keyframes ew-box-in {
+  from { opacity: 0; transform: translateY(1.2em); }
+}
+@keyframes ew-box-in-c {
+  from { opacity: 0; transform: translate(-50%, 1.2em); }
+}
+.ew-dlg-name {
+  position: absolute;
+  top: -1.1em;
+  left: 1.6em;
+  display: grid;
+  font: 800 1.35em/1 var(--ew-head);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ew-gold);
+  text-shadow: var(--ew-shadow);
+}
+.ew-dlg-name span {
+  position: relative;
+  z-index: 1;
+  padding: 0.35em 0.7em 0.2em;
+}
+.ew-dlg-name .ew-underline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ew-dlg-name .ew-underline path {
+  fill: #b8263d;
+}
+.ew-dlg-text {
+  font: 500 1.2em/1.55 var(--ew-body);
+  color: var(--ew-text);
+  min-height: 3.1em;
+  max-width: 44em;
+  text-wrap: pretty;
+}
+.ew-dlg-rest {
+  visibility: hidden;
+}
+.ew-dlg-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1em;
+  margin-top: 0.6em;
+}
+.ew-dlg-count {
+  font: 650 0.8em/1 var(--ew-head);
+  color: var(--ew-dim);
+  letter-spacing: 0.08em;
+}
+.ew-dlg-next {
+  opacity: 0.55;
+}
+.ew-dlg-next.is-ready {
+  opacity: 1;
+}
