@@ -48,6 +48,7 @@ from bpy_extras import anim_utils  # noqa: E402
 
 SC = bpy.context.scene
 SC.render.fps = 60
+bpy.context.preferences.filepaths.save_version = 0  # no .blend1 backups next to the deliverables
 
 # ------------------------------------------------------------------ 1. mesh
 mesh = U.import_source(os.path.join(A["src"], KC["src"]))
@@ -415,37 +416,79 @@ for e in web:
         e.use_deform = False
 bpy.ops.object.mode_set(mode="OBJECT")
 
-proxy = mesh.copy()
-proxy.data = mesh.data.copy()
-proxy.name = "proxy"
-SC.collection.objects.link(proxy)
-proxy.vertex_groups.clear()
-pm_mask, _ = F.prop_mask(U.coords(proxy), KC.get("props"), k)
-U.select_only(proxy)
-bpy.ops.object.mode_set(mode="EDIT")
-bm = bmesh.from_edit_mesh(proxy.data)
-bm.verts.ensure_lookup_table()
-if pm_mask.any():
-    # props are rigid on their weapon bone: they stay out of the heat solve (a spear through the fist would weld the arm to it)
-    bmesh.ops.delete(bm, geom=[bm.verts[int(i3)] for i3 in np.nonzero(pm_mask)[0]], context="VERTS")
-bmesh.update_edit_mesh(proxy.data)
-bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.mesh.remove_doubles(threshold=0.0008 * k)
-bpy.ops.mesh.normals_make_consistent(inside=False)
-bpy.ops.object.mode_set(mode="OBJECT")
-rm = proxy.modifiers.new("rm", "REMESH")
-rm.mode = "VOXEL"
-rm.voxel_size = float(A.get("voxel", 0.016)) * k
-U.select_only(proxy)
-bpy.ops.object.modifier_apply(modifier="rm")
-U.select_only(proxy, wa, active=wa)
-bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-
-
 def coverage(obj):
     return sum(1 for v in obj.data.vertices if sum(g.weight for g in v.groups) > 1e-4) / max(1, len(obj.data.vertices))
 
 
+def heat_proxy(voxel, min_island):
+    """A welded voxel copy of the mesh (props left out), islands under min_island vertices dropped (min_island < 1: a fraction of
+    the proxy), heat weights from the weight skeleton. Returns (proxy, coverage)."""
+    pr = mesh.copy()
+    pr.data = mesh.data.copy()
+    pr.name = "proxy"
+    SC.collection.objects.link(pr)
+    pr.vertex_groups.clear()
+    pm_mask, _ = F.prop_mask(U.coords(pr), KC.get("props"), k)
+    U.select_only(pr)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bm = bmesh.from_edit_mesh(pr.data)
+    bm.verts.ensure_lookup_table()
+    if pm_mask.any():
+        # props are rigid on their weapon bone: they stay out of the heat solve (a spear through the fist would weld the arm to it)
+        bmesh.ops.delete(bm, geom=[bm.verts[int(i3)] for i3 in np.nonzero(pm_mask)[0]], context="VERTS")
+    bmesh.update_edit_mesh(pr.data)
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.remove_doubles(threshold=0.0008 * k)
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    rm = pr.modifiers.new("rm", "REMESH")
+    rm.mode = "VOXEL"
+    rm.voxel_size = voxel * k
+    U.select_only(pr)
+    bpy.ops.object.modifier_apply(modifier="rm")
+    # crumbs (hair strands, frayed cloth) come out of the remesh as tiny islands, and one of those can fail the whole heat solve:
+    # drop them (their vertices still get weights: the transfer takes the nearest kept surface)
+    bm = bmesh.new()
+    bm.from_mesh(pr.data)
+    bm.verts.ensure_lookup_table()
+    limit = min_island if min_island >= 1 else min_island * len(bm.verts)
+    seen = np.zeros(len(bm.verts), bool)
+    crumbs = []
+    for v in bm.verts:
+        if seen[v.index]:
+            continue
+        stack, comp = [v], []
+        seen[v.index] = True
+        while stack:
+            x = stack.pop()
+            comp.append(x)
+            for e in x.link_edges:
+                o = e.other_vert(x)
+                if not seen[o.index]:
+                    seen[o.index] = True
+                    stack.append(o)
+        if len(comp) < limit:
+            crumbs += comp
+    if crumbs:
+        bmesh.ops.delete(bm, geom=crumbs, context="VERTS")
+        bm.to_mesh(pr.data)
+    bm.free()
+    U.select_only(pr, wa, active=wa)
+    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    c = coverage(pr)
+    log("WEIGHTS proxy voxel", voxel, "islands under", int(limit), "dropped", len(crumbs), "verts", len(pr.data.vertices), "heat coverage", round(c, 3))
+    return pr, c
+
+
+vox = float(A.get("voxel", 0.016))
+for voxel, mi in ((vox, 30), (vox, 0.01), (vox * 0.8, 0.01), (vox * 1.3, 0.02), (vox, 0.04)):
+    proxy, cov = heat_proxy(voxel, mi)
+    if cov > 0.9:
+        break
+    bpy.data.objects.remove(proxy, do_unlink=True)
+    proxy, cov = None, 0.0
+if proxy is None:
+    proxy, cov = heat_proxy(vox, 30)
 cov = coverage(proxy)
 log("WEIGHTS proxy verts", len(proxy.data.vertices), "heat coverage", round(cov, 3))
 wmode = "heat"
@@ -495,6 +538,73 @@ def set_weights(i3, wd):
         vg.add([i3], x, "REPLACE")
 
 
+# arms: heat leaks from a hanging hand into a skirt panel or a hair strand beside it (they then follow every swing as shards).
+# Vertices farther from the arm's chain than the arm's own thickness there (measured on the tracked arm, fit.py) lose their arm weights.
+ARMSET = {s: {f"uArm{s}", f"uArm{s}_twist", f"fArm{s}", f"fArm{s}_twist", f"hand{s}", f"weapon_{s}"}
+          | {f"{g}{i3}{s}" for g in ("thumb", "index", "fingers") for i3 in range(3)} for s in RD.SIDES}
+gname = {g.index: g.name for g in mesh.vertex_groups}
+cleaned = 0
+for s in RD.SIDES:
+    chain = [np.array(J["uArm" + s]), np.array(J["fArm" + s]), np.array(J["hand" + s]), np.array(J["handtip" + s]), np.array(J["fingerstip" + s])]
+    seglen = [np.linalg.norm(b - a) for a, b in zip(chain[:-1], chain[1:])]
+    cum = np.concatenate([[0], np.cumsum(seglen)])
+
+    def chain_dist(p):
+        best = np.full(len(p), 1e9)
+        arc = np.zeros(len(p))
+        for i3, (a, b) in enumerate(zip(chain[:-1], chain[1:])):
+            ab = b - a
+            t = np.clip(((p - a) @ ab) / max(1e-9, ab @ ab), 0, 1)
+            d = np.linalg.norm(a + t[:, None] * ab - p, axis=1)
+            m = d < best
+            best[m] = d[m]
+            arc[m] = cum[i3] + t[m] * seglen[i3]
+        return best, arc
+
+    apts = INFO["arms"][s][0]["pts"]
+    nb = 12
+    prof = np.full(nb, 0.1 * k)
+    if len(apts) > 200:
+        d, a = chain_dist(apts)
+        bins = np.clip((a / cum[-1] * nb).astype(int), 0, nb - 1)
+        for b3 in range(nb):
+            m = d[bins == b3]
+            if len(m) > 30:
+                prof[b3] = np.percentile(m, 95)
+    prof = np.maximum(prof, 0.035 * k)
+    vidx = [v.index for v in me.vertices if any(gname[g.group] in ARMSET[s] and g.weight > 1e-4 for g in v.groups)]
+    if not vidx:
+        continue
+    vco = co[vidx]
+    d, a = chain_dist(vco)
+    R = prof[np.clip((a / cum[-1] * nb).astype(int), 0, nb - 1)] * 1.2 + 0.02 * k
+    near_sh = np.linalg.norm(vco - chain[0], axis=1) < 0.11 * k
+    far = (d > R) & ~near_sh
+    for j3 in np.nonzero(far)[0]:
+        i3 = vidx[int(j3)]
+        w = {gname[g.group]: g.weight for g in me.vertices[i3].groups if g.weight > 1e-5}
+        rest = {n: x for n, x in w.items() if n not in ARMSET[s]}
+        if sum(rest.values()) < 1e-3:
+            p = Vector(co[i3])
+            best, bd = "chest", 1e9
+            for b in game.data.bones:
+                if not b.use_deform or b.name in ARMSET[s] or b.name.startswith(("hair", "tail")):
+                    continue
+                aa, cc = b.head_local, b.tail_local
+                ab = cc - aa
+                t = max(0, min(1, (p - aa).dot(ab) / max(1e-9, ab.length_squared)))
+                dd = (aa + ab * t - p).length
+                if dd < bd:
+                    best, bd = b.name, dd
+            rest = {best: 1.0}
+        tot = sum(rest.values())
+        for g in list(me.vertices[i3].groups):
+            mesh.vertex_groups[g.group].remove([i3])
+        for n, x in rest.items():
+            (mesh.vertex_groups.get(n) or mesh.vertex_groups.new(name=n)).add([i3], x / tot, "REPLACE")
+        cleaned += 1
+    gname = {g.index: g.name for g in mesh.vertex_groups}
+log("ARMS cleaned", cleaned, "vertices of stray arm weights")
 nprop = 0
 for pr, sel in per_prop:
     for i3 in np.nonzero(sel)[0]:
@@ -885,6 +995,19 @@ try:
     rig.animation_data.action_slot = rig.animation_data.action.slots[0]
 except Exception:
     pass
+# an animator's own actions in the file being rebuilt (anything that is not a game clip) come along: they are keyed on the controls,
+# whose names a rebuild keeps
+KEPT = []
+prev = os.path.abspath(A["out"])
+if os.path.exists(prev):
+    with bpy.data.libraries.load(prev, link=False) as (src_d, dst_d):
+        dst_d.actions = [n for n in src_d.actions if n not in RIG_ACTS and not n.startswith(("src_", "__"))]
+    for a in dst_d.actions:
+        if a is None:
+            continue
+        a.use_fake_user = True
+        KEPT.append(a.name)
+log("KEPT animator actions from the previous file:", KEPT)
 f0, f1 = rig.animation_data.action.frame_range
 SC.frame_start, SC.frame_end = int(f0), int(f1)
 SC.frame_set(1)
@@ -897,7 +1020,7 @@ report = {
     "kind": KIND, "k": round(k, 4), "skeleton_bones": len(gd.bones), "deform_bones": sum(b.use_deform for b in gd.bones),
     "rig_bones": len(rig.data.bones), "controls": len([b for b in rig.data.bones if not b.name.startswith(("ORG-", "DEF-", "MCH-"))]),
     "tris": sum(len(p.vertices) - 2 for p in me.polygons), "weights": wmode, "clips": list(RIG_ACTS), "check": ERR,
-    "stretch_removed": removed, "fit": {a: (round(b, 3) if isinstance(b, float) else b) for a, b in INFO.items() if a not in ("arms", "feet")},
+    "stretch_removed": removed, "kept_actions": KEPT, "fit": {a: (round(b, 3) if isinstance(b, float) else b) for a, b in INFO.items() if a not in ("arms", "feet")},
 }
 SC["ew_report"] = json.dumps(report)
 os.makedirs(os.path.dirname(os.path.abspath(A["out"])), exist_ok=True)
