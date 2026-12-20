@@ -195,7 +195,7 @@ export function hurtPlayer(W, amount, element, fromX, fromZ, source, enemy) {
   const s = W.state;
   s.hitstop = Math.max(s.hitstop, PLAYER.hitstop.hurt);
   s.shake = Math.max(s.shake, PLAYER.shake.hurt);
-  const ev = { target: 'player', id: 'player', kind: enemy ? enemy.kind : source, x: p.x, z: p.z, amount: amt, element, heavy: false, crit: false, blocked: false, source };
+  const ev = { target: 'player', id: 'player', kind: enemy ? enemy.kind : source, x: p.x, z: p.z, amount: amt, element, heavy: false, crit: false, blocked: false, source, by: enemy ? enemy.id : null };
   W.emit('hit', ev);
   W.emit('player-hurt', { amount: amt, hp: Math.max(0, p.hp) });
   runEffects(W, 'hurt', ev);
@@ -279,8 +279,10 @@ export function stepProjectiles(W, dt) {
     const pr = list[i];
     pr.px = pr.x;
     pr.pz = pr.z;
-    pr.x += pr.vx * dt;
-    pr.z += pr.vz * dt;
+    // never past the end of its range (the spear's range is its telegraphed line)
+    const mv = pr.life < dt ? Math.max(0, pr.life) : dt;
+    pr.x += pr.vx * mv;
+    pr.z += pr.vz * mv;
     pr.life -= dt;
     let end = null;
     if (floorDistance(W.floor, pr.x, pr.z) < 0) end = 'wall';
@@ -323,6 +325,11 @@ export function stepProjectiles(W, dt) {
     }
     if (!end && pr.life <= 0) end = 'expire';
     if (end) {
+      if (end === 'wall') {
+        // report the impact on the wall / pillar surface, not past it
+        pushOutOfCircles(W.obstacles, pr, 0.02);
+        pushInsideFloor(W.floor, pr, 0.02);
+      }
       endProjectile(W, pr, end);
       W.projPool.push(pr);
     } else {

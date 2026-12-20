@@ -156,12 +156,10 @@ function endDash(W) {
   const p = W.state.player;
   const kind = W.mods.dashKind;
   const dk = kind && DASH_KINDS[kind];
-  if (dk && kind === 'shadow') {
-    damageCircle(W, p.x, p.z, dk.r, dk.dmg, dk.element, 'dash', 2, UNBLOCKABLE);
-    W.emit('zone', { id: `z${W.nextId++}`, kind: 'shadow', x: p.x, z: p.z, r: dk.r, life: 0.3, owner: 'player' });
-  } else if (dk && kind === 'water') {
-    damageCircle(W, p.x, p.z, dk.r, dk.dmg, dk.element, 'dash', dk.knock, UNBLOCKABLE);
-    W.emit('zone', { id: `z${W.nextId++}`, kind: 'water', x: p.x, z: p.z, r: dk.r, life: 0.3, owner: 'player' });
+  if (dk && (kind === 'shadow' || kind === 'water')) {
+    // a burst where the dash ends (a short, harmless zone so the vfx can draw it from state.zones too)
+    damageCircle(W, p.x, p.z, dk.r, dk.dmg, dk.element, 'dash', dk.knock || 2, UNBLOCKABLE);
+    spawnZone(W, kind, 'player', p.x, p.z, dk.r, 0.3, 0, dk.element);
   }
   setIdle(W);
 }

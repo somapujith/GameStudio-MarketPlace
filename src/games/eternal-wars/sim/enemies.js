@@ -46,12 +46,12 @@ function startTelegraph(W, e, shape, dur, attack) {
 
 function emitTelegraph(W, e) {
   const tg = e._tg;
-  W.emit('telegraph', { id: e.id, kind: e.kind, shape: tg.shape, x: tg.x, z: tg.z, fx: tg.fx, fz: tg.fz, r: tg.r, len: tg.len, w: tg.w, arc: tg.arc, duration: tg.dur, attack: e.attack });
+  W.emit('telegraph', { id: e.id, kind: e.kind, shape: tg.shape, x: tg.x, z: tg.z, fx: tg.fx, fz: tg.fz, r: tg.r, len: tg.len, w: tg.w, arc: tg.arc, duration: tg.dur, attack: e.attack, seq: tg.seq });
 }
 
 function emitAttack(W, e) {
   const tg = e._tg;
-  W.emit('enemy-attack', { id: e.id, kind: e.kind, attack: e.attack, shape: tg.shape, x: tg.x, z: tg.z, fx: tg.fx, fz: tg.fz, r: tg.r, len: tg.len });
+  W.emit('enemy-attack', { id: e.id, kind: e.kind, attack: e.attack, shape: tg.shape, x: tg.x, z: tg.z, fx: tg.fx, fz: tg.fz, r: tg.r, len: tg.len, w: tg.w, arc: tg.arc, seq: tg.seq });
 }
 
 function toMove(e) {
@@ -168,8 +168,8 @@ function aiSpear(W, e, cfg, p, dt) {
       if (e.actionT >= tg.dur) {
         tg.t = 1;
         // the spear flies along the telegraphed line and stops at its end: it can only hurt inside the shape
-        spawnProjectile(W, 'spear', 'enemy', tg.x, tg.z, tg.fx, tg.fz, cfg.projSpeed, cfg.projR, tg.len / cfg.projSpeed, cfg.dmg, 'physical', false, e.id);
         emitAttack(W, e);
+        spawnProjectile(W, 'spear', 'enemy', tg.x, tg.z, tg.fx, tg.fz, cfg.projSpeed, cfg.projR, tg.len / cfg.projSpeed, cfg.dmg, 'physical', false, e.id);
         e.telegraph = null;
         e.action = 'attack';
         e.actionT = 0;
@@ -247,8 +247,8 @@ function aiBrute(W, e, cfg, p, dt) {
       tg.t = Math.min(1, e.actionT / tg.dur);
       if (e.actionT >= tg.dur) {
         tg.t = 1;
-        if (p.alive && inShape(tg, p.x, p.z, p.r)) hurtPlayer(W, cfg.dmg, 'physical', e.x, e.z, 'slam', e);
         emitAttack(W, e);
+        if (p.alive && inShape(tg, p.x, p.z, p.r)) hurtPlayer(W, cfg.dmg, 'physical', e.x, e.z, 'slam', e);
         W.state.shake = Math.max(W.state.shake, W.shakeSlam);
         e.telegraph = null;
         e.action = 'attack';
@@ -349,8 +349,8 @@ function aiDancer(W, e, cfg, p, dt) {
       }
       if (e.actionT >= tg.dur) {
         tg.t = 1;
-        if (p.alive && inShape(tg, p.x, p.z, p.r)) hurtPlayer(W, cfg.dmg, 'physical', e.x, e.z, 'slash', e);
         emitAttack(W, e);
+        if (p.alive && inShape(tg, p.x, p.z, p.r)) hurtPlayer(W, cfg.dmg, 'physical', e.x, e.z, 'slash', e);
         e.telegraph = null;
         e.action = 'attack';
         e.actionT = 0;

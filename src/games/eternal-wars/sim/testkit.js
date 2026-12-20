@@ -15,6 +15,38 @@ export function octagon(w = 24, d = 18, cut = 4) {
   ];
 }
 
+/** An empty 24 x 18 m Paataala room with the prince in the middle (unit tests add what they need). */
+export function emptyRoom(extra = {}) {
+  return { id: 'room', seed: 1, realm: 'paataala', kind: 'combat', floor: octagon(), obstacles: [], hazards: [], entry: { x: 0, z: 0 }, exits: [], stations: [], waves: [], boss: null, decor: {}, ...extra };
+}
+
+/** Neutral actions (aim up the screen); pass overrides for one step. */
+export function actions(over = {}) {
+  return { moveX: 0, moveZ: 0, aimX: 0, aimZ: -1, aiming: true, strike: false, dash: false, cast: false, interact: false, pause: false, special: false, specialReleased: false, ...over };
+}
+
+/**
+ * A sim with an event log: h.sim, h.events [{type, d, t}], h.run(seconds, (a, stepIndex, sim) => void) feeding actions each step,
+ * h.of(type) -> payloads of that type.
+ */
+export function harness({ seed = 1, chamber = emptyRoom(), mods = null } = {}) {
+  const events = [];
+  const h = { sim: null, events };
+  h.sim = createSim({ rng: createRng(seed), emit: (type, d) => events.push({ type, d, t: h.sim ? h.sim.state.time : 0 }) });
+  if (mods) h.sim.setMods(mods);
+  h.sim.loadChamber(chamber);
+  h.run = (seconds, fn) => {
+    const n = Math.round(seconds / STEP);
+    for (let i = 0; i < n; i++) {
+      const a = actions();
+      if (fn) fn(a, i, h.sim);
+      h.sim.step(STEP, a);
+    }
+  };
+  h.of = (type) => events.filter((e) => e.type === type).map((e) => e.d);
+  return h;
+}
+
 /** Enemy budget of a Paataala chamber at `depth` (1-based), split into `waves` waves of Asura (balance.json points). */
 export function composeWaves(rng, depth = 2, waves = 3) {
   const pts = BAL.combat.enemy_points;
