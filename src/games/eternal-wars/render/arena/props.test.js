@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { PROPS, placeProp, propPending, propPlacer } from './props.js';
+import { PROPS, placeProp, propPending, propPlacer, propsEnabled, setPropsEnabled } from './props.js';
 import { SURF, surfConfig } from './surfaces.js';
 
 const fakeMaterials = { quality: 'medium', paintRaw: () => new THREE.MeshBasicMaterial(), hull: () => new THREE.MeshBasicMaterial() };
@@ -11,7 +11,13 @@ describe('pod props', () => {
       expect(PROPS[id]?.realm).toMatch(/^(hall|paataala)$/);
     }
   });
+  it('are off by default (the plates are traced from the procedural pieces): the stand-ins are drawn, nothing waits', () => {
+    expect(propsEnabled()).toBe(false);
+    expect(placeProp('h-desk', fakeMaterials, { x: 1, z: 2 })).toBeNull();
+    expect(propPending('h-desk', 'medium')).toBe(false);
+  });
   it('a prop that cannot load is not pending and gives null: the room draws its stand-in and does not wait for it', () => {
+    setPropsEnabled(true);
     expect(placeProp('h-throne', fakeMaterials, { x: 1, z: 2 })).toBeNull();
     expect(propPending('h-throne', 'medium')).toBe(false);
     const group = new THREE.Group();
@@ -22,6 +28,7 @@ describe('pod props', () => {
     expect(stood).toBe(3);
     expect(p.waitsFor.size).toBe(0);
     expect(group.children).toHaveLength(0);
+    setPropsEnabled(false);
   });
 });
 

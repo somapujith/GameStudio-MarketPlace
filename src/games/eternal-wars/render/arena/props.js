@@ -2,6 +2,8 @@
 // scripts/ew/surf/props.py (one mesh, base colour only, metres, Y up, feet at 0). Loaded lazily, once per page, never blocking a room: a room
 // built before its props arrived draws the procedural stand-in and rebuilds itself when they land (arena/index.js). A missing file is
 // remembered and the stand-in stays for good.
+// OFF by default (setPropsEnabled): the rooms are painted plates traced from the procedural geometry (render/plate.js), and a model
+// swapped in later would no longer match its plate. Turn them on for rooms that have no plate (the procedural pieces stay their fallback).
 // The look: the model's own painted texture through the paint shader (banded key light, violet shadows, ink at the silhouette, warm rim),
 // pulled toward the realm (PAINT_GRADE), with an inverted-hull ink outline on the high tier.
 import * as THREE from 'three';
@@ -18,6 +20,15 @@ const GRADE = { hall: ['#b8a0d0', 0.22], paataala: ['#c8a0c8', 0.25] };
 
 const cache = new Map(); // url -> { state: 'loading' | 'ready' | 'missing', geometry, texture, size }
 let version = 0; // bumps whenever a prop finishes loading (rooms waiting on one compare it)
+let enabled = false;
+let lastTier = 'medium';
+/** Use the pod's models instead of the procedural pieces (rooms built after this; a room waiting for one rebuilds when it lands). */
+export function setPropsEnabled(on = true) {
+  enabled = !!on;
+  version++;
+  if (enabled) preloadProps(null, lastTier);
+}
+export const propsEnabled = () => enabled;
 let loader = null;
 let loaderPromise = null;
 
@@ -73,12 +84,14 @@ function load(id, lo) {
 
 /** Start loading every prop of a realm (and remember which are missing). */
 export function preloadProps(realm, tier) {
+  lastTier = tier || lastTier;
+  if (!enabled) return;
   for (const [id, p] of Object.entries(PROPS)) if (!realm || p.realm === realm) load(id, tier === 'low');
 }
 /** How many props have finished loading so far (a room that drew stand-ins rebuilds when this moves). */
 export const propsVersion = () => version;
 /** Is a prop still on its way (not ready, not known missing)? */
-export const propPending = (id, tier) => load(id, tier === 'low').state === 'loading';
+export const propPending = (id, tier) => enabled && load(id, tier === 'low').state === 'loading';
 
 const matCache = new WeakMap(); // materials -> Map(key -> { mat, hull })
 function propMaterial(materials, id, e, realm) {
@@ -98,6 +111,7 @@ function propMaterial(materials, id, e, realm) {
  * footprint), realm, tier, hull (bool) }.
  */
 export function placeProp(id, materials, { x = 0, z = 0, y = 0, ry = 0, h = null, fit = null, realm = PROPS[id]?.realm, tier = materials.quality, hull = false } = {}) {
+  if (!enabled) return null;
   const e = load(id, tier === 'low');
   if (e.state !== 'ready') return null;
   const size = e.size;
@@ -124,6 +138,7 @@ export function placeProp(id, materials, { x = 0, z = 0, y = 0, ry = 0, h = null
  * on the high tier) or null when the prop is not ready.
  */
 export function instanceProps(id, materials, list, { realm = PROPS[id]?.realm, tier = materials.quality, hull = false } = {}) {
+  if (!enabled) return null;
   const e = load(id, tier === 'low');
   if (e.state !== 'ready' || !list.length) return null;
   const g = new THREE.Group();
