@@ -46,8 +46,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: calc(138 * var(--pk));
-  height: calc(133 * var(--pk));
+  width: calc(190 * var(--pk));
+  height: calc(183 * var(--pk));
   background: url('/art/eternal-wars/ui/painted/seal.webp') center / contain no-repeat;
   animation: ew-end-stamp 360ms 80ms var(--ew-ease-out) backwards;
 }
@@ -59,12 +59,12 @@
 }
 .ew-end-seal {
   margin-top: 0.1em;
-  font: 600 1.45em/1 var(--ew-font-text);
+  font: 600 1.9em/1 var(--ew-font-text);
   color: #ead3a0;
   text-shadow: 0 0.05em 0 var(--ew-ink);
 }
 .ew-end-seal.is-long {
-  font-size: 1.05em;
+  font-size: 1.35em;
 }
 .ew-end.is-crimson .ew-end-seal {
   color: #e8a08c;

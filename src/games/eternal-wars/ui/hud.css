@@ -84,7 +84,7 @@
   transition: clip-path 90ms linear;
 }
 .ew-hpbar-num {
-  font: 600 0.94em/1 var(--ew-font-text);
+  font: 600 1.08em/1 var(--ew-font-text);
   color: var(--ew-parch);
   text-shadow: var(--hud-ink);
   white-space: nowrap;
@@ -108,7 +108,7 @@
   align-items: center;
   gap: 0.25em;
   margin-left: 0.4em;
-  font: 600 0.94em/1 var(--ew-font-text);
+  font: 600 1.08em/1 var(--ew-font-text);
   color: var(--ew-parch);
   text-shadow: var(--hud-ink);
   white-space: nowrap;
@@ -124,8 +124,8 @@
   color: var(--ew-parch-dim);
 }
 .ew-cast-gem {
-  width: 1.3em;
-  height: 1.3em;
+  width: 1.25em;
+  height: 1.25em;
   border-radius: 50%;
   background: url('/art/eternal-wars/icons/slots/cast.webp') center / cover no-repeat;
   box-shadow: 0 0 0 0.07em var(--ew-ink);
@@ -200,8 +200,8 @@
 }
 .ew-hud .ew-bless {
   position: relative;
-  width: 2.15em;
-  height: 2.15em;
+  width: 2.35em;
+  height: 2.35em;
   margin-bottom: -0.2em;
   animation: ew-fade-in 300ms var(--ew-ease-out) both;
   animation-delay: calc(var(--i, 0) * 40ms);
@@ -232,9 +232,9 @@
 }
 .ew-bless-lv {
   position: absolute;
-  left: 78%;
+  left: 80%;
   bottom: 0.05em;
-  font: 700 0.6em/1 var(--ew-font-text);
+  font: 700 0.68em/1 var(--ew-font-text);
   color: var(--ew-parch);
   text-shadow: var(--hud-ink);
   white-space: nowrap;
@@ -244,7 +244,7 @@
 .ew-currencies {
   display: grid;
   justify-items: end;
-  gap: 0.2em;
+  gap: 0.15em;
 }
 .ew-cur {
   position: relative;
@@ -254,11 +254,11 @@
 }
 .ew-cur-icon {
   display: block;
-  width: 1.3em;
-  height: 1.3em;
+  width: 1.45em;
+  height: 1.45em;
 }
 .ew-cur-n {
-  font: 700 0.92em/1 var(--ew-font-text);
+  font: 700 1.05em/1 var(--ew-font-text);
   color: var(--ew-parch);
   text-shadow: var(--hud-ink);
   padding-top: 0.12em;
