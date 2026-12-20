@@ -1,0 +1,212 @@
+{
+  "_doc": "Per-character settings of the full rig (scripts/ew/rig). src: the take on the GPU pod (the same mesh and UVs the character pipeline paints, scripts/ew/models/models.json). family: the pose.js family whose clips are retargeted. tris / texture: the web budget (copied from models.json). hold: arms that keep the sculpted grip on a prop (glb.js HOLD). grip: hands that hold a game weapon (held.js ARMS): the fingers close on it. props: vertices made rigid on a bone (models.json selectors: column x/y/r/z/headZ/headR, line, box). hair / cloth: FK chains (len in units of the 1.85 m skeleton; null = the chain exists for the game but deforms nothing).",
+  "tris": 20000,
+  "texture": {
+    "size": 1024,
+    "sharpen": 0.6,
+    "sigma": 1.2,
+    "saturation": 1.12,
+    "quality": 86
+  },
+  "kinds": {
+    "prince": {
+      "src": "final2/prince-hq/prince-s2-rigged.glb",
+      "family": "hero",
+      "tris": 24000,
+      "painted": {
+        "size": 2048,
+        "sharpen": 0.0,
+        "saturation": 1.0,
+        "quality": 88
+      },
+      "grip": {
+        "R": "khadga"
+      },
+      "weapon": {
+        "R": 1.12,
+        "L": 0.3
+      },
+      "hair": {
+        "len": 0.34
+      },
+      "cloth": null
+    },
+    "spear": {
+      "src": "final2/spear-hq/spear-s2-rigged.glb",
+      "family": "spear",
+      "tris": 18000,
+      "painted": {
+        "size": 1024,
+        "sharpen": 0.0,
+        "saturation": 1.0,
+        "quality": 88
+      },
+      "grip": {
+        "R": "spear"
+      },
+      "weapon": {
+        "R": 1.6,
+        "L": 0.3
+      },
+      "hair": {
+        "len": 0.5
+      },
+      "cloth": {
+        "parent": "hips",
+        "side": "back",
+        "len": 0.5
+      }
+    },
+    "brute": {
+      "src": "final2/brute-hq/brute-s3-rigged2.glb",
+      "family": "brute",
+      "tris": 18000,
+      "painted": {
+        "size": 1024,
+        "sharpen": 0.0,
+        "saturation": 1.0,
+        "quality": 88
+      },
+      "grip": {
+        "R": "mace",
+        "L": "shield"
+      },
+      "weapon": {
+        "R": 1.1,
+        "L": 0.4
+      },
+      "hair": {
+        "len": 0.62
+      },
+      "cloth": {
+        "parent": "hips",
+        "side": "back",
+        "len": 0.48
+      }
+    },
+    "dancer": {
+      "src": "final2/dancer-hq/dancer-s2-rigged2.glb",
+      "family": "dancer",
+      "tris": 18000,
+      "painted": {
+        "size": 1024,
+        "sharpen": 0.0,
+        "saturation": 1.0,
+        "quality": 88
+      },
+      "grip": {
+        "R": "crescent",
+        "L": "crescent"
+      },
+      "weapon": {
+        "R": 0.5,
+        "L": 0.5
+      },
+      "hair": {
+        "len": 0.62,
+        "from": "top"
+      },
+      "cloth": null
+    },
+    "vishasura": {
+      "src": "final2/r02-vishasura/vishasura-s1-rigged.glb",
+      "family": "vishasura",
+      "hold": [
+        "L"
+      ],
+      "weapon": {
+        "R": 0.3,
+        "L": 1.0
+      },
+      "props": [
+        {
+          "name": "spear",
+          "x": 0.39,
+          "y": -0.2,
+          "r": 0.05,
+          "z": [
+            0,
+            2.2
+          ],
+          "headZ": 1.74,
+          "headR": 0.2,
+          "bone": "weapon_L"
+        }
+      ],
+      "stretch": 0,
+      "hair": {
+        "len": 0.55
+      },
+      "cloth": {
+        "parent": "chest",
+        "side": "back",
+        "len": 0.9
+      }
+    },
+    "yama": {
+      "src": "final/r03-yama/yama-s2-rigged.glb",
+      "family": "yama",
+      "hold": [
+        "R"
+      ],
+      "weapon": {
+        "R": 1.0,
+        "L": 0.5
+      },
+      "props": [
+        {
+          "name": "mace",
+          "bone": "weapon_R",
+          "x": -0.64,
+          "y": -0.31,
+          "r": 0.065,
+          "z": [
+            0,
+            2.4
+          ],
+          "headZ": 1.82,
+          "headR": 0.17
+        },
+        {
+          "name": "noose",
+          "bone": "weapon_L",
+          "box": [
+            [
+              0.5,
+              -0.45,
+              0.6
+            ],
+            [
+              0.85,
+              -0.02,
+              1.47
+            ]
+          ]
+        }
+      ],
+      "stretch": 0,
+      "hair": {
+        "len": 0.3
+      },
+      "cloth": {
+        "parent": "chest",
+        "side": "back",
+        "len": 1.0
+      }
+    },
+    "chitragupta": {
+      "src": "final/r04-chitragupta/chitragupta-s1-rigged.glb",
+      "family": "chitra",
+      "weapon": {
+        "R": 0.3,
+        "L": 0.3
+      },
+      "hair": null,
+      "cloth": {
+        "parent": "chest",
+        "side": "back",
+        "len": 0.75
+      }
+    }
+  }
+}
