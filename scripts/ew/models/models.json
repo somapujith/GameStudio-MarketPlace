@@ -1,0 +1,23 @@
+{
+  "tris": 20000,
+  "texture": { "size": 1024, "sharpen": 0.6, "sigma": 1.2, "saturation": 1.12, "quality": 86 },
+  "kinds": {
+    "prince": {
+      "src": "final2/r01-hero-3d/prince-s2-rigged.glb",
+      "props": [{ "name": "scabbard", "bone": "hips", "line": [[0.16, -0.16, 1.18], [0.29, 0.2, 0.27]], "ra": 0.075, "r": 0.055 }]
+    },
+    "vishasura": {
+      "src": "final/r02-vishasura/vishasura-s3-rigged.glb",
+      "armClean": true,
+      "props": [{ "name": "spear", "bone": "handL", "x": 0.39, "y": -0.18, "r": 0.055, "z": [0, 2.2], "headZ": 1.7, "headR": 0.17 }]
+    },
+    "yama": {
+      "src": "final/r03-yama/yama-s1-rigged.glb",
+      "armClean": true,
+      "props": [
+        { "name": "mace", "bone": "handR", "x": -0.64, "y": -0.17, "r": 0.075, "z": [0, 2.4], "headZ": 1.82, "headR": 0.19 },
+        { "name": "noose", "bone": "handL", "box": [[0.46, -0.5, 0.55], [0.9, 0.05, 1.42]] }
+      ]
+    }
+  }
+}
