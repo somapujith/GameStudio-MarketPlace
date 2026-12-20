@@ -2,14 +2,26 @@
 //   arrows / WASD / d-pad / left stick: move the focus spatially between the menu's buttons (layout.js nextFocus)
 //   Enter / Space on a focused button: the browser clicks it;  gamepad A: clicks the focused button
 //   Esc / P / gamepad Start: the core turns them into `menu:back {name}` (Game.js); gamepad B: the same here   -> onBack()
-//   mouse hover focuses (one highlight for every device); hover and click are reported as ui:hover / ui:click for the audio
+//   mouse hover focuses (one highlight for every device). Sounds go out as ui:sound {id} (kit/sound.js): open / close with the menu,
+//   hover when the focus moves, confirm on a button press (a button's data-sound overrides: 'back', 'error', 'none'), back on Esc / B
 // The gamepad is polled in this hook's own requestAnimationFrame; buttons already down when the menu opens are ignored until released.
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
+import { MenuLeaving } from './menuExit.js';
 import { nextFocus } from './layout.js';
 import { setDevice } from './device.js';
+import { uiSound } from './kit/sound.js';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [data-nav]:not([disabled])';
-const KEY_DIRS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
+const KEY_DIRS = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  KeyW: 'up',
+  KeyS: 'down',
+  KeyA: 'left',
+  KeyD: 'right',
+};
 const PAD_DIRS = { 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 
 export function focusables(root) {
@@ -45,7 +57,9 @@ const uiId = (el) => el?.getAttribute?.('data-ui') || el?.getAttribute?.('aria-l
  * handled, nav = true (arrows / d-pad move the focus; the first button is focused on open), onMove?(el) after a keyboard / pad move
  * (focus events do not fire while the window itself is unfocused, so a menu that follows the focus also listens here) }
  */
-export function useMenuInput({ game, menu, rootRef, active = true, onBack, onKey, onPad, onMove, nav = true }) {
+export function useMenuInput({ game, menu, rootRef, active: activeProp = true, onBack, onKey, onPad, onMove, nav = true }) {
+  const leaving = useContext(MenuLeaving);
+  const active = activeProp && !leaving;
   const cb = useRef({});
   cb.current = { onBack, onKey, onPad, onMove };
 
@@ -53,7 +67,11 @@ export function useMenuInput({ game, menu, rootRef, active = true, onBack, onKey
     if (!active || !game) return undefined;
     const root = rootRef.current;
     const ctx = game.ctx;
-    ctx.emit?.('ui:open', { name: menu });
+    uiSound(ctx, 'open', { menu });
+    const back = () => {
+      uiSound(ctx, 'back', { menu });
+      cb.current.onBack?.();
+    };
     const raf0 = requestAnimationFrame(() => {
       if (nav && !root?.contains(document.activeElement)) focusInitial(root);
     });
@@ -71,7 +89,9 @@ export function useMenuInput({ game, menu, rootRef, active = true, onBack, onKey
         // a focused slider keeps left / right for its value
         if (t?.type === 'range' && (dir === 'left' || dir === 'right') && e.code.startsWith('Arrow')) return;
         e.preventDefault();
+        const before = document.activeElement;
         const el = moveFocus(root, dir);
+        if (el && el !== before) uiSound(ctx, 'hover', { menu });
         if (el) cb.current.onMove?.(el);
         return;
       }
@@ -83,7 +103,7 @@ export function useMenuInput({ game, menu, rootRef, active = true, onBack, onKey
     window.addEventListener('keydown', onKeyDown);
 
     const offBack = ctx.on?.('menu:back', (d) => {
-      if (!menu || d?.name === menu) cb.current.onBack?.();
+      if (!menu || d?.name === menu) back();
     });
 
     // hover = focus, and the audio hooks
@@ -94,11 +114,13 @@ export function useMenuInput({ game, menu, rootRef, active = true, onBack, onKey
       if (!el || !root.contains(el) || el === hovered) return;
       hovered = el;
       if (el.type !== 'range') el.focus({ preventScroll: true });
-      ctx.emit?.('ui:hover', { id: uiId(el), menu });
+      uiSound(ctx, 'hover', { el: uiId(el), menu });
     };
     const onClick = (e) => {
       const el = e.target.closest?.('button');
-      if (el && root.contains(el)) ctx.emit?.('ui:click', { id: uiId(el), menu });
+      if (!el || !root.contains(el)) return;
+      const s = el.getAttribute('data-sound');
+      if (s !== 'none') uiSound(ctx, s || 'confirm', { el: uiId(el), menu });
     };
     root?.addEventListener('pointerover', onOver);
     root?.addEventListener('click', onClick);
@@ -139,7 +161,9 @@ export function useMenuInput({ game, menu, rootRef, active = true, onBack, onKey
             else a.stepDown();
             a.dispatchEvent(new Event('input', { bubbles: true }));
           } else {
+            const before = document.activeElement;
             const el = moveFocus(root, dir);
+            if (el && el !== before) uiSound(ctx, 'hover', { menu });
             if (el) cb.current.onMove?.(el);
           }
         }
@@ -152,13 +176,14 @@ export function useMenuInput({ game, menu, rootRef, active = true, onBack, onKey
           const a = document.activeElement;
           if (a && root.contains(a) && a.type !== 'range') a.click();
           else focusInitial(root);
-        } else if (i === 1) cb.current.onBack?.();
+        } else if (i === 1 && cb.current.onBack) back();
       }
       prev = down;
     };
     raf = requestAnimationFrame(tick);
 
     return () => {
+      uiSound(ctx, 'close', { menu });
       cancelAnimationFrame(raf0);
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKeyDown);

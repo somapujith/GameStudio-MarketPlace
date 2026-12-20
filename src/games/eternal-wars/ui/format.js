@@ -64,7 +64,13 @@ export function castElement(snap = {}) {
   if (b?.element) return b.element;
   if (b?.giver) return giverInfo(b.giver).element;
   const k = snap.castKind || snap.mods?.castKind;
-  const byKind = { lightning: 'lightning', fire: 'fire', wave: 'water', water: 'water', shadow: 'shadow' };
+  const byKind = {
+    lightning: 'lightning',
+    fire: 'fire',
+    wave: 'water',
+    water: 'water',
+    shadow: 'shadow',
+  };
   return byKind[k] || null;
 }
 
@@ -81,7 +87,14 @@ export function forgeView(snap = {}) {
     const unlocked = w.unlocked ?? d.id === 'khadga';
     const equipped = w.equipped ?? (!anyEquipped && d.id === 'khadga');
     const playable = w.playable ?? PLAYABLE_WEAPONS.has(d.id);
-    return { ...d, name: w.name || d.name, price: num(w.price) ?? d.price, unlocked: !!unlocked, equipped: !!equipped, playable: !!playable };
+    return {
+      ...d,
+      name: w.name || d.name,
+      price: num(w.price) ?? d.price,
+      unlocked: !!unlocked,
+      equipped: !!equipped,
+      playable: !!playable,
+    };
   });
   const ashtadhatu = first(f.ashtadhatu, snap.currency?.ashtadhatu, snap.ashtadhatu, snap.meta?.ashtadhatu) ?? 0;
   return { weapons, ashtadhatu };
@@ -112,8 +125,66 @@ export function summaryStats(snap = {}) {
     { id: 'punya', label: 'Punya earned', value: fmtNum(punya), tone: 'gold' },
   ];
   if (gold != null) rows.push({ id: 'gold', label: 'Gold', value: fmtNum(gold) });
-  if (ashtadhatu) rows.push({ id: 'ashtadhatu', label: 'Ashtadhatu', value: fmtNum(ashtadhatu) });
-  rows.push({ id: 'time', label: 'Time', value: time != null ? fmtTime(time) : '-' });
+  if (ashtadhatu)
+    rows.push({
+      id: 'ashtadhatu',
+      label: 'Ashtadhatu',
+      value: fmtNum(ashtadhatu),
+    });
+  rows.push({
+    id: 'time',
+    label: 'Time',
+    value: time != null ? fmtTime(time) : '-',
+  });
+  return rows;
+}
+
+/**
+ * Chitragupta's ledger: the summary as numbers for count-ups. [{ id, label, n, kind: 'num' | 'time', tone? }] in reading order;
+ * gold / Ashtadhatu only when the run has them. Reads `snap.summary` first, then the live run keys (like summaryStats).
+ */
+export function ledgerRows(snap = {}) {
+  const s = snap.summary || {};
+  const e = s.earned || {};
+  const rows = [
+    {
+      id: 'chambers',
+      label: 'Chambers cleared',
+      n: first(s.chambers, s.cleared, snap.chambers, snap.depth) ?? 0,
+      kind: 'num',
+    },
+    {
+      id: 'kills',
+      label: 'Foes defeated',
+      n: first(s.kills, snap.kills) ?? 0,
+      kind: 'num',
+    },
+    {
+      id: 'punya',
+      label: 'Punya earned',
+      n: first(s.punya, s.punyaEarned, e.punya, s.gems, snap.runPunya, snap.runGems) ?? 0,
+      kind: 'num',
+      tone: 'gold',
+    },
+  ];
+  const gold = first(s.gold, e.gold, snap.runGold);
+  if (gold != null) rows.push({ id: 'gold', label: 'Gold gathered', n: gold, kind: 'num' });
+  const asht = first(s.ashtadhatu, e.ashtadhatu);
+  if (asht)
+    rows.push({
+      id: 'ashtadhatu',
+      label: 'Ashtadhatu found',
+      n: asht,
+      kind: 'num',
+      tone: 'gold',
+    });
+  const time = first(s.time, s.seconds, snap.runTime);
+  rows.push({
+    id: 'time',
+    label: 'Time in the realms',
+    n: time ?? 0,
+    kind: 'time',
+  });
   return rows;
 }
 
@@ -127,8 +198,26 @@ export function fellWhere(snap = {}) {
 }
 
 // ---------------------------------------------------------------------------- input glyphs
-const PAD_GLYPH = { interact: 'B', dash: 'A', strike: 'X', special: 'Y', cast: 'RT', pause: 'Start', confirm: 'A', back: 'B' };
-const KEY_GLYPH = { strike: 'J', dash: 'Space', cast: 'K', special: 'Shift', interact: 'E', pause: 'Esc', confirm: 'Enter', back: 'Esc' };
+const PAD_GLYPH = {
+  interact: 'B',
+  dash: 'A',
+  strike: 'X',
+  special: 'Y',
+  cast: 'RT',
+  pause: 'Start',
+  confirm: 'A',
+  back: 'B',
+};
+const KEY_GLYPH = {
+  strike: 'J',
+  dash: 'Space',
+  cast: 'K',
+  special: 'Shift',
+  interact: 'E',
+  pause: 'Esc',
+  confirm: 'Enter',
+  back: 'Esc',
+};
 
 /** The label of an action for the current device: 'kb' -> key, 'pad' -> button, 'touch' -> null (the control itself is drawn). */
 export function glyphFor(action, device, key) {

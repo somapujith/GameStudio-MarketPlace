@@ -2,6 +2,7 @@
 // One line at a time: the typewriter reveals it; Next first completes the line, then asks the RUN agent's ctx.dialogue.next();
 // Skip ends the whole conversation (ctx.dialogue.skip()). Without ctx.dialogue (a stand-in run) both just close the menu.
 import { TYPE_CPS, typedCount } from './format.js';
+import { uiSound } from './kit/sound.js';
 
 export const NEXT_LOCK_MS = 220; // after asking for the next line: the snapshot needs a moment, a double press must not skip a line
 
@@ -37,13 +38,13 @@ export function createDialogueControl(ctx, { cps = TYPE_CPS } = {}) {
         return 'reveal';
       }
       lockUntil = now + NEXT_LOCK_MS;
-      ctx?.emit?.('ui:click', { id: 'dialogue-next' });
+      uiSound(ctx, 'tick', { el: 'dialogue-next' });
       if (typeof ctx?.dialogue?.next === 'function') ctx.dialogue.next();
       else ctx?.closeMenu?.();
       return 'next';
     },
     skip() {
-      ctx?.emit?.('ui:click', { id: 'dialogue-skip' });
+      uiSound(ctx, 'back', { el: 'dialogue-skip' });
       if (typeof ctx?.dialogue?.skip === 'function') ctx.dialogue.skip();
       else ctx?.closeMenu?.();
       return 'skip';

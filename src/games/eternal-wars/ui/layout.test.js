@@ -7,8 +7,9 @@ import { realmCard, reduceTransition, transitionLook } from './transition.js';
 describe('uiScale', () => {
   it('follows the viewport height', () => {
     expect(uiScale(1280, 720)).toBe(1);
-    expect(uiScale(1920, 1080)).toBe(1.35);
-    expect(uiScale(2560, 1440)).toBe(1.6);
+    expect(uiScale(1920, 1080)).toBe(1.5);
+    expect(uiScale(2560, 1440)).toBe(2);
+    expect(uiScale(3840, 2160)).toBe(3); // 4K: the same layout, three times the pixels
     expect(uiScale(844, 390)).toBe(0.66); // a phone in landscape: the floor
     expect(uiScale(1366, 600)).toBe(0.83);
   });
@@ -128,7 +129,7 @@ describe('the dialogue controller', () => {
     ctl.startLine('a', 'A long speech', 0);
     expect(ctl.skip()).toBe('skip');
     expect(ctx.dialogue.skip).toHaveBeenCalledTimes(1);
-    expect(ctx.emit).toHaveBeenCalledWith('ui:click', { id: 'dialogue-skip' });
+    expect(ctx.emit).toHaveBeenCalledWith('ui:sound', { id: 'back', el: 'dialogue-skip' });
   });
   it('closes the menu when the run has no dialogue system yet', () => {
     const { ctx, ctl } = make(false);

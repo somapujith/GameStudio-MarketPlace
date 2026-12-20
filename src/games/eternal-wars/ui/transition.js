@@ -27,7 +27,7 @@ export function realmCard(kind, realm) {
 }
 
 /** How long the card stays after the scene has painted in (ms). */
-export const CARD_HOLD_MS = 2200;
+export const CARD_HOLD_MS = 1800;
 
 /**
  * Reducer for the overlay state. ev: { type: 'transition', kind, phase, duration } | { type: 'done' } | { type: 'clear' }.
