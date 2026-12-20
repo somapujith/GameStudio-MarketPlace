@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createInput, normaliseMove } from './input.js';
+import { BINDINGS, PRESS_ACTIONS, createInput, normaliseMove } from './input.js';
 import { VIEW_FWD, VIEW_RIGHT, screenToWorldDir } from './config.js';
 
 describe('normaliseMove', () => {
@@ -104,5 +104,113 @@ describe('screen-relative movement and aim (the view is turned VIEW_YAW)', () =>
     close(screenToWorldDir(0, -1), VIEW_FWD);
     const d = screenToWorldDir(0.6, 0.8);
     expect(Math.hypot(d.x, d.z)).toBeCloseTo(1, 12);
+  });
+});
+
+describe('the controls (the reference layout: LMB strike, RMB special, Space / Shift dash, Q cast, E interact, Esc pause)', () => {
+  const ctx = () => ({ state: { menu: null }, sim: { state: { hitstop: 0, player: { x: 0, z: 0 } } } });
+  // a window stand-in that hands listeners plain event objects (a real Event's target cannot be set)
+  const fakeTarget = () => {
+    const on = new Map();
+    return {
+      addEventListener: (type, fn) => on.set(type, [...(on.get(type) || []), fn]),
+      removeEventListener: (type, fn) => on.set(type, (on.get(type) || []).filter((f) => f !== fn)),
+      dispatchEvent: (ev) => (on.get(ev.type) || []).forEach((fn) => fn(ev)),
+    };
+  };
+  const key = (target, type, code, repeat = false) => target.dispatchEvent({ type, code, repeat, preventDefault() {} });
+  const mouse = (target, type, button, el) => target.dispatchEvent({ type, button, clientX: 10, clientY: 10, target: el, preventDefault() {} });
+
+  it('keys: Shift and Space dash, Q (or K) casts, J strikes, L specials, E interacts, Esc pauses', () => {
+    const target = fakeTarget();
+    const input = createInput({ target });
+    for (const [code, action] of [['ShiftLeft', 'dash'], ['ShiftRight', 'dash'], ['Space', 'dash'], ['KeyQ', 'cast'], ['KeyK', 'cast'], ['KeyJ', 'strike'], ['KeyE', 'interact'], ['Escape', 'pause']]) {
+      key(target, 'keydown', code);
+      const a = input.sample(ctx());
+      expect(a[action]).toBe(true);
+      key(target, 'keyup', code);
+      expect(input.sample(ctx())[action]).toBe(false); // one step only
+    }
+    key(target, 'keydown', 'KeyL');
+    const a = input.sample(ctx());
+    expect(a.specialPress).toBe(true);
+    expect(a.special).toBe(true);
+    key(target, 'keyup', 'KeyL');
+    input.dispose();
+  });
+
+  it('Shift held while W is pressed: the dash comes once (key repeat does not re-press), the move keeps going', () => {
+    const target = fakeTarget();
+    const input = createInput({ target });
+    key(target, 'keydown', 'KeyW');
+    key(target, 'keydown', 'ShiftLeft');
+    expect(input.sample(ctx()).dash).toBe(true);
+    key(target, 'keydown', 'ShiftLeft', true);
+    const a = input.sample(ctx());
+    expect(a.dash).toBe(false);
+    expect(Math.hypot(a.moveX, a.moveZ)).toBeCloseTo(1, 9);
+    input.dispose();
+  });
+
+  it('mouse: left click strikes, right click is the special (a press, and held while down); clicks on UI controls are not the game', () => {
+    const target = fakeTarget();
+    const canvas = { tag: 'canvas' };
+    const input = createInput({ target, canvas });
+    mouse(target, 'mousedown', 0, canvas);
+    expect(input.sample(ctx()).strike).toBe(true);
+    mouse(target, 'mouseup', 0, canvas);
+    mouse(target, 'mousedown', 2, canvas);
+    let a = input.sample(ctx());
+    expect(a.specialPress).toBe(true);
+    expect(a.special).toBe(true);
+    a = input.sample(ctx());
+    expect(a.specialPress).toBe(false);
+    expect(a.special).toBe(true);
+    mouse(target, 'mouseup', 2, canvas);
+    a = input.sample(ctx());
+    expect(a.special).toBe(false);
+    expect(a.specialReleased).toBe(true);
+    // a HUD layer over the canvas passes the click to the game; a button does not
+    const hud = { closest: () => null };
+    const button = { closest: () => ({}) };
+    mouse(target, 'mousedown', 0, hud);
+    expect(input.sample(ctx()).strike).toBe(true);
+    mouse(target, 'mouseup', 0, hud);
+    mouse(target, 'mousedown', 0, button);
+    expect(input.sample(ctx()).strike).toBe(false);
+    input.dispose();
+  });
+
+  it('a right click shorter than a step still fires the special (the press is buffered, not just the hold)', () => {
+    const target = fakeTarget();
+    const canvas = {};
+    const input = createInput({ target, canvas });
+    mouse(target, 'mousedown', 2, canvas);
+    mouse(target, 'mouseup', 2, canvas);
+    const a = input.sample(ctx());
+    expect(a.specialPress).toBe(true);
+    input.dispose();
+  });
+
+  it('BINDINGS lists every press action with a keyboard and a pad binding, and no key or button twice', () => {
+    const keys = new Map();
+    const pads = new Map();
+    for (const name of PRESS_ACTIONS) {
+      const b = BINDINGS[name];
+      expect(b, name).toBeTruthy();
+      expect((b.keys?.length || 0) + (b.mouse != null ? 1 : 0)).toBeGreaterThan(0);
+      expect(b.pad?.button).toBeTypeOf('number');
+      expect(b.glyph).toBeTruthy();
+      for (const k of b.keys || []) {
+        expect(keys.has(k), `${k} bound twice`).toBe(false);
+        keys.set(k, name);
+      }
+      expect(pads.has(b.pad.button)).toBe(false);
+      pads.set(b.pad.button, name);
+    }
+    expect(BINDINGS.dash.keys).toEqual(expect.arrayContaining(['ShiftLeft', 'Space']));
+    expect(BINDINGS.strike.mouse).toBe(0);
+    expect(BINDINGS.special.mouse).toBe(2);
+    expect(BINDINGS.cast.keys[0]).toBe('KeyQ');
   });
 });
