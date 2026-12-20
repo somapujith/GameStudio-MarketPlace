@@ -1,10 +1,17 @@
-// The pause menu (UI agent), menu 'pause': Resume, Settings, Return to the hall (in a run, asks once), Leave the game (-> its page).
-// Esc / P / Start close it (the core does that); B closes it here.
+// The pause menu (UI agent), menu 'pause'. Left: a gilded column of plates (Resume, Settings, Return to the hall in a run (asks
+// once), Leave the game). Right, during a run: the blessings the prince holds (painted icons in rarity frames, giver, level, what
+// they do) and the run so far. Esc / P / Start close it (the core); B closes it here.
 import { useRef, useState } from 'react';
-import { Icon } from '../Icons.jsx';
-import { realmLabel } from '../format.js';
+import { Icon, castIcon } from '../Icons.jsx';
+import { SIDES, giverInfo, rarityInfo } from '../art.js';
+import { blessingElement, fmtNum, fmtTime, realmLabel } from '../format.js';
 import { useMenuInput } from '../useMenuInput.js';
-import { MenuTitle, Panel, leaveGame } from './Frame.jsx';
+import { ArtIcon, Frame, IconFrame, Plate } from '../kit/Kit.jsx';
+import { blessingIconUrl } from '../kit/icons.js';
+import { stagger } from '../kit/motion.js';
+import { cardTag } from './offer.js';
+import { RichText } from './Offer.jsx';
+import { MenuTitle, leaveGame } from './Frame.jsx';
 
 export const inRun = (snap) => !!snap && !['title', 'hall'].includes(snap.phase) && !!snap.realm && snap.realm !== 'hall';
 
@@ -13,6 +20,63 @@ export function returnToHall(ctx) {
   if (ctx.state?.menu) ctx.closeMenu?.();
   if (typeof ctx.run?.abandon === 'function') ctx.run.abandon();
   else ctx.run?.toHall?.();
+}
+
+function BlessingRow({ b, i }) {
+  const giver = giverInfo(b.giver);
+  const rar = rarityInfo(b.rarity);
+  return (
+    <li className="ew-prow ew-anim" style={stagger(i, 120)}>
+      <IconFrame rarity={rar.id} className="ew-prow-icon">
+        <ArtIcon url={blessingIconUrl(b)} fallback={<Icon name={castIcon(blessingElement(b))} size="62%" />} />
+      </IconFrame>
+      <div className="ew-prow-main">
+        <p className="ew-prow-head">
+          <b>{b.name || 'Blessing'}</b>
+          {b.level > 1 && <span className="ew-prow-lv ew-num">Lv {b.level}</span>}
+        </p>
+        <p className="ew-prow-meta" style={{ '--rar': rar.color }}>
+          <span className="ew-prow-rar">{rar.name}</span> · {cardTag(b)} · {giver.name} ({(SIDES[b.side] || SIDES[giver.side])?.name})
+        </p>
+        {b.text && (
+          <p className="ew-prow-text">
+            <RichText text={b.text} />
+          </p>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function RunSide({ snap }) {
+  const list = Array.isArray(snap.blessings) ? snap.blessings : [];
+  const facts = [
+    ['Chambers', fmtNum(snap.chambers ?? Math.max(0, (snap.depth || 1) - 1))],
+    ['Foes', fmtNum(snap.kills || 0)],
+    ['Time', fmtTime(snap.time || 0)],
+  ];
+  return (
+    <Frame className="ew-pause-side ew-anim" corners>
+      <MenuTitle kicker="This life" title="Blessings held" align="left" divider />
+      {list.length ? (
+        <ul className="ew-plist">
+          {list.slice(0, 8).map((b, i) => (
+            <BlessingRow key={b.id || i} b={b} i={i} />
+          ))}
+        </ul>
+      ) : (
+        <p className="ew-pause-none">No blessings yet. The shrines of the realm are waiting.</p>
+      )}
+      <dl className="ew-pause-facts">
+        {facts.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd className="ew-num">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </Frame>
+  );
 }
 
 export default function Pause({ game, snap, onSettings, onLeave = leaveGame }) {
@@ -25,33 +89,45 @@ export default function Pause({ game, snap, onSettings, onLeave = leaveGame }) {
   useMenuInput({ game, menu: 'pause', rootRef: root, onBack: resume });
   const where = realmLabel(snap);
   const run = inRun(snap);
+  let i = 0;
   return (
-    <div className="ew-menu ew-pause" ref={root}>
-      <Panel className="ew-pause-panel" variant={3}>
-        <MenuTitle title="Paused" sub={[where.title, where.sub].filter(Boolean).join(' · ')} />
-        <div className="ew-pause-list">
-          <button type="button" className="ew-btn is-coral" onClick={resume} data-autofocus data-ui="resume">
+    <div className={`ew-menu ew-pause ${run ? 'is-run' : ''}`} ref={root}>
+      <div className="ew-scrim" />
+      <Frame className="ew-pause-main ew-anim" crest>
+        <MenuTitle kicker={[where.title, where.sub].filter(Boolean).join(' · ')} title="Paused" />
+        <nav className="ew-pause-list">
+          <Plate className="is-wide ew-anim" style={stagger(i++, 80)} onClick={resume} data-autofocus data-ui="resume" data-sound="back">
             Resume
-          </button>
-          <button type="button" className="ew-btn is-ghost" onClick={onSettings} data-ui="settings">
-            <Icon name="gear" size="1em" /> Settings
-          </button>
+          </Plate>
+          <Plate
+            tone="quiet"
+            className="is-wide ew-anim"
+            style={stagger(i++, 80)}
+            onClick={onSettings}
+            data-ui="settings"
+            icon={<Icon name="gear" size="1em" />}
+          >
+            Settings
+          </Plate>
           {run && (
-            <button
-              type="button"
-              className={`ew-btn is-ghost ${confirm ? 'is-confirm' : ''}`}
+            <Plate
+              tone={confirm ? 'danger' : 'quiet'}
+              className="is-wide ew-anim"
+              style={stagger(i++, 80)}
               onClick={() => (confirm ? returnToHall(ctx) : setConfirm(true))}
               onBlur={() => setConfirm(false)}
               data-ui="return-hall"
             >
-              {confirm ? 'Abandon this run? Press again' : 'Return to the hall'}
-            </button>
+              {confirm ? 'Abandon this run? Again' : 'Return to the hall'}
+            </Plate>
           )}
-          <button type="button" className="ew-btn is-ghost" onClick={() => onLeave()} data-ui="leave">
+          <Plate tone="quiet" className="is-wide ew-anim" style={stagger(i++, 80)} onClick={() => onLeave()} data-ui="leave">
             Leave the game
-          </button>
-        </div>
-      </Panel>
+          </Plate>
+        </nav>
+        {confirm && <p className="ew-pause-warn">The blessings of this life are lost; what you earned is kept.</p>}
+      </Frame>
+      {run && <RunSide snap={snap} />}
     </div>
   );
 }

@@ -113,10 +113,21 @@ export default function Dialogue({ game, snap, device, reduced, leaving = false 
       <div className="ew-letterbox is-top" />
       <div className="ew-letterbox is-bottom" />
       <div className="ew-dlg-wash" key={`w${speaker}`} aria-hidden="true" />
-      <Plate tone="quiet" size="sm" className="ew-dlg-skip" onClick={skip} data-ui="dialogue-skip" data-sound="none" tabIndex={-1} glyph={device === 'touch' ? <Icon name="skip" size="1em" /> : <Glyph action="pause" device={device} />}>
+      <Plate
+        tone="quiet"
+        size="sm"
+        className="ew-dlg-skip"
+        onClick={skip}
+        data-ui="dialogue-skip"
+        data-sound="none"
+        tabIndex={-1}
+        glyph={device === 'touch' ? <Icon name="skip" size="1em" /> : <Glyph action="pause" device={device} />}
+      >
         Skip
       </Plate>
-      {hasPortrait && <img key={src} className="ew-dlg-portrait ew-anim" src={src} alt="" draggable="false" onError={() => setBroken(src)} />}
+      {hasPortrait && (
+        <img key={src} className="ew-dlg-portrait ew-anim" src={src} alt="" draggable="false" onError={() => setBroken(src)} />
+      )}
       <Frame className="ew-dlg-box ew-anim" onClick={advance} data-nav-skip>
         <Nameplate className="ew-dlg-name" sub={info?.title} key={`n${speaker}`}>
           {name}

@@ -30,7 +30,8 @@ export function petal(cx, cy, r0, r, w, deg) {
   return `M${p(cx, cy - r0)}C${p(cx - w, cy - mid)} ${p(cx - w * 0.55, cy - r * 0.86)} ${p(cx, cy - r)}C${p(cx + w * 0.55, cy - r * 0.86)} ${p(cx + w, cy - mid)} ${p(cx, cy - r0)}Z`;
 }
 
-export const petals = (n, cx, cy, r0, r, w, offset = 0) => Array.from({ length: n }, (_, i) => petal(cx, cy, r0, r, w, offset + (360 / n) * i)).join('');
+export const petals = (n, cx, cy, r0, r, w, offset = 0) =>
+  Array.from({ length: n }, (_, i) => petal(cx, cy, r0, r, w, offset + (360 / n) * i)).join('');
 
 const ROSETTE = {
   outer: petals(8, 32, 32, 6, 30, 8.5),
@@ -167,7 +168,13 @@ const TORANA =
   'M8 64V44C8 36 14 31 21 31.5 23 24 30 19.5 38 20.5 41 12 50 7.5 60 9 68 6 78 4 88 2.5L100 0 112 2.5C122 4 132 6 140 9 150 7.5 159 12 162 20.5 170 19.5 177 24 179 31.5 186 31 192 36 192 44V64';
 export const Torana = memo(function Torana({ className = '' }) {
   return (
-    <svg className={`ew-orn ew-torana ${className}`} viewBox="0 -10 200 76" preserveAspectRatio="xMidYMin meet" aria-hidden="true" focusable="false">
+    <svg
+      className={`ew-orn ew-torana ${className}`}
+      viewBox="0 -10 200 76"
+      preserveAspectRatio="xMidYMin meet"
+      aria-hidden="true"
+      focusable="false"
+    >
       <path className="o-band-ink" d={TORANA} />
       <path className="o-band-mid" d={TORANA} />
       <path className="o-band-hi" d={TORANA} />
@@ -190,7 +197,10 @@ export const Bell = memo(function Bell({ className = '' }) {
   return (
     <svg className={`ew-orn ew-bell ${className}`} viewBox="0 0 24 32" aria-hidden="true" focusable="false">
       <path className="o-curl-ink" d="M12 1.5C9 1.5 9 6 12 6 15 6 15 1.5 12 1.5Z" />
-      <path className="o-mid o-line" d="M12 5.5C6.5 5.5 5.5 10 5 17 4.6 21 3 23 1.6 24.4H22.4C21 23 19.4 21 19 17 18.5 10 17.5 5.5 12 5.5Z" />
+      <path
+        className="o-mid o-line"
+        d="M12 5.5C6.5 5.5 5.5 10 5 17 4.6 21 3 23 1.6 24.4H22.4C21 23 19.4 21 19 17 18.5 10 17.5 5.5 12 5.5Z"
+      />
       <path className="o-hi" d="M9 9C7.6 11 7.4 14 7.2 18 7.1 19.6 6.6 21 6 22 8.4 19 8.4 13 9 9Z" />
       <path className="o-lo o-line" d="M1.6 24.4H22.4L21.4 26.6H2.6Z" />
       <circle className="o-mid o-line" cx="12" cy="28.6" r="2.4" />
@@ -221,7 +231,14 @@ export const Seal = memo(function Seal({ word = 'यम', className = '', childr
       <circle className="o-void o-line" cx="50" cy="50" r="38" />
       <path className="o-mid o-line o-thin" d={petals(12, 50, 50, 30, 37, 3.4)} />
       {children || (
-        <text className="ew-seal-word" x="50" y="52" textAnchor="middle" dominantBaseline="central">
+        <text
+          className={`ew-seal-word ${String(word).length > 2 ? 'is-long' : ''}`}
+          x="50"
+          y="52"
+          textAnchor="middle"
+          dominantBaseline="central"
+          {...(String(word).length > 2 ? { textLength: 50, lengthAdjust: 'spacingAndGlyphs' } : {})}
+        >
           {word}
         </text>
       )}

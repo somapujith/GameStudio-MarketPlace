@@ -5,7 +5,10 @@ import { countAt, countDuration, easeOutBack, easeOutCubic, stagger } from './mo
 import { UI_SOUNDS, resetUiSound, uiSound } from './sound.js';
 import { petal, rot } from './Ornaments.jsx';
 
-const res = (ok, type) => ({ ok, headers: { get: (k) => (k === 'content-type' ? type : null) } });
+const res = (ok, type) => ({
+  ok,
+  headers: { get: (k) => (k === 'content-type' ? type : null) },
+});
 
 describe('painted icon map', () => {
   beforeEach(() => resetIconCache());

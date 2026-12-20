@@ -4,11 +4,31 @@ import { SLOTS, giverInfo } from '../art.js';
 
 /** What each giver says over their shrine (ours; plain and mythic). Several per giver, picked by the offer so it never flickers. */
 export const GIVER_LINES = Object.freeze({
-  indra: ['Strike first, prince. The sky remembers the bold.', 'Take my thunder. Spend it well.', 'Kings below, kings above. Choose like one.'],
-  agni: ['Feed me your fury, and I will burn your road clear.', 'Everything burns, prince. Decide what.', 'Hold out your hand. It will not hurt. Much.'],
-  varuna: ['The tide does not hurry, yet nothing stands before it.', 'Drink deep. The waters remember your name.', 'Be the river, prince, not the stone.'],
-  vishasura: ['Poison is only patience with teeth. Take it.', 'The Devas give gifts. I give weapons.', 'Choose quickly. My venom does not wait.'],
-  mayasura: ['Steel listens to the hand that strikes it true.', 'A little fire, a little patience. Here.', 'My forge never sleeps, and neither should your blade.'],
+  indra: [
+    'Strike first, prince. The sky remembers the bold.',
+    'Take my thunder. Spend it well.',
+    'Kings below, kings above. Choose like one.',
+  ],
+  agni: [
+    'Feed me your fury, and I will burn your road clear.',
+    'Everything burns, prince. Decide what.',
+    'Hold out your hand. It will not hurt. Much.',
+  ],
+  varuna: [
+    'The tide does not hurry, yet nothing stands before it.',
+    'Drink deep. The waters remember your name.',
+    'Be the river, prince, not the stone.',
+  ],
+  vishasura: [
+    'Poison is only patience with teeth. Take it.',
+    'The Devas give gifts. I give weapons.',
+    'Choose quickly. My venom does not wait.',
+  ],
+  mayasura: [
+    'Steel listens to the hand that strikes it true.',
+    'A little fire, a little patience. Here.',
+    'My forge never sleeps, and neither should your blade.',
+  ],
   soma: ['One sip, and a blessing you hold grows stronger.', 'The moon-drink of the gods. Choose what it feeds.'],
 });
 
@@ -44,7 +64,10 @@ export function offerTitle(giver, kind) {
   if (kind === 'soma') return { title: 'Soma', sub: 'Strengthen a blessing' };
   if (giver === 'mayasura') return { title: 'Mayasura', sub: 'The forge offers an ember' };
   const g = giverInfo(giver);
-  return { title: g.name, sub: g.title ? `${g.title} offers a blessing` : 'A blessing is offered' };
+  return {
+    title: g.name,
+    sub: g.title ? `${g.title} offers a blessing` : 'A blessing is offered',
+  };
 }
 
 const STATUS = {

@@ -19,7 +19,14 @@ import { markSeen, seenSet } from '../hud.js';
 import { cardMarkers, cardTag, giverLine, offerGiver, offerTitle, richText } from './offer.js';
 import './offer.css';
 
-const DIGITS = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 };
+const DIGITS = {
+  Digit1: 0,
+  Digit2: 1,
+  Digit3: 2,
+  Numpad1: 0,
+  Numpad2: 1,
+  Numpad3: 2,
+};
 export const CHOOSE_MS = 460;
 
 /** Pick a card once: the run's choose(), then close the offer unless the run already opened something else. */
@@ -77,7 +84,10 @@ export function OfferCard({ card, index, device, onPick, seen, state = null }) {
     <button
       type="button"
       className={`ew-card is-${side.id} is-${rarity.id} ${state ? `is-${state}` : ''} ew-anim`}
-      style={{ ...paletteVars(card.side === 'forge' ? 'mayasura' : card.giver), '--i': index }}
+      style={{
+        ...paletteVars(card.side === 'forge' ? 'mayasura' : card.giver),
+        '--i': index,
+      }}
       onClick={() => onPick(card)}
       data-autofocus={index === 0 ? '' : undefined}
       data-ui={`offer-${card.id}`}
@@ -142,7 +152,8 @@ export function OfferCard({ card, index, device, onPick, seen, state = null }) {
 function GiverHead({ giver, kind, offer }) {
   const t = offerTitle(giver, kind);
   const line = giverLine(giver, offer);
-  const sigil = giver === 'soma' ? iconUrl('currency', 'soma') : giver === 'mayasura' ? iconUrl('weapons', 'khadga') : iconUrl('givers', giver);
+  const sigil =
+    giver === 'soma' ? iconUrl('currency', 'soma') : giver === 'mayasura' ? iconUrl('weapons', 'khadga') : iconUrl('givers', giver);
   return (
     <header className="ew-offer-head ew-anim">
       <IconFrame rarity="divine" className="ew-offer-sigil">

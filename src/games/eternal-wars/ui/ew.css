@@ -209,13 +209,23 @@
     radial-gradient(circle at 50% 42%, var(--ew-lac-3) 0%, var(--ew-lac-0) 72%) padding-box,
     linear-gradient(160deg, var(--ew-gold-0), var(--ew-gold-2) 45%, var(--ew-gold-4)) border-box;
   border: 0.14em solid transparent;
-  box-shadow: 0 0 0 0.07em var(--ew-ink), 0 0.14em 0 0.07em var(--ew-ink);
+  box-shadow:
+    0 0 0 0.07em var(--ew-ink),
+    0 0.14em 0 0.07em var(--ew-ink);
   font-size: 0.86em;
 }
-.ew-pad-a { --pad-c: #7fdc6c; }
-.ew-pad-b { --pad-c: #ff7a62; }
-.ew-pad-x { --pad-c: #7fb2ff; }
-.ew-pad-y { --pad-c: #ffd25e; }
+.ew-pad-a {
+  --pad-c: #7fdc6c;
+}
+.ew-pad-b {
+  --pad-c: #ff7a62;
+}
+.ew-pad-x {
+  --pad-c: #7fb2ff;
+}
+.ew-pad-y {
+  --pad-c: #ffd25e;
+}
 .ew-pad-wide {
   width: auto;
   min-width: 2.2em;
@@ -238,26 +248,45 @@
   animation: ew-hurt var(--hurt-ms, 520ms) ease-out forwards;
 }
 @keyframes ew-hurt {
-  0% { opacity: var(--hurt-a, 0.8); }
-  100% { opacity: 0; }
+  0% {
+    opacity: var(--hurt-a, 0.8);
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 /* ---- generic keyframes */
 @keyframes ew-fade-in {
-  from { opacity: 0; }
+  from {
+    opacity: 0;
+  }
 }
 @keyframes ew-fade-out {
-  to { opacity: 0; }
+  to {
+    opacity: 0;
+  }
 }
 @keyframes ew-rise-in {
-  from { opacity: 0; transform: translateY(0.9em); }
+  from {
+    opacity: 0;
+    transform: translateY(0.9em);
+  }
 }
 @keyframes ew-drop-in {
-  from { opacity: 0; transform: translateY(-0.9em); }
+  from {
+    opacity: 0;
+    transform: translateY(-0.9em);
+  }
 }
 @keyframes ew-pop-in {
-  0% { opacity: 0; transform: scale(0.86); }
-  60% { opacity: 1; }
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  60% {
+    opacity: 1;
+  }
 }
 
 /* reduced motion (the player's setting or the system's): things fade, nothing slides, scales or drifts */

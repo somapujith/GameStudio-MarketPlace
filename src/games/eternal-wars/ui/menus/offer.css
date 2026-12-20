@@ -7,7 +7,12 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 42% 85% at 14% 72%, color-mix(in srgb, var(--g-deep) 88%, transparent) 0%, color-mix(in srgb, var(--g-deep) 40%, transparent) 55%, transparent 80%),
+    radial-gradient(
+      ellipse 42% 85% at 14% 72%,
+      color-mix(in srgb, var(--g-deep) 88%, transparent) 0%,
+      color-mix(in srgb, var(--g-deep) 40%, transparent) 55%,
+      transparent 80%
+    ),
     linear-gradient(0deg, rgba(5, 3, 9, 0.7), transparent 30%);
   animation: ew-fade-in 300ms ease-out both;
 }
@@ -32,7 +37,10 @@
   animation: ew-portrait-in 340ms var(--ew-ease-out) both;
 }
 @keyframes ew-portrait-in {
-  from { opacity: 0; transform: translateX(-2.2em); }
+  from {
+    opacity: 0;
+    transform: translateX(-2.2em);
+  }
 }
 .ew-offer-main {
   position: absolute;
@@ -80,8 +88,14 @@
   color: var(--g-1);
   vertical-align: -0.18em;
 }
-.ew-offer-line::before { content: '\201C'; margin-right: 0.12em; }
-.ew-offer-line::after { content: '\201D'; margin-left: 0.08em; }
+.ew-offer-line::before {
+  content: '\201C';
+  margin-right: 0.12em;
+}
+.ew-offer-line::after {
+  content: '\201D';
+  margin-left: 0.08em;
+}
 
 /* ---- hints */
 .ew-offer-hint {
@@ -110,7 +124,14 @@
 }
 .ew-card {
   --bw: 0.16em;
-  --frame: linear-gradient(165deg, var(--ew-gold-0) 0%, var(--ew-gold-2) 22%, var(--ew-gold-3) 52%, var(--ew-gold-2) 78%, var(--ew-gold-1) 100%);
+  --frame: linear-gradient(
+    165deg,
+    var(--ew-gold-0) 0%,
+    var(--ew-gold-2) 22%,
+    var(--ew-gold-3) 52%,
+    var(--ew-gold-2) 78%,
+    var(--ew-gold-1) 100%
+  );
   --rar-line: var(--ew-gold-3);
   --rar-c: var(--ew-gold-1);
   --orn-gem: var(--ew-crimson);
@@ -132,7 +153,10 @@
   transition: transform 180ms var(--ew-ease-out);
 }
 @keyframes ew-card-in {
-  from { opacity: 0; transform: translateY(2.2em) scale(0.96); }
+  from {
+    opacity: 0;
+    transform: translateY(2.2em) scale(0.96);
+  }
 }
 .ew-card-bg {
   position: absolute;
@@ -142,7 +166,13 @@
   border-radius: 0.22em;
   background:
     var(--ew-grain) 0 0 / 16em 16em,
-    radial-gradient(ellipse 95% 42% at 50% 22%, color-mix(in srgb, var(--g-deep) 75%, var(--g-1) 25%) 0%, color-mix(in srgb, var(--g-deep) 60%, transparent) 55%, transparent 100%) padding-box,
+    radial-gradient(
+        ellipse 95% 42% at 50% 22%,
+        color-mix(in srgb, var(--g-deep) 75%, var(--g-1) 25%) 0%,
+        color-mix(in srgb, var(--g-deep) 60%, transparent) 55%,
+        transparent 100%
+      )
+      padding-box,
     linear-gradient(180deg, var(--ew-lac-2) 0%, var(--ew-lac-1) 55%, var(--ew-lac-0) 100%) padding-box,
     var(--frame) border-box;
   box-shadow:
@@ -169,10 +199,22 @@
   box-shadow: 0 0 0 0.07em var(--ew-ink);
   transform: rotate(45deg);
 }
-.ew-card-corners .is-tl { top: 0.5em; left: 0.5em; }
-.ew-card-corners .is-tr { top: 0.5em; right: 0.5em; }
-.ew-card-corners .is-bl { bottom: 0.5em; left: 0.5em; }
-.ew-card-corners .is-br { bottom: 0.5em; right: 0.5em; }
+.ew-card-corners .is-tl {
+  top: 0.5em;
+  left: 0.5em;
+}
+.ew-card-corners .is-tr {
+  top: 0.5em;
+  right: 0.5em;
+}
+.ew-card-corners .is-bl {
+  bottom: 0.5em;
+  left: 0.5em;
+}
+.ew-card-corners .is-br {
+  bottom: 0.5em;
+  right: 0.5em;
+}
 /* rare: gold with a blue rule and lotus rosettes */
 .ew-card.is-rare {
   --rar-line: #74c4ff;
@@ -185,10 +227,22 @@
   height: 1.9em;
   margin: -0.55em;
 }
-.ew-card-corners.is-rosettes .is-tl { top: 0; left: 0; }
-.ew-card-corners.is-rosettes .is-tr { top: 0; right: 0; }
-.ew-card-corners.is-rosettes .is-bl { bottom: 0; left: 0; }
-.ew-card-corners.is-rosettes .is-br { bottom: 0; right: 0; }
+.ew-card-corners.is-rosettes .is-tl {
+  top: 0;
+  left: 0;
+}
+.ew-card-corners.is-rosettes .is-tr {
+  top: 0;
+  right: 0;
+}
+.ew-card-corners.is-rosettes .is-bl {
+  bottom: 0;
+  left: 0;
+}
+.ew-card-corners.is-rosettes .is-br {
+  bottom: 0;
+  right: 0;
+}
 /* epic: carved brackets, a violet rule, bead bands down the sides, a gem crest */
 .ew-card.is-epic {
   --bw: 0.18em;
@@ -204,8 +258,10 @@
   left: 0.55em;
   right: 0.55em;
   background:
-    radial-gradient(circle at 50% 50%, var(--ew-gold-1) 0 0.11em, var(--ew-gold-3) 0.12em 0.15em, transparent 0.17em) 0 0 / 0.36em 0.56em repeat-y,
-    radial-gradient(circle at 50% 50%, var(--ew-gold-1) 0 0.11em, var(--ew-gold-3) 0.12em 0.15em, transparent 0.17em) 100% 0 / 0.36em 0.56em repeat-y;
+    radial-gradient(circle at 50% 50%, var(--ew-gold-1) 0 0.11em, var(--ew-gold-3) 0.12em 0.15em, transparent 0.17em) 0 0 / 0.36em 0.56em
+      repeat-y,
+    radial-gradient(circle at 50% 50%, var(--ew-gold-1) 0 0.11em, var(--ew-gold-3) 0.12em 0.15em, transparent 0.17em) 100% 0 / 0.36em 0.56em
+      repeat-y;
   opacity: 0.85;
 }
 .ew-card-corners.is-brackets .ew-corner {
@@ -213,10 +269,25 @@
   width: 3.4em;
   height: 3.4em;
 }
-.ew-card-corners.is-brackets .is-tl { top: -0.28em; left: -0.28em; }
-.ew-card-corners.is-brackets .is-tr { top: -0.28em; right: -0.28em; transform: scaleX(-1); }
-.ew-card-corners.is-brackets .is-bl { bottom: -0.28em; left: -0.28em; transform: scaleY(-1); }
-.ew-card-corners.is-brackets .is-br { bottom: -0.28em; right: -0.28em; transform: scale(-1, -1); }
+.ew-card-corners.is-brackets .is-tl {
+  top: -0.28em;
+  left: -0.28em;
+}
+.ew-card-corners.is-brackets .is-tr {
+  top: -0.28em;
+  right: -0.28em;
+  transform: scaleX(-1);
+}
+.ew-card-corners.is-brackets .is-bl {
+  bottom: -0.28em;
+  left: -0.28em;
+  transform: scaleY(-1);
+}
+.ew-card-corners.is-brackets .is-br {
+  bottom: -0.28em;
+  right: -0.28em;
+  transform: scale(-1, -1);
+}
 .ew-card-crest {
   position: absolute;
   top: -1.95em;
@@ -356,11 +427,21 @@
   font-style: normal;
   font-weight: 700;
 }
-.ew-rt.is-num { color: var(--ew-gold-1); }
-.ew-rt.is-el.is-lightning { color: #9cc8ff; }
-.ew-rt.is-el.is-fire { color: #ffa05c; }
-.ew-rt.is-el.is-water { color: #6fe0d2; }
-.ew-rt.is-el.is-shadow { color: #c9a0ff; }
+.ew-rt.is-num {
+  color: var(--ew-gold-1);
+}
+.ew-rt.is-el.is-lightning {
+  color: #9cc8ff;
+}
+.ew-rt.is-el.is-fire {
+  color: #ffa05c;
+}
+.ew-rt.is-el.is-water {
+  color: #6fe0d2;
+}
+.ew-rt.is-el.is-shadow {
+  color: #c9a0ff;
+}
 .ew-card-foot {
   display: grid;
   justify-items: center;
@@ -403,7 +484,9 @@
   color: var(--ew-gold-0);
   text-shadow: 0 0.08em 0 var(--ew-ink);
   opacity: 0;
-  transition: opacity 140ms, transform 180ms var(--ew-ease-out);
+  transition:
+    opacity 140ms,
+    transform 180ms var(--ew-ease-out);
   pointer-events: none;
 }
 
@@ -443,25 +526,47 @@
   opacity: 0;
 }
 @keyframes ew-card-chosen {
-  0% { transform: translateY(-0.6em) scale(1); }
-  35% { transform: translateY(-1em) scale(1.07); }
-  100% { transform: translateY(-0.8em) scale(1.04); opacity: 1; }
+  0% {
+    transform: translateY(-0.6em) scale(1);
+  }
+  35% {
+    transform: translateY(-1em) scale(1.07);
+  }
+  100% {
+    transform: translateY(-0.8em) scale(1.04);
+    opacity: 1;
+  }
 }
 @keyframes ew-card-stamp {
-  0% { transform: scale(1.3); }
-  60% { transform: scale(0.94); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1.3);
+  }
+  60% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 @keyframes ew-card-burst {
-  0% { opacity: 1; transform: scale(0.9); }
-  100% { opacity: 0; transform: scale(1.75); }
+  0% {
+    opacity: 1;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
 }
 .ew-card.is-dismissed {
   animation: ew-card-out 260ms ease-in both;
   pointer-events: none;
 }
 @keyframes ew-card-out {
-  to { opacity: 0; transform: translateY(1.6em) scale(0.97); }
+  to {
+    opacity: 0;
+    transform: translateY(1.6em) scale(0.97);
+  }
 }
 
 .ew-empty {

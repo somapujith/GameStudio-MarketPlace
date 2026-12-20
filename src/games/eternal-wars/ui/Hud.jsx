@@ -17,7 +17,18 @@ import { ArtIcon, IconFrame, Pips } from './kit/Kit.jsx';
 import { Corner, Lotus, Rosette } from './kit/Ornaments.jsx';
 import { blessingIconUrl, iconUrl } from './kit/icons.js';
 import { useCountUp } from './kit/motion.js';
-import { HUD_SHOWN, SLOT_ORDER, currencyGain, defianceOf, healthTicks, hudHidden, lowLevel, reduceHudVisibility, slotBlessing, stepTrail } from './hud.js';
+import {
+  HUD_SHOWN,
+  SLOT_ORDER,
+  currencyGain,
+  defianceOf,
+  healthTicks,
+  hudHidden,
+  lowLevel,
+  reduceHudVisibility,
+  slotBlessing,
+  stepTrail,
+} from './hud.js';
 import './hud.css';
 
 const ABILITIES = {
@@ -50,7 +61,9 @@ export function useHudVisibility(game) {
   const [vis, dispatch] = useReducer(reduceHudVisibility, HUD_SHOWN);
   useEffect(() => {
     const ctx = game.ctx;
-    const offs = ['view:cinematic', 'feel:lastkill', 'chamber'].map((type) => ctx.on?.(type, (data) => dispatch({ type, data, now: performance.now() })));
+    const offs = ['view:cinematic', 'feel:lastkill', 'chamber'].map((type) =>
+      ctx.on?.(type, (data) => dispatch({ type, data, now: performance.now() })),
+    );
     const t = setInterval(() => dispatch({ type: 'tick', now: performance.now() }), 500);
     return () => {
       clearInterval(t);
@@ -129,7 +142,14 @@ function Vitals({ game, snap }) {
         </span>
       </div>
       <div className="ew-vitals-main">
-        <div className="ew-hpbar" role="meter" aria-label="Health" aria-valuemin={0} aria-valuemax={Math.round(snap.maxHp || 0)} aria-valuenow={Math.ceil(snap.hp || 0)}>
+        <div
+          className="ew-hpbar"
+          role="meter"
+          aria-label="Health"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(snap.maxHp || 0)}
+          aria-valuenow={Math.ceil(snap.hp || 0)}
+        >
           <span className="ew-hpbar-well">
             <span className="ew-hpbar-trail" ref={trail} style={{ '--f': f0 }} />
             <span className="ew-hpbar-fill" ref={fill} style={{ '--f': f0 }} />
@@ -151,7 +171,9 @@ function Vitals({ game, snap }) {
               <span key={i} className={`ew-gem ${v >= 1 ? 'is-full' : ''}`} style={{ '--g': v }} />
             ))}
           </div>
-          {def && <Pips n={def.max} on={def.left} kind="lotus" className="ew-defiance" label={`${def.left} of ${def.max} death defiance`} />}
+          {def && (
+            <Pips n={def.max} on={def.left} kind="lotus" className="ew-defiance" label={`${def.left} of ${def.max} death defiance`} />
+          )}
         </div>
       </div>
     </div>
@@ -210,7 +232,9 @@ function Abilities({ game, snap, device }) {
             className={`ew-slot is-${id} ${id === 'cast' && gems < 1 ? 'is-empty' : ''}`}
             data-ability={id}
             title={ABILITIES[id].label}
-            style={{ '--el': id === 'cast' && element ? ELEMENTS[element]?.color : undefined }}
+            style={{
+              '--el': id === 'cast' && element ? ELEMENTS[element]?.color : undefined,
+            }}
           >
             <span className="ew-slot-ring" aria-hidden="true" />
             <span className="ew-slot-disc">
@@ -233,7 +257,11 @@ function Abilities({ game, snap, device }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- currencies
-const CURRENCY_FALLBACK = { punya: 'lotus', gold: 'coin', ashtadhatu: 'ashtadhatu' };
+const CURRENCY_FALLBACK = {
+  punya: 'lotus',
+  gold: 'coin',
+  ashtadhatu: 'ashtadhatu',
+};
 
 const Currency = memo(function Currency({ id, value, label, reduced }) {
   const numRef = useRef(null);
@@ -275,7 +303,12 @@ export function Currencies({ snap, reduced = false }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- realm + blessings
-export const DEVANAGARI = Object.freeze({ paataala: 'पाताल', mahatala: 'महातल', svarga: 'स्वर्ग', hall: 'यमलोक' });
+export const DEVANAGARI = Object.freeze({
+  paataala: 'पाताल',
+  mahatala: 'महातल',
+  svarga: 'स्वर्ग',
+  hall: 'यमलोक',
+});
 
 function RealmPlate({ snap }) {
   const { title, sub } = realmLabel(snap);
@@ -306,7 +339,12 @@ function Blessings({ list }) {
         const giver = giverInfo(b.giver);
         const rar = rarityInfo(b.rarity).id;
         return (
-          <li key={b.id || i} className={`ew-bless is-${giver.side} ew-anim`} style={{ '--i': i }} title={`${b.name || 'Blessing'}${b.level > 1 ? ` (level ${b.level})` : ''} - ${giver.name}`}>
+          <li
+            key={b.id || i}
+            className={`ew-bless is-${giver.side} ew-anim`}
+            style={{ '--i': i }}
+            title={`${b.name || 'Blessing'}${b.level > 1 ? ` (level ${b.level})` : ''} - ${giver.name}`}
+          >
             <IconFrame rarity={rar}>
               <ArtIcon url={blessingIconUrl(b)} fallback={<Icon name={castIcon(el)} size="70%" />} />
             </IconFrame>
@@ -344,7 +382,13 @@ function BossBar({ game, boss }) {
   const f0 = hpFrac(boss.hp, boss.maxHp);
   const phases = Math.max(1, Math.min(4, Number(boss.phases) || 3));
   return (
-    <div className="ew-boss ew-anim" role="meter" aria-label={`${boss.name} health`} aria-valuenow={Math.ceil(boss.hp || 0)} aria-valuemax={Math.round(boss.maxHp || 0)}>
+    <div
+      className="ew-boss ew-anim"
+      role="meter"
+      aria-label={`${boss.name} health`}
+      aria-valuenow={Math.ceil(boss.hp || 0)}
+      aria-valuemax={Math.round(boss.maxHp || 0)}
+    >
       <span className="ew-boss-name">{String(boss.name || boss.kind || 'Foe')}</span>
       <span className="ew-hpbar is-boss">
         <span className="ew-hpbar-well">

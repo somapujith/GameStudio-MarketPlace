@@ -14,9 +14,17 @@ export const PORTRAITS = new Set(PORTRAIT_IDS);
 export const SPEAKERS = Object.freeze({
   prince: { name: 'Amarendra', side: 'right', title: 'Prince of Mahishmati' },
   yama: { name: 'Yama', side: 'left', title: 'Lord of death' },
-  chitragupta: { name: 'Chitragupta', side: 'left', title: 'Keeper of the ledger' },
+  chitragupta: {
+    name: 'Chitragupta',
+    side: 'left',
+    title: 'Keeper of the ledger',
+  },
   vishasura: { name: 'Vishasura', side: 'left', title: 'Asura warlord' },
-  mayasura: { name: 'Mayasura', side: 'left', title: 'Architect of the Asuras' },
+  mayasura: {
+    name: 'Mayasura',
+    side: 'left',
+    title: 'Architect of the Asuras',
+  },
   indra: { name: 'Indra', side: 'left', title: 'King of the Devas' },
   agni: { name: 'Agni', side: 'left', title: 'Lord of fire' },
   varuna: { name: 'Varuna', side: 'left', title: 'Lord of the waters' },
@@ -31,11 +39,21 @@ export function portraitUrl(speaker, portrait) {
 }
 
 export const ELEMENTS = Object.freeze({
-  lightning: { id: 'lightning', name: 'Lightning', color: '#8fb8ff', deep: '#2b3f9e' },
+  lightning: {
+    id: 'lightning',
+    name: 'Lightning',
+    color: '#8fb8ff',
+    deep: '#2b3f9e',
+  },
   fire: { id: 'fire', name: 'Fire', color: '#ff8a3d', deep: '#8a2410' },
   water: { id: 'water', name: 'Water', color: '#4fd2dc', deep: '#11527a' },
   shadow: { id: 'shadow', name: 'Shadow', color: '#c58cff', deep: '#4a1d78' },
-  physical: { id: 'physical', name: 'Steel', color: '#ffe998', deep: '#6b4a1a' },
+  physical: {
+    id: 'physical',
+    name: 'Steel',
+    color: '#ffe998',
+    deep: '#6b4a1a',
+  },
 });
 
 const GIVER_TEXT = {
@@ -76,12 +94,23 @@ export const PALETTES = Object.freeze({
   chitragupta: { c1: '#9fc4ff', c2: '#f3d48a', deep: '#0e1a33', np: '#24406a' },
   prince: { c1: '#f3d48a', c2: '#e0543a', deep: '#2c0b12', np: '#8a2333' },
 });
-const NEUTRAL = { c1: '#f3d48a', c2: '#d6a54e', deep: '#1d1530', np: '#5e1c2c' };
+const NEUTRAL = {
+  c1: '#f3d48a',
+  c2: '#d6a54e',
+  deep: '#1d1530',
+  np: '#5e1c2c',
+};
 export const paletteOf = (id) => PALETTES[String(id || '').toLowerCase()] || NEUTRAL;
 /** CSS custom properties for a giver / speaker palette. */
 export const paletteVars = (id) => {
   const p = paletteOf(id);
-  return { '--g-1': p.c1, '--g-2': p.c2, '--g-deep': p.deep, '--np-c': p.np, '--np-deep': `color-mix(in srgb, ${p.np} 55%, #07050b)` };
+  return {
+    '--g-1': p.c1,
+    '--g-2': p.c2,
+    '--g-deep': p.deep,
+    '--np-c': p.np,
+    '--np-deep': `color-mix(in srgb, ${p.np} 55%, #07050b)`,
+  };
 };
 
 export const RARITIES = Object.freeze({
@@ -92,7 +121,13 @@ export const RARITIES = Object.freeze({
 });
 export const rarityInfo = (r) => RARITIES[r] || RARITIES.common;
 
-export const SLOTS = Object.freeze({ strike: 'Strike', dash: 'Dash', cast: 'Cast', special: 'Special', passive: 'Passive' });
+export const SLOTS = Object.freeze({
+  strike: 'Strike',
+  dash: 'Dash',
+  cast: 'Cast',
+  special: 'Special',
+  passive: 'Passive',
+});
 
 export const SIDES = Object.freeze({
   deva: { id: 'deva', name: 'Deva', color: '#ffd76a', tint: '#3a4ca8' },
@@ -101,24 +136,94 @@ export const SIDES = Object.freeze({
 
 /** The rack's lore per weapon: the Devanagari name, what the name means, and a 1..5 feel for speed / reach / weight (UI only). */
 const WEAPON_LORE = {
-  khadga: { deva: 'खड्ग', means: 'the straight sword', feel: { speed: 3, reach: 3, weight: 3 } },
-  gada: { deva: 'गदा', means: 'the war mace', feel: { speed: 1, reach: 3, weight: 5 } },
-  dhanush: { deva: 'धनुष', means: 'the bow', feel: { speed: 3, reach: 5, weight: 2 } },
-  chakra: { deva: 'चक्र', means: 'the wheel', feel: { speed: 3, reach: 4, weight: 3 } },
-  urumi: { deva: 'उरुमि', means: 'the coiled blade', feel: { speed: 3, reach: 4, weight: 2 } },
-  katar: { deva: 'कटार', means: 'the punch-dagger', feel: { speed: 5, reach: 1, weight: 3 } },
+  khadga: {
+    deva: 'खड्ग',
+    means: 'the straight sword',
+    feel: { speed: 3, reach: 3, weight: 3 },
+  },
+  gada: {
+    deva: 'गदा',
+    means: 'the war mace',
+    feel: { speed: 1, reach: 3, weight: 5 },
+  },
+  dhanush: {
+    deva: 'धनुष',
+    means: 'the bow',
+    feel: { speed: 3, reach: 5, weight: 2 },
+  },
+  chakra: {
+    deva: 'चक्र',
+    means: 'the wheel',
+    feel: { speed: 3, reach: 4, weight: 3 },
+  },
+  urumi: {
+    deva: 'उरुमि',
+    means: 'the coiled blade',
+    feel: { speed: 3, reach: 4, weight: 2 },
+  },
+  katar: {
+    deva: 'कटार',
+    means: 'the punch-dagger',
+    feel: { speed: 5, reach: 1, weight: 3 },
+  },
 };
 
 /** The six weapons (design document, "Weapons"). Prices come from balance.json; the Khadga is free. */
 export const WEAPONS = Object.freeze(
   [
-    { id: 'khadga', name: 'Khadga', what: "The prince's straight sword", short: 'A balanced sword', plays: 'Balanced: the starting weapon', moves: 'A three-hit combo and a charged lunge' },
-    { id: 'gada', name: 'Gada', what: 'A heavy war mace', short: 'A heavy mace', plays: 'Slow but huge: every hit staggers', moves: 'An overhead smash with a shockwave and a spinning sweep' },
-    { id: 'dhanush', name: 'Dhanush', what: 'A recurve bow', short: 'A bow', plays: 'Ranged: keep your distance', moves: 'Hold to charge an arrow, or loose a fan of arrows' },
-    { id: 'chakra', name: 'Chakra', what: 'A sharp-edged throwing discus', short: 'A ricocheting discus', plays: 'Ricochets between enemies and flies back', moves: 'A throw, and a spinning chakra that orbits the prince' },
-    { id: 'urumi', name: 'Urumi', what: 'The coiled sword-whip of Kerala', short: 'A whip-sword', plays: 'Wide whipping arcs at medium range, best against crowds', moves: 'A whip arc and a full coil spin' },
-    { id: 'katar', name: 'Katar', what: 'Twin punch-daggers', short: 'Punch daggers', plays: 'Very fast and close: the dash cancels into hits', moves: 'Rapid jabs and a rising uppercut' },
-  ].map((w) => ({ ...w, ...WEAPON_LORE[w.id], price: BAL.economy.forge.unlock_weapon[w.id] || 0 })),
+    {
+      id: 'khadga',
+      name: 'Khadga',
+      what: "The prince's straight sword",
+      short: 'A balanced sword',
+      plays: 'Balanced: the starting weapon',
+      moves: 'A three-hit combo and a charged lunge',
+    },
+    {
+      id: 'gada',
+      name: 'Gada',
+      what: 'A heavy war mace',
+      short: 'A heavy mace',
+      plays: 'Slow but huge: every hit staggers',
+      moves: 'An overhead smash with a shockwave and a spinning sweep',
+    },
+    {
+      id: 'dhanush',
+      name: 'Dhanush',
+      what: 'A recurve bow',
+      short: 'A bow',
+      plays: 'Ranged: keep your distance',
+      moves: 'Hold to charge an arrow, or loose a fan of arrows',
+    },
+    {
+      id: 'chakra',
+      name: 'Chakra',
+      what: 'A sharp-edged throwing discus',
+      short: 'A ricocheting discus',
+      plays: 'Ricochets between enemies and flies back',
+      moves: 'A throw, and a spinning chakra that orbits the prince',
+    },
+    {
+      id: 'urumi',
+      name: 'Urumi',
+      what: 'The coiled sword-whip of Kerala',
+      short: 'A whip-sword',
+      plays: 'Wide whipping arcs at medium range, best against crowds',
+      moves: 'A whip arc and a full coil spin',
+    },
+    {
+      id: 'katar',
+      name: 'Katar',
+      what: 'Twin punch-daggers',
+      short: 'Punch daggers',
+      plays: 'Very fast and close: the dash cancels into hits',
+      moves: 'Rapid jabs and a rising uppercut',
+    },
+  ].map((w) => ({
+    ...w,
+    ...WEAPON_LORE[w.id],
+    price: BAL.economy.forge.unlock_weapon[w.id] || 0,
+  })),
 );
 export const weaponInfo = (id) => WEAPONS.find((w) => w.id === id) || null;
 

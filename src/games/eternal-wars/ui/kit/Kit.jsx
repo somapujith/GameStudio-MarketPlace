@@ -33,7 +33,10 @@ export function Frame({ as: Tag = 'div', kind = 'panel', corners = true, crest =
   );
 }
 
-export const Plate = forwardRef(function Plate({ tone = 'primary', size = 'md', glyph = null, icon = null, className = '', children, ...rest }, ref) {
+export const Plate = forwardRef(function Plate(
+  { tone = 'primary', size = 'md', glyph = null, icon = null, className = '', children, ...rest },
+  ref,
+) {
   return (
     <button ref={ref} type="button" className={cx('ew-plate', `is-${tone}`, `is-${size}`, className)} {...rest}>
       <span className="ew-plate-face" aria-hidden="true" />
@@ -74,7 +77,12 @@ export function Pips({ n, on = 0, next = 0, kind = 'diamond', className = '', la
   const count = Math.max(0, Math.min(12, Math.round(n || 0)));
   if (!count) return null;
   return (
-    <span className={cx('ew-pips', `is-${kind}`, className)} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}>
+    <span
+      className={cx('ew-pips', `is-${kind}`, className)}
+      role={label ? 'img' : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : 'true'}
+    >
       {Array.from({ length: count }, (_, i) => {
         const state = i < on ? 'is-on' : i < next ? 'is-next' : 'is-off';
         return kind === 'lotus' ? <Lotus key={i} className={cx('ew-pip', state)} /> : <span key={i} className={cx('ew-pip', state)} />;
@@ -89,7 +97,16 @@ export function Slider({ id, label, value, onChange, step = 0.05 }) {
     <label className="ew-field ew-slider" htmlFor={id}>
       <span className="ew-field-label">{label}</span>
       <span className="ew-slider-track" style={{ '--v': `${pct}%` }}>
-        <input id={id} className="ew-range" type="range" min="0" max="1" step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+        <input
+          id={id}
+          className="ew-range"
+          type="range"
+          min="0"
+          max="1"
+          step={step}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+        />
       </span>
       <span className="ew-field-val ew-num">{pct}</span>
     </label>
@@ -100,7 +117,15 @@ export function Toggle({ label, checked, onChange, onText = 'On', offText = 'Off
   return (
     <div className="ew-field ew-toggle-row">
       <span className="ew-field-label">{label}</span>
-      <button type="button" role="switch" aria-checked={!!checked} className={cx('ew-toggle', checked && 'is-on')} onClick={() => onChange(!checked)} data-ui={ui} aria-label={label}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={!!checked}
+        className={cx('ew-toggle', checked && 'is-on')}
+        onClick={() => onChange(!checked)}
+        data-ui={ui}
+        aria-label={label}
+      >
         <span className="ew-toggle-opt is-off">{offText}</span>
         <span className="ew-toggle-opt is-on">{onText}</span>
         <span className="ew-toggle-bead" aria-hidden="true" />
@@ -116,7 +141,15 @@ export function Segmented({ label, options, value, onChange, ui = 'seg' }) {
       <span className="ew-field-label">{label}</span>
       <div className="ew-seg" role="radiogroup" aria-label={label}>
         {options.map((o) => (
-          <button key={o.id} type="button" role="radio" aria-checked={value === o.id} className={cx('ew-seg-btn', value === o.id && 'is-on')} onClick={() => onChange(o.id)} data-ui={`${ui}-${o.id}`}>
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={value === o.id}
+            className={cx('ew-seg-btn', value === o.id && 'is-on')}
+            onClick={() => onChange(o.id)}
+            data-ui={`${ui}-${o.id}`}
+          >
             {o.label}
           </button>
         ))}
@@ -152,7 +185,8 @@ export function useIcon(url) {
 export function ArtIcon({ url, fallback = null, className = '', alt = '' }) {
   const ok = useIcon(url);
   const [broken, setBroken] = useState(null);
-  if (!url || ok === false || broken === url) return fallback ? <span className={cx('ew-articon is-fallback', className)}>{fallback}</span> : null;
+  if (!url || ok === false || broken === url)
+    return fallback ? <span className={cx('ew-articon is-fallback', className)}>{fallback}</span> : null;
   return (
     <span className={cx('ew-articon', ok ? 'is-ready' : 'is-probing', className)}>
       <img src={url} alt={alt} draggable="false" decoding="async" onError={() => setBroken(url)} />

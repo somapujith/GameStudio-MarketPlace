@@ -15,7 +15,9 @@ const SLOT_ALIAS = { divine: 'cast', heavy: 'special' };
 /** The URL of a painted icon, or null for an unknown kind / empty id. */
 export function iconUrl(kind, id) {
   if (!ICON_KINDS.includes(kind) || id == null || id === '') return null;
-  let key = String(id).toLowerCase().replace(/[^a-z0-9-]/g, '');
+  let key = String(id)
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '');
   if (!key) return null;
   if (kind === 'currency') key = CURRENCY_ALIAS[key] || key;
   if (kind === 'slots') key = SLOT_ALIAS[key] || key;

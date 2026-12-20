@@ -108,7 +108,9 @@ export default function UiRoot({ game, snap: liveSnap }) {
       {title ? (
         <Title game={game} device={device} active={!menu} onSettings={openSettings} />
       ) : (
-        dlg === 'off' && <Hud game={game} snap={snap} device={device} touch={touch} reduced={reduced} />
+        dlg === 'off' &&
+        menu !== 'dead' &&
+        menu !== 'slice-end' && <Hud game={game} snap={snap} device={device} touch={touch} reduced={reduced} />
       )}
       {!title && touch && !menu && dlg === 'off' && <TouchControls game={game} snap={snap} />}
       <HurtVignette game={game} reduced={reduced} />
@@ -127,8 +129,8 @@ export default function UiRoot({ game, snap: liveSnap }) {
       {menu === 'settings' && (
         <Settings game={game} device={device} settings={settings} onChange={changeSettings} onBack={closeSettings} touch={touch} />
       )}
-      {menu === 'dead' && <Dead game={game} snap={snap} />}
-      {menu === 'slice-end' && <SliceEnd game={game} snap={snap} />}
+      {menu === 'dead' && <Dead game={game} snap={snap} reduced={reduced} />}
+      {menu === 'slice-end' && <SliceEnd game={game} snap={snap} reduced={reduced} />}
       {menu && !KNOWN.has(menu) && <Generic game={game} name={menu} device={device} />}
       {snap.__kit && <Gallery />}
       <Toasts game={game} />

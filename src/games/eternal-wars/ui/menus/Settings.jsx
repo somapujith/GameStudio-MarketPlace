@@ -1,94 +1,112 @@
 // Settings (UI agent), menu 'settings' (from the title or the pause menu): graphics quality, master / music / effects volume, reduced
-// motion, and the controls list. Saved in ctx.save 'settings' and announced as a `settings` event (settings.js). Esc / B goes back.
+// motion, and the controls with glyph plates for keyboard, gamepad and touch. Saved in ctx.save 'settings' and announced as a
+// `settings` event (settings.js). Esc / B goes back. Every control is the kit's (Segmented, Slider, Toggle), not a web form.
 import { useRef, useState } from 'react';
 import { CONTROLS, QUALITY_TIERS } from '../settings.js';
 import { useMenuInput } from '../useMenuInput.js';
-import { CloseButton, MenuTitle, Panel } from './Frame.jsx';
+import { Frame, Segmented, Slider, Toggle } from '../kit/Kit.jsx';
+import { uiSound } from '../kit/sound.js';
+import { CloseButton, MenuTitle } from './Frame.jsx';
 
-const QUALITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High' };
+const QUALITY = QUALITY_TIERS.map((q) => ({
+  id: q,
+  label: q[0].toUpperCase() + q.slice(1),
+}));
+const PAD_CLASS = {
+  a: 'ew-pad-a',
+  b: 'ew-pad-b',
+  x: 'ew-pad-x',
+  y: 'ew-pad-y',
+};
 
-function Slider({ id, label, value, onChange }) {
-  const pct = Math.round(value * 100);
+/** One binding as glyph plates: "Left click / J" -> [Left click] [J]; pad names get coin glyphs. Long words stay text. Pure. */
+export function bindingParts(text) {
+  return String(text || '')
+    .split(/\s*\/\s*/)
+    .filter(Boolean)
+    .flatMap((t) => (/^([A-Z] )+[A-Z]$/.test(t) ? t.split(' ') : [t])) // "W A S D" -> four keys
+    .map((t) => ({
+      t,
+      kind: t.length <= 6 || /^[A-Z][a-z]*$/.test(t) ? 'key' : 'text',
+    }));
+}
+
+function Binding({ text, pad = false }) {
   return (
-    <label className="ew-set-row" htmlFor={id}>
-      <span className="ew-set-label">{label}</span>
-      <input
-        id={id}
-        className="ew-range"
-        type="range"
-        min="0"
-        max="1"
-        step="0.05"
-        value={value}
-        style={{ '--v': `${pct}%` }}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
-      <span className="ew-set-val">{pct}%</span>
-    </label>
+    <span className="ew-bind">
+      {bindingParts(text).map((p, i) => {
+        if (pad && p.t.length <= 2) {
+          const c = PAD_CLASS[p.t.toLowerCase()];
+          return (
+            <span key={i} className={`ew-pad ${c || 'ew-pad-wide'}`}>
+              {p.t}
+            </span>
+          );
+        }
+        if (p.kind === 'key' && !pad) {
+          return (
+            <kbd key={i} className={`ew-key ${p.t.length > 1 ? 'is-wide' : ''}`}>
+              {p.t}
+            </kbd>
+          );
+        }
+        return (
+          <span key={i} className="ew-bind-text">
+            {p.t}
+          </span>
+        );
+      })}
+    </span>
   );
 }
 
 export default function Settings({ game, device, settings, onChange, onBack, touch }) {
+  const ctx = game.ctx;
   const root = useRef(null);
   const [tab, setTab] = useState('game');
   useMenuInput({ game, menu: 'settings', rootRef: root, onBack });
   const s = settings;
+  const change = (patch) => {
+    uiSound(ctx, 'tick');
+    onChange(patch);
+  };
   return (
     <div className="ew-menu ew-settings" ref={root}>
-      <Panel className="ew-settings-panel" variant={1}>
+      <div className="ew-scrim" />
+      <Frame className="ew-settings-panel ew-anim" crest>
         <div className="ew-settings-head">
-          <MenuTitle title="Settings" />
-          <div className="ew-tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === 'game'} className={`ew-tab ${tab === 'game' ? 'is-on' : ''}`} onClick={() => setTab('game')} data-autofocus>
-              Game
-            </button>
-            <button type="button" role="tab" aria-selected={tab === 'controls'} className={`ew-tab ${tab === 'controls' ? 'is-on' : ''}`} onClick={() => setTab('controls')}>
-              Controls
-            </button>
+          <MenuTitle title="Settings" align="left" divider={false} />
+          <div className="ew-seg ew-tabs" role="tablist">
+            {['game', 'controls'].map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
+                className={`ew-seg-btn ew-tab ${tab === t ? 'is-on' : ''}`}
+                onClick={() => setTab(t)}
+                data-autofocus={t === 'game' ? '' : undefined}
+                data-ui={`tab-${t}`}
+              >
+                {t === 'game' ? 'Game' : 'Controls'}
+              </button>
+            ))}
           </div>
           <CloseButton onClick={onBack} device={device} label="Back" />
         </div>
         {tab === 'game' ? (
-          <div className="ew-set-list">
-            <div className="ew-set-row">
-              <span className="ew-set-label">Graphics</span>
-              <div className="ew-seg" role="radiogroup" aria-label="Graphics quality">
-                {QUALITY_TIERS.map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    role="radio"
-                    aria-checked={s.quality === q}
-                    className={`ew-seg-btn ${s.quality === q ? 'is-on' : ''}`}
-                    onClick={() => onChange({ quality: q })}
-                    data-ui={`quality-${q}`}
-                  >
-                    {QUALITY_LABEL[q]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <Slider id="ew-vol" label="Volume" value={s.volume} onChange={(v) => onChange({ volume: v })} />
-            <Slider id="ew-music" label="Music" value={s.music} onChange={(v) => onChange({ music: v })} />
-            <Slider id="ew-sfx" label="Effects" value={s.sfx} onChange={(v) => onChange({ sfx: v })} />
-            <div className="ew-set-row">
-              <span className="ew-set-label">Reduced motion</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={s.reducedMotion}
-                className={`ew-switch ${s.reducedMotion ? 'is-on' : ''}`}
-                onClick={() => onChange({ reducedMotion: !s.reducedMotion })}
-                data-ui="reduced-motion"
-              >
-                <span className="ew-switch-knob" />
-                <span className="ew-switch-text">{s.reducedMotion ? 'On' : 'Off'}</span>
-              </button>
-            </div>
-            <p className="ew-set-note">Reduced motion calms the camera shake, wipes and screen effects.</p>
+          <div className="ew-set-list" key="game">
+            <Segmented label="Graphics" options={QUALITY} value={s.quality} onChange={(q) => change({ quality: q })} ui="quality" />
+            <Slider id="ew-vol" label="Volume" value={s.volume} onChange={(v) => change({ volume: v })} />
+            <Slider id="ew-music" label="Music" value={s.music} onChange={(v) => change({ music: v })} />
+            <Slider id="ew-sfx" label="Effects" value={s.sfx} onChange={(v) => change({ sfx: v })} />
+            <Toggle label="Reduced motion" checked={s.reducedMotion} onChange={(v) => change({ reducedMotion: v })} ui="reduced-motion" />
+            <p className="ew-set-note">
+              Reduced motion calms the camera shake, wipes and screen effects, and turns the UI&apos;s movement into simple fades.
+            </p>
           </div>
         ) : (
-          <table className="ew-controls">
+          <table className="ew-controls" key="controls">
             <thead>
               <tr>
                 <th>Action</th>
@@ -98,18 +116,22 @@ export default function Settings({ game, device, settings, onChange, onBack, tou
               </tr>
             </thead>
             <tbody>
-              {CONTROLS.map((c) => (
-                <tr key={c.action}>
+              {CONTROLS.map((c, i) => (
+                <tr key={c.action} className="ew-anim" style={{ animationDelay: `${i * 30}ms` }}>
                   <th scope="row">{c.action}</th>
-                  <td>{c.keys}</td>
-                  <td>{c.pad}</td>
-                  {touch && <td>{c.touch}</td>}
+                  <td>
+                    <Binding text={c.keys} />
+                  </td>
+                  <td>
+                    <Binding text={c.pad} pad />
+                  </td>
+                  {touch && <td className="ew-bind-text">{c.touch}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
         )}
-      </Panel>
+      </Frame>
     </div>
   );
 }

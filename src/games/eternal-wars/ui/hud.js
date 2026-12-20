@@ -7,7 +7,11 @@
  * `until` is a safety: a lastkill that never ends shows the HUD again after LASTKILL_MAX_MS.
  */
 export const LASTKILL_MAX_MS = 4000;
-export const HUD_SHOWN = Object.freeze({ cine: false, lastkill: false, until: 0 });
+export const HUD_SHOWN = Object.freeze({
+  cine: false,
+  lastkill: false,
+  until: 0,
+});
 
 export function reduceHudVisibility(state = HUD_SHOWN, ev = {}) {
   const s = state || HUD_SHOWN;
@@ -75,7 +79,8 @@ export function defianceOf(snap = {}) {
 }
 
 /** A currency change worth a pop: the gain (> 0) or 0. The first value seen (prev null) never pops. */
-export const currencyGain = (prev, next) => (prev == null || !Number.isFinite(Number(next)) ? 0 : Math.max(0, Math.round(Number(next) - Number(prev))));
+export const currencyGain = (prev, next) =>
+  prev == null || !Number.isFinite(Number(next)) ? 0 : Math.max(0, Math.round(Number(next) - Number(prev)));
 
 /** The "new" ledger: which blessing ids the player has seen offered before (saved by the UI in ctx.save 'seenBlessings'). */
 export function seenSet(raw) {

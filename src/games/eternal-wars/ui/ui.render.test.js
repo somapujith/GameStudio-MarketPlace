@@ -30,19 +30,51 @@ function makeGame() {
     toast: vi.fn(),
     run: { choose: vi.fn(), toHall: vi.fn(), equip: vi.fn(), unlock: vi.fn() },
     dialogue: { next: vi.fn(), skip: vi.fn() },
-    input: { press: vi.fn(), release: vi.fn(), setTouchStick: vi.fn(), setEnabled: vi.fn() },
+    input: {
+      press: vi.fn(),
+      release: vi.fn(),
+      setTouchStick: vi.fn(),
+      setEnabled: vi.fn(),
+    },
     save: { get: vi.fn((k, d) => d), set: vi.fn() },
     view: { setQuality: vi.fn() },
-    sim: { state: { player: { hp: 64, maxHp: 100, gems: 2, gemMax: 3, gemT: 0.5, action: 'idle', charge: 0 } } },
+    sim: {
+      state: {
+        player: {
+          hp: 64,
+          maxHp: 100,
+          gems: 2,
+          gemMax: 3,
+          gemT: 0.5,
+          action: 'idle',
+          charge: 0,
+        },
+      },
+    },
   };
   return { ctx, on: vi.fn(() => () => {}) };
 }
 const html = (C, props) => renderToStaticMarkup(createElement(C, props));
-const baseSnap = { phase: 'chamber', realm: 'paataala', depth: 2, hp: 64, maxHp: 100, gems: 2, gemMax: 3, gemT: 0.5, menu: null };
+const baseSnap = {
+  phase: 'chamber',
+  realm: 'paataala',
+  depth: 2,
+  hp: 64,
+  maxHp: 100,
+  gems: 2,
+  gemMax: 3,
+  gemT: 0.5,
+  menu: null,
+};
 
 describe('HUD', () => {
   it('draws health, three gems, abilities, currencies, the realm and blessings', () => {
-    const h = html(Hud, { game: makeGame(), snap: { ...baseSnap, ...SAMPLE.hud, prompt: null }, device: 'kb', touch: false });
+    const h = html(Hud, {
+      game: makeGame(),
+      snap: { ...baseSnap, ...SAMPLE.hud, prompt: null },
+      device: 'kb',
+      touch: false,
+    });
     expect(h).toMatch(/>64<\/b><span class="ew-hpbar-max"> \/ 100</);
     expect(h).toContain('aria-label="Health"');
     expect(h.match(/class="ew-gem[ "]/g)).toHaveLength(3);
@@ -57,17 +89,32 @@ describe('HUD', () => {
     expect(h).toContain('>135<');
     expect(h).toContain('Paataala');
     expect(h).toContain('Chamber 2');
-    expect(h.match(/class="ew-bless /g)).toHaveLength(3);
+    expect(h.match(/class="ew-bless /g)).toHaveLength(4);
     expect(h).toContain('>J<'); // the strike key
   });
   it('shows the prompt pill with the key for the device', () => {
-    const snap = { ...baseSnap, prompt: { id: 'door', text: 'Take the door', key: 'E' } };
+    const snap = {
+      ...baseSnap,
+      prompt: { id: 'door', text: 'Take the door', key: 'E' },
+    };
     expect(html(Hud, { game: makeGame(), snap, device: 'kb', touch: false })).toMatch(/ew-key[^>]*>E<\/kbd>.*Take the door/);
     expect(html(Hud, { game: makeGame(), snap, device: 'pad', touch: false })).toContain('ew-pad-b');
-    expect(html(Hud, { game: makeGame(), snap: { ...snap, menu: 'offer' }, device: 'kb', touch: false })).not.toContain('Take the door');
+    expect(
+      html(Hud, {
+        game: makeGame(),
+        snap: { ...snap, menu: 'offer' },
+        device: 'kb',
+        touch: false,
+      }),
+    ).not.toContain('Take the door');
   });
   it('moves to the touch layout without ability icons', () => {
-    const h = html(Hud, { game: makeGame(), snap: baseSnap, device: 'touch', touch: true });
+    const h = html(Hud, {
+      game: makeGame(),
+      snap: baseSnap,
+      device: 'touch',
+      touch: true,
+    });
     expect(h).toContain('ew-hud is-touch');
     expect(h).not.toContain('data-ability');
   });
@@ -89,7 +136,12 @@ describe('HUD', () => {
 describe('dialogue box', () => {
   const snap = { ...baseSnap, menu: 'dialogue', ...SAMPLE.dialogue };
   it('shows the portrait, the name plate, the line, Next and Skip', () => {
-    const h = html(Dialogue, { game: makeGame(), snap, device: 'kb', reduced: false });
+    const h = html(Dialogue, {
+      game: makeGame(),
+      snap,
+      device: 'kb',
+      reduced: false,
+    });
     expect(h).toContain('/art/eternal-wars/portraits/vishasura.webp');
     expect(h).toContain('Vishasura');
     expect(h).toContain('So Yama sends us a prince.');
@@ -101,15 +153,33 @@ describe('dialogue box', () => {
     expect(h).toContain('ew-letterbox is-top');
   });
   it('puts the prince on the right and falls back to a name plate without art', () => {
-    expect(html(Dialogue, { game: makeGame(), snap: { ...snap, ...SAMPLE['dialogue-prince'] }, device: 'kb' })).toContain('is-right');
-    const h = html(Dialogue, { game: makeGame(), snap: { ...snap, ...SAMPLE['dialogue-stranger'] }, device: 'kb' });
+    expect(
+      html(Dialogue, {
+        game: makeGame(),
+        snap: { ...snap, ...SAMPLE['dialogue-prince'] },
+        device: 'kb',
+      }),
+    ).toContain('is-right');
+    const h = html(Dialogue, {
+      game: makeGame(),
+      snap: { ...snap, ...SAMPLE['dialogue-stranger'] },
+      device: 'kb',
+    });
     expect(h).toContain('no-portrait');
     expect(h).not.toContain('<img');
     expect(h).toContain('The Gatekeeper');
   });
   it('says Close on the last line and uses pad glyphs on a gamepad', () => {
-    const last = { ...snap, dialogue: { ...snap.dialogue, index: 6, total: 7 } };
-    const h = html(Dialogue, { game: makeGame(), snap: last, device: 'pad', reduced: true });
+    const last = {
+      ...snap,
+      dialogue: { ...snap.dialogue, index: 6, total: 7 },
+    };
+    const h = html(Dialogue, {
+      game: makeGame(),
+      snap: last,
+      device: 'pad',
+      reduced: true,
+    });
     expect(h).toContain('ew-pad');
     expect(portraitFor({ speaker: 'gatekeeper' })).toBeNull();
     expect(portraitFor({ speaker: 'indra' })).toBe('/art/eternal-wars/portraits/indra.webp');
@@ -141,7 +211,13 @@ describe('blessing offer', () => {
   });
   it('hides the number keys on touch and offers a way out of an empty shrine', () => {
     expect(html(Offer, { game: makeGame(), snap, device: 'touch' })).not.toContain('ew-card-num');
-    expect(html(Offer, { game: makeGame(), snap: { ...snap, offer: null }, device: 'kb' })).toContain('Continue');
+    expect(
+      html(Offer, {
+        game: makeGame(),
+        snap: { ...snap, offer: null },
+        device: 'kb',
+      }),
+    ).toContain('Continue');
   });
   it('choosing calls run.choose and closes the offer unless the run moved on', () => {
     const g = makeGame();
@@ -160,7 +236,11 @@ describe('blessing offer', () => {
 
 describe('weapon rack', () => {
   it('shows the six weapons, the equipped Khadga, prices and Coming soon', () => {
-    const h = html(Rack, { game: makeGame(), snap: { ...baseSnap, menu: 'rack', ...SAMPLE.rack }, device: 'kb' });
+    const h = html(Rack, {
+      game: makeGame(),
+      snap: { ...baseSnap, menu: 'rack', ...SAMPLE.rack },
+      device: 'kb',
+    });
     for (const n of ['Khadga', 'Gada', 'Dhanush', 'Chakra', 'Urumi', 'Katar']) expect(h).toContain(`>${n}<`);
     expect(h.match(/class="ew-wtile /g)).toHaveLength(6);
     expect(h).toContain('ew-wtile is-equipped is-sel');
@@ -168,7 +248,7 @@ describe('weapon rack', () => {
     expect(h).toContain('ew-wtile is-soon');
     expect(h).toContain('>8<'); // the Katar's price
     expect(h).toContain('<b>2</b> Ashtadhatu');
-    expect(h).toContain("The prince&#x27;s straight sword");
+    expect(h).toContain('The prince&#x27;s straight sword');
   });
   it('works without a forge in the snapshot', () => {
     const h = html(Rack, { game: makeGame(), snap: baseSnap, device: 'pad' });
@@ -179,7 +259,10 @@ describe('weapon rack', () => {
 
 describe('death, slice end and pause', () => {
   it('Yama awaits with the run summary', () => {
-    const h = html(Dead, { game: makeGame(), snap: { ...baseSnap, menu: 'dead', ...SAMPLE.dead } });
+    const h = html(Dead, {
+      game: makeGame(),
+      snap: { ...baseSnap, menu: 'dead', ...SAMPLE.dead },
+    });
     expect(h).toContain('Yama awaits');
     expect(h).toContain('Paataala, chamber 2');
     expect(h).toContain('Foes defeated');
@@ -196,14 +279,22 @@ describe('death, slice end and pause', () => {
     expect(g.ctx.closeMenu).toHaveBeenCalled();
   });
   it('the slice-end card', () => {
-    const h = html(SliceEnd, { game: makeGame(), snap: { ...baseSnap, menu: 'slice-end', ...SAMPLE['slice-end'] } });
+    const h = html(SliceEnd, {
+      game: makeGame(),
+      snap: { ...baseSnap, menu: 'slice-end', ...SAMPLE['slice-end'] },
+    });
     expect(h).toContain('To be continued');
     expect(h).toContain('Return to the hall');
     expect(h).toContain('Ashtadhatu');
   });
   it('pause offers the hall only during a run', () => {
     expect(html(Pause, { game: makeGame(), snap: baseSnap })).toContain('Return to the hall');
-    expect(html(Pause, { game: makeGame(), snap: { ...baseSnap, phase: 'hall', realm: 'hall' } })).not.toContain('Return to the hall');
+    expect(
+      html(Pause, {
+        game: makeGame(),
+        snap: { ...baseSnap, phase: 'hall', realm: 'hall' },
+      }),
+    ).not.toContain('Return to the hall');
     expect(inRun({ phase: 'hall', realm: 'hall' })).toBe(false);
     expect(inRun(baseSnap)).toBe(true);
     const g = makeGame();
@@ -216,7 +307,13 @@ describe('death, slice end and pause', () => {
     expect(g.ctx.run.abandon).toHaveBeenCalled();
   });
   it('settings show quality, volumes and reduced motion', () => {
-    const h = html(Settings, { game: makeGame(), device: 'kb', settings: DEFAULTS, onChange: vi.fn(), onBack: vi.fn() });
+    const h = html(Settings, {
+      game: makeGame(),
+      device: 'kb',
+      settings: DEFAULTS,
+      onChange: vi.fn(),
+      onBack: vi.fn(),
+    });
     expect(h).toContain('Graphics');
     expect(h.match(/type="range"/g)).toHaveLength(3);
     expect(h).toContain('Reduced motion');
@@ -225,14 +322,21 @@ describe('death, slice end and pause', () => {
 
 describe('title, touch and the root', () => {
   it('the title screen has the key art, wordmark, Begin and Settings', () => {
-    const h = html(Title, { game: makeGame(), device: 'kb', onSettings: vi.fn() });
+    const h = html(Title, {
+      game: makeGame(),
+      device: 'kb',
+      onSettings: vi.fn(),
+    });
     expect(h).toContain('/art/eternal-wars/title.webp');
     expect(h).toContain('aria-label="Eternal Wars"');
     expect(h).toContain('Begin');
     expect(h).toContain('Settings');
   });
   it('touch controls: stick, four buttons, pause and the gem count', () => {
-    const h = html(TouchControls, { game: makeGame(), snap: { ...baseSnap, prompt: { id: 'x', text: 'Talk', key: 'E' } } });
+    const h = html(TouchControls, {
+      game: makeGame(),
+      snap: { ...baseSnap, prompt: { id: 'x', text: 'Talk', key: 'E' } },
+    });
     expect(h).toContain('ew-stick');
     for (const n of ['strike', 'dash', 'cast', 'special']) expect(h).toContain(`ew-tbtn is-${n}`);
     expect(h).toContain('aria-label="Pause"');
@@ -257,7 +361,12 @@ describe('title, touch and the root', () => {
     expect(hud).not.toContain('ew-title');
     expect(html(UiRoot, { game: g, snap: { ...baseSnap, menu: 'dead' } })).toContain('Yama awaits');
     expect(html(UiRoot, { game: g, snap: { ...baseSnap, menu: 'wheel' } })).toContain('The Wheel of Karma');
-    expect(html(UiRoot, { game: g, snap: { ...baseSnap, menu: 'dialogue', ...SAMPLE.dialogue } })).toContain('ew-dlg');
+    expect(
+      html(UiRoot, {
+        game: g,
+        snap: { ...baseSnap, menu: 'dialogue', ...SAMPLE.dialogue },
+      }),
+    ).toContain('ew-dlg');
   });
   it('the hub cover and icon paint the key art and the prince over a flat stand-in', () => {
     const cover = html(EternalWarsCover, { title: 'Eternal Wars' });

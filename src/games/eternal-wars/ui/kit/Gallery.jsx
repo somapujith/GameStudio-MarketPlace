@@ -48,7 +48,16 @@ export default function Gallery() {
         </div>
       </Frame>
       <Frame className="ew-gallery-b">
-        <Segmented label="Graphics" options={[{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }]} value="medium" onChange={noop} />
+        <Segmented
+          label="Graphics"
+          options={[
+            { id: 'low', label: 'Low' },
+            { id: 'medium', label: 'Medium' },
+            { id: 'high', label: 'High' },
+          ]}
+          value="medium"
+          onChange={noop}
+        />
         <Slider id="g-vol" label="Volume" value={0.7} onChange={noop} />
         <Toggle label="Reduced motion" checked onChange={noop} />
         <div className="ew-gallery-row">

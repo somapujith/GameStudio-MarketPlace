@@ -26,33 +26,51 @@
   top: 0;
   transform-origin: top;
 }
-.ew-letterbox.is-top::after { bottom: 0; }
+.ew-letterbox.is-top::after {
+  bottom: 0;
+}
 .ew-letterbox.is-bottom {
   bottom: 0;
   transform-origin: bottom;
 }
-.ew-letterbox.is-bottom::after { top: 0; }
+.ew-letterbox.is-bottom::after {
+  top: 0;
+}
 .ew-dlg.is-leaving .ew-letterbox {
   animation: ew-bar-out 260ms ease-in both;
 }
 @keyframes ew-bar-in {
-  from { transform: scaleY(0); }
+  from {
+    transform: scaleY(0);
+  }
 }
 @keyframes ew-bar-out {
-  to { transform: scaleY(0); }
+  to {
+    transform: scaleY(0);
+  }
 }
 .ew-dlg-wash {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 38% 80% at 16% 78%, color-mix(in srgb, var(--g-deep, #1d1530) 85%, transparent) 0%, color-mix(in srgb, var(--g-deep, #1d1530) 35%, transparent) 55%, transparent 80%),
+    radial-gradient(
+      ellipse 38% 80% at 16% 78%,
+      color-mix(in srgb, var(--g-deep, #1d1530) 85%, transparent) 0%,
+      color-mix(in srgb, var(--g-deep, #1d1530) 35%, transparent) 55%,
+      transparent 80%
+    ),
     linear-gradient(0deg, rgba(5, 3, 9, 0.75) 0%, rgba(5, 3, 9, 0.35) 30%, transparent 55%);
   animation: ew-fade-in 300ms ease-out both;
 }
 .ew-dlg.is-right .ew-dlg-wash {
   background:
-    radial-gradient(ellipse 38% 80% at 84% 78%, color-mix(in srgb, var(--g-deep, #1d1530) 85%, transparent) 0%, color-mix(in srgb, var(--g-deep, #1d1530) 35%, transparent) 55%, transparent 80%),
+    radial-gradient(
+      ellipse 38% 80% at 84% 78%,
+      color-mix(in srgb, var(--g-deep, #1d1530) 85%, transparent) 0%,
+      color-mix(in srgb, var(--g-deep, #1d1530) 35%, transparent) 55%,
+      transparent 80%
+    ),
     linear-gradient(0deg, rgba(5, 3, 9, 0.75) 0%, rgba(5, 3, 9, 0.35) 30%, transparent 55%);
 }
 .ew-dlg.is-leaving .ew-dlg-wash,
@@ -89,10 +107,16 @@
   animation-name: ew-dlg-portrait-in-r;
 }
 @keyframes ew-dlg-portrait-in {
-  from { opacity: 0; transform: translateX(-2.5em) scale(0.98); }
+  from {
+    opacity: 0;
+    transform: translateX(-2.5em) scale(0.98);
+  }
 }
 @keyframes ew-dlg-portrait-in-r {
-  from { opacity: 0; transform: translateX(2.5em) scale(0.98); }
+  from {
+    opacity: 0;
+    transform: translateX(2.5em) scale(0.98);
+  }
 }
 
 /* ---- the panel */
@@ -121,7 +145,10 @@
   animation-name: ew-fade-in;
 }
 @keyframes ew-dlg-box-in {
-  from { opacity: 0; transform: translateY(1.2em); }
+  from {
+    opacity: 0;
+    transform: translateY(1.2em);
+  }
 }
 .ew-dlg-name.ew-nameplate {
   position: absolute;
@@ -131,7 +158,10 @@
   animation: ew-dlg-name-in 260ms 120ms var(--ew-ease-back) both;
 }
 @keyframes ew-dlg-name-in {
-  from { opacity: 0; transform: translateX(-0.8em); }
+  from {
+    opacity: 0;
+    transform: translateX(-0.8em);
+  }
 }
 .ew-dlg-text {
   min-height: 3.1em;
@@ -172,7 +202,9 @@
   text-transform: uppercase;
   cursor: pointer;
   opacity: 0.45;
-  transition: opacity 160ms, color 160ms;
+  transition:
+    opacity 160ms,
+    color 160ms;
 }
 .ew-dlg-next.is-ready {
   opacity: 1;
@@ -193,11 +225,22 @@
   animation: ew-bell 1.4s ease-in-out infinite;
 }
 @keyframes ew-bell {
-  0%, 100% { transform: translateY(0) rotate(0); }
-  20% { transform: translateY(0.18em) rotate(9deg); }
-  40% { transform: translateY(0) rotate(-7deg); }
-  60% { transform: translateY(0.1em) rotate(4deg); }
-  80% { transform: translateY(0) rotate(0); }
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  20% {
+    transform: translateY(0.18em) rotate(9deg);
+  }
+  40% {
+    transform: translateY(0) rotate(-7deg);
+  }
+  60% {
+    transform: translateY(0.1em) rotate(4deg);
+  }
+  80% {
+    transform: translateY(0) rotate(0);
+  }
 }
 .ew-ui.is-reduced .ew-dlg-next.is-ready .ew-dlg-bell {
   animation: none;

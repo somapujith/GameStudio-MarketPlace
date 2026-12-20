@@ -28,7 +28,10 @@
   animation: ew-rack-in 260ms var(--ew-ease-out) both;
 }
 @keyframes ew-rack-in {
-  from { opacity: 0; transform: translateY(calc(-50% + 1.2em)); }
+  from {
+    opacity: 0;
+    transform: translateY(calc(-50% + 1.2em));
+  }
 }
 .ew-rack-head {
   display: flex;
@@ -79,13 +82,20 @@
   padding: 0.5em 0.4em 0.55em;
   border: 0;
   border-radius: 0.2em;
-  background: var(--ew-grain) 0 0 / 16em 16em, linear-gradient(180deg, rgba(42, 31, 66, 0.6), rgba(7, 5, 11, 0.55));
-  box-shadow: inset 0 0 0 0.07em var(--ew-ink), 0 0 0 0.09em color-mix(in srgb, var(--ew-gold-3) 70%, transparent), 0 0 0 0.16em var(--ew-ink);
+  background:
+    var(--ew-grain) 0 0 / 16em 16em,
+    linear-gradient(180deg, rgba(42, 31, 66, 0.6), rgba(7, 5, 11, 0.55));
+  box-shadow:
+    inset 0 0 0 0.07em var(--ew-ink),
+    0 0 0 0.09em color-mix(in srgb, var(--ew-gold-3) 70%, transparent),
+    0 0 0 0.16em var(--ew-ink);
   color: var(--ew-parch);
   cursor: pointer;
   animation: ew-rise-in 240ms var(--ew-ease-out) both;
   animation-delay: calc(80ms + var(--i, 0) * 40ms);
-  transition: transform 150ms var(--ew-ease-out), box-shadow 150ms;
+  transition:
+    transform 150ms var(--ew-ease-out),
+    box-shadow 150ms;
 }
 .ew-wtile-niche {
   position: relative;
@@ -133,13 +143,21 @@
   color: var(--ew-teal);
 }
 .ew-wtile.is-sel {
-  box-shadow: inset 0 0 0 0.07em var(--ew-ink), 0 0 0 0.12em var(--ew-gold-1), 0 0 0 0.19em var(--ew-ink);
-  background: var(--ew-grain) 0 0 / 16em 16em, linear-gradient(180deg, color-mix(in srgb, var(--g-deep) 60%, #2a1f42), rgba(7, 5, 11, 0.6));
+  box-shadow:
+    inset 0 0 0 0.07em var(--ew-ink),
+    0 0 0 0.12em var(--ew-gold-1),
+    0 0 0 0.19em var(--ew-ink);
+  background:
+    var(--ew-grain) 0 0 / 16em 16em,
+    linear-gradient(180deg, color-mix(in srgb, var(--g-deep) 60%, #2a1f42), rgba(7, 5, 11, 0.6));
 }
 .ew-wtile:hover,
 .ew-wtile:focus {
   transform: translateY(-0.18em);
-  box-shadow: inset 0 0 0 0.07em var(--ew-ink), 0 0 0 0.12em var(--ew-gold-0), 0 0 0 0.19em var(--ew-ink);
+  box-shadow:
+    inset 0 0 0 0.07em var(--ew-ink),
+    0 0 0 0.12em var(--ew-gold-0),
+    0 0 0 0.19em var(--ew-ink);
 }
 .ew-wtile:hover .ew-wtile-name,
 .ew-wtile:focus .ew-wtile-name {
@@ -206,8 +224,14 @@
   height: 100%;
 }
 @keyframes ew-rack-big-in {
-  0% { opacity: 0; transform: scale(1.25) rotate(-4deg); }
-  100% { opacity: 1; transform: scale(1) rotate(0); }
+  0% {
+    opacity: 0;
+    transform: scale(1.25) rotate(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
 }
 .ew-rack-seal {
   position: absolute;
@@ -229,9 +253,18 @@
   stroke-linejoin: round;
 }
 @keyframes ew-stamp {
-  0% { opacity: 0; transform: scale(1.8) rotate(-18deg); }
-  60% { opacity: 1; transform: scale(0.92) rotate(4deg); }
-  100% { opacity: 1; transform: scale(1) rotate(-6deg); }
+  0% {
+    opacity: 0;
+    transform: scale(1.8) rotate(-18deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.92) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-6deg);
+  }
 }
 .ew-rack-deva {
   margin-top: 0.9em;
@@ -316,11 +349,22 @@
   animation: ew-shake 320ms ease-out;
 }
 @keyframes ew-shake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-0.4em); }
-  40% { transform: translateX(0.35em); }
-  60% { transform: translateX(-0.25em); }
-  80% { transform: translateX(0.15em); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-0.4em);
+  }
+  40% {
+    transform: translateX(0.35em);
+  }
+  60% {
+    transform: translateX(-0.25em);
+  }
+  80% {
+    transform: translateX(0.15em);
+  }
 }
 .ew-rack-more {
   font: 600 0.8em/1 var(--ew-font-text);
