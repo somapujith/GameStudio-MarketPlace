@@ -158,7 +158,8 @@ export function createSim({ rng, emit = () => {} } = {}) {
     resetTransient();
     W.floor = buildFloor(c?.floor);
     W.obstacles = Array.isArray(c?.obstacles) ? c.obstacles.filter((o) => o && Number.isFinite(o.x) && Number.isFinite(o.z) && o.r > 0) : [];
-    W.hazards = (Array.isArray(c?.hazards) ? c.hazards : []).map((h) => ({
+    const okRect = (h) => h && Number.isFinite(h.x0) && Number.isFinite(h.x1) && Number.isFinite(h.z0) && Number.isFinite(h.z1);
+    W.hazards = (Array.isArray(c?.hazards) ? c.hazards : []).filter(okRect).map((h) => ({
       ...h,
       dps: h.dps || 0,
       slow: h.slow || 0,
@@ -415,10 +416,9 @@ export function createSim({ rng, emit = () => {} } = {}) {
       killAll() {
         for (const e of state.enemies) if (e.alive && e.kind !== 'dummy') killEnemy(W, e);
       },
+      /** An extra enemy (not part of a wave: it does not change state.cleared). */
       spawn(kind = 'spear', x = 0, z = -4) {
-        const e = addEnemy(kind, x, z);
-        if (kind !== 'dummy') state.cleared = false;
-        return e.id;
+        return addEnemy(kind, x, z).id;
       },
       hurt(n = 10) {
         const p = state.player;
