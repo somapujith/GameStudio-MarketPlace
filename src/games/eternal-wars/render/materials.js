@@ -16,11 +16,11 @@ import { tierConfig } from './quality.js';
 /** The light and colour of each realm (linear colours are made from these sRGB hex values). */
 export const PALETTES = Object.freeze({
   paataala: {
-    key: '#ffd2a6', keyI: 1.0, keyDir: [-0.42, 0.82, 0.38], sky: '#6e4f93', ground: '#2a1636', shade: '#7c63b8', rim: '#ffb276', rimI: 0.55,
+    key: '#ffd2a6', keyI: 1.0, keyDir: [-0.42, 0.82, 0.38], sky: '#7a5592', ground: '#2e1a36', shade: '#9a6fa8', rim: '#ffb276', rimI: 0.55,
     ink: '#1a0f26', fog: '#1d1233', fogA: [0.6, 7], fogD: [48, 90], vignette: 0.55,
   },
   hall: {
-    key: '#ffd9ae', keyI: 0.9, keyDir: [-0.3, 0.85, 0.42], sky: '#5c4a7c', ground: '#1a1226', shade: '#6d5aa6', rim: '#ffc890', rimI: 0.5,
+    key: '#ffdcb4', keyI: 1.15, keyDir: [-0.3, 0.85, 0.42], sky: '#8c6aa4', ground: '#2a1c34', shade: '#8a6cb0', rim: '#ffc890', rimI: 0.6,
     ink: '#0d0a16', fog: '#140e1f', fogA: [0.5, 6], fogD: [46, 85], vignette: 0.6,
   },
   mahatala: {
@@ -63,7 +63,7 @@ export function createMaterials({ quality = 'medium' } = {}) {
   const owned = new Set(); // every material made here (cached or not), for setTier / dispose
   let tier = quality;
   let cfg = tierConfig(tier);
-  const shared = createShared(8);
+  const shared = createShared(12);
   let brushTex = null;
   try {
     brushTex = brushTexture();
@@ -84,7 +84,7 @@ export function createMaterials({ quality = 'medium' } = {}) {
 
   /** A paint material, uncached. */
   function paintRaw(opts = {}) {
-    const { color = '#ffce94', shade = null, halftone = 1, emissive = null, rim = 1, ink = 0.35, brush = 0.35, map = null, vertexColors = false, side = THREE.FrontSide, transparent = false, opacity = 1, hull = 0 } = opts;
+    const { color = '#ffce94', shade = null, halftone = 1, emissive = null, rim = 1, ink = 0.35, brush = 0.35, map = null, vertexColors = false, side = THREE.FrontSide, transparent = false, opacity = 1, hull = 0, edges = 0, gloss = 0 } = opts;
     const u = {
       uColor: { value: lin(color) },
       uShade: shade ? { value: lin(shade) } : shared.shadeDefault,
@@ -95,12 +95,16 @@ export function createMaterials({ quality = 'medium' } = {}) {
       uOpacity: { value: opacity },
       uBrushAmt: { value: brush },
       uHull: { value: hull },
+      uEdgeInk: { value: edges },
+      uGloss: { value: gloss },
     };
     for (const k of Object.keys(shared)) if (k !== 'shadeDefault') u[k] = shared[k];
     if (map) u.uMap = { value: map };
     const d = defines();
     if (map) d.PAINT_MAP = 1;
     if (hull) d.PAINT_HULL = 1;
+    if (edges) d.PAINT_EDGES = 1; // needs the geometry's 'edge' attribute (arena/kit.js builders)
+    if (gloss) d.PAINT_GLOSS = 1;
     const m = new THREE.ShaderMaterial({
       name: hull ? 'ew-hull' : 'ew-paint',
       uniforms: u,
@@ -121,7 +125,7 @@ export function createMaterials({ quality = 'medium' } = {}) {
     return keep(m);
   }
 
-  const keyOf = (o) => `p:${o.color}:${o.shade}:${o.halftone}:${o.emissive}:${o.rim}:${o.ink}:${o.brush}:${o.map ? o.map.uuid : ''}:${o.vertexColors ? 1 : 0}:${o.side ?? ''}:${o.transparent ? o.opacity : ''}:${o.hull || ''}`;
+  const keyOf = (o) => `p:${o.color}:${o.shade}:${o.halftone}:${o.emissive}:${o.rim}:${o.ink}:${o.brush}:${o.map ? o.map.uuid : ''}:${o.vertexColors ? 1 : 0}:${o.side ?? ''}:${o.transparent ? o.opacity : ''}:${o.hull || ''}:${o.edges || ''}:${o.gloss || ''}`;
 
   /** A shader material that is not lit (burning / glowing things): shares exposure, fog and time with the paint materials. */
   function unlit(name, frag, extra = {}, opts = {}) {

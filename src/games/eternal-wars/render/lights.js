@@ -7,7 +7,11 @@ import * as THREE from 'three';
 export function pickLights(sources, lx, lz, n, out = []) {
   out.length = 0;
   if (n <= 0) return out;
-  const score = (s) => (s.intensity * s.r * s.r) / (1 + ((s.x - lx) ** 2 + (s.z - lz) ** 2) / Math.max(1, s.r * s.r) * 4);
+  // what a source adds to the part of the room in view (~12 m around the look point): strong and near wins, a big far light does not
+  const score = (s) => {
+    const d = Math.hypot(s.x - lx, s.z - lz);
+    return s.intensity * s.r * Math.max(0, 1 - Math.max(0, d - s.r * 0.5) / 13);
+  };
   for (let i = 0; i < sources.length; i++) {
     const sc = score(sources[i]);
     if (out.length < n) {

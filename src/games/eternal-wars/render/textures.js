@@ -149,7 +149,7 @@ export function floorTexture(spec) {
   const Z = (z) => (z - rect.z0) * px;
 
   const pal = hall
-    ? { base: '#1f1a2a', slab: ['#231d30', '#1c1727', '#28203a', '#1a1524'], grout: '#0c0a12', crack: '#0a0810', stain: '#3a2a4a', light: '#6a5a8a', motif: '#d9a441' }
+    ? { base: '#2a2236', slab: ['#30283e', '#282034', '#362c46', '#251e30'], grout: '#120e18', crack: '#100c16', stain: '#4a3458', light: '#7a6a9a', motif: '#e0ac48' }
     : { base: '#6b4a72', slab: ['#74507a', '#6a466f', '#7c5784', '#634368', '#82607f'], grout: '#3a2440', crack: '#2c1a33', stain: '#4a2d52', light: '#a27c9a', motif: '#e0a560' };
 
   g.fillStyle = pal.base;
@@ -159,7 +159,7 @@ export function floorTexture(spec) {
   const cell = hall ? 2.5 : 1.9;
   for (const s of slabLayout(rect, cell, r)) {
     const col = pal.slab[Math.floor(r() * pal.slab.length)];
-    const k = 0.9 + r() * 0.2;
+    const k = 0.8 + r() * 0.38;
     g.fillStyle = shadeHex(col, k);
     g.fillRect(X(s.x0), Z(s.z0), (s.x1 - s.x0) * px, (s.z1 - s.z0) * px);
     // a few broad brush strokes inside the slab
@@ -201,7 +201,7 @@ export function floorTexture(spec) {
   }
 
   // the faded mandala (Paataala) or the brass inlay (hall)
-  if (mandala) drawMandala(g, X(mandala.x), Z(mandala.z), mandala.r * px, pal.motif, hall ? 0.85 : 0.42, r);
+  if (mandala) drawMandala(g, X(mandala.x), Z(mandala.z), mandala.r * px, pal.motif, hall ? 0.85 : 0.34, r);
   if (hall) drawInlay(g, rect, X, Z, px, pal.motif, pool);
 
   // cracks: jittered polylines with a light lip
@@ -285,7 +285,7 @@ function drawMandala(g, cx, cz, R, color, alpha, r) {
   }
   // worn away in patches: erase soft blots
   g.globalCompositeOperation = 'destination-out';
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 26; i++) {
     const x = (r() - 0.5) * R * 2;
     const z = (r() - 0.5) * R * 2;
     const rad = R * (0.08 + r() * 0.2);

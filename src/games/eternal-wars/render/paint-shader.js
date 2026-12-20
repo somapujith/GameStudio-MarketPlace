@@ -18,6 +18,10 @@ varying vec3 vNormalW;
 #ifdef PAINT_MAP
 varying vec2 vUv;
 #endif
+#ifdef PAINT_EDGES
+attribute vec2 edge;
+varying vec2 vEdge;
+#endif
 #ifdef PAINT_HULL
 uniform float uHull;
 #endif
@@ -51,6 +55,9 @@ void main() {
   vNormalW = normalize(inverseTransformDirection(transformedNormal, viewMatrix));
   #ifdef PAINT_MAP
   vUv = uv;
+  #endif
+  #ifdef PAINT_EDGES
+  vEdge = edge;
   #endif
 }
 `;
@@ -90,6 +97,13 @@ uniform sampler2D uBrush;
 #ifdef PAINT_MAP
 uniform sampler2D uMap;
 varying vec2 vUv;
+#endif
+#ifdef PAINT_EDGES
+varying vec2 vEdge;
+uniform float uEdgeInk;
+#endif
+#ifdef PAINT_GLOSS
+uniform float uGloss;
 #endif
 varying vec3 vWorld;
 varying vec3 vNormalW;
@@ -131,8 +145,9 @@ void main() {
   float ndl = dot(N, uKeyDir) + (br - 0.5) * 0.22;
   float lit = smoothstep(-0.02, 0.05, ndl) * 0.5 + smoothstep(0.38, 0.46, ndl) * 0.5;
   vec3 hemi = mix(uGround, uSky, N.y * 0.5 + 0.5);
-  vec3 shadowCol = base * uShade * (hemi + 0.08);
-  vec3 litCol = base * (uKeyColor + hemi * 0.25);
+  // the shadow side turns toward the realm's violet instead of going black (warm light, cool shadow)
+  vec3 shadowCol = base * (uShade * 2.0 + hemi * 0.6);
+  vec3 litCol = base * (uKeyColor + hemi * 0.3);
   vec3 col = mix(shadowCol, litCol, lit);
 
   // warm point lights (braziers, molten gold, lamps): soft, wrapped
@@ -145,6 +160,10 @@ void main() {
     f *= f;
     float nd = clamp(dot(N, d / max(dl, 1e-3)) * 0.6 + 0.4, 0.0, 1.0);
     col += base * uPointCol[i] * (f * nd);
+    #ifdef PAINT_GLOSS
+    // a painted streak of the lamp on a polished floor
+    col += uPointCol[i] * f * pow(max(dot(reflect(-d / max(dl, 1e-3), N), V), 0.0), 14.0) * uGloss;
+    #endif
   }
   #endif
 
@@ -154,7 +173,7 @@ void main() {
 
   #if HALFTONE > 0
   // screen-space halftone in the shadow side: dots grow as the light fades
-  float sh = (1.0 - lit) * uHalftone;
+  float sh = ((1.0 - lit) * 0.8 + 0.12) * uHalftone;
   vec2 g = mat2(0.7071, -0.7071, 0.7071, 0.7071) * (gl_FragCoord.xy / uDot);
   float rad = 0.46 * sqrt(sh);
   float dm = 1.0 - smoothstep(rad - 0.1, rad + 0.1, length(fract(g) - 0.5));
@@ -163,6 +182,12 @@ void main() {
 
   // ink at grazing angles (the painted dark edge of a form)
   col = mix(col, uInkColor, smoothstep(0.8, 0.97, fres) * uInk * 0.8);
+  #ifdef PAINT_EDGES
+  // inked block edges: the faces' own uv edges, a constant ~1 px line on screen
+  vec2 fw = max(fwidth(vEdge), vec2(1e-5));
+  vec2 de = min(vEdge, 1.0 - vEdge) / fw;
+  col = mix(col, uInkColor, (1.0 - smoothstep(0.5, 1.7, min(de.x, de.y))) * uEdgeInk);
+  #endif
   col += uEmissive;
   #endif
 

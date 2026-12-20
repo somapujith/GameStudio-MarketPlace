@@ -47,12 +47,15 @@ export function buildHall(ch, { materials, cfg, lights }) {
   for (const id of Object.keys(HALL_DEFAULTS)) st[id] = (ch.stations || []).find((s) => s.id === id) || null;
   const gateExit = (ch.exits || [])[0];
   if (!st.gate && gateExit) st.gate = { id: 'gate', x: gateExit.x, z: gateExit.z, r: 1.8 };
-  for (const [id, d] of Object.entries(HALL_DEFAULTS)) if (!st[id]) st[id] = { id, ...d, fallback: true };
+  // a default spot that another station already occupies is skipped (the set piece would stand inside it)
+  const taken = (d) => (ch.stations || []).some((s) => Math.hypot(s.x - d.x, s.z - d.z) < 3);
+  for (const [id, d] of Object.entries(HALL_DEFAULTS)) if (!st[id] && !taken(d)) st[id] = { id, ...d, fallback: true };
+  if (!st.pool) st.pool = { id: 'pool', ...(ch.entry || HALL_DEFAULTS.pool), r: 1.6, fallback: true };
   const extra = (ch.stations || []).filter((s) => !(s.id in HALL_DEFAULTS));
 
   // ---- floor: black stone with brass inlay and the pool's rings
   const pool = st.pool;
-  const floor = buildFloor(ch, materials, cfg, { seed: ch.seed || 1, pool: { x: pool.x, z: pool.z, r: pool.r || 1.6 }, margin: 2 });
+  const floor = buildFloor(ch, materials, cfg, { seed: ch.seed || 1, pool: { x: pool.x, z: pool.z, r: pool.r || 1.6 }, margin: 2, gloss: 0.55 });
   group.add(floor.mesh);
   // the surrounding floor (outside the walkable area) a step down, and a curb with a brass edge
   stone.add(S.box, { x: c.x, y: -0.35, z: c.z - 4, sx: maxX - minX + 40, sy: 0.5, sz: maxZ - minZ + 30, color: PAL.dark, ao: false });
@@ -66,8 +69,8 @@ export function buildHall(ch, { materials, cfg, lights }) {
     const mz = (run.z0 + run.z1) / 2;
     stone.add(S.box, { x: mx, y: -0.06, z: mz, ry, sx: len + 0.5, sy: 0.22, sz: 0.5, color: PAL.c, ao: false });
     brass.add(S.box, { x: mx - run.nx * 0.24, y: 0.04, z: mz - run.nz * 0.24, ry, sx: len + 0.4, sy: 0.04, sz: 0.06, color: PAL.trim, ao: false });
-    if (run.side !== 'near') for (const p of pointsAlong(run, 1.7, 0.4)) lamps.add(p.x + run.nx * 0.05, p.z + run.nz * 0.05, 0.9, -0.05);
-    else for (const p of pointsAlong(run, 3.4, 0.6)) lamps.add(p.x, p.z, 0.8, -0.05);
+    if (run.side !== 'near') for (const p of pointsAlong(run, 1.8, 0.4)) lamps.add(p.x + run.nx * 0.05, p.z + run.nz * 0.05, 1.5, -0.05);
+    else for (const p of pointsAlong(run, 3.4, 0.6)) lamps.add(p.x, p.z, 1.2, -0.05);
   }
 
   // ---- receding colonnades and lamp terraces beyond the floor (none on the near side: they would hide the room)
@@ -88,22 +91,22 @@ export function buildHall(ch, { materials, cfg, lights }) {
     const y = 0.2 + k * 0.45;
     stone.add(S.box, { x: c.x, y: y / 2 - 0.1, z: z - 0.65, sx: maxX - minX + 16, sy: y + 0.2, sz: 1.3, color: k % 2 ? PAL.b : PAL.a, ao: false });
     brass.add(S.box, { x: c.x, y: y + 0.01, z: z + 0.02, sx: maxX - minX + 16, sy: 0.04, sz: 0.06, color: PAL.trim, ao: false });
-    for (let x = minX - 7; x <= maxX + 7; x += 1.25) lamps.add(x + (k % 2) * 0.6, z - 0.3, 0.85, y);
+    for (let x = minX - 7; x <= maxX + 7; x += 1.25) lamps.add(x + (k % 2) * 0.6, z - 0.3, 1.2, y);
   }
 
   // ---- the stations
   poolBasin(stone, brass, pool, { flames, lamps, lights, materials, group });
-  throne(stone, brass, cloth, st.throne, { hull, flames, lights, lamps });
-  desk(stone, brass, cloth, st.desk, c, { lamps, lights });
-  rack(stone, brass, cloth, st.rack, c);
-  const portal = greatGate(stone, st.gate, c, { rnd, hull, flames, lights, lamps, materials, group });
-  wheel(stone, brass, st.wheel, c, { hull });
+  if (st.throne) throne(stone, brass, cloth, st.throne, { hull, flames, lights, lamps });
+  if (st.desk) desk(stone, brass, cloth, st.desk, c, { lamps, lights });
+  if (st.rack) rack(stone, brass, cloth, st.rack, c);
+  const portal = st.gate ? greatGate(stone, st.gate, c, { rnd, hull, flames, lights, lamps, materials, group }) : null;
+  if (st.wheel) wheel(stone, brass, st.wheel, c, { hull });
   for (const s of extra) {
     if (s.id === 'mirror') mirror(brass, s, c, { materials, group });
   }
 
   // ---- silver channels of light from the pool to the far corners
-  const silver = materials.water('#eef4ff', '#7f8fb8');
+  const silver = materials.water('#c8d6f4', '#38446e');
   for (const side of [-1, 1]) {
     const ctrl = [
       { x: pool.x + side * 1.6, z: pool.z - 0.6 },
@@ -113,7 +116,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
       { x: c.x + side * (maxX - minX) * 0.36, z: minZ - 1.5 },
     ];
     const path = smoothPath(ctrl, 0.5);
-    const m = new THREE.Mesh(ribbon(path, 0.55, 0.025), silver);
+    const m = new THREE.Mesh(ribbon(path, 0.42, 0.025), silver);
     group.add(m);
     const lip = ribbon(path, 0.85, 0.012);
     group.add(new THREE.Mesh(lip, materials.paint({ color: '#3a3150', rim: 0, ink: 0, halftone: 0.4, brush: 0.2 })));
@@ -128,8 +131,8 @@ export function buildHall(ch, { materials, cfg, lights }) {
     group.add(m);
     return m;
   };
-  add(stone.build(), materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.5, brush: 0.4, rim: 1.1 }), 'stone');
-  add(brass.build(), materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.25, brush: 0.15, rim: 1.5 }), 'brass');
+  add(stone.build(), materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.5, brush: 0.4, rim: 1.1, edges: 0.75 }), 'stone');
+  add(brass.build(), materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.25, brush: 0.15, rim: 1.5, edges: 0.45 }), 'brass');
   add(cloth.build(), materials.paint({ color: '#ffffff', vertexColors: true, side: THREE.DoubleSide, ink: 0.15, brush: 0.5, rim: 0.6 }), 'cloth');
   if (hull) add(hull.build(), materials.hull(0.04), 'hull');
   lamps.build(group, cfg.lampShare);
@@ -160,7 +163,9 @@ function poolBasin(stone, brass, s, { lamps, lights, materials, group }) {
   stone.add(lathe, { x: s.x, z: s.z, color: '#3a3148', ao: false });
   lathe.dispose();
   const S = kitShapes();
-  brass.add(S.torus, { x: s.x, y: 0.31, z: s.z, rx: Math.PI / 2, sx: (r + 0.32) * 2, sy: (r + 0.32) * 2, sz: 0.4, color: STONE.hall.trim, ao: false });
+  const rim = new THREE.TorusGeometry(r + 0.3, 0.07, 6, 40);
+  brass.add(rim, { x: s.x, y: 0.33, z: s.z, rx: Math.PI / 2, color: STONE.hall.trim, ao: false });
+  rim.dispose();
   const water = new THREE.Mesh(new THREE.CircleGeometry(r, 36), materials.water('#fff1c8', '#e0a050'));
   water.rotation.x = -Math.PI / 2;
   water.position.set(s.x, 0.14, s.z);
@@ -168,7 +173,7 @@ function poolBasin(stone, brass, s, { lamps, lights, materials, group }) {
   group.add(water);
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + 0.3;
-    lamps.add(s.x + Math.cos(a) * (r + 1.15), s.z + Math.sin(a) * (r + 1.15), 0.75, 0);
+    lamps.add(s.x + Math.cos(a) * (r + 1.15), s.z + Math.sin(a) * (r + 1.15), 1.25, 0);
   }
   lights.add({ x: s.x, y: 1.0, z: s.z, r: 7.5, color: '#ffd8a0', intensity: 1.5, flicker: 0.04 });
 }
@@ -191,8 +196,10 @@ function throne(stone, brass, cloth, s, { hull, flames, lights, lamps }) {
     brass.add(S.ball, { parent: P, x: sx * 0.92, y: top + 0.86, z: 0.5, s: 0.22, color: T.trim, ao: false });
   }
   stone.add(S.box, { parent: P, y: top + 1.55, z: -0.55, sx: 1.9, sy: 2.6, sz: 0.3, color: '#241c30' });
-  brass.add(S.torus, { parent: P, y: top + 2.55, z: -0.45, sx: 2.5, sy: 2.5, sz: 0.8, color: T.trim, ao: false });
-  hull?.add(S.torus, { parent: P, y: top + 2.55, z: -0.45, sx: 2.5, sy: 2.5, sz: 0.8, ao: false });
+  const arch = new THREE.TorusGeometry(1.15, 0.07, 6, 28, Math.PI * 1.15);
+  brass.add(arch, { parent: P, y: top + 1.9, z: -0.38, rz: -Math.PI * 0.075, color: T.trim, ao: false });
+  hull?.add(arch, { parent: P, y: top + 1.9, z: -0.38, rz: -Math.PI * 0.075, ao: false });
+  arch.dispose();
   brass.add(S.kalasha, { parent: P, y: top + 3.15, z: -0.5, s: 0.6, color: T.trim, ao: false });
   // the canopy pillars and banners behind
   for (const sx of [-1, 1]) {

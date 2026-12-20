@@ -13,7 +13,7 @@ export const QUALITY = Object.freeze({
     pixelRatio: 1, // never above the device's own
     pixelBudget: 1.1, // megapixels the scene may shade at render scale 1
     msaa: 0,
-    points: 4, // point lights the paint shader adds (braziers, gold, lamps nearest the camera)
+    points: 6, // point lights the paint shader adds (braziers, gold, lamps nearest the camera)
     brush: 1, // brush texture samples per pixel (0 none, 1 top-down, 2 biplanar)
     halftone: 1, // the screen-space dots in the shadows (cheap ALU)
     hull: false, // inverted-hull ink outlines on the big set pieces (one extra draw each)
@@ -28,7 +28,7 @@ export const QUALITY = Object.freeze({
     pixelRatio: 1.25,
     pixelBudget: 1.9,
     msaa: 2,
-    points: 6,
+    points: 8,
     brush: 2,
     halftone: 1,
     hull: false,
@@ -43,7 +43,7 @@ export const QUALITY = Object.freeze({
     pixelRatio: 1.5,
     pixelBudget: 3.2,
     msaa: 4,
-    points: 8,
+    points: 12,
     brush: 2,
     halftone: 1,
     hull: true,

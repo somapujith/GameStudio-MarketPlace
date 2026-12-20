@@ -326,8 +326,8 @@ export function createView({ canvas, ctx }) {
       quality: (q) => view.setQuality(q),
       stats: () => view.stats(),
       cinematic: (spec) => view.cinematic(spec),
-      /** Play a transition's camera without the run flow: kind, then the 'in' after the 'out'. */
-      transition: (kind = 'descent') => ctx.transition?.(kind, () => {}),
+      /** Play a transition without the run flow: its 'out', then (optionally) a sample chamber loaded, then its 'in'. */
+      transition: (kind = 'descent', next = null) => ctx.transition?.(kind, () => next && ctx.loadChamber(sampleChamber(next))),
       lock(on = true) {
         gov.governor.setLock(on);
         return on;

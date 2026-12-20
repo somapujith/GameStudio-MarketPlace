@@ -5,7 +5,7 @@ import { floorTexture } from '../textures.js';
 import { kitShapes } from './kit.js';
 
 /** The walkable floor: a fan of the convex polygon, uv over its floorRect, painted texture. Returns { mesh, texture, material }. */
-export function buildFloor(ch, materials, cfg, { mandala = null, pool = null, seed = 1, margin = 1.5 } = {}) {
+export function buildFloor(ch, materials, cfg, { mandala = null, pool = null, seed = 1, margin = 1.5, gloss = 0 } = {}) {
   const poly = ch.floor;
   const rect = floorRect(poly, margin);
   const n = poly.length;
@@ -46,7 +46,7 @@ export function buildFloor(ch, materials, cfg, { mandala = null, pool = null, se
   } catch (err) {
     console.warn('[eternal-wars] floor texture failed', err);
   }
-  const material = materials.paintRaw({ color: '#ffffff', map: texture, brush: 0.18, ink: 0, rim: 0, halftone: 0.7 });
+  const material = materials.paintRaw({ color: '#ffffff', map: texture, brush: 0.18, ink: 0, rim: 0, halftone: 0.7, gloss });
   const mesh = new THREE.Mesh(g, material);
   mesh.name = 'floor';
   mesh.renderOrder = -1;
@@ -142,7 +142,7 @@ export function createLamps(materials, flames) {
       keep.forEach(([x, y, z, s], i) => {
         m.makeScale(s, s, s).setPosition(x, y, z);
         mesh.setMatrixAt(i, m);
-        flames.add(x, y + 0.6 * s, z, 0.13 * s);
+        flames.add(x, y + 0.6 * s, z, 0.17 * s);
       });
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();

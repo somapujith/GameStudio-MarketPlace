@@ -38,6 +38,9 @@ function shapes() {
   const f = [[0, 0], [0.32, 0.12], [0.42, 0.3], [0.32, 0.55], [0.14, 0.82], [0, 1]];
   SH.flame = new THREE.LatheGeometry(f.map(([x, y]) => new THREE.Vector2(x, y)), 7);
   for (const g of Object.values(SH)) if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+  // which uv edges are inked (paint option edges): every face border of a box, the rims of the round shapes, nothing on the rest
+  SH.box.userData.edge = 'uv';
+  for (const k of ['cyl6', 'cyl8', 'cyl12', 'taper12', 'flare12', 'cone8', 'cone4']) SH[k].userData.edge = 'v';
   return SH;
 }
 export const kitShapes = () => shapes();
@@ -60,7 +63,17 @@ export function createBuilder(rnd = Math.random) {
     },
     add(geo, o = {}) {
       const g = geo.clone();
+      const mode = o.edge || geo.userData?.edge || 'none';
+      const uvA = g.attributes.uv;
+      const ea = new Float32Array(g.attributes.position.count * 2).fill(0.5);
+      if (uvA && mode !== 'none') {
+        for (let i = 0; i < uvA.count; i++) {
+          if (mode === 'uv') ea[i * 2] = uvA.getX(i);
+          ea[i * 2 + 1] = uvA.getY(i);
+        }
+      }
       for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+      g.setAttribute('edge', new THREE.BufferAttribute(ea, 2));
       _e.set(o.rx || 0, o.ry || 0, o.rz || 0);
       _q.setFromEuler(_e);
       _s.set(o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.s ?? 1);
@@ -176,15 +189,17 @@ export function serpent(b, x, z, { ry = 0, s = 1, pal = STONE.paataala, rnd = Ma
   b.add(S.box, { parent: P, y: 0.4, sx: 1.5, sy: 0.8, sz: 1.5, color: pal.dark });
   b.add(S.box, { parent: P, y: 0.84, sx: 1.6, sy: 0.12, sz: 1.6, color: pal.trim, jitter: 0.03 });
   for (let i = 0; i < 3; i++) b.add(S.torus, { parent: P, y: 1.02 + i * 0.2, rx: Math.PI / 2, s: 1.1 - i * 0.22, color: gold, jitter: 0.05 });
-  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0.1, 1.5, 0), new THREE.Vector3(-0.05, 2.1, -0.05), new THREE.Vector3(0.0, 2.7, 0.08), new THREE.Vector3(0, 3.05, 0.22)]);
-  const body = new THREE.TubeGeometry(curve, 10, 0.16, 7, false);
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0.1, 1.5, 0), new THREE.Vector3(-0.05, 2.1, -0.05), new THREE.Vector3(0.0, 2.7, 0.08), new THREE.Vector3(0, 3.3, 0.3)]);
+  const body = new THREE.TubeGeometry(curve, 10, 0.2, 7, false);
   b.add(body, { parent: P, color: gold, jitter: 0.04 });
   hull?.add(body, { parent: P, ao: false });
   body.dispose();
   // the hood, flattened and tipped forward, and the head
-  b.add(S.ball, { parent: P, y: 2.95, z: 0.12, sx: 0.95, sy: 1.0, sz: 0.3, rx: -0.25, color: gold, jitter: 0.03 });
-  b.add(S.ball, { parent: P, y: 2.98, z: 0.2, sx: 0.55, sy: 0.65, sz: 0.2, rx: -0.25, color: pal.trim, jitter: 0.03 });
-  b.add(S.ball, { parent: P, y: 3.12, z: 0.42, sx: 0.32, sy: 0.22, sz: 0.42, color: gold });
+  b.add(S.ball, { parent: P, y: 2.85, z: 0.1, sx: 1.35, sy: 1.25, sz: 0.32, rx: -0.2, color: gold, jitter: 0.03 });
+  b.add(S.ball, { parent: P, y: 2.85, z: 0.2, sx: 0.8, sy: 0.85, sz: 0.2, rx: -0.2, color: pal.trim, jitter: 0.03 });
+  for (const k of [-1, 1]) b.add(S.ball, { parent: P, x: k * 0.32, y: 2.95, z: 0.28, s: 0.12, color: '#2a1a1a', ao: false }); // the eye spots of the hood
+  b.add(S.ball, { parent: P, y: 3.42, z: 0.36, sx: 0.4, sy: 0.26, sz: 0.55, color: gold });
+  b.add(S.cone4, { parent: P, y: 3.36, z: 0.7, rx: Math.PI / 2, sx: 0.08, sy: 0.25, sz: 0.04, color: '#c0303a', ao: false }); // the forked tongue
 }
 
 /** A brazier on a stand. Returns the flame's world position (the caller adds the flame instance and the light). */

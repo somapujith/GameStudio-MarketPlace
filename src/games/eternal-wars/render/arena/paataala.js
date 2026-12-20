@@ -91,7 +91,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
       last.n++;
     } else merged.push({ ...s, n: 1 });
   }
-  for (const s of merged) serpent(stone, s.x, s.z, { s: 0.72, pal, rnd, hull, ry: (c.x - s.x) * 0.02 });
+  for (const s of merged) serpent(stone, s.x, s.z, { s: 0.85, pal, rnd, hull, ry: (c.x - s.x) * 0.02 });
 
   // braziers at the outer ends of the far wall (and two more on the arrival ledge)
   const farRuns = runs.filter((r) => r.side === 'far');
@@ -105,7 +105,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
   for (const p of ends) {
     if (!insideConvex(poly, p.x, p.z) || blocked(ch, p.x, p.z, 1.2)) continue;
     const fl = brazier(stone, p.x, p.z, { pal, s: 0.9 });
-    flames.add(fl.x, fl.y, fl.z, 0.42);
+    flames.add(fl.x, fl.y, fl.z, 0.62);
     lights.add({ x: fl.x, y: fl.y + 0.4, z: fl.z, r: 6.5, color: '#ff9a40', intensity: 1.15, flicker: 0.5 });
   }
 
@@ -124,7 +124,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
         break;
       case 'brazier': {
         const fl = brazier(stone, o.x, o.z, { pal, s: Math.max(0.8, r / 0.45) });
-        flames.add(fl.x, fl.y, fl.z, 0.42);
+        flames.add(fl.x, fl.y, fl.z, 0.62);
         lights.add({ x: fl.x, y: fl.y + 0.4, z: fl.z, r: 6.5, color: '#ff9a40', intensity: 1.15, flicker: 0.5 });
         break;
       }
@@ -227,7 +227,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
   // ---- assemble: merged stone, ink hull, cloth, flames
   const stoneGeo = stone.build();
   if (stoneGeo) {
-    const m = new THREE.Mesh(stoneGeo, materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.45, brush: 0.45, rim: 1 }));
+    const m = new THREE.Mesh(stoneGeo, materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.45, brush: 0.5, rim: 1, edges: 0.7 }));
     m.name = 'stone';
     group.add(m);
   }
