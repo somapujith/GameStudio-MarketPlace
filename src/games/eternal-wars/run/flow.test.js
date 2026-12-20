@@ -471,11 +471,27 @@ describe('run flow inside the real game core (createGame + ctx.transition)', () 
     ctx.input.press('interact');
     game.advance(STEP);
     expect(ctx.state.transition?.kind).toBe('descent');
-    game.advance(3);
-    await flush();
+    game.advance(3); // one synchronous call: the flow must carry on inside it (debug.step and screenshots rely on it)
     expect(ctx.state.transition).toBeNull();
     expect(ctx.state.chamber.kind).toBe('reward');
     expect(ctx.run.state.phase).toBe('cleared');
+    // the shrine, a door and the first wave, all inside synchronous advances
+    ctx.dialogue.skip();
+    ctx.run.takeReward();
+    ctx.run.choose(ctx.run.state.offer[0].id);
+    ctx.run.enterDoor(ctx.run.state.doors[0].exitId);
+    game.advance(2);
+    expect(ctx.run.state).toMatchObject({ phase: 'chamber', depth: 1 });
+    expect(ctx.sim.state.enemies.length).toBeGreaterThan(0);
+    ctx.run.debug.die();
+    game.advance(2);
+    expect(ctx.state.menu).toBe('dead');
+    ctx.run.toHall();
+    game.advance(3);
+    expect(ctx.run.state.phase).toBe('hall');
+    expect(ctx.state.chamber.kind).toBe('hall');
+    expect(ctx.sim.state.player.alive).toBe(true);
+    await flush();
     game.dispose();
   });
 });

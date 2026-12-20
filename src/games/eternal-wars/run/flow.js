@@ -51,10 +51,45 @@ export function createFlow(ctx, run, dialogue) {
     }
   };
 
-  function transition(kind, between) {
-    if (typeof ctx.transition === 'function') return Promise.resolve(ctx.transition(kind, () => safe(between)));
-    safe(between);
-    return Promise.resolve();
+  /**
+   * Run ctx.transition(kind, between) and call `after` the moment it ends: synchronously on the core's 'transition:done'
+   * (inside the same fixed step, so debug.step(n) fast-forwards straight through), else when its promise settles.
+   * Returns a promise that resolves after `after` ran.
+   */
+  function transition(kind, between, after = null) {
+    return new Promise((resolve) => {
+      let done = false;
+      let off = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        off?.();
+        safe(() => after?.());
+        resolve(true);
+      };
+      if (typeof ctx.transition !== 'function') {
+        safe(between);
+        finish();
+        return;
+      }
+      off = ctx.on?.('transition:done', (ev) => {
+        if (!ev || ev.kind === kind) finish();
+      });
+      Promise.resolve(ctx.transition(kind, () => safe(between))).then(finish, finish);
+    });
+  }
+
+  /** Play a conversation and call `then` the moment it ends (synchronously on 'dialogue:end'); at once when nothing plays. */
+  function playThen(key, then) {
+    dialogue.play(key);
+    if (!dialogue.playing) {
+      then();
+      return;
+    }
+    const off = ctx.on('dialogue:end', () => {
+      off();
+      then();
+    });
   }
 
   /** Load a chamber and set the prince up in it: mods, health (carried, or full), no leftover timers. */
@@ -103,8 +138,8 @@ export function createFlow(ctx, run, dialogue) {
   }
 
   // ---------------------------------------------------------------- actions (also ctx.run.*)
-  async function descend() {
-    if (busy || run.state.phase !== 'hall') return false;
+  function descend() {
+    if (busy || run.state.phase !== 'hall') return Promise.resolve(false);
     busy = true;
     clearPrompt();
     const ch = run.startRun();
@@ -117,16 +152,20 @@ export function createFlow(ctx, run, dialogue) {
         if (mine === runNo && t?.token) token = t;
       })
       .catch(() => {});
-    await transition('descent', () => loadInto(ch, { full: true }));
-    run.clearChamber(); // the arrival has no enemies: its shrine is there at once
-    ctx.emit('run:realm', { realm: run.state.realm, name: run.realmName });
-    busy = false;
-    later(0.7, () => playDialogue('vishasura-arrival'));
-    return true;
+    return transition(
+      'descent',
+      () => loadInto(ch, { full: true }),
+      () => {
+        run.clearChamber(); // the arrival has no enemies: its shrine is there at once
+        ctx.emit('run:realm', { realm: run.state.realm, name: run.realmName });
+        busy = false;
+        later(0.7, () => playDialogue('vishasura-arrival'));
+      },
+    );
   }
 
-  async function toHall() {
-    if (busy) return false;
+  function toHall() {
+    if (busy) return Promise.resolve(false);
     const st = run.state;
     if (st.phase === 'title') {
       run.toHallState();
@@ -134,9 +173,9 @@ export function createFlow(ctx, run, dialogue) {
       else sim()?.setMods?.(run.mods());
       ctx.emit('run:hall', { from: 'title' });
       later(0.9, () => playDialogue('hall-arrival'));
-      return true;
+      return Promise.resolve(true);
     }
-    if (st.phase === 'hall') return false;
+    if (st.phase === 'hall') return Promise.resolve(false);
     if (st.inRun) {
       // leaving a run from the pause menu: banked like a death, without the death screen
       const summary = run.finish('abandon');
@@ -148,15 +187,19 @@ export function createFlow(ctx, run, dialogue) {
     if (ctx.state.menu) ctx.closeMenu();
     busy = true;
     clearPrompt();
-    await transition('rebirth', () => {
-      run.toHallState();
-      loadInto(run.hall, { full: true });
-    });
-    const pool = run.hall.stations.find((s) => s.id === 'pool') || run.hall.entry;
-    ctx.emit('run:rise', { x: pool.x, z: pool.z });
-    busy = false;
-    later(0.9, () => playDialogue('yama-post'));
-    return true;
+    return transition(
+      'rebirth',
+      () => {
+        run.toHallState();
+        loadInto(run.hall, { full: true });
+      },
+      () => {
+        const pool = run.hall.stations.find((s) => s.id === 'pool') || run.hall.entry;
+        ctx.emit('run:rise', { x: pool.x, z: pool.z });
+        busy = false;
+        later(0.9, () => playDialogue('yama-post'));
+      },
+    );
   }
 
   function openDoors() {
@@ -196,41 +239,53 @@ export function createFlow(ctx, run, dialogue) {
     return true;
   }
 
-  async function enterDoor(exitId) {
-    if (busy || run.state.phase !== 'cleared') return false;
+  function enterDoor(exitId) {
+    if (busy || run.state.phase !== 'cleared') return Promise.resolve(false);
     const door = run.state.doors.find((d) => d.exitId === exitId);
-    if (!door) return false;
+    if (!door) return Promise.resolve(false);
     if (door.reward?.type === 'sealed') return sliceEnd();
     const p = player();
     const hp = p?.hp ?? null;
     const maxHp = p?.maxHp ?? null;
     const ch = run.nextChamber(exitId);
-    if (!ch) return false;
+    if (!ch) return Promise.resolve(false);
     busy = true;
     clearPrompt();
-    await transition('chamber', () => loadInto(ch, { hp, maxHp }));
-    busy = false;
-    return true;
+    return transition(
+      'chamber',
+      () => loadInto(ch, { hp, maxHp }),
+      () => {
+        busy = false;
+      },
+    );
   }
 
-  async function sliceEnd() {
-    if (busy) return false;
+  /** The end of slice 1 at the sealed gate: Vishasura's line, then 'slice-end' back to the hall with Punya / Ashtadhatu banked. */
+  function sliceEnd() {
+    if (busy) return Promise.resolve(false);
     busy = true;
     clearPrompt();
     run.state.phase = 'end';
-    await playDialogue('slice-end');
-    const summary = run.finish('slice-end');
-    dialogue.setFlags?.({ sawGatekeeper: true, lastDied: false, yamaFresh: true });
-    report(summary);
-    await transition('slice-end', () => {
-      run.toHallState();
-      loadInto(run.hall, { full: true });
+    return new Promise((resolve) => {
+      playThen('slice-end', () => {
+        const summary = run.finish('slice-end');
+        dialogue.setFlags?.({ sawGatekeeper: true, lastDied: false, yamaFresh: true });
+        report(summary);
+        transition(
+          'slice-end',
+          () => {
+            run.toHallState();
+            loadInto(run.hall, { full: true });
+          },
+          () => {
+            ctx.emit('run:end', { summary });
+            ctx.toast(`Back in the hall. Punya kept: ${summary?.punya ?? 0}`, { tone: 'gold', ms: 3600 });
+            busy = false;
+            later(1.0, () => playDialogue('yama-post'));
+          },
+        ).then(resolve);
+      });
     });
-    ctx.emit('run:end', { summary });
-    ctx.toast(`Back in the hall. Punya kept: ${summary?.punya ?? 0}`, { tone: 'gold', ms: 3600 });
-    busy = false;
-    later(1.0, () => playDialogue('yama-post'));
-    return true;
   }
 
   function onPlayerDead() {
