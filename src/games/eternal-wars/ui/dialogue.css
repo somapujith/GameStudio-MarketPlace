@@ -35,7 +35,7 @@
     transform: scaleY(0);
   }
 }
-.ew-dlg.is-leaving .ew-dlg-portrait,
+.ew-dlg.is-leaving .ew-dlg-por,
 .ew-dlg.is-leaving .ew-dlg-box,
 .ew-dlg.is-leaving .ew-dlg-skip {
   animation: ew-fade-out 220ms ease-in both;
@@ -49,36 +49,89 @@
   animation: ew-fade-in 300ms 200ms ease-out both;
 }
 
-.ew-dlg-portrait {
+.ew-dlg-por {
   position: absolute;
   bottom: 0;
   left: 1.5vw;
   z-index: 1;
   height: min(90vh, 52em);
-  width: auto;
-  max-width: 40vw;
-  object-fit: contain;
-  object-position: bottom;
+  width: min(40vw, 34.7em);
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%);
-  mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%); /* the waist fades instead of ending in a straight cut */
-  animation: ew-dlg-portrait-in 320ms var(--ew-ease-out) both;
+  animation: ew-dlg-portrait-in 420ms var(--ew-ease-out) both;
 }
-.ew-dlg.is-right .ew-dlg-portrait {
+.ew-dlg.is-right .ew-dlg-por {
   left: auto;
   right: 0.5vw;
   animation-name: ew-dlg-portrait-in-r;
 }
+/* the speaker's colour behind the figure: a flash as they arrive, then it breathes */
+.ew-dlg-light {
+  position: absolute;
+  inset: 0 -15% 0 -10%;
+  background: radial-gradient(ellipse 48% 40% at 46% 36%, color-mix(in srgb, var(--g-1, #f3d48a) 38%, transparent), transparent 70%);
+  mix-blend-mode: screen;
+  animation:
+    ew-dlg-flash 700ms ease-out both,
+    ew-dlg-glow 4s 900ms ease-in-out infinite;
+}
+@keyframes ew-dlg-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+}
+@keyframes ew-dlg-glow {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.ew-dlg-portrait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom left;
+  transform-origin: 40% 100%;
+  -webkit-mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%);
+  mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%); /* the waist fades instead of ending in a straight cut */
+  animation: ew-dlg-breathe 4.8s 500ms ease-in-out infinite; /* idle: the figure breathes (stays inside its box: the top never leaves the screen) */
+}
+.ew-dlg.is-right .ew-dlg-portrait {
+  object-position: bottom right;
+  transform-origin: 60% 100%;
+}
+@keyframes ew-dlg-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-0.15em) scale(1.01);
+  }
+}
 @keyframes ew-dlg-portrait-in {
   from {
     opacity: 0;
-    transform: translateX(-2em);
+    transform: translateX(-3em) scale(0.98);
   }
 }
 @keyframes ew-dlg-portrait-in-r {
   from {
     opacity: 0;
-    transform: translateX(2em);
+    transform: translateX(3em) scale(0.98);
   }
 }
 
@@ -93,7 +146,7 @@
   max-width: 46em;
   padding: 2em 2.5em 1.25em;
   cursor: pointer;
-  animation: ew-dlg-box-in 260ms 60ms var(--ew-ease-out) both;
+  animation: ew-dlg-box-in 380ms 80ms var(--ew-ease-out) both;
 }
 .ew-dlg-box .ew-frame-bg {
   border-width: calc(70 * var(--pk));
@@ -112,9 +165,16 @@
   animation-name: ew-fade-in;
 }
 @keyframes ew-dlg-box-in {
-  from {
+  0% {
     opacity: 0;
-    transform: translateY(1em);
+    clip-path: inset(0 48% 0 48%);
+    transform: translateY(0.8em);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(-3em -1em -1em -1em);
   }
 }
 .ew-dlg-name.ew-nameplate {
@@ -122,7 +182,18 @@
   top: -1.25em;
   left: 2.5em;
   z-index: 4;
-  animation: ew-fade-in 260ms 120ms var(--ew-ease-out) both;
+  animation: ew-dlg-name-in 340ms 240ms var(--ew-ease-out) both;
+}
+@keyframes ew-dlg-name-in {
+  from {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+    transform: translateX(-0.6em);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(-1em -1em -1em -1em);
+  }
 }
 .ew-dlg.is-right .ew-dlg-name.ew-nameplate {
   left: auto;
@@ -138,6 +209,24 @@
 }
 .ew-dlg-rest {
   visibility: hidden;
+}
+/* a small glowing lozenge rides the end of the typed text while it is still being written */
+.ew-dlg-text.is-typing .ew-dlg-shown::after,
+.ew-bgreet-text.is-typing .ew-dlg-shown::after {
+  content: '';
+  display: inline-block;
+  width: 0.36em;
+  height: 0.36em;
+  margin: 0 0.12em 0.08em 0.14em;
+  background: var(--g-1, var(--ew-gold-1));
+  box-shadow: 0 0 0.35em var(--g-1, var(--ew-gold-1));
+  transform: rotate(45deg);
+  animation: ew-dlg-caret 0.5s ease-in-out infinite alternate;
+}
+@keyframes ew-dlg-caret {
+  to {
+    opacity: 0.35;
+  }
 }
 .ew-dlg-foot {
   display: flex;
@@ -203,6 +292,6 @@
   right: 1em;
   bottom: 1em;
 }
-.ew-ui.is-compact .ew-dlg-portrait {
+.ew-ui.is-compact .ew-dlg-por {
   opacity: 0.4;
 }

@@ -1620,6 +1620,45 @@
 .ew-ui.is-compact .ew-bgreet-por {
   opacity: 0.5;
 }
+/* very short screens (a phone in landscape with its browser bars): every line that is not the choice itself goes; the list scrolls
+   if it still cannot fit */
+@media (max-height: 460px) and (min-aspect-ratio: 1/1) {
+  .ew-offer .ew-bbanner {
+    top: 0.3em;
+    height: 4.3em;
+  }
+  .ew-offer .ew-bframe,
+  .ew-ui.is-compact .ew-offer .ew-bframe {
+    top: 5em;
+    bottom: 0.3em;
+    padding: 0.7em 1em 0.6em;
+  }
+  .ew-offer .ew-bframe-choose,
+  .ew-offer .ew-card-sub,
+  .ew-offer .ew-card-num {
+    display: none;
+  }
+  .ew-offer .ew-cards {
+    gap: 0.4em;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .ew-offer .ew-card,
+  .ew-ui.is-compact .ew-offer .ew-card {
+    min-height: 5.6em;
+  }
+  .ew-offer .ew-card-in {
+    padding: 0.4em 1em 0.4em 0.6em;
+    gap: 0.8em;
+  }
+  .ew-offer .ew-gem {
+    width: 4.8em;
+    height: 4.8em;
+  }
+  .ew-offer .ew-card-name {
+    font-size: 1.25em;
+  }
+}
 /* tall narrow screens (phones held upright): banner on top, the cards full width under it, the prince only as a faint figure behind */
 @media (max-aspect-ratio: 4/5) {
   .ew-offer .ew-bstage {

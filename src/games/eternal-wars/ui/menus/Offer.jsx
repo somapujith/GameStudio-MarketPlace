@@ -353,7 +353,7 @@ function Greeting({ giver, line, device, leaving, onAdvance, typer }) {
         <Nameplate className="ew-bgreet-name" sub={sub}>
           {name}
         </Nameplate>
-        <p className="ew-bgreet-text" aria-live="polite">
+        <p className={`ew-bgreet-text ${typer.done ? '' : 'is-typing'}`} aria-live="polite">
           <span ref={typer.shown} className="ew-dlg-shown" />
           <span ref={typer.rest} className="ew-dlg-rest">
             {line}
