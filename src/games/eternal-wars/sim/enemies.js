@@ -275,7 +275,9 @@ function aiBrute(W, e, cfg, p, dt) {
         tg.t = 1;
         emitAttack(W, e);
         if (p.alive && inShape(tg, p.x, p.z, p.r)) hurtPlayer(W, cfg.dmg, 'physical', e.x, e.z, 'slam', e);
-        W.state.shake = Math.max(W.state.shake, W.shakeSlam);
+        // the ground shakes most under the prince's feet: full at the slam, down to a third 12 m away
+        const sd = Math.hypot(tg.x - p.x, tg.z - p.z);
+        W.state.shake = Math.max(W.state.shake, W.shakeSlam * Math.max(0.35, 1 - sd / 12));
         e.telegraph = null;
         e.action = 'attack';
         e.actionT = 0;

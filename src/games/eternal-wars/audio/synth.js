@@ -70,6 +70,43 @@ export const CUES = {
       elementLayer(e, v, t, a.element, 0.8);
     },
   },
+  impact: {
+    // the WEIGHT of a landed blow, once per action on top of the per-foe hit: a dry tabla snap for light blows, the bayan's bass and a
+    // crack for heavy ones, a sub drop under a pakhawaj boom and a short gong bloom for the very heavy (a full slam, a brute felled)
+    dur: (a) => ({ light: 0.2, heavy: 0.7, veryHeavy: 1.5 })[a.weight] || 0.2,
+    play(e, v, t, a) {
+      if (a.weight === 'veryHeavy') {
+        tone(e, v, t, { f: 72, f2: 27, d: 0.55, attack: 0.003, peak: 0.85, hold: 0.05, tau: 0.22 });
+        e.hitBuf(v, 'thom', t, 0.82, 1);
+        e.hitBuf(v, 'ge', t + 0.008, 0.74, 0.9);
+        noiseHit(e, v, t, { dur: 0.45, type: 'lowpass', f: 2200, f2: 220, attack: 0.002, peak: 0.55, hold: 0.02, tau: 0.1 });
+        e.hitBuf(v, 'gong', t + 0.02, 1.9, 0.16);
+      } else if (a.weight === 'heavy') {
+        e.hitBuf(v, 'ge', t, 0.92, 0.85);
+        e.hitBuf(v, 'na', t + 0.004, 1.12, 0.32);
+        noiseHit(e, v, t, { dur: 0.1, type: 'highpass', f: 2400, attack: 0.001, peak: 0.28, tau: 0.025 });
+      } else {
+        e.hitBuf(v, 'te', t, 1.05 + e.rand() * 0.12, 0.42);
+      }
+    },
+  },
+  lastKill: {
+    // the last foe falls: a deep boom and a manjira wash as time slows, the gong blooming under it, and a rising breath as time returns
+    gain: dB(1),
+    dur: 3.4,
+    play(e, v, t, a) {
+      tone(e, v, t, { f: 64, f2: 29, d: 0.85, attack: 0.004, peak: 1, hold: 0.08, tau: 0.42 });
+      e.hitBuf(v, 'thom', t, 0.7, 1);
+      e.hitBuf(v, 'ge', t + 0.01, 0.62, 1);
+      e.hitBuf(v, 'thud', t, 0.5, 0.9);
+      noiseHit(e, v, t + 0.005, { dur: 1.3, type: 'highpass', f: 4400, attack: 0.002, peak: 0.3, hold: 0.04, tau: 0.38 });
+      e.hitBuf(v, 'bellSmall', t + 0.015, 2.38, 0.22);
+      e.hitBuf(v, 'gong', t + 0.03, a.boss ? 0.95 : 1.22, 0.5);
+      const flt = noiseHit(e, v, t + 0.85, { dur: 0.6, f: 280, Q: 1.1, attack: 0.42, peak: 0.3, tau: 0.07 });
+      flt.frequency.setValueAtTime(280, t + 0.85);
+      flt.frequency.exponentialRampToValueAtTime(1900, t + 1.3);
+    },
+  },
   hitPlayer: {
     dur: 0.5,
     play(e, v, t, a) {
@@ -527,6 +564,53 @@ export const CUES = {
     play(e, v, t) {
       tone(e, v, t, { f: 620, f2: 300, d: 0.05, attack: 0.001, peak: 0.5, tau: 0.025 });
       noiseHit(e, v, t, { dur: 0.02, type: 'highpass', f: 3000, attack: 0.0005, peak: 0.18, tau: 0.004 });
+    },
+  },
+  uiConfirm: {
+    // a bright tabla 'na' and the small bell a fifth up: yes
+    dur: 0.6,
+    play(e, v, t) {
+      e.hitBuf(v, 'na', t, 1.5, 0.55);
+      e.hitBuf(v, 'bellSmall', t + 0.03, 1.0, 0.12);
+    },
+  },
+  uiBack: {
+    // the open 'tin' a fourth down, with a short falling breath: back
+    dur: 0.35,
+    play(e, v, t) {
+      e.hitBuf(v, 'tin', t, 1.12, 0.45);
+      tone(e, v, t, { type: 'triangle', f: 560, f2: 380, d: 0.07, attack: 0.002, peak: 0.08, tau: 0.03 });
+    },
+  },
+  uiClose: {
+    dur: 0.7,
+    play(e, v, t) {
+      e.hitBuf(v, 'tin', t, 0.84, 0.4);
+      e.hitBuf(v, 'bellSmall', t + 0.02, 0.5, 0.08);
+    },
+  },
+  uiTick: {
+    // a tiny wooden 'te' (a slider step, a list moving)
+    dur: 0.08,
+    play(e, v, t) {
+      e.hitBuf(v, 'te', t, 1.45 + e.rand() * 0.08, 0.22);
+    },
+  },
+  uiError: {
+    // two muted 'ke' slaps and a low, dull buzz: not allowed
+    dur: 0.32,
+    play(e, v, t) {
+      e.hitBuf(v, 'ke', t, 1, 0.6);
+      e.hitBuf(v, 'ke', t + 0.09, 0.92, 0.5);
+      tone(e, v, t, { type: 'square', f: 118, d: 0.12, attack: 0.004, peak: 0.07, hold: 0.04, tau: 0.04, lp: 600 });
+    },
+  },
+  uiReward: {
+    // Sa - Ga - Pa on the small bell over a 'na': something earned
+    dur: 1.4,
+    play(e, v, t) {
+      e.hitBuf(v, 'na', t, 1.0, 0.35);
+      [1, 1.26, 1.5].forEach((r, i) => e.hitBuf(v, 'bellSmall', t + 0.02 + i * 0.075, r, 0.2 - i * 0.03));
     },
   },
   uiOpen: {

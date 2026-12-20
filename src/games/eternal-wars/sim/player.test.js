@@ -206,20 +206,68 @@ describe('hurt and death', () => {
   });
 });
 
-describe('hitstop', () => {
-  it('a landed swing freezes the sim for 40-80 ms', () => {
-    const h = harness();
-    h.sim.loadChamber(emptyRoom({ stations: [{ id: 'dummy', x: 0, z: -1.5, r: 1 }] }));
+describe('impacts (the hit-stop is presentation now: the sim never freezes)', () => {
+  const dummyRoom = () => emptyRoom({ stations: [{ id: 'dummy', x: 0, z: -1.5, r: 1 }] });
+
+  it('a landed swing emits ONE light impact and the sim keeps stepping', () => {
+    const h = harness({ chamber: dummyRoom() });
+    const t0 = h.sim.state.time;
     let frozen = 0;
-    let seen = 0;
-    h.run(0.5, (a, i, sim) => {
+    let lastActionT = -1;
+    h.run(0.3, (a, i, sim) => {
       a.strike = i === 0;
       if (sim.state.hitstop > 0) frozen++;
-      seen = Math.max(seen, sim.state.hitstop);
+      if (sim.state.player.action === 'strike') {
+        expect(sim.state.player.actionT).toBeGreaterThan(lastActionT);
+        lastActionT = sim.state.player.actionT;
+      }
     });
-    expect(h.of('hit')).toHaveLength(1);
-    expect(seen).toBeGreaterThanOrEqual(0.04);
-    expect(seen).toBeLessThanOrEqual(0.08);
-    expect(frozen).toBeGreaterThanOrEqual(2);
+    expect(frozen).toBe(0);
+    expect(h.sim.state.time - t0).toBeCloseTo(0.3, 5);
+    const imp = h.of('impact');
+    expect(imp).toHaveLength(1);
+    expect(imp[0]).toMatchObject({ weight: 'light', source: 'strike', hits: 1, combo: 1 });
+    expect(h.sim.state.shake).toBeGreaterThan(0);
+    expect(h.sim.state.shake).toBeLessThanOrEqual(PLAYER.shake.light);
+  });
+
+  it('weights: strike 3 is heavy, only a shield struck is a block, a full-charge slam is very heavy', () => {
+    const h = harness({ chamber: dummyRoom() });
+    h.run(1.0, (a) => (a.strike = true));
+    expect(h.of('impact').slice(0, 3).map((d) => d.weight)).toEqual(['light', 'light', 'heavy']);
+
+    const b = harness();
+    b.sim.debug.spawn('brute', 0, -1.6);
+    b.run(1.0); // it rises and turns to face the prince
+    const brute = b.sim.state.enemies[0];
+    brute.fx = 0;
+    brute.fz = 1;
+    b.run(0.2, (a, i) => (a.strike = i === 0));
+    expect(b.of('impact').map((d) => d.weight)).toContain('block');
+
+    const c = harness({ chamber: dummyRoom() });
+    c.run(1.2, (a, i) => (a.special = i < 50));
+    const slam = c.of('impact').find((d) => d.source === 'special');
+    expect(slam?.weight).toBe('veryHeavy');
+  });
+
+  it('a blow on the prince is a hurt impact; shake decays to nothing in ~0.3 s', () => {
+    const h = harness();
+    h.sim.debug.hurt(5);
+    expect(h.of('impact').map((d) => d.weight)).toEqual(['hurt']);
+    expect(h.sim.state.shake).toBeCloseTo(PLAYER.shake.hurt, 5);
+    h.run(0.3);
+    expect(h.sim.state.shake).toBeLessThan(PLAYER.shake.hurt * 0.06);
+    h.run(0.2);
+    expect(h.sim.state.shake).toBe(0);
+  });
+
+  it('hold() keeps a press for the next step without moving anything', () => {
+    const h = harness({ chamber: dummyRoom() });
+    const t0 = h.sim.state.time;
+    h.sim.hold({ strike: true });
+    expect(h.sim.state.time).toBe(t0);
+    h.run(0.2);
+    expect(h.of('swing')).toHaveLength(1);
   });
 });

@@ -9,6 +9,7 @@ import { createInput } from './input.js';
 import { createRng } from './rng.js';
 import { installDebug } from './debug.js';
 import { createSim } from '../sim/index.js';
+import { createTimeScale } from '../sim/timescale.js';
 import { createView } from '../render/view.js';
 import { installRun } from '../run/index.js';
 import { installAudio } from '../audio/index.js';
@@ -81,6 +82,8 @@ export function createGame({ canvas, seed = (Date.now() >>> 0) ^ 0x5eed, onSnaps
     sim: null,
     view: null,
     run: null,
+    // the presentation time-scale (sim/timescale.js): hit-stop dips and slow motion; ctx.feel.trigger('heavy') etc. (vfx/feel.js)
+    feel: createTimeScale({ step: STEP }),
     systems,
     addSystem(sys) {
       systems.push(sys);
@@ -205,7 +208,10 @@ export function createGame({ canvas, seed = (Date.now() >>> 0) ^ 0x5eed, onSnaps
     const running = !ctx.state.paused && !ctx.state.menu;
     if (running && ctx.sim) {
       try {
-        ctx.sim.step(dt * ctx.state.timeScale, actions);
+        // the sim always takes a fixed step; slow motion runs fewer of them (0 or 1 per real step) and frame() interpolates
+        const n = ctx.feel.advance(dt, ctx.state.timeScale);
+        if (n === 0) ctx.sim.hold?.(actions);
+        for (let i = 0; i < n; i++) ctx.sim.step(dt, actions);
       } catch (err) {
         console.error('[eternal-wars] sim.step failed', err);
       }
@@ -220,7 +226,8 @@ export function createGame({ canvas, seed = (Date.now() >>> 0) ^ 0x5eed, onSnaps
     clock += dt;
   }
 
-  function frame(alpha, dt) {
+  function frame(realAlpha, dt) {
+    const alpha = ctx.feel.alpha(realAlpha); // how far the (possibly slowed) sim clock is into its next step
     try {
       ctx.view?.render(alpha, dt);
     } catch (err) {

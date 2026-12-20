@@ -2,7 +2,7 @@
 // Internal to sim/ (see index.js for the public fields). One call per fixed step; no allocations except event payloads.
 import { CASTS, DASH_KINDS, PLAYER } from './tuning.js';
 import { collide, inRect } from './geom.js';
-import { BREAKS, UNBLOCKABLE, BLOCKED, MISS, damageCircle, drainPlayer, hitEnemy, checkPlayerDeath, runEffects, spawnProjectile, spawnZone } from './combat.js';
+import { BREAKS, UNBLOCKABLE, BLOCKED, KILLED, MISS, damageCircle, drainPlayer, hitEnemy, checkPlayerDeath, runEffects, spawnProjectile, spawnZone } from './combat.js';
 
 const T = PLAYER;
 
@@ -98,6 +98,10 @@ function strikeHit(W, s) {
   W.emit('swing', { combo: p.combo, x: p.x, z: p.z, fx: p.fx, fz: p.fz, heavy: s.heavy, range: s.range, arc: s.arc });
   let hits = 0;
   let blocked = 0;
+  let kills = 0;
+  let cx = 0;
+  let cz = 0;
+  const big0 = W.bigKills;
   const list = W.state.enemies;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
@@ -107,16 +111,22 @@ function strikeHit(W, s) {
     const d = Math.sqrt(dx * dx + dz * dz);
     if (d > s.range + e.r) continue;
     if (d > e.r + p.r * 0.5 && (dx * p.fx + dz * p.fz) / d < cosHalf) continue;
+    const ex = e.x;
+    const ez = e.z;
     const res = hitEnemy(W, e, s.dmg, 'physical', s.heavy, p.x, p.z, 'strike', s.knock, 0);
     if (res === MISS) continue;
     hits++;
+    cx += ex;
+    cz += ez;
     if (res === BLOCKED) blocked++;
+    if (res === KILLED) kills++;
   }
   if (hits) {
     const st = W.state;
     const solid = hits > blocked;
-    st.hitstop = Math.max(st.hitstop, !solid ? T.hitstop.block : s.heavy ? T.hitstop.heavy : T.hitstop.light);
     st.shake = Math.max(st.shake, !solid ? T.shake.block : s.heavy ? T.shake.heavy : T.shake.light);
+    const weight = !solid ? 'block' : W.bigKills > big0 ? 'veryHeavy' : s.heavy ? 'heavy' : 'light';
+    W.emit('impact', { weight, source: 'strike', x: cx / hits, z: cz / hits, fx: p.fx, fz: p.fz, combo: p.combo, hits, kills });
   }
 }
 
@@ -158,8 +168,9 @@ function endDash(W) {
   const dk = kind && DASH_KINDS[kind];
   if (dk && (kind === 'shadow' || kind === 'water')) {
     // a burst where the dash ends (a short, harmless zone so the vfx can draw it from state.zones too)
-    damageCircle(W, p.x, p.z, dk.r, dk.dmg, dk.element, 'dash', dk.knock || 2, UNBLOCKABLE);
+    const n = damageCircle(W, p.x, p.z, dk.r, dk.dmg, dk.element, 'dash', dk.knock || 2, UNBLOCKABLE);
     spawnZone(W, kind, 'player', p.x, p.z, dk.r, 0.3, 0, dk.element);
+    if (n) W.emit('impact', { weight: 'light', source: 'dash', x: p.x, z: p.z, fx: p.fx, fz: p.fz, hits: n, kills: 0 });
   }
   setIdle(W);
 }
@@ -224,6 +235,8 @@ function slam(W) {
   const dmg = (S.dmg0 + S.dmg1 * p.charge) * (W.mods.specialDamageMul || 1);
   W.emit('slam', { x: cx, z: cz, r, charge: p.charge });
   let hits = 0;
+  let kills = 0;
+  const big0 = W.bigKills;
   const list = W.state.enemies;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
@@ -232,11 +245,17 @@ function slam(W) {
     const dz = e.z - cz;
     const R = r + e.r;
     if (dx * dx + dz * dz > R * R) continue;
-    if (hitEnemy(W, e, dmg, 'physical', true, p.x, p.z, 'special', S.knock, BREAKS) !== MISS) hits++;
+    const res = hitEnemy(W, e, dmg, 'physical', true, p.x, p.z, 'special', S.knock, BREAKS);
+    if (res !== MISS) hits++;
+    if (res === KILLED) kills++;
   }
   const st = W.state;
-  st.shake = Math.max(st.shake, T.shake.special * (0.6 + 0.4 * p.charge));
-  if (hits) st.hitstop = Math.max(st.hitstop, T.hitstop.special);
+  // the slam shakes the floor whether or not it lands: 0.6 at the least charge .. 0.8 at full
+  st.shake = Math.max(st.shake, T.shake.special * (0.75 + 0.25 * p.charge));
+  if (hits) {
+    const weight = p.charge >= T.special.fullCharge || W.bigKills > big0 ? 'veryHeavy' : 'heavy';
+    W.emit('impact', { weight, source: 'special', x: cx, z: cz, fx: p.fx, fz: p.fz, charge: p.charge, hits, kills });
+  }
 }
 
 /** Hazards under the prince: the slowest one slows him, every one drains health (reported in ticks). Returns the speed factor. */

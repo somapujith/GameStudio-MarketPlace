@@ -124,6 +124,8 @@ describe('blessing effects', () => {
     h.run(0.6, (a, i) => pin((a.dash = i === 0))); // 'dash' + damageCircle
     expect(h.of('hit').some((x) => x.source === 'status' && x.element === 'fire')).toBe(true); // burn ticks every 0.5 s
     expect(h.of('hit').some((x) => x.source === 'effect' && x.element === 'shadow')).toBe(true);
+    s.statuses.burn = 0; // (the burn has shown itself; it must not finish the target before the heavy swing does)
+    s.hp = s.maxHp;
     h.run(0.5, (a, i) => pin((a.cast = i === 0))); // 'cast'
     // finish it with a heavy third swing (12 + 12 leave 16, the 28 kills)
     s.statuses.burn = 0;
