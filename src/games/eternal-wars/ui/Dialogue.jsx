@@ -1,6 +1,7 @@
 // The dialogue (UI agent): snapshot `dialogue { id, speaker, name, portrait, text, index, total }` while menu === 'dialogue'.
 // Ink letterbox bars close in, the speaker's painted portrait strides in at the side (NPCs left, the prince right; the name tab
-// alone when there is no art), the line types out in the painted dialogue box under its painted name tab. A press completes the line
+// alone when there is no art) with a flash of their colour behind it, then breathes while they speak; the painted box draws in from
+// its centre, the name tab wipes in over it, and the line types out behind a small glowing caret. A press completes the line
 // first, the next press advances (dialogue.js); a small painted chevron nudges when the line is done. Next: E / Enter / Space / click
 // / gamepad A. Skip: the plate, Esc / gamepad Start (B is swallowed: it is the world's interact button, a reflex press must not end a
 // conversation).
@@ -124,13 +125,16 @@ export default function Dialogue({ game, snap, device, reduced, leaving = false 
         Skip
       </Plate>
       {hasPortrait && (
-        <img key={src} className="ew-dlg-portrait ew-anim" src={src} alt="" draggable="false" onError={() => setBroken(src)} />
+        <span key={src} className="ew-dlg-por ew-anim">
+          <span className="ew-dlg-light ew-anim-loop" aria-hidden="true" />
+          <img className="ew-dlg-portrait ew-anim-loop" src={src} alt="" draggable="false" onError={() => setBroken(src)} />
+        </span>
       )}
       <Frame className="ew-dlg-box ew-anim" onClick={advance} data-nav-skip>
         <Nameplate className="ew-dlg-name" sub={info?.title} key={`n${speaker}`}>
           {name}
         </Nameplate>
-        <p className="ew-dlg-text" aria-live="polite">
+        <p className={`ew-dlg-text ${done ? '' : 'is-typing'}`} aria-live="polite">
           <span ref={shown} key={`s${key}`} className="ew-dlg-shown" />
           <span ref={rest} key={`r${key}`} className="ew-dlg-rest">
             {text}

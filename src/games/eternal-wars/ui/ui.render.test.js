@@ -218,10 +218,17 @@ describe('blessing offer', () => {
     expect(h.match(/class="ew-card /g)).toHaveLength(3);
     expect(h).toContain('Vajra Strike');
     expect(h).toContain('Venom Bolt');
-    expect(h).toContain('/art/eternal-wars/portraits/indra.webp'); // the shrine giver's portrait
-    expect(h).toContain('/art/eternal-wars/icons/givers/indra.webp'); // and sigil
+    expect(h).toContain('/art/eternal-wars/portraits/indra.webp'); // the giver speaks first, in their painted portrait
+    expect(h).toContain('King of the Devas'); // the name tab's subtitle
+    expect(h).toContain('/art/eternal-wars/portraits/prince.webp'); // then the prince stands lit by the gift
+    expect(h).toContain('/art/eternal-wars/icons/givers/indra.webp'); // the orb carries the giver's sigil
     expect(h).toContain('/art/eternal-wars/icons/blessings/vishasura-cast.webp');
-    expect(h).toContain('King of the Devas offers a blessing');
+    expect(h).toContain('aria-label="Blessings of Indra"'); // the banner (letter by letter)
+    expect(h).toContain('thousand-eyed'); // the giver's epithet
+    expect(h).toContain('ew-offer is-greet');
+    expect(h).toMatch(/class="ew-rt is-kw ">strikes</); // keywords in bold
+    expect(h).toContain('ew-boon-stat'); // a stat line read from the blessing data
+    expect(h).toContain('Lightning damage:');
     expect(h).toContain('Replaces <b>Ember Step</b>');
     expect(h).toContain('ew-card-new'); // never offered before (the fake save is empty)
     expect(h).toMatch(/class="ew-rt is-num ">2</);

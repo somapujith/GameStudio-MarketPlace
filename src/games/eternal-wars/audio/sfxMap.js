@@ -33,6 +33,7 @@ export const THROTTLE = Object.freeze({
   whizz: { window: 0.08, burst: 2 },
   zone: { window: 0.15, burst: 2 },
   pickup: { window: 0.1, burst: 1 },
+  boonFall: { window: 0.3, burst: 1 },
   wave: { window: 0.3, burst: 1 },
   gong: { window: 0.5, burst: 1 },
   transition: { window: 0.2, burst: 1 },
@@ -144,6 +145,13 @@ export function cueFor(type, data = {}, env = {}) {
     }
     case 'run:reward':
       return cue('pickup', 'pickup', 4, 0.8, { kind: d.kind || 'gems' });
+    case 'run:reward-ready': {
+      // a gift falls from the sky (render/vfx/boon.js): a falling shimmer, the landing, the giver's bell; plain rewards are quieter
+      const r = d.reward || d;
+      const giver = GIVERS.includes(r.giver) ? r.giver : null;
+      const s = spatial(r, env);
+      return { ...cue('boonFall', 'boonFall', 4, (giver ? 0.9 : 0.6) * Math.max(0.6, s.gain), { giver: giver || 'other', blessing: !!giver }), pan: s.pan };
+    }
     case 'run:doors':
       return cue('grind', 'doors', 4, 0.85);
     case 'run:door':
@@ -184,6 +192,6 @@ export function cueFor(type, data = {}, env = {}) {
 /** Every event type the audio listens to (installAudio subscribes to exactly these). */
 export const EVENT_TYPES = Object.freeze([
   'swing', 'hit', 'kill', 'dash', 'cast', 'special', 'player-hurt', 'player-dead', 'telegraph', 'spawn', 'heal', 'chain', 'projectile',
-  'zone', 'wave', 'cleared', 'boss-phase', 'run:begin', 'run:offer', 'run:blessing', 'run:reward', 'run:doors', 'run:door',
+  'zone', 'wave', 'cleared', 'boss-phase', 'run:begin', 'run:offer', 'run:blessing', 'run:reward', 'run:reward-ready', 'run:doors', 'run:door',
   'dialogue:line', 'transition', 'ui:hover', 'ui:click', 'ui:open', 'impact', 'last-kill', 'ui:sound',
 ]);

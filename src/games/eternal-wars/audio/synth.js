@@ -418,6 +418,26 @@ export const CUES = {
       }
     },
   },
+  boonFall: {
+    // a gift falling from the sky (0.35 s) and landing: an airy shimmer sweeping down, the landing's soft thump and bloom, then the
+    // giver's colour: Indra a bright crack, Agni a crackle, Varuna a wash, Vishasura a low hiss; a rising bell trio over it all
+    gain: dB(-3),
+    dur: 2.2,
+    play(e, v, t, a) {
+      const land = t + 0.35;
+      noiseHit(e, v, t, { dur: 0.4, type: 'bandpass', f: 7000, f2: 1400, Q: 2.5, attack: 0.25, peak: 0.22, hold: 0.05, tau: 0.04 });
+      tone(e, v, t, { type: 'sine', f: 2400, f2: 900, d: 0.35, attack: 0.2, peak: 0.05, hold: 0.1, tau: 0.05 });
+      e.hitBuf(v, 'thud', land, 0.7, 0.55);
+      noiseHit(e, v, land, { dur: 0.9, type: 'lowpass', f: 900, f2: 200, attack: 0.005, peak: 0.35, hold: 0.04, tau: 0.25, kind: 'brown' });
+      if (a.giver === 'indra') noiseHit(e, v, land, { dur: 0.2, kind: 'crackle', type: 'highpass', f: 1600, peak: 0.35, attack: 0.002, hold: 0.02, tau: 0.05 });
+      else if (a.giver === 'agni') noiseHit(e, v, land, { dur: 0.6, kind: 'crackle', type: 'highpass', f: 1100, peak: 0.3, attack: 0.02, hold: 0.15, tau: 0.15 });
+      else if (a.giver === 'varuna') noiseHit(e, v, land, { dur: 0.7, f: 1500, f2: 400, Q: 1.4, peak: 0.28, attack: 0.02, hold: 0.1, tau: 0.15 });
+      else if (a.giver === 'vishasura') noiseHit(e, v, land, { dur: 0.6, type: 'highpass', f: 3500, peak: 0.18, attack: 0.08, hold: 0.1, tau: 0.12 });
+      const peak = a.blessing ? 0.3 : 0.18;
+      [1, 1.26, 1.5, 2].forEach((r, i) => e.hitBuf(v, 'bellSmall', land + 0.03 + i * 0.07, r, peak - i * 0.04));
+      if (a.blessing) e.hitBuf(v, 'templeBell', land + 0.02, 2, 0.18);
+    },
+  },
   grind: {
     // stone doors grinding open: brown noise with a jittery, scraping amplitude, a sub rumble, and the thunk when they stop
     gain: dB(-4),

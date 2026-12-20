@@ -32,6 +32,65 @@ export const GIVER_LINES = Object.freeze({
   soma: ['One sip, and a blessing you hold grows stronger.', 'The moon-drink of the gods. Choose what it feeds.'],
 });
 
+/**
+ * The choice screen's banner: a letter-spaced title and the giver's epithet under it (ours; presentation only). Several epithets per
+ * giver would read as noise: one each, plain and mythic.
+ */
+export const GIVER_EPITHETS = Object.freeze({
+  indra: 'Gifts of the thousand-eyed king of the heavens, who holds the thunderbolt',
+  agni: 'Gifts of the twice-born flame, the mouth through which the gods are fed',
+  varuna: 'Gifts of the lord of the deep waters, keeper of every oath',
+  vishasura: 'Gifts of the venom-blooded warlord of the Asuras, who trusts no god',
+  mayasura: 'Embers from the forge of the architect of the Asuras',
+  soma: 'The moon-drink of the gods: one sip, and a blessing grows',
+});
+
+/** The banner of the choice screen: { title, epithet } (title in sentence case; the CSS spaces and caps it). */
+export function offerBanner(giver, kind) {
+  if (kind === 'soma' || giver === 'soma') return { title: 'Soma', epithet: GIVER_EPITHETS.soma };
+  if (kind === 'forge' || giver === 'mayasura') return { title: 'Forge of Mayasura', epithet: GIVER_EPITHETS.mayasura };
+  const g = giverInfo(giver);
+  return { title: `Blessings of ${g.name}`, epithet: GIVER_EPITHETS[giver] || (g.title ? `Gifts of the ${g.title.toLowerCase()}` : '') };
+}
+
+/**
+ * Keywords: the bold words of a description and the little panels beside the cards that explain them (slot words name the prince's
+ * moves, status words the marks a blessing leaves). action: the control it is bound to (Glyph), el: the element colour.
+ */
+export const KEYWORDS = Object.freeze({
+  strike: { name: 'Strike', action: 'strike', text: "The Khadga's three-swing combo; the third swing lands hardest." },
+  special: { name: 'Special', action: 'special', text: 'A leaping slam; hold to power it up. It breaks shields.' },
+  cast: { name: 'Cast', action: 'cast', text: 'A divine bolt thrown at once. Uses a gem, which refills over time.' },
+  dash: { name: 'Dash', action: 'dash', text: 'A quick dodge; you cannot be hurt while you dash.' },
+  shock: { name: 'Shock', el: 'lightning', text: 'A shocked foe attacks more slowly.' },
+  burn: { name: 'Burn', el: 'fire', text: 'A burning foe takes fire damage every moment.' },
+  slow: { name: 'Slow', el: 'water', text: 'A slowed foe moves and attacks more slowly.' },
+  weaken: { name: 'Weaken', el: 'shadow', text: 'A weakened foe deals less damage.' },
+});
+const KW_WORDS = {
+  strike: 'strike', strikes: 'strike', striking: 'strike',
+  special: 'special', specials: 'special',
+  cast: 'cast', casts: 'cast',
+  dash: 'dash', dashes: 'dash', dashing: 'dash',
+  shock: 'shock', shocks: 'shock', shocked: 'shock',
+  burn: 'burn', burns: 'burn', burning: 'burn', fire: 'burn',
+  slow: 'slow', slows: 'slow', slowed: 'slow',
+  weaken: 'weaken', weakens: 'weaken', weakened: 'weaken',
+};
+const SLOT_KW = new Set(['strike', 'special', 'cast', 'dash']);
+
+/** The keywords a card touches (its slot first, then the words of its text in order), at most `max`. */
+export function cardKeywords(card, max = 3) {
+  if (!card) return [];
+  const out = [];
+  const add = (k) => {
+    if (k && KEYWORDS[k] && !out.includes(k)) out.push(k);
+  };
+  add(card.slot || card.needsSlot);
+  for (const m of String(card.text || '').matchAll(/[A-Za-z]+/g)) add(KW_WORDS[m[0].toLowerCase()]);
+  return out.slice(0, max);
+}
+
 /** The shrine's giver: the one with most cards (ties: the first card's). Forge embers: Mayasura; Soma: 'soma'. */
 export function offerGiver(offer, kind) {
   if (kind === 'soma') return 'soma';
@@ -97,8 +156,9 @@ const STATUS = {
 const RICH = /([+-]?\d+(?:\.\d+)?(?:\s?%)?)|\b([A-Za-z]+)\b/g;
 
 /**
- * A description split into segments: { t: 'text' | 'num' | 'el', v, el? }. Numbers (and percentages) and status words
- * (shock, burn, slow, weaken, poison ...) are picked out; everything else is plain text. Concatenating v gives the text back.
+ * A description split into segments: { t: 'text' | 'num' | 'el' | 'kw', v, el?, kw? }. Numbers (and percentages), status words
+ * (shock, burn, slow, weaken, poison ...) and the prince's moves (strike, special, cast, dash: bold keywords) are picked out;
+ * everything else is plain text. Concatenating v gives the text back.
  */
 export function richText(text) {
   const s = String(text ?? '');
@@ -112,9 +172,10 @@ export function richText(text) {
   for (const m of s.matchAll(RICH)) {
     const [whole, num, word] = m;
     const el = word ? STATUS[word.toLowerCase()] : null;
-    if (!num && !el) continue;
+    const kw = word && !el && SLOT_KW.has(KW_WORDS[word.toLowerCase()]) ? KW_WORDS[word.toLowerCase()] : null;
+    if (!num && !el && !kw) continue;
     if (m.index > last) push({ t: 'text', v: s.slice(last, m.index) });
-    push(num ? { t: 'num', v: whole } : { t: 'el', v: whole, el });
+    push(num ? { t: 'num', v: whole } : el ? { t: 'el', v: whole, el } : { t: 'kw', v: whole, kw });
     last = m.index + whole.length;
   }
   if (last < s.length) push({ t: 'text', v: s.slice(last) });

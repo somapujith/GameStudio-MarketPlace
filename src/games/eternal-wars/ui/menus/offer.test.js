@@ -1,6 +1,6 @@
 // The offer screen's pure logic: whose shrine, the spoken line, tags, markers, rich descriptions.
 import { describe, expect, it } from 'vitest';
-import { GIVER_LINES, cardMarkers, cardTag, giverLine, offerGiver, offerTitle, richText } from './offer.js';
+import { GIVER_EPITHETS, GIVER_LINES, KEYWORDS, cardKeywords, cardMarkers, cardTag, giverLine, offerBanner, offerGiver, offerTitle, richText } from './offer.js';
 
 const card = (o) => ({
   id: 'x',
@@ -77,5 +77,22 @@ describe('offer', () => {
         .filter((s) => s.t === 'el')
         .map((s) => s.el),
     ).toEqual(['fire', 'shadow']);
+  });
+  it('titles the choice banner with an epithet per giver', () => {
+    expect(offerBanner('indra', 'blessing')).toEqual({ title: 'Blessings of Indra', epithet: GIVER_EPITHETS.indra });
+    expect(offerBanner('vishasura', 'blessing').title).toBe('Blessings of Vishasura');
+    expect(offerBanner('soma', 'soma').title).toBe('Soma');
+    expect(offerBanner('mayasura', 'forge').title).toMatch(/Mayasura/);
+    for (const g of ['indra', 'agni', 'varuna', 'vishasura']) expect(offerBanner(g, 'blessing').epithet.length).toBeGreaterThan(10);
+  });
+  it('bolds the prince moves and finds the keywords a card touches', () => {
+    const segs = richText('Dashing strikes the nearest foe; your special leaves it burning.');
+    expect(segs.filter((s) => s.t === 'kw').map((s) => s.kw)).toEqual(['dash', 'strike', 'special']);
+    expect(segs.filter((s) => s.t === 'el').map((s) => s.el)).toEqual(['fire']);
+    expect(cardKeywords(card({ slot: 'dash', text: 'Dashing strikes the nearest foe with lightning.' }))).toEqual(['dash', 'strike']);
+    expect(cardKeywords(card({ slot: null, kind: 'passive', text: 'Your hits shock foes, slowing their attacks.' }))).toEqual(['shock']);
+    expect(cardKeywords(card({ slot: 'cast', text: 'Burning foes are weakened and slowed.' }), 3)).toEqual(['cast', 'burn', 'weaken']);
+    expect(cardKeywords(null)).toEqual([]);
+    for (const k of Object.values(KEYWORDS)) expect(k.text.length).toBeGreaterThan(10);
   });
 });
