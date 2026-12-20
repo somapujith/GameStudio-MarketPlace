@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { prng } from '../textures.js';
 import { centroid, offsetPolygon, pointsAlong, wallRuns } from './geometry.js';
-import { STONE, createBuilder, gateFrame, kitShapes, pillar, place } from './kit.js';
+import { STONE, createBuilder, gateFrame, kitShapes, pillar, place, urn } from './kit.js';
 import { buildFloor, createFlames, createLamps, ribbon, smoothPath } from './common.js';
 import { propPlacer } from './props.js';
 
@@ -69,7 +69,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
   });
   group.add(floor.mesh);
   // the surrounding floor (outside the walkable area) a step down, and a curb with a brass edge
-  stone.add(S.box, { x: c.x, y: -0.35, z: c.z - 4, sx: maxX - minX + 40, sy: 0.5, sz: maxZ - minZ + 30, color: PAL.dark, ao: false });
+  stone.add(S.box, { x: c.x - 6, y: -0.35, z: c.z - 6, sx: maxX - minX + 14, sy: 0.5, sz: maxZ - minZ + 14, color: PAL.dark, ao: false });
   const ring = offsetPolygon(poly, 0.25);
   for (const run of wallRuns(ring)) {
     const dx = run.x1 - run.x0;
@@ -82,6 +82,53 @@ export function buildHall(ch, { materials, cfg, lights }) {
     brass.add(S.box, { x: mx - run.nx * 0.24, y: 0.04, z: mz - run.nz * 0.24, ry, sx: len + 0.4, sy: 0.04, sz: 0.06, color: PAL.trim, ao: false });
     if (run.side !== 'near') for (const p of pointsAlong(run, 1.8, 0.4)) lamps.add(p.x + run.nx * 0.05, p.z + run.nz * 0.05, 1.5, -0.05);
     else for (const p of pointsAlong(run, 3.4, 0.6)) lamps.add(p.x, p.z, 1.2, -0.05);
+  }
+
+  // ---- the near sides (bottom of the screen): ghat steps down to the dark river Vaitarani, floating lamps on it, dark mooring posts as
+  // silhouettes framing the room (all low: nothing here may hide the floor)
+  for (const run of wallRuns(offsetPolygon(poly, 0.5))) {
+    if (run.side !== 'near') continue;
+    const dx = run.x1 - run.x0;
+    const dz = run.z1 - run.z0;
+    const len = Math.hypot(dx, dz);
+    const ry = Math.atan2(-dz, dx);
+    const mx = (run.x0 + run.x1) / 2;
+    const mz = (run.z0 + run.z1) / 2;
+    for (let k = 0; k < 4; k++) {
+      const o = 0.5 + k * 0.55;
+      stone.add(S.box, { x: mx + run.nx * o, y: -0.25 - k * 0.22, z: mz + run.nz * o, ry, sx: len + 1.2 + k * 1.1, sy: 0.3, sz: 0.6, color: k % 2 ? PAL.b : PAL.a, ao: false });
+    }
+    for (const p of pointsAlong(run, 3.2, 0.8)) {
+      const d = 3.4 + rnd() * 0.8;
+      stone.add(S.box, { x: p.x + run.nx * d, y: -0.2, z: p.z + run.nz * d, sx: 0.42, sy: 1.6, sz: 0.42, ry, color: '#120e18', ao: false });
+      brass.add(S.kalasha, { x: p.x + run.nx * d, y: 0.6, z: p.z + run.nz * d, s: 0.34, color: '#6a5030', ao: false });
+      for (let i = 0; i < 2; i++) {
+        const t = rnd() * 2 - 1;
+        lamps.add(p.x + run.nx * (2.9 + rnd() * 2.2) + (dx / len) * t * 1.4, p.z + run.nz * (2.9 + rnd() * 2.2) + (dz / len) * t * 1.4, 0.7, -1.18);
+      }
+    }
+  }
+  {
+    // the river: dark water below the steps, all around the near sides
+    const river = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX + 40, maxZ - minZ + 40), materials.water('#3a2e60', '#0c0a1c'));
+    river.rotation.x = -Math.PI / 2;
+    river.position.set(c.x, -1.12, c.z);
+    river.name = 'vaitarani';
+    river.userData.dynamic = true;
+    group.add(river);
+  }
+  // urns with tulsi along the side and far walls, inside the floor
+  for (const run of wallRuns(poly)) {
+    if (run.side === 'near') continue;
+    for (const p of pointsAlong(run, 4.6, 1.6)) {
+      const x = p.x - run.nx * 0.7;
+      const z = p.z - run.nz * 0.7;
+      if ((ch.stations || []).some((st2) => Math.hypot(st2.x - x, st2.z - z) < (st2.r || 1.5) + 1.6) || (ch.exits || []).some((e) => Math.hypot(e.x - x, e.z - z) < 2.6)) continue;
+      if (rnd() < 0.55) {
+        urn(stone, x, z, { s: 1.0, pal: PAL, rnd, body: '#2a2440' });
+        for (let i = 0; i < 5; i++) brass.add(S.ball, { x: x + (rnd() - 0.5) * 0.4, y: 1.25 + rnd() * 0.35, z: z + (rnd() - 0.5) * 0.4, s: 0.32 + rnd() * 0.15, color: rnd() < 0.5 ? '#2f5a2a' : '#3f6a30', ao: false });
+      }
+    }
   }
 
   // ---- receding colonnades and lamp terraces beyond the floor (none on the near side: they would hide the room)
