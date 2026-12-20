@@ -27,6 +27,7 @@ uniform float uOpacity;
 uniform float uKeyGain;
 uniform float uMapBias;
 uniform vec3 uRimTint;
+uniform float uRimEdge;
 uniform vec3 uActorKey;
 uniform vec3 uKeyDir;
 uniform vec3 uKeyColor;
@@ -110,8 +111,8 @@ void main() {
   float rimSide = clamp(dot(N, uKeyDir) * 0.45 + dot(N, uActorKey) * 0.3 + N.y * 0.35 + 0.1, 0.0, 1.0);
   // the rim in the character's own rim colour (the prince warm white-gold, the enemies a cool teal that no floor has)
   vec3 rimCol = mix(uRimColor * 1.6, uRimTint, 0.8);
-  col += rimCol * (base * 1.6 + 0.12) * band(fres, 0.62) * band(rimSide, 0.28) * uRim;
-  col += rimCol * band(fres, 0.74) * band(rimSide, 0.42) * uRim * 0.4;
+  col += rimCol * (base * 1.6 + 0.12) * band(fres, uRimEdge) * band(rimSide, 0.28) * uRim;
+  col += rimCol * band(fres, uRimEdge + 0.12) * band(rimSide, 0.42) * uRim * 0.45;
 
   // ink where the form turns away from the eye: the interior contour lines of an inked figure
   col = mix(col, uInkColor, band(fres, 0.88) * uInk);
@@ -144,11 +145,11 @@ export const LOOK = Object.freeze({
   // key: the lit band's brightness; rimTint: the rim's own colour; bias: the texture's LOD bias
   default: { gain: 1.25, sat: 1.12, lift: 0.04, rim: 1, ink: 0.85, mid: 0.74, key: 1.12, rimTint: '#ffe2b0', bias: -0.5 },
   // the player: the brightest, cleanest, warmest figure on screen, a white-gold rim
-  prince: { gain: 1.12, sat: 1.04, lift: 0.03, rim: 1.35, ink: 0.85, mid: 0.8, key: 1.2, rimTint: '#fff0c8', bias: -0.6 },
+  prince: { rimEdge: 0.58, gain: 1.12, sat: 1.04, lift: 0.03, rim: 1.35, ink: 0.85, mid: 0.8, key: 1.2, rimTint: '#fff0c8', bias: -0.6 },
   // the enemies: a value step above the floor and a cool teal rim (purple skin on a purple floor needs both)
-  spear: { gain: 1.24, sat: 1.12, lift: 0.04, rim: 1.25, ink: 0.85, mid: 0.76, key: 1.12, rimTint: '#6ff0dc', bias: -0.5 },
-  brute: { gain: 1.18, sat: 1.1, lift: 0.04, rim: 1.25, ink: 0.85, mid: 0.76, key: 1.1, rimTint: '#6ff0dc', bias: -0.5 },
-  dancer: { gain: 1.24, sat: 1.12, lift: 0.04, rim: 1.25, ink: 0.85, mid: 0.76, key: 1.12, rimTint: '#6ff0dc', bias: -0.5 },
+  spear: { rimEdge: 0.52, gain: 1.24, sat: 1.12, lift: 0.04, rim: 1.25, ink: 0.85, mid: 0.76, key: 1.12, rimTint: '#6ff0dc', bias: -0.5 },
+  brute: { rimEdge: 0.52, gain: 1.18, sat: 1.1, lift: 0.04, rim: 1.25, ink: 0.85, mid: 0.76, key: 1.1, rimTint: '#6ff0dc', bias: -0.5 },
+  dancer: { rimEdge: 0.52, gain: 1.24, sat: 1.12, lift: 0.04, rim: 1.25, ink: 0.85, mid: 0.76, key: 1.12, rimTint: '#6ff0dc', bias: -0.5 },
   yama: { gain: 1.1, sat: 1.05, lift: 0.04, rim: 0.8, ink: 0.85, mid: 0.7, key: 1.08, rimTint: '#ffd9a0', bias: -0.4 },
   weapon: { gain: 1.12, sat: 1.08, lift: 0.03, rim: 1.2, ink: 0.6, mid: 0.76, key: 1.15, rimTint: '#fff0c8', bias: -0.5 },
   standin: { gain: 1.0, sat: 1.08, lift: 0.04, rim: 1, ink: 0.85, mid: 0.74, key: 1.12, rimTint: '#ffe2b0', bias: 0 },
@@ -206,6 +207,7 @@ export function createToonKit({ materials = null, points = 8, anisotropy = 4 } =
       uKeyGain: { value: lk.key ?? 1.1 },
       uMapBias: { value: lk.bias ?? 0 },
       uRimTint: { value: new THREE.Color(lk.rimTint || '#ffe2b0') },
+      uRimEdge: { value: lk.rimEdge ?? 0.62 },
       uActorKey: key,
     };
     for (const k of SCENE_KEYS) u[k] = scene?.[k] ?? own[k];
@@ -242,6 +244,7 @@ export function createToonKit({ materials = null, points = 8, anisotropy = 4 } =
         if (o.mid != null) u.uMid.value = o.mid;
         if (o.key != null) u.uKeyGain.value = o.key;
         if (o.bias != null) u.uMapBias.value = o.bias;
+        if (o.rimEdge != null) u.uRimEdge.value = o.rimEdge;
       }
     },
     dispose() {
