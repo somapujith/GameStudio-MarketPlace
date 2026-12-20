@@ -1,5 +1,5 @@
 // Eternal Wars (ACTORS): dash after-images, coral ghosts of the prince (sash included) frozen in the pose of the moment they were left.
-// A small pool of skinned meshes sharing the prince's geometry; each owns a skeleton of free bones (not in the scene) whose world
+// A small pool of skinned meshes sharing the prince's geometry (the stand-in's or the real model's: the pool follows it); each owns a skeleton of free bones (not in the scene) whose world
 // matrices are copied from the live skeleton when it spawns, so the renderer skins it in that frozen pose.
 import * as THREE from 'three';
 
@@ -9,7 +9,9 @@ export function createGhosts({ scene, materials, count = 6, color = '#ff5367' })
   let ready = false;
 
   function ensure(geo, inverses, n) {
-    if (ready) return;
+    if (ready && geo === geometry) return;
+    // first use, or the prince's real model replaced the stand-in: (re)build the pool on this geometry and skeleton
+    if (ready) release();
     ready = true;
     geometry = geo;
     const base = materials.glow(color);
@@ -37,12 +39,21 @@ export function createGhosts({ scene, materials, count = 6, color = '#ff5367' })
     }
   }
 
+  function release() {
+    for (const g of pool) {
+      scene.remove(g.mesh);
+      g.mat.dispose();
+      g.skeleton.dispose();
+    }
+    pool.length = 0;
+    next = 0;
+  }
+
   let next = 0;
   return {
-    /** Leave a ghost of a live skeleton (its geometry must be the merged prince geometry). */
+    /** Leave a ghost of a live skeleton and its geometry (the stand-in's merged geometry or the real model's). */
     spawn(liveSkeleton, geo, strength = 1) {
       ensure(geo, liveSkeleton.boneInverses, liveSkeleton.bones.length);
-      if (geo !== geometry) return;
       const g = pool[next];
       next = (next + 1) % pool.length;
       const live = liveSkeleton.bones;
@@ -70,12 +81,7 @@ export function createGhosts({ scene, materials, count = 6, color = '#ff5367' })
       }
     },
     dispose() {
-      for (const g of pool) {
-        scene.remove(g.mesh);
-        g.mat.dispose();
-        g.skeleton.dispose();
-      }
-      pool.length = 0;
+      release();
     },
   };
 }

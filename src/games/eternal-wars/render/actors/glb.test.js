@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { instantiateModel, loadModel } from './glb.js';
+import { instantiateModel, loadModel, prepareModel } from './glb.js';
 
 function fakeModel() {
   const bone = new THREE.Bone();
@@ -40,6 +40,59 @@ describe('the 3D model swap', () => {
     a.play('windup');
     a.update(0.2);
     a.dispose();
+  });
+  it('prepares a model: clips start at 0, constant bone tracks go, quantised positions return to metres, hand sockets', () => {
+    // a two-bone arm: fArmR at the shoulder line, handR 0.26 m below it; positions stored quantised (x 0.5 m, as int16 normalised)
+    const root = new THREE.Bone();
+    root.name = 'root';
+    const hips = new THREE.Bone();
+    hips.name = 'hips';
+    hips.position.set(0, 0.98, 0);
+    const fore = new THREE.Bone();
+    fore.name = 'fArmR';
+    fore.position.set(-0.3, 0.3, 0);
+    const hand = new THREE.Bone();
+    hand.name = 'handR';
+    hand.position.set(0, -0.26, 0);
+    root.add(hips);
+    hips.add(fore);
+    fore.add(hand);
+    const geo = new THREE.BufferGeometry();
+    const q = new Int16Array([0, 0, 0, 32767, 32767, 0, 0, 32767, 32767]);
+    geo.setAttribute('position', new THREE.BufferAttribute(q, 3, true));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(12), 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4));
+    const mesh = new THREE.SkinnedMesh(geo, new THREE.MeshBasicMaterial());
+    const scene = new THREE.Group();
+    scene.add(root, mesh);
+    scene.updateMatrixWorld(true);
+    const bones = [root, hips, fore, hand];
+    // the quantiser folds its dequantisation D (scale 0.5) into every inverse bind matrix
+    const D = new THREE.Matrix4().makeScale(0.5, 0.5, 0.5);
+    const inverses = bones.map((b) => b.matrixWorld.clone().invert().multiply(D));
+    mesh.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
+    const track = (name, times, values) => new THREE.NumberKeyframeTrack(name, times, values);
+    const clip = new THREE.AnimationClip('idle', -1, [
+      new THREE.VectorKeyframeTrack('root.position', [1 / 60, 0.5], [0, 0, 0, 0, 0.1, 0]),
+      new THREE.VectorKeyframeTrack('hips.position', [1 / 60, 0.5], [0, 0.98, 0, 0, 0.98, 0]),
+      track('hips.quaternion[x]', [1 / 60, 0.5], [0, 0.1]),
+    ]);
+    const model = prepareModel({ gltf: { scene, animations: [clip] }, SkeletonUtils, kind: 'test' });
+    expect(clip.tracks.map((t) => t.name)).toEqual(['root.position', 'hips.quaternion[x]']);
+    expect(clip.tracks[0].times[0]).toBe(0);
+    expect(clip.duration).toBeCloseTo(0.5 - 1 / 60, 5);
+    const pos = geo.attributes.position;
+    expect(pos.array).toBeInstanceOf(Float32Array);
+    expect(pos.getX(1)).toBeCloseTo(0.5, 3); // metres now
+    // the skin still puts the vertex where it was: boneMatrix . position = D . quantised
+    const skinned = new THREE.Vector3(pos.getX(1), pos.getY(1), pos.getZ(1)).applyMatrix4(new THREE.Matrix4().multiplyMatrices(root.matrixWorld, mesh.skeleton.boneInverses[0]));
+    expect(skinned.x).toBeCloseTo(0.5, 3);
+    expect(model.k).toBeCloseTo(1, 5);
+    // the stand-in's hand frame: the arm hangs straight down here, so the socket is the identity turned and 7 cm down the hand
+    const s = model.sockets.handR;
+    expect(s.quaternion.angleTo(new THREE.Quaternion())).toBeCloseTo(0, 4);
+    expect(s.position.y).toBeCloseTo(-0.07, 4);
   });
   it('a missing model resolves to null (the stand-in stays)', async () => {
     const realFetch = globalThis.fetch;
