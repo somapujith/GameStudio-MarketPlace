@@ -120,7 +120,7 @@ export function place(x, y, z, ry = 0, s = 1) {
 
 // ------------------------------------------------------------------------------------------------ palette of the stone and the metals
 export const STONE = {
-  paataala: { a: '#8a6488', b: '#7a5680', c: '#9b7494', dark: '#4e3356', trim: '#c99a58', cloth: '#a8243e', bronze: '#b8893f' },
+  paataala: { a: '#6a4a6c', b: '#5c4066', c: '#795a7a', dark: '#2e1c36', trim: '#c99a58', cloth: '#a8243e', bronze: '#b8893f' },
   hall: { a: '#2c2538', b: '#241e2e', c: '#352c44', dark: '#16121e', trim: '#d4a347', cloth: '#9a1f3a', bronze: '#c9963f' },
 };
 const pick = (rnd, arr) => arr[Math.floor(rnd() * arr.length) % arr.length];
@@ -242,13 +242,30 @@ export function wallAlong(b, run, { kind = 'parapet', thick = 0.6, pal = STONE.p
     const cx = run.x0 + (dx * mid) / len + ox;
     const cz = run.z0 + (dz * mid) / len + oz;
     let hh = base * (0.92 + rnd() * 0.16);
-    if (kind === 'low') hh = base * (0.35 + rnd() * 0.9);
-    if (kind === 'tall' && rnd() < 0.22) hh = base * (0.45 + rnd() * 0.3); // a collapsed stretch
+    const roll = rnd();
+    if (kind === 'low') hh = base * (0.94 + roll * 0.12); // a regular balustrade: the near side reads as one clean line
+    const collapsed = kind === 'tall' && roll < 0.22;
+    if (collapsed) hh = base * (0.45 + rnd() * 0.3); // a collapsed stretch
     // two courses of blocks
     const c1 = hh * (0.45 + rnd() * 0.1);
     b.add(S.box, { x: cx, y: c1 / 2, z: cz, ry, sx: seg - 0.03, sy: c1, sz: thick, color: pick(rnd, [pal.a, pal.b, pal.c]) });
     b.add(S.box, { x: cx, y: c1 + (hh - c1) / 2, z: cz, ry, sx: seg - 0.08, sy: hh - c1, sz: thick * 0.94, color: pick(rnd, [pal.a, pal.b, pal.c]) });
-    if (kind !== 'low') b.add(S.box, { x: cx, y: hh + 0.06, z: cz, ry, sx: seg, sy: 0.12, sz: thick * 1.12, color: kind === 'tall' ? pal.trim : pal.dark, jitter: 0.04 });
+    if (kind === 'low') {
+      // the coping: a dark cap with a gold edge on the room side
+      b.add(S.box, { x: cx, y: hh + 0.05, z: cz, ry, sx: seg, sy: 0.1, sz: thick * 1.18, color: pal.dark, jitter: 0.03 });
+      b.add(S.box, { x: cx - run.nx * thick * 0.56, y: hh + 0.08, z: cz - run.nz * thick * 0.56, ry, sx: seg, sy: 0.05, sz: 0.06, color: pal.trim, jitter: 0.03, ao: false });
+    } else b.add(S.box, { x: cx, y: hh + 0.06, z: cz, ry, sx: seg, sy: 0.12, sz: thick * 1.12, color: kind === 'tall' ? pal.trim : pal.dark, jitter: 0.04 });
+    if (kind === 'tall' && !collapsed && seg > 0.9) {
+      // the room-side face: a pilaster with a capital at the block's end, a recessed dark panel, a gold frieze under the cornice
+      const ix = cx - run.nx * (thick / 2);
+      const iz = cz - run.nz * (thick / 2);
+      const ex = (dx / len) * (seg / 2 - 0.2);
+      const ez = (dz / len) * (seg / 2 - 0.2);
+      b.add(S.box, { x: ix + ex - run.nx * 0.08, y: hh / 2, z: iz + ez - run.nz * 0.08, ry, sx: 0.34, sy: hh, sz: 0.16, color: pal.c });
+      b.add(S.box, { x: ix + ex - run.nx * 0.12, y: hh - 0.32, z: iz + ez - run.nz * 0.12, ry, sx: 0.46, sy: 0.16, sz: 0.22, color: pal.trim, jitter: 0.03, ao: false });
+      b.add(S.box, { x: ix - ex * 0.15 - run.nx * 0.02, y: hh * 0.5, z: iz - ez * 0.15 - run.nz * 0.02, ry, sx: seg * 0.5, sy: hh * 0.5, sz: 0.04, color: pal.dark });
+      b.add(S.box, { x: ix - run.nx * 0.03, y: hh - 0.14, z: iz - run.nz * 0.03, ry, sx: seg - 0.05, sy: 0.08, sz: 0.06, color: pal.trim, jitter: 0.03, ao: false });
+    }
     t += seg;
   }
   if (posts && kind === 'parapet') {
@@ -303,4 +320,51 @@ export function banner(b, x, y, z, { w = 0.9, h = 2.2, ry = 0, color = '#a8243e'
   b.add(S.box, { x, y: y - h / 2, z, ry, sx: w, sy: h, sz: 0.04, color, ao: false });
   b.add(S.box, { x, y: y - h + 0.08, z, ry, sx: w * 1.02, sy: 0.14, sz: 0.05, color: trim, ao: false });
   b.add(S.cone4, { x, y: y - h - 0.2, z, ry: ry + Math.PI / 4, sx: w * 0.7, sy: 0.4, sz: w * 0.06, rx: Math.PI, color, ao: false });
+}
+
+/** A temple urn (a big kalasha pot) on a low plinth: dark glazed body, gold bands at the shoulder and lip. */
+export function urn(b, x, z, { s = 1, pal = STONE.paataala, rnd = Math.random, body = null } = {}) {
+  const S = shapes();
+  const P = place(x, 0, z, rnd() * Math.PI, s);
+  const glaze = body || pick(rnd, ['#3a2446', '#2e2a4a', '#4a2034']);
+  b.add(S.box, { parent: P, y: 0.09, sx: 0.78, sy: 0.18, sz: 0.78, color: pal.dark });
+  b.add(S.kalasha, { parent: P, y: 0.18, sx: 1.25, sy: 1.15, sz: 1.25, color: glaze, jitter: 0.05 });
+  b.add(S.torus, { parent: P, y: 0.66, rx: Math.PI / 2, sx: 1.0, sy: 1.0, sz: 0.5, color: pal.trim, jitter: 0.03, ao: false });
+  b.add(S.torus, { parent: P, y: 0.92, rx: Math.PI / 2, sx: 0.5, sy: 0.5, sz: 0.4, color: pal.trim, jitter: 0.03, ao: false });
+}
+
+/** A cluster of glowing crystals growing from the floor at a wall's foot (add to an emissive builder): 3..5 shards leaning outward. */
+export function crystals(b, x, z, { s = 1, color = '#3fe0d0', rnd = Math.random, n = 4 } = {}) {
+  const S = shapes();
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * Math.PI * 2;
+    const d = i === 0 ? 0 : 0.2 + rnd() * 0.25;
+    const h = (i === 0 ? 1.3 : 0.55 + rnd() * 0.6) * s;
+    b.add(S.gem, { x: x + Math.cos(a) * d * s, y: h * 0.42, z: z + Math.sin(a) * d * s, sx: 0.28 * s, sy: h, sz: 0.28 * s, rx: Math.cos(a) * 0.35 * (i ? 1 : 0.2), rz: -Math.sin(a) * 0.35 * (i ? 1 : 0.2), ry: rnd() * 3, color, jitter: 0.12, ao: false });
+  }
+}
+
+/**
+ * Dark rock formations rising from the abyss (foreground framing): angular, flat-faced chunks (pyramids, wedges, slabs), a tall leaning
+ * shard, all near-black violet so they read as silhouettes with lit tops. y0 = their foot, top = the highest point.
+ */
+export function rockCluster(b, x, z, { s = 1, y0 = -2, top = 0.6, color = '#170f20', rnd = Math.random, hull = null } = {}) {
+  const S = shapes();
+  const H = top - y0;
+  const P = place(x, y0, z, rnd() * Math.PI, 1);
+  const add = (geo, o) => {
+    b.add(geo, { parent: P, color, jitter: 0.18, ao: false, ...o });
+    hull?.add(geo, { parent: P, ao: false, ...o });
+  };
+  // the main crag: a wide pyramid, tipped
+  add(S.cone4, { y: H * 0.5, sx: 2.2 * s, sy: H, sz: 1.8 * s, ry: rnd() * 3, rx: (rnd() - 0.5) * 0.25, rz: (rnd() - 0.5) * 0.25 });
+  // a leaning shard beside it, taller and thin
+  const a = rnd() * Math.PI * 2;
+  add(S.cone4, { x: Math.cos(a) * 0.8 * s, y: H * 0.55, z: Math.sin(a) * 0.8 * s, sx: 0.8 * s, sy: H * (1.0 + rnd() * 0.25), sz: 0.7 * s, rx: Math.sin(a) * 0.3, rz: -Math.cos(a) * 0.3, ry: rnd() * 3 });
+  // broken slabs and angular stones around the foot
+  for (let i = 0; i < 3; i++) {
+    const t = rnd() * Math.PI * 2;
+    const d = (1.0 + rnd() * 0.6) * s;
+    add(i % 2 ? S.gem : S.box, { x: Math.cos(t) * d, y: H * (0.25 + rnd() * 0.2), z: Math.sin(t) * d, sx: (0.7 + rnd() * 0.5) * s, sy: (0.4 + rnd() * 0.4) * s * (i % 2 ? 1.4 : 1), sz: (0.6 + rnd() * 0.5) * s, rx: (rnd() - 0.5) * 0.7, rz: (rnd() - 0.5) * 0.7, ry: rnd() * 3 });
+  }
 }

@@ -153,6 +153,10 @@ export function createGates(specs, materials, lights) {
     return { sp, g, leaves, veil, emblem, light, open: 0, key: '', phase: sp.x * 0.37 };
   });
 
+  // everything here moves or changes per visit: the painted plates leave it live
+  group.traverse((o) => {
+    if (o.isMesh) o.userData.dynamic = true;
+  });
   return {
     group,
     gates,

@@ -6,8 +6,9 @@
 import * as THREE from 'three';
 import { prng } from '../textures.js';
 import { centroid, offsetPolygon, pointsAlong, wallRuns } from './geometry.js';
-import { STONE, createBuilder, gateFrame, kitShapes, pillar, place } from './kit.js';
+import { STONE, createBuilder, gateFrame, kitShapes, pillar, place, urn } from './kit.js';
 import { buildFloor, createFlames, createLamps, ribbon, smoothPath } from './common.js';
+import { propPlacer } from './props.js';
 
 /** Where a station goes when the chamber does not say (the hall is ~30 x 22 m, centred on 0, the far wall at -z). */
 export const HALL_DEFAULTS = Object.freeze({
@@ -42,6 +43,13 @@ export function buildHall(ch, { materials, cfg, lights }) {
   const minZ = Math.min(...zs);
   const maxZ = Math.max(...zs);
   const S = kitShapes();
+  const props = propPlacer(materials, group, cfg); // the pod's models where they have arrived, the procedural pieces where not
+  // the procedural stand-ins of those models get builders and a random stream of their own: whether a model has arrived never moves
+  // anything else in the room (the painted plates are traced from this geometry)
+  const srnd = prng((ch.seed || 1) * 29 + 11);
+  const sStone = createBuilder(srnd);
+  const sBrass = createBuilder(srnd);
+  const sCloth = createBuilder(srnd);
 
   const st = {};
   for (const id of Object.keys(HALL_DEFAULTS)) st[id] = (ch.stations || []).find((s) => s.id === id) || null;
@@ -55,10 +63,13 @@ export function buildHall(ch, { materials, cfg, lights }) {
 
   // ---- floor: black stone with brass inlay and the pool's rings
   const pool = st.pool;
-  const floor = buildFloor(ch, materials, cfg, { seed: ch.seed || 1, pool: { x: pool.x, z: pool.z, r: pool.r || 1.6 }, margin: 2, gloss: 0.55 });
+  const floor = buildFloor(ch, materials, cfg, {
+    realm: 'hall', size: 2.6, band: 1.25, seed: ch.seed || 1, gloss: 0.55, tint: '#8a7c9a', bandTint: '#a898b0', variation: 0.16,
+    medallion: { at: { x: c.x, z: c.z - 1.2 }, r: 3.4, minR: 2.2 },
+  });
   group.add(floor.mesh);
   // the surrounding floor (outside the walkable area) a step down, and a curb with a brass edge
-  stone.add(S.box, { x: c.x, y: -0.35, z: c.z - 4, sx: maxX - minX + 40, sy: 0.5, sz: maxZ - minZ + 30, color: PAL.dark, ao: false });
+  stone.add(S.box, { x: c.x - 6, y: -0.35, z: c.z - 6, sx: maxX - minX + 14, sy: 0.5, sz: maxZ - minZ + 14, color: PAL.dark, ao: false });
   const ring = offsetPolygon(poly, 0.25);
   for (const run of wallRuns(ring)) {
     const dx = run.x1 - run.x0;
@@ -73,18 +84,67 @@ export function buildHall(ch, { materials, cfg, lights }) {
     else for (const p of pointsAlong(run, 3.4, 0.6)) lamps.add(p.x, p.z, 1.2, -0.05);
   }
 
+  // ---- the near sides (bottom of the screen): ghat steps down to the dark river Vaitarani, floating lamps on it, dark mooring posts as
+  // silhouettes framing the room (all low: nothing here may hide the floor)
+  for (const run of wallRuns(offsetPolygon(poly, 0.5))) {
+    if (run.side !== 'near') continue;
+    const dx = run.x1 - run.x0;
+    const dz = run.z1 - run.z0;
+    const len = Math.hypot(dx, dz);
+    const ry = Math.atan2(-dz, dx);
+    const mx = (run.x0 + run.x1) / 2;
+    const mz = (run.z0 + run.z1) / 2;
+    for (let k = 0; k < 4; k++) {
+      const o = 0.5 + k * 0.55;
+      stone.add(S.box, { x: mx + run.nx * o, y: -0.25 - k * 0.22, z: mz + run.nz * o, ry, sx: len + 1.2 + k * 1.1, sy: 0.3, sz: 0.6, color: k % 2 ? PAL.b : PAL.a, ao: false });
+    }
+    for (const p of pointsAlong(run, 3.2, 0.8)) {
+      const d = 3.4 + rnd() * 0.8;
+      stone.add(S.box, { x: p.x + run.nx * d, y: -0.2, z: p.z + run.nz * d, sx: 0.42, sy: 1.6, sz: 0.42, ry, color: '#120e18', ao: false });
+      brass.add(S.kalasha, { x: p.x + run.nx * d, y: 0.6, z: p.z + run.nz * d, s: 0.34, color: '#6a5030', ao: false });
+      for (let i = 0; i < 2; i++) {
+        const t = rnd() * 2 - 1;
+        lamps.add(p.x + run.nx * (2.9 + rnd() * 2.2) + (dx / len) * t * 1.4, p.z + run.nz * (2.9 + rnd() * 2.2) + (dz / len) * t * 1.4, 0.7, -1.18);
+      }
+    }
+  }
+  {
+    // the river: dark water below the steps, all around the near sides
+    const river = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX + 40, maxZ - minZ + 40), materials.water('#3a2e60', '#0c0a1c'));
+    river.rotation.x = -Math.PI / 2;
+    river.position.set(c.x, -1.12, c.z);
+    river.name = 'vaitarani';
+    river.userData.dynamic = true;
+    group.add(river);
+  }
+  // urns with tulsi along the side and far walls, inside the floor
+  for (const run of wallRuns(poly)) {
+    if (run.side === 'near') continue;
+    for (const p of pointsAlong(run, 4.6, 1.6)) {
+      const x = p.x - run.nx * 0.7;
+      const z = p.z - run.nz * 0.7;
+      if ((ch.stations || []).some((st2) => Math.hypot(st2.x - x, st2.z - z) < (st2.r || 1.5) + 1.6) || (ch.exits || []).some((e) => Math.hypot(e.x - x, e.z - z) < 2.6)) continue;
+      if (rnd() < 0.55) {
+        urn(stone, x, z, { s: 1.0, pal: PAL, rnd, body: '#2a2440' });
+        for (let i = 0; i < 5; i++) brass.add(S.ball, { x: x + (rnd() - 0.5) * 0.4, y: 1.25 + rnd() * 0.35, z: z + (rnd() - 0.5) * 0.4, s: 0.32 + rnd() * 0.15, color: rnd() < 0.5 ? '#2f5a2a' : '#3f6a30', ao: false });
+      }
+    }
+  }
+
   // ---- receding colonnades and lamp terraces beyond the floor (none on the near side: they would hide the room)
   const outer = [2.6, 7.5];
+  const cols = [];
   for (const d of outer) {
     for (const run of wallRuns(offsetPolygon(poly, d))) {
       if (run.side === 'near') continue;
       for (const p of pointsAlong(run, d > 5 ? 4.2 : 3.6, 0.8)) {
-        pillar(stone, p.x, p.z, { h: d > 5 ? 11 : 8.5, r: d > 5 ? 0.85 : 0.65, pal: PAL, rnd, hull: d > 5 ? null : hull, y: -0.1 });
+        cols.push({ x: p.x, z: p.z, y: -0.1, h: d > 5 ? 11 : 8.5, w: d > 5 ? 2.3 : 1.8, r: d > 5 ? 0.85 : 0.65, far: d > 5 });
         // a lamp bracket on each near pillar
         if (d < 5) flames.add(p.x - run.nx * 0.75, 2.6, p.z - run.nz * 0.75, 0.2);
       }
     }
   }
+  props.many('h-pillar', cols, (p) => pillar(sStone, p.x, p.z, { h: p.h, r: p.r, pal: PAL, rnd: srnd, hull: p.far ? null : hull, y: p.y }));
   // far terraces: three steps up behind the far edge, each lined with lamps
   for (let k = 0; k < 3; k++) {
     const z = minZ - 3.8 - k * 1.3;
@@ -95,12 +155,41 @@ export function buildHall(ch, { materials, cfg, lights }) {
   }
 
   // ---- the stations
-  poolBasin(stone, brass, pool, { flames, lamps, lights, materials, group });
-  if (st.throne) throne(stone, brass, cloth, st.throne, { hull, flames, lights, lamps });
-  if (st.desk) desk(stone, brass, cloth, st.desk, c, { lamps, lights });
-  if (st.rack) rack(stone, brass, cloth, st.rack, c);
-  const portal = st.gate ? greatGate(stone, st.gate, c, { rnd, hull, flames, lights, lamps, materials, group }) : null;
-  if (st.wheel) wheel(stone, brass, st.wheel, c, { hull });
+  const pr = pool.r || 1.6;
+  // the pod's basin is a raised kund (its water 0.57 of its 1.08 m): squashed to a 0.6 m rim, the live water laid on its surface
+  const poolProp = props.put('h-pool', { x: pool.x, z: pool.z, ry: 0, w: (pr + 0.75) * 2 - 0.3, h: 0.6 });
+  poolBasin(sStone, sBrass, pool, { flames, lamps, lights, materials, group, body: !poolProp, waterY: poolProp ? 0.57 * poolProp.userData.scale.y + 0.01 : 0.14, waterR: poolProp ? 1.45 * poolProp.userData.scale.xz : null });
+  if (st.throne) {
+    const t = st.throne;
+    const tp = props.put('h-throne', { x: t.x, z: t.z - 0.5, y: 0.72, ry: 0, h: 3.5, fit: { w: 3.2, d: 2.6 } });
+    throne(stone, brass, cloth, t, { hull, flames, lights, lamps, body: !tp, sb: [sStone, sBrass, sCloth] });
+  }
+  if (st.desk) {
+    const d = st.desk;
+    const dp = props.put('h-desk', { x: d.x, z: d.z, ry: faceCentre(d, c) * 0.6, h: 1.4, fit: { w: 3.0, d: 2.4 } });
+    desk(stone, sStone, sCloth, d, c, { lamps, lights, body: !dp });
+  }
+  if (st.rack) {
+    const r = st.rack;
+    const rp = props.put('h-forge', { x: r.x - 0.6, z: r.z, ry: faceCentre(r, c), h: 3.0, fit: { w: 3.8, d: 3.8 } });
+    if (!rp) rack(sStone, sBrass, sCloth, r, c);
+  }
+  let portal = null;
+  if (st.gate) {
+    const g = st.gate;
+    const gp = props.put('h-gate', { x: g.x, z: g.z - 0.6, ry: 0, h: 7.4, fit: { w: 6.6, d: 2.4 } });
+    portal = greatGate(sStone, g, c, { rnd: srnd, hull, flames, lights, lamps, materials, group, body: !gp });
+  }
+  if (st.wheel) {
+    const w = st.wheel;
+    const wp = props.put('h-wheel', { x: w.x, z: w.z, ry: faceCentre(w, c), h: 4.0, fit: { w: 4.0, d: 1.6 } });
+    if (!wp) wheel(sStone, sBrass, w, c, { hull });
+  }
+  // lamp pillars (deepastambha) flanking the throne and the pool: tall brass stands with tiers of flames
+  for (const lp of [st.throne && { x: st.throne.x - 3.6, z: st.throne.z + 2.6 }, st.throne && { x: st.throne.x + 3.6, z: st.throne.z + 2.6 }].filter(Boolean)) {
+    const g = props.put('h-lamp', { x: lp.x, z: lp.z, h: 3.2, fit: { w: 1.4, d: 1.4 } });
+    if (g) lights.add({ x: lp.x, y: 2.4, z: lp.z, r: 5, color: '#ffb060', intensity: 0.9, flicker: 0.3 });
+  }
   for (const s of extra) {
     if (s.id === 'mirror') mirror(brass, s, c, { materials, group });
   }
@@ -117,6 +206,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
     ];
     const path = smoothPath(ctrl, 0.5);
     const m = new THREE.Mesh(ribbon(path, 0.42, 0.025), silver);
+    m.userData.dynamic = true; // the silver water runs
     group.add(m);
     const lip = ribbon(path, 0.85, 0.012);
     group.add(new THREE.Mesh(lip, materials.paint({ color: '#3a3150', rim: 0, ink: 0, halftone: 0.4, brush: 0.2 })));
@@ -131,9 +221,15 @@ export function buildHall(ch, { materials, cfg, lights }) {
     group.add(m);
     return m;
   };
-  add(stone.build(), materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.5, brush: 0.4, rim: 1.1, edges: 0.75 }), 'stone');
-  add(brass.build(), materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.25, brush: 0.15, rim: 1.5, edges: 0.45 }), 'brass');
-  add(cloth.build(), materials.paint({ color: '#ffffff', vertexColors: true, side: THREE.DoubleSide, ink: 0.15, brush: 0.5, rim: 0.6 }), 'cloth');
+  const stoneMat = materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.6, brush: 0.4, rim: 1.1, edges: 0.95 });
+  const brassMat = materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.25, brush: 0.15, rim: 1.5, edges: 0.45 });
+  const clothMat = materials.paint({ color: '#ffffff', vertexColors: true, side: THREE.DoubleSide, ink: 0.15, brush: 0.5, rim: 0.6 });
+  add(stone.build(), stoneMat, 'stone');
+  add(brass.build(), brassMat, 'brass');
+  add(cloth.build(), clothMat, 'cloth');
+  add(sStone.build(), stoneMat, 'stand-in stone');
+  add(sBrass.build(), brassMat, 'stand-in brass');
+  add(sCloth.build(), clothMat, 'stand-in cloth');
   if (hull) add(hull.build(), materials.hull(0.04), 'hull');
   lamps.build(group, cfg.lampShare);
   const fl = flames.build();
@@ -143,12 +239,12 @@ export function buildHall(ch, { materials, cfg, lights }) {
     group,
     floor,
     stations: st,
+    waitsFor: [...props.waitsFor],
     update(dt, time) {
       if (portal) portal.material.uniforms.uOpen.value = 0.85 + Math.sin(time * 1.3) * 0.08;
     },
     dispose() {
-      floor.texture?.dispose();
-      materials.release(floor.material);
+      floor.dispose();
       if (portal) materials.release(portal.material);
     },
   };
@@ -156,20 +252,22 @@ export function buildHall(ch, { materials, cfg, lights }) {
 
 const faceCentre = (s, c) => Math.atan2(c.x - s.x, c.z - s.z);
 
-function poolBasin(stone, brass, s, { lamps, lights, materials, group }) {
+function poolBasin(stone, brass, s, { lamps, lights, materials, group, body = true, waterY = 0.14, waterR = null }) {
   const r = s.r || 1.6;
-  const prof = [[r - 0.05, -0.2], [r, 0.22], [r + 0.12, 0.32], [r + 0.55, 0.3], [r + 0.7, 0.12], [r + 0.75, -0.02]];
-  const lathe = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 36);
-  stone.add(lathe, { x: s.x, z: s.z, color: '#3a3148', ao: false });
-  lathe.dispose();
-  const S = kitShapes();
-  const rim = new THREE.TorusGeometry(r + 0.3, 0.07, 6, 40);
-  brass.add(rim, { x: s.x, y: 0.33, z: s.z, rx: Math.PI / 2, color: STONE.hall.trim, ao: false });
-  rim.dispose();
-  const water = new THREE.Mesh(new THREE.CircleGeometry(r, 36), materials.water('#fff1c8', '#e0a050'));
+  if (body) {
+    const prof = [[r - 0.05, -0.2], [r, 0.22], [r + 0.12, 0.32], [r + 0.55, 0.3], [r + 0.7, 0.12], [r + 0.75, -0.02]];
+    const lathe = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 36);
+    stone.add(lathe, { x: s.x, z: s.z, color: '#3a3148', ao: false });
+    lathe.dispose();
+    const rim = new THREE.TorusGeometry(r + 0.3, 0.07, 6, 40);
+    brass.add(rim, { x: s.x, y: 0.33, z: s.z, rx: Math.PI / 2, color: STONE.hall.trim, ao: false });
+    rim.dispose();
+  }
+  const water = new THREE.Mesh(new THREE.CircleGeometry(waterR || r, 36), materials.water('#fff1c8', '#e0a050'));
   water.rotation.x = -Math.PI / 2;
-  water.position.set(s.x, 0.14, s.z);
+  water.position.set(s.x, waterY, s.z);
   water.name = 'pool';
+  water.userData.dynamic = true;
   group.add(water);
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + 0.3;
@@ -178,7 +276,7 @@ function poolBasin(stone, brass, s, { lamps, lights, materials, group }) {
   lights.add({ x: s.x, y: 1.0, z: s.z, r: 7.5, color: '#ffd8a0', intensity: 1.5, flicker: 0.04 });
 }
 
-function throne(stone, brass, cloth, s, { hull, flames, lights, lamps }) {
+function throne(stone, brass, cloth, s, { hull, flames, lights, lamps, body = true, sb = null }) {
   const S = kitShapes();
   const P = place(s.x, 0, s.z);
   const T = STONE.hall;
@@ -188,7 +286,14 @@ function throne(stone, brass, cloth, s, { hull, flames, lights, lamps }) {
     brass.add(S.box, { parent: P, y: 0.24 + k * 0.24, z: -0.4 + d / 2 - k * 0.1, sx: w, sy: 0.03, sz: 0.06, color: T.trim, ao: false });
   });
   const top = 0.72;
-  // the seat, the arms and the tall back with its arch (prabhavali)
+  // the seat, the arms and the tall back with its arch (prabhavali): the pod's throne replaces them when it has arrived
+  if (body) throneBody(...(sb || [stone, brass, cloth]), P, top, hull);
+  throneRest(stone, brass, cloth, s, { hull, flames, lights, lamps });
+}
+
+function throneBody(stone, brass, cloth, P, top, hull) {
+  const S = kitShapes();
+  const T = STONE.hall;
   stone.add(S.box, { parent: P, y: top + 0.22, sx: 1.7, sy: 0.44, sz: 1.2, color: '#2a2036' });
   cloth.add(S.box, { parent: P, y: top + 0.47, sx: 1.5, sy: 0.1, sz: 1.05, color: '#8a1d3a', ao: false });
   for (const sx of [-1, 1]) {
@@ -201,6 +306,11 @@ function throne(stone, brass, cloth, s, { hull, flames, lights, lamps }) {
   hull?.add(arch, { parent: P, y: top + 1.9, z: -0.38, rz: -Math.PI * 0.075, ao: false });
   arch.dispose();
   brass.add(S.kalasha, { parent: P, y: top + 3.15, z: -0.5, s: 0.6, color: T.trim, ao: false });
+}
+
+function throneRest(stone, brass, cloth, s, { hull, flames, lights, lamps }) {
+  const S = kitShapes();
+  const T = STONE.hall;
   // the canopy pillars and banners behind
   for (const sx of [-1, 1]) {
     pillar(stone, s.x + sx * 2.3, s.z - 1.6, { h: 5.4, r: 0.38, pal: T, hull });
@@ -245,12 +355,18 @@ function buffalo(stone, brass, x, z, { ry = 0, hull }) {
   brass.add(S.ball, { parent: P, y: 0.7, z: 1.32, s: 0.2, color: trim, ao: false }); // the bell
   brass.add(S.box, { parent: P, y: 1.5, z: -0.1, sx: 1.3, sy: 0.06, sz: 1.6, color: '#8a1d3a', ao: false }); // a saddle cloth
 }
-function desk(stone, brass, cloth, s, c, { lamps, lights }) {
+function desk(stone, alt, cloth, s, c, { lamps, lights, body = true }) {
   const S = kitShapes();
   const ry = faceCentre(s, c) * 0.6;
   const P = place(s.x, 0, s.z, ry);
   const wood = '#4a2a22';
   stone.add(S.box, { parent: P, y: 0.08, z: -0.5, sx: 3.0, sy: 0.16, sz: 2.4, color: '#2a2234' }); // a low platform
+  lamps.add(s.x + 0.9 * Math.cos(ry), s.z + 0.9 * -Math.sin(ry) + 0.3, 0.7, 0.6);
+  lights.add({ x: s.x, y: 1.5, z: s.z + 0.6, r: 4.5, color: '#ffbe70', intensity: 0.8, flicker: 0.35 });
+  if (!body) return;
+  // the desk itself and the manuscripts: stand-ins (their own builders) until the pod's desk arrives
+  stone = alt;
+  const brass = alt;
   cloth.add(S.box, { parent: P, y: 0.2, z: -0.9, sx: 1.2, sy: 0.12, sz: 0.9, color: '#7a1a34', ao: false }); // the cushion he sits on
   stone.add(S.box, { parent: P, y: 0.55, z: 0.1, sx: 1.9, sy: 0.08, sz: 0.85, color: wood });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) stone.add(S.box, { parent: P, x: sx * 0.85, y: 0.3, z: 0.1 + sz * 0.33, sx: 0.1, sy: 0.46, sz: 0.1, color: wood });
@@ -271,8 +387,6 @@ function desk(stone, brass, cloth, s, c, { lamps, lights }) {
   }
   // an open leaf and a stylus
   stone.add(S.box, { parent: P, x: 0.05, y: 0.6, z: 0.15, sx: 0.66, sy: 0.01, sz: 0.16, color: '#ecd08a' });
-  lamps.add(s.x + 0.9 * Math.cos(ry), s.z + 0.9 * -Math.sin(ry) + 0.3, 0.7, 0.6);
-  lights.add({ x: s.x, y: 1.5, z: s.z + 0.6, r: 4.5, color: '#ffbe70', intensity: 0.8, flicker: 0.35 });
 }
 
 /** Mayasura's weapon rack: a brass-capped frame on a red backcloth, the six weapons of the prince's arsenal. */
@@ -338,12 +452,13 @@ function rack(stone, brass, cloth, s, c) {
 }
 
 /** The great gate: a towering frame of black stone and brass with the shimmering veil of the way down (always awake). */
-function greatGate(stone, s, c, { rnd, hull, flames, lights, lamps, materials, group }) {
+function greatGate(stone, s, c, { rnd, hull, flames, lights, lamps, materials, group, body = true }) {
   const sc = 1.45;
-  const f = gateFrame(stone, s.x, s.z - 0.6, { w: 2.6, oh: 3.4, pal: STONE.hall, rnd, s: sc, hull });
+  const f = body ? gateFrame(stone, s.x, s.z - 0.6, { w: 2.6, oh: 3.4, pal: STONE.hall, rnd, s: sc, hull }) : { opening: { w: 2.6 * sc, h: 3.4 * sc } };
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(f.opening.w - 0.1, f.opening.h - 0.1), materials.veilRaw('#7fd0e8'));
   veil.position.set(s.x, f.opening.h / 2, s.z - 0.7);
   veil.name = 'portal';
+  veil.userData.dynamic = true;
   group.add(veil);
   for (const sx of [-1, 1]) {
     const x = s.x + sx * (f.opening.w / 2 + 1.7);
@@ -386,5 +501,6 @@ function mirror(brass, s, c, { materials, group }) {
   glass.scale.set(1, 1.5, 1);
   glass.position.set(s.x + Math.sin(ry) * 0.02, 1.9, s.z + Math.cos(ry) * 0.02);
   glass.rotation.y = ry;
+  glass.userData.dynamic = true;
   group.add(glass);
 }
