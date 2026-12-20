@@ -51,6 +51,18 @@ export function createView({ canvas, ctx }) {
   lights.setCount(tierConfig(tier).points);
   const scene = new THREE.Scene();
   const plates = createPlates({ scene, shared: materials.shared });
+  // the hand-drawn finish: a painted paper grain over the 3D frame (rooms, characters and effects share it; the UI sits above it).
+  // A CSS soft-light layer, so it costs the GPU nothing; reduced to nothing in tests (no DOM).
+  const paper = typeof document !== 'undefined' && canvas.parentElement ? document.createElement('div') : null;
+  if (paper) {
+    paper.className = 'ew-paper';
+    Object.assign(paper.style, {
+      position: 'absolute', inset: '0', pointerEvents: 'none', zIndex: '0',
+      backgroundImage: 'url(/art/eternal-wars/paper.webp)', backgroundSize: '640px 640px', backgroundRepeat: 'repeat',
+      mixBlendMode: 'soft-light', opacity: '0.55',
+    });
+    canvas.insertAdjacentElement('afterend', paper);
+  }
   scene.background = new THREE.Color('#140e1f');
   // the fixed isometric view (camera.js): orthographic; the rig writes left / right / top / bottom / zoom every frame from `aspect`
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, CAM.near, CAM.far);
@@ -380,6 +392,7 @@ export function createView({ canvas, ctx }) {
       if (!debugAttached) attachDebug();
     },
     dispose() {
+      paper?.remove();
       offEvents();
       actors.dispose();
       vfx.dispose();
