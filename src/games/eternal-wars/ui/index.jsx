@@ -12,7 +12,7 @@ import Hud from './Hud.jsx';
 import Dialogue from './Dialogue.jsx';
 import Transition from './Transition.jsx';
 import TouchControls from './Touch.jsx';
-import { HurtVignette, Toasts } from './Overlays.jsx';
+import { ClearedBanner, HurtVignette, Toasts } from './Overlays.jsx';
 import Offer from './menus/Offer.jsx';
 import Rack from './menus/Rack.jsx';
 import Pause from './menus/Pause.jsx';
@@ -133,6 +133,7 @@ export default function UiRoot({ game, snap: liveSnap }) {
       {menu === 'slice-end' && <SliceEnd game={game} snap={snap} reduced={reduced} />}
       {menu && !KNOWN.has(menu) && <Generic game={game} name={menu} device={device} />}
       {snap.__kit && <Gallery />}
+      {!title && <ClearedBanner game={game} />}
       <Toasts game={game} />
       <Transition game={game} reduced={reduced} />
     </div>

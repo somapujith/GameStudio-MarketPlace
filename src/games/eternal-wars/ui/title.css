@@ -1,4 +1,4 @@
-/* The title screen (UI agent). The key art fills the screen (cover); a deep indigo scrim rises from the bottom for the wordmark. */
+/* The title screen (UI agent): key art full-bleed with a slow push-in, a lacquer scrim from the bottom, gilded wordmark, plates. */
 .ew-title {
   position: absolute;
   inset: 0;
@@ -7,121 +7,121 @@
   display: grid;
   align-items: end;
   justify-items: center;
-  background: var(--ew-indigo);
-  animation: ew-fade-in 0.6s ease-out both;
+  background: var(--ew-lac-0);
+  overflow: hidden;
+  animation: ew-fade-in 600ms ease-out both;
 }
 .ew-title-bg {
   position: absolute;
   inset: 0;
   background-size: cover;
-  background-position: 50% 30%;
-  animation: ew-title-drift 26s ease-in-out infinite alternate;
+  background-position: 50% 28%;
+  animation: ew-title-drift 30s ease-in-out infinite alternate;
 }
 @keyframes ew-title-drift {
-  from { transform: scale(1.04); }
-  to { transform: scale(1.1) translateY(-1%); }
+  from { transform: scale(1.03); }
+  to { transform: scale(1.09) translateY(-1%); }
 }
 .ew-ui.is-reduced .ew-title-bg {
   animation: none;
   transform: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .ew-title-bg { animation: none; }
-}
 .ew-title-scrim {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, #18152f00 0%, #18152f00 46%, #18152fa8 66%, #120e25f2 86%, #0d0a1c 100%),
-    linear-gradient(180deg, #0d0a1c80 0%, #0d0a1c00 18%);
+    linear-gradient(180deg, rgba(13, 9, 21, 0) 0%, rgba(13, 9, 21, 0) 42%, rgba(13, 9, 21, 0.72) 62%, rgba(10, 7, 16, 0.96) 82%, var(--ew-lac-0) 100%),
+    linear-gradient(180deg, rgba(13, 9, 21, 0.55) 0%, rgba(13, 9, 21, 0) 16%),
+    radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, rgba(5, 3, 9, 0.6) 100%);
 }
+.ew-title-corners .ew-corner {
+  position: absolute;
+  width: 6em;
+  height: 6em;
+  opacity: 0.9;
+  animation: ew-fade-in 500ms 400ms ease-out backwards;
+}
+.ew-title-corners .is-tl { top: 1.2em; left: 1.2em; }
+.ew-title-corners .is-tr { top: 1.2em; right: 1.2em; transform: scaleX(-1); }
+.ew-title-corners .is-bl { bottom: 1.2em; left: 1.2em; transform: scaleY(-1); }
+.ew-title-corners .is-br { bottom: 1.2em; right: 1.2em; transform: scale(-1, -1); }
 .ew-title-main {
   position: relative;
   display: grid;
   justify-items: center;
-  gap: 0.5em;
-  padding: 0 1em 2.4em;
+  gap: 0.35em;
+  padding: 0 1em 3.2em;
   text-align: center;
 }
-.ew-title-kicker {
-  margin-top: 0.3em;
-  font: 650 1em/1.2 var(--ew-head);
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--ew-peach);
-  text-shadow: var(--ew-shadow);
-}
 .ew-wordmark {
-  position: relative;
   display: grid;
   justify-items: center;
-  line-height: 0.86;
-  font-family: var(--ew-head);
+  margin: 0;
   text-transform: uppercase;
-  color: var(--ew-gold);
-  isolation: isolate;
+  animation: ew-wordmark-in 700ms 150ms var(--ew-ease-out) backwards;
+}
+@keyframes ew-wordmark-in {
+  from { opacity: 0; transform: scale(1.08); letter-spacing: 0.3em; }
+}
+.ew-wordmark-deva {
+  font: 700 1.35em/1.3 var(--ew-font-display);
+  letter-spacing: 0.12em;
+  text-transform: none;
+  color: var(--ew-gold-2);
+  text-shadow: 0 0.06em 0 var(--ew-ink);
 }
 .ew-wordmark-a {
-  font-weight: 650;
-  font-size: 1.75em;
-  letter-spacing: 0.6em;
-  margin-right: -0.6em;
-  color: var(--ew-peach);
-  text-shadow: 0 0.07em 0 #0b0817;
+  font: 700 2.1em/1 var(--ew-font-display);
+  letter-spacing: 0.62em;
+  margin-right: -0.62em;
+  color: var(--ew-gold-1);
+  text-shadow: 0 0.06em 0 var(--ew-ink);
 }
 .ew-wordmark-b {
-  font-weight: 850;
-  font-size: 5.2em;
-  letter-spacing: 0.06em;
-  margin-right: -0.06em;
-  color: var(--ew-gold);
-  -webkit-text-stroke: 0.035em #2a0d1c;
-  paint-order: stroke fill;
-  text-shadow: 0 0.05em 0 #2a0d1c, 0 0.09em 0 #0b0817;
+  font: 800 7.2em/0.86 var(--ew-font-display);
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #fff8dc 8%, var(--ew-gold-1) 38%, var(--ew-gold-2) 58%, var(--ew-gold-3) 74%, var(--ew-gold-1) 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0.035em 0 var(--ew-ink)) drop-shadow(0 0.02em 0 #3a2410);
 }
-.ew-wordmark-stroke {
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  bottom: 0.05em;
-  width: 21em;
-  height: 2.8em;
-  transform: translateX(-50%) rotate(-1.5deg);
-  opacity: 0.92;
+.ew-title-div {
+  width: 26em;
+  margin-top: 0.4em;
+  animation: ew-fade-in 400ms 500ms ease-out backwards;
+}
+.ew-title-kicker {
+  font: 700 0.92em/1.2 var(--ew-font-display);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--ew-parch);
+  text-shadow: 0 0.07em 0 var(--ew-ink);
+  animation: ew-fade-in 400ms 600ms ease-out backwards;
 }
 .ew-title-actions {
-  display: flex;
-  gap: 1em;
-  margin-top: 1.4em;
+  display: grid;
+  justify-items: center;
+  gap: 0.9em;
+  margin-top: 1.6em;
 }
-.ew-title-begin {
-  font-size: 1.3em;
-  padding-inline: 2.2em;
+.ew-title-actions .ew-plate {
+  animation: ew-rise-in 260ms var(--ew-ease-out) backwards;
 }
+.ew-title-begin { animation-delay: 700ms !important; }
+.ew-title-settings { animation-delay: 780ms !important; }
 .ew-title-foot {
   position: absolute;
-  right: 1.4em;
-  bottom: 1em;
-  font: 700 0.78em/1 var(--ew-head);
-  letter-spacing: 0.18em;
+  right: 2.4em;
+  bottom: 1.4em;
+  font: 700 0.68em/1 var(--ew-font-display);
+  letter-spacing: 0.3em;
   text-transform: uppercase;
-  color: #ffce9499;
+  color: var(--ew-parch-faint);
 }
 .ew-ui.is-compact .ew-wordmark-b {
-  font-size: 4em;
+  font-size: 5em;
 }
-.ew-ui.is-compact .ew-wordmark-a {
-  font-size: 1.45em;
-}
-.ew-ui.is-compact .ew-wordmark-stroke {
-  width: 17em;
-}
-.ew-ui.is-compact .ew-title-bg {
-  background-position: 50% 22%;
-}
-.ew-ui.is-compact .ew-title-main {
-  padding-bottom: 1.6em;
-}
-.ew-ui.is-compact .ew-title-kicker {
+.ew-ui.is-compact .ew-title-corners {
   display: none;
 }

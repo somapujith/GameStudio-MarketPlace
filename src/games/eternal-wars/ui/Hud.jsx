@@ -12,7 +12,7 @@ import { memo, useEffect, useReducer, useRef, useState } from 'react';
 import { Icon, castIcon } from './Icons.jsx';
 import { Glyph } from './Glyph.jsx';
 import { blessingElement, castElement, clamp01, currencies, fmtNum, hpFrac, realmLabel } from './format.js';
-import { ELEMENTS, giverInfo, rarityInfo } from './art.js';
+import { ELEMENTS, REALM_DEVA, giverInfo, rarityInfo } from './art.js';
 import { ArtIcon, IconFrame, Pips } from './kit/Kit.jsx';
 import { Corner, Lotus, Rosette } from './kit/Ornaments.jsx';
 import { blessingIconUrl, iconUrl } from './kit/icons.js';
@@ -303,12 +303,6 @@ export function Currencies({ snap, reduced = false }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- realm + blessings
-export const DEVANAGARI = Object.freeze({
-  paataala: 'पाताल',
-  mahatala: 'महातल',
-  svarga: 'स्वर्ग',
-  hall: 'यमलोक',
-});
 
 function RealmPlate({ snap }) {
   const { title, sub } = realmLabel(snap);
@@ -317,7 +311,7 @@ function RealmPlate({ snap }) {
     <div className="ew-realm ew-anim">
       <Corner className="ew-realm-corner" bud={false} />
       <span className="ew-realm-deva" lang="sa">
-        {DEVANAGARI[realm] || ''}
+        {REALM_DEVA[realm] || ''}
       </span>
       <span className="ew-realm-title">{title}</span>
       {sub && (

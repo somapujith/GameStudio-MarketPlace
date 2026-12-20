@@ -237,3 +237,7 @@ export const REALM_CARDS = Object.freeze({
   svarga: { title: 'Svarga', sub: 'the cloud city of Indra' },
   hall: { title: 'The Hall of Yama', sub: 'where every death returns' },
 });
+/** The realm names in Devanagari (HUD lintel, realm cards). */
+export const REALM_DEVA = Object.freeze({ paataala: 'पाताल', mahatala: 'महातल', svarga: 'स्वर्ग', hall: 'यमलोक' });
+/** The lead's painted realm backdrops (wide panoramas, ~2.5:1). */
+export const REALM_BACKDROPS = Object.freeze({ paataala: `${ART}/backdrops/paataala.webp`, hall: `${ART}/backdrops/hall.webp` });

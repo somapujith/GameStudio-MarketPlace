@@ -1,7 +1,7 @@
 // UI debug hooks (UI agent): window.__eternalwars.debug.ui (dev and ?debug only). Shows any screen with sample data, for screenshots
 // before the RUN / COMBAT parts publish the real keys:  __eternalwars.debug.ui.demo('offer')   ... .demo(null) clears.
 // device('touch' | 'pad' | 'kb') switches the glyphs and the touch controls.
-// demo names: kit (every kit piece), hud, dialogue, dialogue-prince, dialogue-chitragupta, offer, rack, dead, slice-end, pause, settings, descent, rebirth, toast, hurt
+// demo names: kit (every kit piece), cleared, realm-card, hud, dialogue, dialogue-prince, dialogue-chitragupta, offer, rack, dead, slice-end, pause, settings, descent, rebirth, toast, hurt
 import { setDevice } from './device.js';
 
 export const SAMPLE = {
@@ -331,7 +331,13 @@ export function installUiDebug(game, setPatch) {
         return;
       }
       if (name === 'descent' || name === 'rebirth' || name === 'chamber') return ctx.transition?.(name, () => {});
-      if (name === 'toast') return ctx.toast('The door of Agni opens', { tone: 'gold' });
+      if (name === 'toast') {
+        ctx.toast('+12 Punya', { tone: 'gold' });
+        ctx.emit('run:blessing', { blessing: SAMPLE.offer.offer[0], replaced: null });
+        return ctx.toast('The door of Agni opens', { tone: 'info' });
+      }
+      if (name === 'realm-card') return ctx.emit('transition', { kind: 'descent', phase: 'in', duration: 0.6, realm: 'paataala' });
+      if (name === 'cleared') return ctx.emit('run:cleared', { depth: 2, chambers: 2, punya: 12, gold: 30 });
       if (name === 'hurt') return ctx.emit('player-hurt', { amount: 18, hp: 60 });
       if (name === 'kit') return setPatch({ ...SAMPLE.hud, __kit: true });
       const menu = name.startsWith('dialogue') ? 'dialogue' : name.startsWith('offer') ? 'offer' : name === 'hud' ? null : name;
