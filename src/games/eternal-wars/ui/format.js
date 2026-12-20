@@ -208,7 +208,7 @@ const PAD_GLYPH = {
   confirm: 'A',
   back: 'B',
 };
-const KEY_GLYPH = {
+const DEFAULT_KEY_GLYPH = Object.freeze({
   strike: 'J',
   dash: 'Space',
   cast: 'K',
@@ -217,7 +217,52 @@ const KEY_GLYPH = {
   pause: 'Esc',
   confirm: 'Enter',
   back: 'Esc',
-};
+});
+let KEY_GLYPH = DEFAULT_KEY_GLYPH;
+
+const MOUSE_LABEL = { 0: 'L-click', 1: 'M-click', 2: 'R-click', left: 'L-click', middle: 'M-click', right: 'R-click' };
+/** A KeyboardEvent.code (or a mouse button name) as a short keycap label: KeyQ -> Q, ShiftLeft -> Shift, Mouse0 -> L-click. */
+export function codeLabel(code) {
+  const c = String(code ?? '');
+  const m = /^(?:mouse|button)[-_ ]?(\w+)$/i.exec(c) || (/^(lmb|rmb|mmb)$/i.test(c) ? [c, { lmb: 0, mmb: 1, rmb: 2 }[c.toLowerCase()]] : null);
+  if (m) return MOUSE_LABEL[String(m[1]).toLowerCase()] || 'Click';
+  if (/^Key[A-Z]$/.test(c)) return c.slice(3);
+  if (/^Digit\d$/.test(c)) return c.slice(5);
+  if (/^Shift/.test(c)) return 'Shift';
+  if (/^(Control|Ctrl)/.test(c)) return 'Ctrl';
+  if (/^Alt/.test(c)) return 'Alt';
+  if (c === 'Escape') return 'Esc';
+  if (/^Arrow/.test(c)) return c.slice(5);
+  return c;
+}
+
+/**
+ * The keycap per action from the input's binding table (game/input.js BINDINGS, when it exports one). Accepts either shape:
+ * code -> action ({ KeyJ: 'strike', ... }) or action -> codes ({ strike: ['Mouse0', 'KeyJ'], ... } / { strike: { keys: [...] } }).
+ * A mouse button wins (it is what most players press), then the first key listed. Unknown actions keep the defaults.
+ */
+export function bindingGlyphs(table) {
+  const out = { ...DEFAULT_KEY_GLYPH };
+  if (!table || typeof table !== 'object') return out;
+  const per = {};
+  for (const [k, v] of Object.entries(table)) {
+    if (typeof v === 'string') (per[v] ||= []).push(k);
+    else if (Array.isArray(v)) (per[k] ||= []).push(...v.map(String));
+    else if (v && typeof v === 'object') (per[k] ||= []).push(...[].concat(v.keys || [], v.mouse || [], v.codes || []).map(String));
+  }
+  for (const [action, codes] of Object.entries(per)) {
+    if (!codes.length || ['up', 'down', 'left', 'right', 'move'].includes(action)) continue;
+    const mouse = codes.find((c) => /^(mouse|button|lmb|rmb|mmb)/i.test(c));
+    out[action] = codeLabel(mouse || codes[0]);
+  }
+  return out;
+}
+
+/** Use the game's bindings for every glyph from now on (null restores the defaults). */
+export function setKeyBindings(table) {
+  KEY_GLYPH = table ? Object.freeze(bindingGlyphs(table)) : DEFAULT_KEY_GLYPH;
+  return KEY_GLYPH;
+}
 
 /** The label of an action for the current device: 'kb' -> key, 'pad' -> button, 'touch' -> null (the control itself is drawn). */
 export function glyphFor(action, device, key) {

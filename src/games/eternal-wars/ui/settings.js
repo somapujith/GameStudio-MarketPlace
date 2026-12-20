@@ -1,9 +1,10 @@
-// Player settings (UI agent): saved in ctx.save 'settings' = { quality, volume, music, sfx, reducedMotion }.
+// Player settings (UI agent): saved in ctx.save 'settings' = { quality, volume, music, sfx, reducedMotion, hints }.
 // Applying them: ctx.view.setQuality?.(tier) (WORLD), ctx.quality.reducedMotion, and a `settings` event with the whole object for the
 // AUDIO agent (volumes) and anyone else. Pure helpers + one apply function; unit-tested in settings.test.js.
 
 export const QUALITY_TIERS = ['low', 'medium', 'high'];
-export const DEFAULTS = Object.freeze({ quality: 'medium', volume: 0.8, music: 0.7, sfx: 0.9, reducedMotion: false });
+export const HINT_MODES = ['auto', 'always', 'off'];
+export const DEFAULTS = Object.freeze({ quality: 'medium', volume: 0.8, music: 0.7, sfx: 0.9, reducedMotion: false, hints: 'auto' });
 
 const vol = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.min(1, Math.max(0, Math.round(Number(v) * 100) / 100)) : d);
 
@@ -17,6 +18,8 @@ export function sanitizeSettings(raw, base = DEFAULTS) {
     music: vol(r.music, b.music),
     sfx: vol(r.sfx, b.sfx),
     reducedMotion: typeof r.reducedMotion === 'boolean' ? r.reducedMotion : !!b.reducedMotion,
+    // control hints in the HUD: 'auto' (the first chamber only), 'always', 'off'
+    hints: HINT_MODES.includes(r.hints) ? r.hints : HINT_MODES.includes(b.hints) ? b.hints : DEFAULTS.hints,
   };
 }
 

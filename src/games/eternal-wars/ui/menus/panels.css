@@ -1,8 +1,8 @@
-/* Panel menus (UI agent): the shared title, pause, settings, the generic card. Built on kit.css (Frame, Plate, fields). */
+/* Panel menus (UI agent): the shared title, pause, settings, the generic card. Built on kit.css (painted panel, plate, fields). */
 .ew-mtitle {
   display: grid;
   justify-items: center;
-  gap: 0.2em;
+  gap: 0.25em;
   text-align: center;
 }
 .ew-mtitle.is-left {
@@ -11,82 +11,83 @@
 }
 .ew-mtitle-sub {
   max-width: 32em;
-  margin-top: 0.25em;
-  font: 500 1em/1.4 var(--ew-font-text);
+  font: 400 0.9em/1.4 var(--ew-font-text);
   color: var(--ew-parch-dim);
 }
 .ew-mtitle-div {
-  margin-top: 0.55em;
-}
-.ew-mtitle.is-left .ew-mtitle-div {
-  width: 100%;
+  margin-top: 0.5em;
 }
 
 /* ------------------------------------------------------------------ pause */
-.ew-pause-main.ew-frame {
+.ew-pause-row {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 23em;
-  padding: 2em 2.4em 2.2em;
-  transform: translate(-50%, -50%);
-  animation: ew-pause-in 240ms var(--ew-ease-out) backwards;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2em;
+  padding: 3em;
+  pointer-events: none;
 }
-.ew-pause.is-run .ew-pause-main.ew-frame {
-  left: max(4em, 9vw);
-  transform: translateY(-50%);
-  animation-name: ew-pause-in-l;
+.ew-pause-row > * {
+  pointer-events: auto;
+}
+.ew-pause.is-run .ew-pause-row {
+  align-items: stretch;
+  padding: 14vh 3em;
+}
+.ew-pause-main.ew-frame {
+  width: 21em;
+  padding: 2.25em 2.25em 2em;
+  animation: ew-fade-in 220ms var(--ew-ease-out) backwards;
 }
 @keyframes ew-pause-in {
   from {
     opacity: 0;
-    transform: translate(-50%, calc(-50% + 1em));
+    transform: translate(-50%, calc(-50% + 0.75em));
   }
 }
 @keyframes ew-pause-in-l {
   from {
     opacity: 0;
-    transform: translate(-1.2em, -50%);
+    transform: translate(-1em, -50%);
   }
 }
 .ew-pause-list {
   display: grid;
-  gap: 0.95em;
-  margin-top: 1.4em;
-  padding: 0 0.6em;
+  gap: 0.25em;
+  margin-top: 1em;
 }
 .ew-pause-list .ew-plate {
-  animation: ew-rise-in 220ms var(--ew-ease-out) backwards;
+  min-height: 2.35em;
+  font-size: 1em;
+  animation: ew-fade-in 200ms var(--ew-ease-out) backwards;
 }
 .ew-pause-warn {
   margin-top: 1em;
-  font: 500 0.82em/1.35 var(--ew-font-text);
-  color: #ffb0a6;
+  font: 400 0.86em/1.35 var(--ew-font-text);
+  color: #f2b2a0;
   text-align: center;
 }
 .ew-pause-side.ew-frame {
-  position: absolute;
-  top: 50%;
-  right: max(3em, 6vw);
-  width: min(34em, calc(100vw - 38em));
-  max-height: calc(100vh - 6em);
-  padding: 1.7em 2em 1.5em;
-  transform: translateY(-50%);
+  width: min(34em, calc(100vw - 30em));
+  padding: 2.25em 2.25em 1.75em;
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  animation: ew-pause-side-in 280ms 60ms var(--ew-ease-out) backwards;
+  grid-template-rows: auto 1fr auto auto;
+  animation: ew-fade-in 260ms 60ms var(--ew-ease-out) backwards;
 }
 @keyframes ew-pause-side-in {
   from {
     opacity: 0;
-    transform: translate(1.2em, -50%);
+    transform: translate(1em, -50%);
   }
 }
 .ew-plist {
   display: grid;
-  gap: 0.75em;
-  margin: 0.9em 0 0;
-  padding: 0 0.3em 0.7em 0;
+  align-content: start;
+  gap: 0.85em;
+  margin: 1.25em 0 0;
+  padding: 0 0.25em 0.5em 0;
   list-style: none;
   overflow: hidden auto;
   scrollbar-width: thin;
@@ -96,64 +97,63 @@
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: start;
-  gap: 0.85em;
-  animation: ew-rise-in 220ms var(--ew-ease-out) backwards;
+  gap: 0.75em;
+  animation: ew-fade-in 200ms var(--ew-ease-out) backwards;
 }
 .ew-prow-icon.ew-iframe {
-  --sz: 3em;
+  --sz: 2.5em;
 }
 .ew-prow-head {
   display: flex;
   align-items: baseline;
-  gap: 0.6em;
-  font: 700 1.05em/1.15 var(--ew-font-display);
-  color: var(--ew-gold-0);
+  gap: 0.5em;
+  font: 600 1.05em/1.15 var(--ew-font-display);
+  color: var(--ew-title-c);
 }
 .ew-prow-lv {
-  font-size: 0.78em;
-  color: var(--ew-teal);
+  font: 600 0.8em/1 var(--ew-font-text);
+  color: var(--ew-parch-dim);
 }
 .ew-prow-meta {
-  margin-top: 0.1em;
-  font: 600 0.76em/1.2 var(--ew-font-text);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin-top: 0.15em;
+  font: 400 0.8em/1.2 var(--ew-font-text);
   color: var(--ew-parch-faint);
 }
 .ew-prow-rar {
   color: var(--rar);
 }
 .ew-prow-text {
-  margin-top: 0.15em;
-  font: 400 0.92em/1.35 var(--ew-font-text);
+  margin-top: 0.2em;
+  font: 400 0.9em/1.35 var(--ew-font-text);
   color: var(--ew-parch-dim);
 }
 .ew-pause-none {
-  margin: 1.2em 0;
-  font: 500 0.95em/1.4 var(--ew-font-text);
+  margin: 1em 0;
+  font: 400 0.95em/1.4 var(--ew-font-text);
   color: var(--ew-parch-dim);
+}
+.ew-pause-div {
+  margin-top: 0.5em;
 }
 .ew-pause-facts {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.6em;
-  margin-top: 1.1em;
-  padding-top: 0.9em;
-  border-top: 0.1em solid color-mix(in srgb, var(--ew-gold-3) 60%, transparent);
+  gap: 0.5em;
+  margin-top: 0.5em;
 }
 .ew-pause-facts > div {
   display: grid;
   justify-items: center;
-  gap: 0.15em;
+  gap: 0.25em;
 }
 .ew-pause-facts dt {
-  font: 700 0.62em/1 var(--ew-font-display);
-  letter-spacing: 0.2em;
+  font: 600 0.6em/1 var(--ew-font-text);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ew-parch-faint);
 }
 .ew-pause-facts dd {
-  font: 800 1.35em/1 var(--ew-font-display);
+  font: 600 1.25em/1 var(--ew-font-text);
   color: var(--ew-parch);
 }
 
@@ -162,96 +162,94 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(48em, calc(100vw - 4em));
+  width: min(46em, calc(100vw - 4em));
   max-height: calc(100vh - 4em);
-  padding: 1.7em 2.2em 2em;
+  padding: 2em 2.25em 2em;
   transform: translate(-50%, -50%);
-  animation: ew-pause-in 240ms var(--ew-ease-out) backwards;
+  animation: ew-pause-in 220ms var(--ew-ease-out) backwards;
 }
 .ew-settings-head {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 1.4em;
-  padding-bottom: 0.9em;
-  margin-bottom: 0.8em;
-  border-bottom: 0.1em solid color-mix(in srgb, var(--ew-gold-3) 60%, transparent);
+  gap: 1.5em;
+  padding-bottom: 0.75em;
+  margin-bottom: 0.75em;
+}
+.ew-settings-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(9 * var(--pk));
+  background: url('/art/eternal-wars/ui/painted/underline.webp') center / 100% 100% no-repeat;
+  opacity: 0.8;
 }
 .ew-settings-head .ew-mtitle {
   margin-right: auto;
 }
 .ew-tabs .ew-seg-btn {
-  min-width: 7em;
+  min-width: 6em;
+}
+.ew-settings-head .ew-close {
+  margin-left: 1.5em;
+}
+.ew-set-list .ew-seg,
+.ew-set-list .ew-toggle {
+  margin-left: -0.75em;
 }
 .ew-set-list {
   display: grid;
   gap: 0.25em;
 }
 .ew-set-list > * {
-  animation: ew-rise-in 200ms var(--ew-ease-out) backwards;
-}
-.ew-set-list > :nth-child(2) {
-  animation-delay: 30ms;
-}
-.ew-set-list > :nth-child(3) {
-  animation-delay: 60ms;
-}
-.ew-set-list > :nth-child(4) {
-  animation-delay: 90ms;
-}
-.ew-set-list > :nth-child(5) {
-  animation-delay: 120ms;
-}
-.ew-set-list > :nth-child(6) {
-  animation-delay: 150ms;
+  animation: ew-fade-in 200ms var(--ew-ease-out) backwards;
 }
 .ew-set-note {
-  margin: 0.6em 1em 0;
+  margin: 0.5em 1.5em 0;
   font: 400 0.84em/1.4 var(--ew-font-text);
   color: var(--ew-parch-faint);
 }
 .ew-controls {
   width: 100%;
   border-collapse: separate;
-  border-spacing: 0 0.2em;
-  font: 500 0.95em/1.2 var(--ew-font-text);
+  border-spacing: 0 0.25em;
+  font: 400 0.95em/1.2 var(--ew-font-text);
 }
 .ew-controls thead th {
-  padding: 0.3em 0.8em 0.6em;
-  font: 700 0.66em/1 var(--ew-font-display);
-  letter-spacing: 0.2em;
+  padding: 0.25em 0.75em 0.5em;
+  font: 600 0.62em/1 var(--ew-font-text);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ew-gold-2);
+  color: var(--ew-label-c);
   text-align: left;
 }
 .ew-controls tbody tr {
-  animation: ew-rise-in 200ms var(--ew-ease-out) backwards;
+  animation: ew-fade-in 200ms var(--ew-ease-out) backwards;
 }
 .ew-controls tbody th,
 .ew-controls tbody td {
-  padding: 0.45em 0.8em;
-  background: rgba(7, 5, 11, 0.35);
+  padding: 0.4em 0.75em;
+  background: rgba(4, 2, 8, 0.3);
   text-align: left;
 }
 .ew-controls tbody th {
-  font: 700 1em/1.2 var(--ew-font-display);
+  font: 500 1em/1.2 var(--ew-font-text);
   color: var(--ew-parch);
-  border-radius: 0.15em 0 0 0.15em;
-}
-.ew-controls tbody td:last-child {
-  border-radius: 0 0.15em 0.15em 0;
 }
 .ew-bind {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4em;
+  gap: 0.35em;
 }
 .ew-bind-slot {
   display: inline-block;
-  width: 1.46em;
+  width: 1.45em;
 }
 .ew-bind-text {
-  font: 500 0.92em/1.2 var(--ew-font-text);
+  font: 400 0.92em/1.2 var(--ew-font-text);
   color: var(--ew-parch-dim);
 }
 
@@ -262,17 +260,16 @@
   left: 50%;
   display: grid;
   justify-items: center;
-  gap: 1.2em;
+  gap: 1.25em;
   width: 26em;
-  padding: 2em 2.4em 2.2em;
+  padding: 2.25em 2.25em 2em;
   transform: translate(-50%, -50%);
-  animation: ew-pause-in 240ms var(--ew-ease-out) backwards;
+  animation: ew-pause-in 220ms var(--ew-ease-out) backwards;
 }
 
 .ew-ui.is-compact .ew-pause-side {
   display: none;
 }
-.ew-ui.is-compact .ew-pause.is-run .ew-pause-main.ew-frame {
-  left: 50%;
-  transform: translate(-50%, -50%);
+.ew-ui.is-compact .ew-pause.is-run .ew-pause-row {
+  align-items: center;
 }

@@ -1,15 +1,14 @@
 // Overlays (UI agent): toasts, the "Chamber cleared" banner and the hurt edge.
-//   toasts   `toast {text, tone, ms}` (any part) as lacquer plates with gold rules dropping in at the top; a currency or lotus toast
-//            gets its painted icon; a new blessing (`run:blessing`), a Soma level (`run:soma`) and a forge ember (`run:ember`) get a
-//            rarity-framed icon, the name and who gave it
-//   banner   `run:cleared {punya, gold}`: CHAMBER CLEARED unfurls across the upper third with what the chamber paid
+//   toasts   `toast {text, tone, ms}` (any part) as small lines of text with an ink edge at the top; a currency or lotus toast gets its
+//            painted icon; a new blessing (`run:blessing`), a Soma level (`run:soma`) and a forge ember (`run:ember`) come on the
+//            painted plate with the icon in its rarity diamond, the name and who gave it
+//   banner   `run:cleared {punya, gold}`: "Chamber cleared" over a painted divider in the upper third, with what the chamber paid
 //   hurt     `player-hurt {amount, hp}`: a crimson painted edge that fades (no blur, no glow)
 import { useEffect, useRef, useState } from 'react';
 import { Icon, castIcon } from './Icons.jsx';
 import { blessingElement, fmtNum } from './format.js';
 import { giverInfo, rarityInfo } from './art.js';
-import { ArtIcon, IconFrame } from './kit/Kit.jsx';
-import { Flourish } from './kit/Ornaments.jsx';
+import { ArtIcon, Divider, IconFrame } from './kit/Kit.jsx';
 import { blessingIconUrl, iconUrl } from './kit/icons.js';
 import { uiSound } from './kit/sound.js';
 import './overlays.css';
@@ -137,12 +136,10 @@ export function ClearedBanner({ game }) {
   if (!b) return null;
   return (
     <div className="ew-banner" key={b.key} role="status" style={{ '--banner-ms': `${BANNER_MS}ms` }}>
-      <span className="ew-banner-band" aria-hidden="true" />
       <div className="ew-banner-row">
-        <Flourish className="ew-banner-fl is-l" />
         <p className="ew-banner-title">Chamber cleared</p>
-        <Flourish className="ew-banner-fl is-r" />
       </div>
+      <Divider size="l" className="ew-banner-div" />
       {b.line && <p className="ew-banner-sub">{b.line}</p>}
     </div>
   );

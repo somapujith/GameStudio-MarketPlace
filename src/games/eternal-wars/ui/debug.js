@@ -285,7 +285,7 @@ export const SAMPLE = {
           price: 8,
         },
       ],
-      ashtadhatu: 2,
+      ashtadhatu: 3,
     },
   },
   dead: {

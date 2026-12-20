@@ -1,33 +1,29 @@
-// The Eternal Wars UI kit (UI agent): every screen is built from these pieces so the whole UI reads as one crafted object.
-//   Frame        a lacquer panel with a gold double rule, corner brackets and an optional crest (kit.css .ew-frame)
-//   Plate        a button: a hexagonal gold-bevelled plate on lacquer; hover / focus lifts it and brings in two lotus finials
-//   Nameplate    a speaker / giver banner with swallow-tail ends, coloured by --np-c / --np-deep
-//   Divider      a gold rule with a lotus diamond flourish
-//   Pips         diamonds or lotuses (levels, death defiance); 'next' pips show an upgrade to come
-//   Slider / Toggle / Segmented   the settings controls in the same material
+// The Eternal Wars UI kit (UI agent): every screen is built from these pieces, and every piece is HAND-PAINTED bitmap art
+// (public/art/eternal-wars/ui/painted, cut from the painted sheets by tools/cut-painted-ui.py), 9-sliced with border-image.
+//   Frame        the painted lacquer panel (lotus corners), an optional painted crest on the top edge
+//   Plate        a button on the painted plate; focus / hover swaps in the brighter plate and sets the little lotus on top.
+//                tone 'quiet' shows no plate until focused (menu lists)
+//   Nameplate    the painted name tab (speaker, giver)
+//   Divider      a painted gold-leaf divider
+//   Pips         painted lotus buds (levels, death defiance); 'next' buds show an upgrade to come
+//   Slider / Toggle / Segmented   the settings controls: words and a painted underline, a thin track with a painted diamond
 //   ArtIcon      a painted icon (kit/icons.js) with the SVG glyph as the fallback
-//   IconFrame    a round painted icon in a rarity frame: the SHAPE differs by rarity (ring, studs, petals, rays), not only the colour
+//   IconFrame    a painted icon in a small diamond frame whose metal is the rarity (bronze, silver-blue, violet-gold, gold)
 // Animated pieces carry the class ew-anim (reduced motion turns them into a plain fade, ew.css).
 import { forwardRef, memo, useEffect, useState } from 'react';
-import { Corner, Crest, Flourish, Lotus, Rays, Rosette, petals } from './Ornaments.jsx';
+import { Corner, Crest, Flourish, Lotus, Rays, Rosette } from './Ornaments.jsx';
 import { iconKnown, onIconKnown, probeIcon } from './icons.js';
 import './kit.css';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
 
+// `corners` is kept for callers: the painted panel carries its own lotus corners.
+// eslint-disable-next-line no-unused-vars
 export function Frame({ as: Tag = 'div', kind = 'panel', corners = true, crest = false, className = '', children, ...rest }) {
   return (
     <Tag className={cx('ew-frame', `is-${kind}`, className)} {...rest}>
       <span className="ew-frame-bg" aria-hidden="true" />
-      {corners && (
-        <span className="ew-frame-corners" aria-hidden="true">
-          <Corner className="is-tl" />
-          <Corner className="is-tr" />
-          <Corner className="is-bl" />
-          <Corner className="is-br" />
-        </span>
-      )}
-      {crest && <Crest className="ew-frame-crest" />}
+      {crest && <span className="ew-frame-crest" aria-hidden="true" />}
       {children}
     </Tag>
   );
@@ -40,8 +36,7 @@ export const Plate = forwardRef(function Plate(
   return (
     <button ref={ref} type="button" className={cx('ew-plate', `is-${tone}`, `is-${size}`, className)} {...rest}>
       <span className="ew-plate-face" aria-hidden="true" />
-      <Lotus className="ew-plate-fin is-l" />
-      <Lotus className="ew-plate-fin is-r" />
+      <span className="ew-plate-lotus" aria-hidden="true" />
       {icon}
       {children != null && <span className="ew-plate-label">{children}</span>}
       {glyph}
@@ -52,27 +47,20 @@ export const Plate = forwardRef(function Plate(
 export function Nameplate({ children, sub = null, className = '', style, as: Tag = 'div' }) {
   return (
     <Tag className={cx('ew-nameplate', className)} style={style}>
-      <span className="ew-np-tail is-l" aria-hidden="true" />
       <span className="ew-np-body">
         <span className="ew-np-name">{children}</span>
         {sub && <span className="ew-np-sub">{sub}</span>}
       </span>
-      <span className="ew-np-tail is-r" aria-hidden="true" />
     </Tag>
   );
 }
 
-export const Divider = memo(function Divider({ className = '' }) {
-  return (
-    <div className={cx('ew-divider', className)} aria-hidden="true">
-      <span className="ew-divider-line is-l" />
-      <Flourish />
-      <span className="ew-divider-line is-r" />
-    </div>
-  );
+/** size: 's' | 'm' | 'l' (the three painted dividers). */
+export const Divider = memo(function Divider({ className = '', size = 'm' }) {
+  return <div className={cx('ew-divider', `is-${size}`, className)} aria-hidden="true" />;
 });
 
-/** n pips: the first `on` filled, up to `next` shown as an upgrade to come. kind 'diamond' | 'lotus'. */
+/** n painted lotus buds: the first `on` lit, up to `next` shown as an upgrade to come. (kind is kept for callers.) */
 export function Pips({ n, on = 0, next = 0, kind = 'diamond', className = '', label }) {
   const count = Math.max(0, Math.min(12, Math.round(n || 0)));
   if (!count) return null;
@@ -85,7 +73,7 @@ export function Pips({ n, on = 0, next = 0, kind = 'diamond', className = '', la
     >
       {Array.from({ length: count }, (_, i) => {
         const state = i < on ? 'is-on' : i < next ? 'is-next' : 'is-off';
-        return kind === 'lotus' ? <Lotus key={i} className={cx('ew-pip', state)} /> : <span key={i} className={cx('ew-pip', state)} />;
+        return <span key={i} className={cx('ew-pip', state)} />;
       })}
     </span>
   );
@@ -194,29 +182,12 @@ export function ArtIcon({ url, fallback = null, className = '', alt = '' }) {
   );
 }
 
-const EPIC_RING = petals(12, 50, 50, 36, 50, 7);
-
-/** A round icon in a rarity frame. rarity: common | rare | epic | divine. size in em (default 3). */
+/** A painted icon in a small painted diamond frame; the frame's metal is the rarity (common | rare | epic | divine). --sz sets the size. */
 export function IconFrame({ rarity = 'common', children, className = '', style }) {
   return (
     <span className={cx('ew-iframe', `is-${rarity}`, className)} style={style}>
-      {rarity === 'divine' && <Rays className="ew-iframe-rays" />}
-      {rarity === 'epic' && (
-        <svg className="ew-orn ew-iframe-petals" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-          <path className="o-mid o-line o-thin" d={EPIC_RING} />
-        </svg>
-      )}
-      <span className="ew-iframe-ring" aria-hidden="true" />
       <span className="ew-iframe-disc">{children}</span>
-      {rarity === 'rare' && (
-        <span className="ew-iframe-studs" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-      )}
-      {rarity === 'divine' && <Lotus className="ew-iframe-finial" />}
+      <span className="ew-iframe-ring" aria-hidden="true" />
     </span>
   );
 }

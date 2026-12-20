@@ -1,4 +1,5 @@
-/* Touch controls (UI agent). Sizes never drop under 46 px whatever the UI scale. */
+/* Touch controls (UI agent). Sizes never drop under 46 px whatever the UI scale. The buttons are the painted slot icons in the
+   painted round frame (ring.webp); the stick is a quiet dark disc with a painted ring for the knob. No gradients, no glow. */
 .ew-touch {
   position: absolute;
   inset: 0;
@@ -21,8 +22,8 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(13, 9, 21, 0.25) 0%, rgba(13, 9, 21, 0.6) 70%);
-  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--ew-gold-2) 60%, transparent), 0 0 0 2px rgba(7, 5, 11, 0.6);
+  background: rgba(10, 7, 16, 0.38);
+  box-shadow: inset 0 0 0 2px rgba(201, 169, 106, 0.45);
 }
 .ew-stick-knob {
   position: absolute;
@@ -31,13 +32,8 @@
   width: 42%;
   height: 42%;
   margin: -21% 0 0 -21%;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 50%, var(--ew-gold-1) 0 16%, var(--ew-gold-4) 17% 20%, transparent 21%),
-    radial-gradient(circle at 50% 50%, transparent 0 52%, var(--ew-gold-4) 53% 56%, transparent 57%),
-    radial-gradient(circle at 42% 34%, var(--ew-gold-0) 0%, var(--ew-gold-2) 45%, var(--ew-gold-4) 100%);
-  box-shadow: 0 0 0 2px var(--ew-ink), 0 3px 0 2px rgba(7, 5, 11, 0.7);
-  opacity: 0.85;
+  background: url('/art/eternal-wars/ui/painted/ring.webp') center / contain no-repeat;
+  opacity: 0.8;
 }
 .ew-stick.is-on .ew-stick-knob {
   opacity: 1;
@@ -59,24 +55,28 @@
   height: var(--b);
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: conic-gradient(from 210deg, var(--ew-gold-0), var(--ew-gold-2) 20%, var(--ew-gold-4) 45%, var(--ew-gold-2) 65%, var(--ew-gold-1) 85%, var(--ew-gold-0));
-  box-shadow: 0 0 0 2px var(--ew-ink), 0 3px 0 2px rgba(7, 5, 11, 0.7);
+  background: none;
   color: var(--ew-gold-1);
   pointer-events: auto;
   touch-action: none;
-  opacity: 0.92;
+  opacity: 0.9;
   transition: transform 0.06s;
+}
+.ew-tbtn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/art/eternal-wars/ui/painted/ring.webp') center / contain no-repeat;
+  pointer-events: none;
 }
 .ew-tbtn-disc {
   position: absolute;
-  inset: 7%;
+  inset: 14%;
   display: grid;
   place-items: center;
   border-radius: 50%;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 38%, var(--ew-lac-3), var(--ew-lac-0) 80%);
-  box-shadow: 0 0 0 2px var(--ew-ink);
+  background: #140d14;
 }
 .ew-tbtn-disc .ew-articon img {
   object-fit: cover;
@@ -103,22 +103,21 @@
   right: calc(var(--b) * 1.45);
   bottom: calc(var(--b) * 1.2);
 }
-.ew-tbtn.is-empty {
-  opacity: 0.55;
+.ew-tbtn.is-empty .ew-tbtn-disc {
+  filter: grayscale(1) brightness(0.55);
 }
 .ew-tbtn-count {
   position: absolute;
-  right: -4px;
-  top: -4px;
+  right: -2px;
+  top: -2px;
   z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  color: var(--ew-ink);
-  background: linear-gradient(135deg, #e9fffb, #74e6d6 45%, #2ba497);
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-  font: 800 12px/1 var(--ew-font-display);
+  font: 700 15px/1 var(--ew-font-text);
+  color: #fbf4e6;
+  text-shadow:
+    0 1px 0 var(--ew-ink),
+    1px 0 0 var(--ew-ink),
+    -1px 0 0 var(--ew-ink),
+    0 -1px 0 var(--ew-ink);
 }
 .ew-tpause {
   position: absolute;
@@ -130,9 +129,7 @@
   height: max(46px, 3.6em);
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 38%, var(--ew-lac-3), var(--ew-lac-0) 80%);
-  box-shadow: inset 0 0 0 2px var(--ew-gold-2), 0 0 0 2px var(--ew-ink);
-  color: var(--ew-gold-1);
+  background: url('/art/eternal-wars/ui/painted/ring.webp') center / contain no-repeat;
+  color: var(--ew-parch);
   pointer-events: auto;
 }

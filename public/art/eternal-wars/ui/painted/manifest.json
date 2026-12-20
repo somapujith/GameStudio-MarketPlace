@@ -1,0 +1,126 @@
+{
+ "card-common": [
+  351,
+  639
+ ],
+ "card-divine": [
+  354,
+  669
+ ],
+ "card-epic": [
+  349,
+  642
+ ],
+ "card-rare": [
+  350,
+  640
+ ],
+ "chevron-l": [
+  62,
+  90
+ ],
+ "chevron-r": [
+  62,
+  90
+ ],
+ "corner-bl": [
+  137,
+  117
+ ],
+ "corner-br": [
+  137,
+  118
+ ],
+ "corner-tl": [
+  136,
+  120
+ ],
+ "corner-tr": [
+  137,
+  119
+ ],
+ "dialogue": [
+  1264,
+  312
+ ],
+ "diamond-common": [
+  114,
+  116
+ ],
+ "diamond-divine": [
+  114,
+  116
+ ],
+ "diamond-epic": [
+  114,
+  117
+ ],
+ "diamond-rare": [
+  114,
+  116
+ ],
+ "divider-l": [
+  509,
+  56
+ ],
+ "divider-m": [
+  350,
+  48
+ ],
+ "divider-s": [
+  186,
+  43
+ ],
+ "hp-fill": [
+  831,
+  36
+ ],
+ "hp-frame": [
+  844,
+  73
+ ],
+ "nametab": [
+  253,
+  55
+ ],
+ "panel": [
+  806,
+  547
+ ],
+ "panel-crest": [
+  168,
+  72
+ ],
+ "pip-dim": [
+  38,
+  53
+ ],
+ "pip-lit": [
+  38,
+  53
+ ],
+ "plate": [
+  354,
+  78
+ ],
+ "plate-hi": [
+  354,
+  78
+ ],
+ "plate-lotus": [
+  66,
+  29
+ ],
+ "ring": [
+  110,
+  111
+ ],
+ "seal": [
+  138,
+  133
+ ],
+ "underline": [
+  452,
+  9
+ ]
+}

@@ -1,26 +1,15 @@
-/* The end of a life / of the slice (UI agent): seal stamp, title, Chitragupta's palm-leaf ledger, the return plate. */
+/* The end of a life / of the slice (UI agent): the painted seal, title, Chitragupta's ledger on the painted panel, the return plate.
+   A flat dim behind it (oxblood for a death, indigo for the slice end); no gradients, no glow. */
 .ew-end {
-  --end-wash: #2a0710;
-  --orn-mid: #7a1a28;
-  --orn-lo: #3e0a14;
-  --orn-hi: var(--ew-gold-1);
-  --orn-void: #4a0e18;
-  --orn-gem: var(--ew-gold-1);
+  --end-wash: rgba(22, 5, 10, 0.86);
 }
 .ew-end.is-gold {
-  --end-wash: #1d1530;
-  --orn-mid: var(--ew-gold-2);
-  --orn-lo: var(--ew-gold-3);
-  --orn-hi: var(--ew-gold-0);
-  --orn-void: #3a2716;
-  --orn-gem: var(--ew-crimson);
+  --end-wash: rgba(10, 7, 20, 0.86);
 }
 .ew-end-wash {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse 70% 60% at 42% 30%, color-mix(in srgb, var(--end-wash) 80%, transparent) 0%, transparent 70%),
-    radial-gradient(ellipse 85% 80% at 50% 50%, rgba(13, 9, 21, 0.75) 0%, rgba(5, 3, 9, 0.94) 75%);
+  background: var(--end-wash);
   animation: ew-fade-in 400ms ease-out both;
 }
 .ew-end-keeper {
@@ -38,174 +27,112 @@
 @keyframes ew-keeper-in {
   from {
     opacity: 0;
-    transform: translateX(2em);
+    transform: translateX(1.5em);
   }
 }
 .ew-end-main {
   position: absolute;
   top: 50%;
-  left: max(4em, 34% - 19em);
+  left: max(4em, 34% - 18em);
   display: grid;
   justify-items: center;
-  width: 38em;
+  width: 36em;
   transform: translateY(-50%);
   text-align: center;
 }
+
+/* the seal: the painted medallion with the realm's word set in it */
 .ew-end-stamp {
   position: relative;
-  width: 7em;
-  height: 7em;
-  animation: ew-end-stamp 420ms 80ms var(--ew-ease-out) backwards;
-}
-.ew-end-stamp .ew-seal {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform: rotate(-8deg);
+  display: grid;
+  place-items: center;
+  width: calc(190 * var(--pk));
+  height: calc(183 * var(--pk));
+  background: url('/art/eternal-wars/ui/painted/seal.webp') center / contain no-repeat;
+  animation: ew-end-stamp 360ms 80ms var(--ew-ease-out) backwards;
 }
 @keyframes ew-end-stamp {
-  0% {
+  from {
     opacity: 0;
-    transform: scale(2.4) rotate(-14deg);
-  }
-  55% {
-    opacity: 1;
-    transform: scale(0.9) rotate(3deg);
-  }
-  75% {
-    transform: scale(1.04);
-  }
-  100% {
-    transform: scale(1);
+    transform: scale(1.25);
   }
 }
-.ew-end-splash {
-  position: absolute;
-  inset: -0.6em;
-  border-radius: 50%;
-  border: 0.22em solid var(--orn-mid);
-  opacity: 0;
-  animation: ew-end-splash 520ms 260ms var(--ew-ease-out) backwards;
+.ew-end-seal {
+  margin-top: 0.1em;
+  font: 600 1.9em/1 var(--ew-font-text);
+  color: #ead3a0;
+  text-shadow: 0 0.05em 0 var(--ew-ink);
 }
-@keyframes ew-end-splash {
-  0% {
-    opacity: 0.9;
-    transform: scale(0.7);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.7);
-  }
+.ew-end-seal.is-long {
+  font-size: 1.1em;
 }
-.ew-end-title {
-  margin-top: 0.35em;
-  font: 800 3.2em/1 var(--ew-font-display);
-  letter-spacing: 0.01em;
-  animation: ew-rise-in 260ms 300ms var(--ew-ease-out) backwards;
+.ew-end.is-crimson .ew-end-seal {
+  color: #e8a08c;
 }
 .ew-end.is-crimson .ew-end-title {
-  background: linear-gradient(180deg, #fff6e6 10%, #f0dcc0 45%, #c9a27a 90%);
-  -webkit-background-clip: text;
-  background-clip: text;
+  font-size: 3.4em;
+  color: #e9c2a8;
+}
+.ew-end.is-crimson .ew-end-sub {
+  color: #d9b3a4;
+}
+.ew-end-title {
+  margin-top: 0.4em;
+  font: 600 2.6em/1 var(--ew-font-display);
+  letter-spacing: 0.01em;
+  animation: ew-fade-in 260ms 300ms var(--ew-ease-out) backwards;
 }
 .ew-end-sub {
-  margin-top: 0.4em;
-  max-width: 30em;
-  font: 500 1.05em/1.4 var(--ew-font-text);
+  margin-top: 0.5em;
+  max-width: 34em;
+  text-wrap: balance;
+  font: 400 1.05em/1.4 var(--ew-font-text);
   color: var(--ew-parch-dim);
   animation: ew-fade-in 300ms 380ms ease-out backwards;
 }
 .ew-end-div {
-  width: 70%;
-  margin: 0.9em 0 1.1em;
+  margin: 0.75em auto 1em;
   animation: ew-fade-in 300ms 420ms ease-out backwards;
 }
 .ew-end-note {
-  margin-top: 1.9em;
-  padding: 0.35em 1.4em;
-  background: linear-gradient(90deg, transparent, rgba(7, 5, 11, 0.72) 15%, rgba(7, 5, 11, 0.72) 85%, transparent);
-  font: 500 0.92em/1.35 var(--ew-font-text);
+  margin-top: 1.25em;
+  font: 400 0.92em/1.35 var(--ew-font-text);
   color: var(--ew-parch-dim);
   animation: ew-fade-in 300ms 1500ms ease-out backwards;
 }
 .ew-end-btn.ew-plate {
-  margin-top: 1.2em;
-  animation: ew-rise-in 260ms 1300ms var(--ew-ease-out) backwards;
+  margin-top: 1.25em;
+  animation: ew-fade-in 260ms 1300ms var(--ew-ease-out) backwards;
 }
 
-/* ---- the palm-leaf ledger */
-.ew-ledger {
-  position: relative;
+/* ---- the ledger: rows on the painted panel */
+.ew-ledger.ew-frame {
   width: 100%;
-  padding: 1.1em 4.2em 1.2em;
-  border-radius: 1.6em / 50%;
-  background:
-    linear-gradient(180deg, rgba(255, 240, 200, 0.28) 0 6%, transparent 18%, transparent 82%, rgba(60, 30, 8, 0.35) 94%),
-    url('/art/eternal-wars/ui/leaf.webp') 0 0 / 32em 8em,
-    #c4a06a;
-  box-shadow:
-    inset 0 0 0 0.09em rgba(60, 30, 8, 0.65),
-    inset 0 0 1.4em 0.2em rgba(70, 40, 12, 0.45),
-    0 0 0 0.09em var(--ew-ink),
-    0 0.45em 0 0.04em rgba(5, 3, 9, 0.6);
-  color: #2b1608;
-  animation: ew-leaf-in 380ms 420ms var(--ew-ease-out) backwards;
-}
-@keyframes ew-leaf-in {
-  from {
-    opacity: 0;
-    transform: scaleX(0.6) translateY(0.6em);
-  }
-}
-.ew-ledger-hole {
-  position: absolute;
-  top: 50%;
-  width: 0.8em;
-  height: 0.8em;
-  margin-top: -0.4em;
-  border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, #1a0d05, #3c2210);
-  box-shadow: 0 0.06em 0 rgba(255, 235, 200, 0.35);
-}
-.ew-ledger-hole.is-l {
-  left: 1.8em;
-}
-.ew-ledger-hole.is-r {
-  right: 1.8em;
-}
-.ew-ledger-hole::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0.14em;
-  height: 2.6em;
-  margin: -1.3em 0 0 -0.07em;
-  background: linear-gradient(180deg, transparent, #7a2c1a 20%, #a8432a 50%, #7a2c1a 80%, transparent);
-  border-radius: 0.1em;
+  padding: 1.75em 2.5em 1.75em;
+  animation: ew-fade-in 320ms 420ms var(--ew-ease-out) backwards;
 }
 .ew-ledger-title {
-  font: 700 0.7em/1.2 var(--ew-font-display);
-  letter-spacing: 0.24em;
+  font: 600 0.62em/1.2 var(--ew-font-text);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #6a3a16;
-  margin-bottom: 0.5em;
+  color: var(--ew-label-c);
+  margin-bottom: 0.75em;
 }
 .ew-ledger-rows {
   display: grid;
-  gap: 0.18em;
+  gap: 0.25em;
 }
 .ew-ledger-row {
   display: flex;
   align-items: baseline;
-  gap: 0.6em;
-  font: 600 1.02em/1.35 var(--ew-font-text);
+  gap: 0.5em;
+  font: 400 1em/1.4 var(--ew-font-text);
+  color: var(--ew-parch);
   animation: ew-ink-in 260ms var(--ew-ease-out) backwards;
 }
 @keyframes ew-ink-in {
   from {
     opacity: 0;
-    transform: translateX(-0.5em);
   }
 }
 .ew-ledger-row dt {
@@ -218,17 +145,17 @@
 .ew-ledger-row dt::after {
   content: '';
   flex: 1;
-  border-bottom: 0.12em dotted rgba(60, 30, 8, 0.55);
+  border-bottom: 0.08em dotted rgba(201, 169, 106, 0.35);
   transform: translateY(-0.25em);
 }
 .ew-ledger-row dd {
   min-width: 0;
-  font: 800 1.25em/1 var(--ew-font-display);
+  font: 600 1.1em/1 var(--ew-font-text);
   text-align: right;
-  color: #24120a;
+  color: #fbf4e6;
 }
 .ew-ledger-row.is-gold dd {
-  color: #8a1f12;
+  color: var(--ew-gold-1);
 }
 .ew-ui.is-compact .ew-end-keeper {
   display: none;
@@ -236,5 +163,5 @@
 .ew-ui.is-compact .ew-end-main {
   left: 50%;
   transform: translate(-50%, -50%);
-  width: min(38em, calc(100vw - 2em));
+  width: min(36em, calc(100vw - 2em));
 }

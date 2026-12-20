@@ -1,9 +1,9 @@
 // The dialogue (UI agent): snapshot `dialogue { id, speaker, name, portrait, text, index, total }` while menu === 'dialogue'.
-// Ink letterbox bars close in, the speaker's painted portrait strides in at the side over a wash of their colours (NPCs left, the
-// prince right; a nameplate only when there is no art), the line types out in a gilded lacquer panel under a speaker-coloured
-// nameplate banner. A press completes the line first, the next press advances (dialogue.js). A temple bell bobs when the line is
-// done; pips count the lines. Next: E / Enter / Space / click / gamepad A. Skip: the plate, Esc / gamepad Start (B is swallowed:
-// it is the world's interact button, a reflex press must not end a conversation).
+// Ink letterbox bars close in, the speaker's painted portrait strides in at the side (NPCs left, the prince right; the name tab
+// alone when there is no art), the line types out in the painted dialogue box under its painted name tab. A press completes the line
+// first, the next press advances (dialogue.js); a small painted chevron nudges when the line is done. Next: E / Enter / Space / click
+// / gamepad A. Skip: the plate, Esc / gamepad Start (B is swallowed: it is the world's interact button, a reflex press must not end a
+// conversation).
 // The typewriter writes the DOM in its own requestAnimationFrame (no React work per letter).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icons.jsx';
@@ -11,8 +11,7 @@ import { Glyph } from './Glyph.jsx';
 import { PORTRAITS, SPEAKERS, paletteVars, portraitUrl } from './art.js';
 import { createDialogueControl, NEXT_KEYS } from './dialogue.js';
 import { useMenuInput } from './useMenuInput.js';
-import { Frame, Nameplate, Pips, Plate } from './kit/Kit.jsx';
-import { Bell } from './kit/Ornaments.jsx';
+import { Frame, Nameplate, Plate } from './kit/Kit.jsx';
 import './dialogue.css';
 
 /** The portrait to show for a line, or null (no art for that speaker yet: no request, no 404). */
@@ -112,7 +111,6 @@ export default function Dialogue({ game, snap, device, reduced, leaving = false 
     >
       <div className="ew-letterbox is-top" />
       <div className="ew-letterbox is-bottom" />
-      <div className="ew-dlg-wash" key={`w${speaker}`} aria-hidden="true" />
       <Plate
         tone="quiet"
         size="sm"
@@ -139,9 +137,8 @@ export default function Dialogue({ game, snap, device, reduced, leaving = false 
           </span>
         </p>
         <div className="ew-dlg-foot">
-          {total > 1 && total <= 12 && <Pips n={total} on={index + 1} className="ew-dlg-count" label={`${index + 1} / ${total}`} />}
-          {total > 12 && (
-            <span className="ew-dlg-count ew-num">
+          {total > 1 && (
+            <span className="ew-dlg-count ew-sr">
               {index + 1} / {total}
             </span>
           )}
@@ -158,7 +155,7 @@ export default function Dialogue({ game, snap, device, reduced, leaving = false 
           >
             <span className="ew-dlg-next-label">{done && last ? 'Close' : 'Next'}</span>
             {device === 'touch' ? <Icon name="next" size="0.9em" /> : <Glyph action="interact" device={device} keyLabel="E" />}
-            <Bell className="ew-dlg-bell ew-anim-loop" />
+            <span className="ew-dlg-chev ew-anim-loop" aria-hidden="true" />
           </button>
         </div>
       </Frame>

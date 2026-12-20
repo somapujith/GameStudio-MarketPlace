@@ -92,8 +92,30 @@ export function markSeen(raw, ids) {
   return [...s].slice(-500);
 }
 
-/** The order of the ability slots on screen, left to right (the strike, biggest, sits nearest the corner). */
-export const SLOT_ORDER = Object.freeze(['dash', 'cast', 'special', 'strike']);
+/** The order of the actions in the key-hint strip, left to right. */
+export const SLOT_ORDER = Object.freeze(['strike', 'special', 'cast', 'dash']);
+
+/**
+ * Show the key-hint strip? The HUD carries no ability buttons; the strip teaches the keys in the first chamber of a run only, or
+ * always when the player turned control hints on (setting `hints`: 'auto' | 'always' | 'off'). Never on touch (it has buttons).
+ */
+export function showKeyHints(snap = {}, hints = 'auto', touch = false) {
+  if (touch || hints === 'off') return false;
+  if (hints === 'always') return true;
+  return (snap.phase === 'chamber' || snap.phase === 'arrival') && Number(snap.depth) <= 1 && !snap.boss;
+}
+
+/** The room the player is in, as a key: the painted room title shows for a moment each time it changes. '' before a run is placed. */
+export function roomKey(snap = {}) {
+  if (!snap || snap.phase === 'title' || !snap.phase) return '';
+  if (snap.phase === 'hall' || !snap.realm || snap.realm === 'hall') return 'hall';
+  return `${snap.realm}|${snap.depth ?? ''}|${snap.chamberLabel ?? ''}`;
+}
+
+/** The currencies the HUD shows, bottom up: gold always, Punya and Ashtadhatu once the player has some. */
+export function shownCurrencies(c = {}) {
+  return ['gold', 'punya', 'ashtadhatu'].filter((id) => id === 'gold' || Number(c[id]) > 0);
+}
 
 /** The held blessing in a slot (the strike / special / cast / dash blessing), or null. */
 export function slotBlessing(list, slot) {

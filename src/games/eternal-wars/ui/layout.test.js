@@ -64,6 +64,7 @@ describe('settings', () => {
       music: 0,
       sfx: 0.5,
       reducedMotion: false,
+      hints: 'auto',
     });
   });
   it('loads the saved settings over the live quality and motion preference', () => {
