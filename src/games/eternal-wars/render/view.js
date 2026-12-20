@@ -1,79 +1,204 @@
-// STAND-IN (lead) until the WORLD agent replaces it: a plain renderer, a fixed overhead camera that follows the player,
-// a floor polygon, obstacle cylinders and door blocks. Keeps the createView contract of ARCHITECTURE.md "Rendering".
+// The Eternal Wars view (WORLD agent): createView({ canvas, ctx }) per ARCHITECTURE.md "Rendering" and "SLICE 1".
+//   { scene, camera, renderer, materials, quality, governor, gpuTimer, render(alpha, dt), resize(w, h), setChamber(chamber),
+//     screenToGround(sx, sy) -> {x, z} | null, setQuality(tier | 'auto'), cinematic(spec | null), cinematicActive, dispose() }
+// The renderer runs through the platform's governor (tiers low / medium / high, dynamic resolution, a 30 fps floor); the camera follows the
+// prince (camera.js); the painted materials (materials.js) light everything; the arena of the chamber (arena/) and the realm's backdrop (sky/)
+// are rebuilt on setChamber; the transitions (transitions.js) move the camera and fade the scene; actors and vfx (ACTORS agent) are called
+// every frame. Additions to the contract (WORLD): view.setQuality, view.cinematic, view.cinematicActive, view.gfx, view.stats(), the event
+// 'view:cinematic' {active, letterbox, target}, the snapshot key `cinematic` {active, letterbox}, debug.world.* (dev / ?debug).
 import * as THREE from 'three';
 import { createMaterials } from './materials.js';
 import { createActors } from './actors/index.js';
 import { createVfx } from './vfx/index.js';
+import { createGfx } from './renderer.js';
+import { setupGovernor } from './adapt.js';
+import { TIERS, prefOf, tierConfig } from './quality.js';
+import { CAM, boundsOf, createCameraRig } from './camera.js';
+import { createLightRig } from './lights.js';
+import { buildArena } from './arena/index.js';
+import { createBackdrop } from './sky/index.js';
+import { transitionPose } from './transitions.js';
+import { sampleChamber, sampleDoors, sampleWave } from './samples.js';
 
-const CAM_OFFSET = new THREE.Vector3(0, 17, 12.5); // high, from +z: the far wall (-z) is the top of the screen
+/** Which station a talking NPC stands at (for view.cinematic({ target: 'npc:<id>' })). */
+const NPC_STATION = { yama: 'throne', chitragupta: 'desk', vishasura: 'vishasura' };
 
 export function createView({ canvas, ctx }) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const view0 = { w: canvas.clientWidth || innerWidth || 1280, h: canvas.clientHeight || innerHeight || 720, dpr: devicePixelRatio || 1 };
+  const gfx = createGfx(canvas, { tier: 'medium' });
+  const renderer = gfx.renderer;
+  const pref = prefOf(ctx.save?.get('gfx', 'auto'));
+  let tier = 'medium';
+  let pendingRebuild = false;
+  const gov = setupGovernor({
+    gl: renderer.getContext(),
+    view: view0,
+    pref,
+    onScale: (s) => gfx.setScale(s),
+    onTier: (t) => applyTier(t, false),
+  });
+  tier = gov.aq.initial.tier;
+  gfx.setTier(tier);
+  gfx.setScale(gov.aq.initial.scale ?? 1);
+  ctx.quality.tier = tier;
+
+  const materials = createMaterials({ quality: tier });
+  const lights = createLightRig(materials.shared);
+  lights.setCount(tierConfig(tier).points);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#18152f');
-  const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.5, 200);
-  scene.add(new THREE.HemisphereLight('#ffce94', '#18152f', 1.2));
-  const sun = new THREE.DirectionalLight('#ffe998', 1.6);
-  sun.position.set(-6, 14, 8);
-  scene.add(sun);
+  scene.background = new THREE.Color('#140e1f');
+  const camera = new THREE.PerspectiveCamera(CAM.fov, view0.w / Math.max(1, view0.h), 0.5, 240);
+  const rig = createCameraRig(camera);
 
-  const materials = createMaterials({ quality: ctx.quality.tier });
-  const actors = createActors({ scene, materials, ctx });
-  const vfx = createVfx({ scene, materials, ctx });
-  const offEvents = ctx.on((type, data) => vfx.onEvent(type, data));
+  const safe = (name, fn, fallback) => {
+    try {
+      return fn();
+    } catch (err) {
+      console.error(`[eternal-wars] ${name} failed`, err);
+      return fallback;
+    }
+  };
+  const actors = safe('actors', () => createActors({ scene, materials, ctx }), { update() {}, dispose() {} });
+  const vfx = safe('vfx', () => createVfx({ scene, materials, ctx }), { onEvent() {}, update() {}, dispose() {} });
+
   let arena = null;
-  const look = new THREE.Vector3();
-  const ray = new THREE.Raycaster();
-  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const ndc = new THREE.Vector2();
-  const hit = new THREE.Vector3();
+  let backdrop = null;
+  let chamber = null;
+  let bounds = null;
+  let time = 0;
+  let kick = 0; // our own shake kick from heavy hits (the sim's shake is the main source)
+  let tr = null; // the running transition { kind, phase, duration, t, anchors }
+  let cine = null; // { target, zoom, letterbox }
+  let exposure = 1;
+  const playerAt = { x: 0, z: 0 };
 
-  function buildArena(ch) {
-    const g = new THREE.Group();
-    const shape = new THREE.Shape(ch.floor.map((p) => new THREE.Vector2(p.x, -p.z)));
-    const floor = new THREE.Mesh(new THREE.ShapeGeometry(shape), materials.ground(ch.realm));
-    floor.rotation.x = -Math.PI / 2; // shape (x, -z) in its plane -> world (x, 0, z)
-    g.add(floor);
-    for (const o of ch.obstacles || []) {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(o.r, o.r * 1.1, o.h || 2.5, 10), materials.paint({ color: '#8a6a8a' }));
-      m.position.set(o.x, (o.h || 2.5) / 2, o.z);
-      g.add(m);
+  function anchorsFor(ch) {
+    const st = (id) => (ch?.stations || []).find((s) => s.id === id) || null;
+    const p = ctx.sim?.state?.player;
+    const player = p ? { x: p.x, z: p.z } : null;
+    let door = null;
+    if (ch?.exits?.length && player) {
+      door = ch.exits.reduce((b, e) => (!b || Math.hypot(e.x - player.x, e.z - player.z) < Math.hypot(b.x - player.x, b.z - player.z) ? e : b), null);
     }
-    for (const h of ch.hazards || []) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(h.x1 - h.x0, h.z1 - h.z0), materials.paint({ color: '#ffb000', emissive: '#a05000' }));
-      m.rotation.x = -Math.PI / 2;
-      m.position.set((h.x0 + h.x1) / 2, 0.02, (h.z0 + h.z1) / 2);
-      g.add(m);
-    }
-    for (const e of ch.exits || []) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3, 0.6), materials.paint({ color: '#c9a25a' }));
-      m.position.set(e.x, 1.5, e.z);
-      g.add(m);
-    }
-    return g;
+    const gate = st('gate') || (ch?.kind === 'hall' ? ch.exits?.[0] : null) || door;
+    return { player, door, gate, pool: st('pool'), entry: ch?.entry || null };
   }
+
+  const offEvents = ctx.on((type, data) => {
+    try {
+      vfx.onEvent(type, data);
+    } catch (err) {
+      console.error('[eternal-wars] vfx.onEvent failed', err);
+    }
+    if (type === 'transition') {
+      tr = { kind: data.kind, phase: data.phase, duration: data.duration || 0.6, t: 0, anchors: anchorsFor(chamber) };
+    } else if (type === 'transition:done') {
+      tr = null;
+    } else if (type === 'hit' && data?.heavy) {
+      kick = Math.max(kick, 0.45);
+    } else if (type === 'player-hurt') {
+      kick = Math.max(kick, 0.35);
+    }
+  });
+
+  function rebuildArena() {
+    if (!chamber) return;
+    if (arena) {
+      scene.remove(arena.group);
+      arena.dispose();
+      arena = null;
+    }
+    lights.clear();
+    const realm = chamber.realm === 'hall' || chamber.kind === 'hall' ? 'hall' : chamber.realm || 'paataala';
+    if (!backdrop || backdrop.realm !== realm || pendingRebuild) {
+      if (backdrop) {
+        scene.remove(backdrop.group);
+        backdrop.dispose();
+      }
+      backdrop = safe('backdrop', () => createBackdrop(realm, { materials, cfg: tierConfig(tier) }), null);
+      if (backdrop) scene.add(backdrop.group);
+    }
+    for (const s of backdrop?.lights || []) lights.add(s);
+    const pal = materials.setPalette(realm);
+    scene.background.set(pal.fog);
+    arena = safe('arena', () => buildArena(chamber, { materials, cfg: tierConfig(tier), lights }), null);
+    if (arena) scene.add(arena.group);
+    pendingRebuild = false;
+  }
+
+  function applyTier(t, rebuildNow) {
+    if (!TIERS.includes(t)) return;
+    tier = t;
+    ctx.quality.tier = t;
+    gfx.setTier(t);
+    materials.setTier(t);
+    lights.setCount(tierConfig(t).points);
+    // the build-time knobs (hulls, lamp count, gems, floor texture size) follow at the next chamber, or now when the player chose
+    pendingRebuild = true;
+    if (rebuildNow) {
+      rebuildArena();
+      gfx.warm(scene, camera);
+    }
+    gov.governor.hold?.(1200);
+  }
+
+  function resolveTarget(target) {
+    if (!target) return null;
+    if (typeof target === 'object' && Number.isFinite(target.x)) return { x: target.x, z: target.z };
+    if (typeof target === 'string' && target.startsWith('npc:')) {
+      const id = target.slice(4);
+      const fromActors = actors.positionOf?.(id);
+      if (fromActors) return fromActors;
+      const e = ctx.sim?.state?.enemies?.find((x) => x.id === id || x.kind === id);
+      if (e) return { x: e.x, z: e.z };
+      const sid = NPC_STATION[id] || id;
+      const s = (chamber?.stations || []).find((x) => x.id === sid) || chamber?.decor?.[id];
+      if (s && Number.isFinite(s.x)) return { x: s.x, z: s.z };
+    }
+    if (target === 'player') return { ...playerAt };
+    return null;
+  }
+
+  const ray = new THREE.Raycaster();
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const ndc = new THREE.Vector2();
+  const hitV = new THREE.Vector3();
+
+  ctx.addSnapshot?.(() => ({ cinematic: { active: !!cine, letterbox: !!cine?.letterbox } }));
 
   const view = {
     scene,
     camera,
     renderer,
     materials,
-    governor: null,
-    gpuTimer: null,
+    gfx,
+    get quality() {
+      return tier;
+    },
+    get governor() {
+      return gov.governor;
+    },
+    get gpuTimer() {
+      return gov.timer;
+    },
+    get cinematicActive() {
+      return !!cine;
+    },
     setChamber(ch) {
-      if (arena) {
-        scene.remove(arena);
-        arena.traverse((o) => o.geometry?.dispose());
-      }
-      arena = buildArena(ch);
-      scene.add(arena);
+      chamber = ch;
+      bounds = boundsOf(ch?.floor);
+      rebuildArena();
       const p = ctx.sim?.state?.player;
-      if (p) look.set(p.x, 0, p.z);
+      const at = p ? { x: p.x, z: p.z } : ch?.entry || { x: 0, z: 0 };
+      rig.snap(at.x, at.z, bounds, camera.aspect);
+      cine = null;
+      // build every program of the new area now (inside the transition's dark), not when it first shows
+      rig.update(0, { target: at, bounds, aspect: camera.aspect });
+      gfx.warm(scene, camera);
+      gov.governor.hold?.(1000);
     },
     resize(w, h) {
-      renderer.setSize(w, h, false);
+      gfx.resize(w, h);
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
     },
@@ -81,29 +206,135 @@ export function createView({ canvas, ctx }) {
       const r = canvas.getBoundingClientRect();
       ndc.set(((sx - r.left) / r.width) * 2 - 1, -((sy - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
-      return ray.ray.intersectPlane(plane, hit) ? { x: hit.x, z: hit.z } : null;
+      return ray.ray.intersectPlane(groundPlane, hitV) ? { x: hitV.x, z: hitV.z } : null;
+    },
+    /** A tier ('low' | 'medium' | 'high') pins the graphics (saved, the governor only adapts the resolution); 'auto' hands it back. */
+    setQuality(q) {
+      if (TIERS.includes(q)) {
+        ctx.save?.set('gfx', q);
+        gov.governor.setTier(q, { lock: true });
+        applyTier(q, true);
+      } else {
+        ctx.save?.set('gfx', 'auto');
+        gov.governor.setLock(false);
+      }
+      return tier;
+    },
+    /** { target: {x, z} | 'npc:<id>' | 'player', zoom = 1.6, letterbox = true } pushes in slowly on a speaker; null returns. */
+    cinematic(spec) {
+      const was = !!cine;
+      cine = spec ? { zoom: 1.6, letterbox: true, ...spec } : null;
+      if (!cine) rig.cinematic(null);
+      if (was !== !!cine || cine) ctx.emit('view:cinematic', { active: !!cine, letterbox: !!cine?.letterbox, target: cine?.target ?? null });
+    },
+    stats() {
+      const g = gov.governor.stats?.();
+      return { tier, scale: gfx.scale, pixelRatio: gfx.pixelRatio, path: gfx.cost.path, samples: gfx.cost.samples, calls: gfx.cost.calls, triangles: gfx.cost.triangles, programs: gfx.cost.programs, gov: g ? { tier: g.tier, scale: g.scale, locked: g.locked, budgetMs: g.budgetMs } : null, start: gov.aq.describe() };
     },
     render(alpha, dt) {
+      time += dt;
       const st = ctx.sim?.state;
+      const p = st?.player;
+      if (p) {
+        playerAt.x = p.px + (p.x - p.px) * alpha;
+        playerAt.z = p.pz + (p.z - p.pz) * alpha;
+      }
+      // the transition's progress follows the core's own clock (debug.step fast-forwards it)
+      let override = null;
+      exposure = 1;
+      if (tr) {
+        const s = ctx.state.transition;
+        if (s && s.kind === tr.kind && s.phase === tr.phase && Number.isFinite(s.left)) tr.t = 1 - s.left / Math.max(1e-3, tr.duration);
+        else tr.t = Math.min(1, tr.t + dt / Math.max(1e-3, tr.duration));
+        if (tr.phase === 'in' && !tr.inAnchored) {
+          tr.anchors = anchorsFor(chamber);
+          tr.inAnchored = true;
+        }
+        const r = transitionPose(tr.kind, tr.phase, Math.max(0, Math.min(1, tr.t)), rig.pose, tr.anchors);
+        // with reduced motion the camera holds still and only the light fades
+        override = ctx.quality.reducedMotion ? null : { pose: r.pose, weight: r.weight };
+        exposure = r.exposure;
+      }
+      if (cine) {
+        const pt = resolveTarget(cine.target) || { ...playerAt };
+        rig.cinematic({ point: pt, zoom: cine.zoom });
+      }
+      kick = Math.max(0, kick - dt * 2.5);
+      rig.update(dt, {
+        target: p ? playerAt : null,
+        aim: ctx.input?.actions,
+        bounds,
+        shake: Math.max(st?.shake || 0, kick),
+        time,
+        reducedMotion: !!ctx.quality.reducedMotion,
+        aspect: camera.aspect,
+        override,
+      });
+      lights.update(rig.pose.x, rig.pose.z, time);
+      try {
+        arena?.update(dt, time, ctx.run?.state);
+      } catch (err) {
+        console.error('[eternal-wars] arena update failed', err);
+        arena.update = () => {};
+      }
       if (st) {
-        const p = st.player;
-        const x = p.px + (p.x - p.px) * alpha;
-        const z = p.pz + (p.z - p.pz) * alpha;
-        look.lerp(new THREE.Vector3(x, 0, z), 1 - Math.exp(-dt * 6));
         actors.update(st, alpha, dt);
         vfx.update(st, ctx.run?.state, alpha, dt);
       }
-      camera.position.copy(look).add(CAM_OFFSET);
-      camera.lookAt(look);
-      renderer.render(scene, camera);
+      materials.frame({ time, exposure, width: gfx.drawSize.w, height: gfx.drawSize.h, dot: Math.max(3, 4.5 * gfx.pixelRatio * gfx.scale) });
+      gfx.render(scene, camera);
+      if (!debugAttached) attachDebug();
     },
     dispose() {
       offEvents();
       actors.dispose();
       vfx.dispose();
+      if (arena) {
+        scene.remove(arena.group);
+        arena.dispose();
+      }
+      backdrop?.dispose();
       materials.dispose();
-      renderer.dispose();
+      gov.dispose();
+      gfx.dispose();
     },
   };
+
+  // ---- debug hooks (dev and ?debug): window.__eternalwars.debug.world
+  let debugAttached = typeof window === 'undefined';
+  function attachDebug() {
+    const d = window.__eternalwars?.debug;
+    if (!d || window.__eternalwars.ctx !== ctx) return;
+    debugAttached = true;
+    d.world = {
+      view,
+      /** Load a sample chamber: 'hall' | 'arrival' | 'combat' | 'combat3'. */
+      preview(kind = 'combat', seed = 7) {
+        ctx.loadChamber(sampleChamber(kind, seed));
+        if (ctx.run?.state) ctx.run.state.doors = [];
+        return kind;
+      },
+      /** Open the gates with sample rewards (or a doors list). */
+      doors(list = 'combat3') {
+        if (ctx.run?.state) ctx.run.state.doors = Array.isArray(list) ? list : sampleDoors(list);
+        return ctx.run?.state?.doors;
+      },
+      /** Spawn ~n stand-in enemies (the bench's load). */
+      wave(n = 12) {
+        ctx.sim?.spawnWave?.(sampleWave(n));
+        return n;
+      },
+      quality: (q) => view.setQuality(q),
+      stats: () => view.stats(),
+      cinematic: (spec) => view.cinematic(spec),
+      /** Play a transition without the run flow: its 'out', then (optionally) a sample chamber loaded, then its 'in'. */
+      transition: (kind = 'descent', next = null) => ctx.transition?.(kind, () => next && ctx.loadChamber(sampleChamber(next))),
+      lock(on = true) {
+        gov.governor.setLock(on);
+        return on;
+      },
+    };
+  }
+
   return view;
 }
