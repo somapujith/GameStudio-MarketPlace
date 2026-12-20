@@ -50,6 +50,14 @@
 // *projectile-end {id, kind, x, z, reason: 'hit'|'wall'|'blocked'|'expire'}   *enemy-attack {id, kind, attack, shape, x, z, fx, fz, r, len} (the blow lands)
 // *slam {x, z, r, charge} (the special lands)   *dodge {id, kind, x, z, fx, fz} (a dancer skips away)   *cast-empty {x, z} (no gems)
 // *wave-clear {index, remaining} (every enemy of the waves so far is dead; `remaining` waves of chamber.waves are not spawned yet)
+//
+// WAVES: sim.spawnWave(list) -> the enemies made; *sim.spawnNextWave() spawns chamber.waves[next] (false when none is left).
+// state.cleared turns true once every list of chamber.waves has been spawned and every enemy is dead (a chamber without waves starts
+// cleared). Training dummies (kind 'dummy': stations with id 'dummy', chamber.dummies [{x, z}], or a spawned {kind:'dummy'}) never
+// die (health floors at 1, refills after 2.5 s untouched) and never hold a chamber open. Loading a hall chamber heals the prince.
+//
+// DEBUG (window.__eternalwars.ctx.sim.debug): god(on), killAll(), spawn(kind, x, z) -> id (an extra, not part of a wave), hurt(n),
+// heal(), autoplay('novice'|'average'|'expert'|false) -> Promise: the scripted player fights whenever there are enemies (screenshots!)
 // ---------------------------------------------------------------------------------------------------------------------------------
 import { ENEMY, PACING, PLAYER, REALM_INDEX, enemyHealth } from './tuning.js';
 import { buildFloor, collide } from './geom.js';
@@ -330,9 +338,16 @@ export function createSim({ rng, emit = () => {} } = {}) {
 
   const tickEv = { dt: 0 };
   let hasTick = false;
+  let autoBot = null; // debug.autoplay: the scripted player fights while there is something to fight
+
+  function foesLeft() {
+    const list = state.enemies;
+    for (let i = 0; i < list.length; i++) if (list[i].alive && list[i].kind !== 'dummy') return true;
+    return false;
+  }
 
   function step(dt, actions) {
-    const a = actions || NEUTRAL;
+    const a = autoBot && state.player.alive && foesLeft() ? autoBot.update(sim, dt) : actions || NEUTRAL;
     state.time += dt;
     const p = state.player;
     p.px = p.x;
@@ -433,6 +448,20 @@ export function createSim({ rng, emit = () => {} } = {}) {
         W.god = god;
         if (!p.alive) return;
         p.iframes = Math.max(p.iframes, was);
+      },
+      /**
+       * The scripted player (bot.js) takes over whenever there are enemies to fight (real input otherwise): screenshots and soak tests
+       * without hands. skill 'novice'|'average'|'expert', or false to stop. Loads the bot on demand; resolves true when it is on.
+       */
+      autoplay(skill = 'average') {
+        if (!skill) {
+          autoBot = null;
+          return Promise.resolve(false);
+        }
+        return import('./bot.js').then(({ createBot }) => {
+          autoBot = createBot({ rng: typeof rng.fork === 'function' ? rng.fork('autoplay') : rng, skill });
+          return true;
+        });
       },
       heal() {
         const p = state.player;

@@ -298,6 +298,19 @@ describe('waves and clearing', () => {
     expect(h.of('cleared')).toHaveLength(0);
   });
 
+  it('debug.autoplay fights without hands while there are enemies, and hands control back after', async () => {
+    const h = harness({ chamber: emptyRoom({ waves: [[{ kind: 'spear', x: -4, z: -6 }, { kind: 'dancer', x: 4, z: -6 }]] }) });
+    expect(await h.sim.debug.autoplay('expert')).toBe(true);
+    h.sim.spawnNextWave();
+    h.run(40, () => {});
+    expect(h.sim.state.cleared).toBe(true);
+    // no enemies: the real input moves him again
+    const x0 = h.sim.state.player.x;
+    h.run(0.5, (a) => (a.moveX = 1));
+    expect(h.sim.state.player.x).toBeGreaterThan(x0 + 2);
+    expect(await h.sim.debug.autoplay(false)).toBe(false);
+  });
+
   it('a chamber without waves starts cleared; runChamber clears a full 3-wave chamber', () => {
     expect(harness().sim.state.cleared).toBe(true);
     const r = runChamber({ seed: 3, skill: 'expert' });
