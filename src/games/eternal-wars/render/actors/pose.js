@@ -1,0 +1,447 @@
+// Eternal Wars (ACTORS): procedural animation, PURE (no three): poses are Float32Arrays of bone Euler angles (order YXZ) + root channels.
+// Conventions (model faces +z, its left is +x): a limb pitched FORWARD has a NEGATIVE x; a left arm raised outward has a POSITIVE z
+// (right arm: negative); an elbow bends forward with a negative x, a knee backward with a positive x; the spine leans forward with a
+// positive x; a positive y turns toward the model's left. `_blade` sets the right hand so the weapon along the hand's +z points at that
+// pitch in chest space (0 forward, PI/2 down, -PI/2 up); `_shield` does the same for the left hand (0 = facing forward).
+import { B, NB } from './rig.js';
+
+export const R_Y = NB * 3; // root offset up (m)
+export const R_Z = R_Y + 1; // root offset forward (m)
+export const R_S = R_Y + 2; // stretch along the facing (1 = none)
+export const R_P = R_Y + 3; // whole-body pitch (forward +)
+export const R_YAW = R_Y + 4; // whole-body extra yaw (spins)
+export const R_ROLL = R_Y + 5; // whole-body roll
+export const PL = R_Y + 6; // pose length
+
+const ROOT_KEYS = { _y: R_Y, _z: R_Z, _s: R_S, _p: R_P, _yaw: R_YAW, _r: R_ROLL };
+
+/** Compile a sparse pose description { boneName: [x, y, z], _y, _z, ..., _blade, _shield } into a Float32Array. */
+export function compilePose(desc = {}, base = null) {
+  const out = base ? Float32Array.from(base) : new Float32Array(PL);
+  if (!base) out[R_S] = 1;
+  for (const [k, v] of Object.entries(desc)) {
+    if (k in ROOT_KEYS) out[ROOT_KEYS[k]] = v;
+    else if (k in B) out.set(v, B[k] * 3);
+  }
+  if (desc._blade != null) out[B.handR * 3] = desc._blade - out[B.uArmR * 3] - out[B.fArmR * 3];
+  if (desc._shield != null) out[B.handL * 3] = desc._shield - out[B.uArmL * 3] - out[B.fArmL * 3];
+  return out;
+}
+
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
+export const smooth = (t) => t * t * (3 - 2 * t);
+export const easeOut = (t) => 1 - (1 - t) * (1 - t) * (1 - t);
+export const easeIn = (t) => t * t * t;
+
+/** out = a + (b - a) * t for every channel. */
+export function blendPose(out, a, b, t) {
+  for (let i = 0; i < PL; i++) out[i] = a[i] + (b[i] - a[i]) * t;
+  return out;
+}
+
+/**
+ * Sample a keyframed track at normalised time u. track: [[u0, pose, ease?], [u1, pose, ease?], ...] (u ascending); the ease of a key
+ * shapes the segment that ENDS at it.
+ */
+export function sampleTrack(out, track, u) {
+  if (u <= track[0][0]) return out.set(track[0][1]), out;
+  for (let i = 1; i < track.length; i++) {
+    const [u1, p1, ease] = track[i];
+    if (u <= u1) {
+      const [u0, p0] = track[i - 1];
+      const f = (u - u0) / Math.max(1e-6, u1 - u0);
+      return blendPose(out, p0, p1, (ease || smooth)(clamp01(f)));
+    }
+  }
+  out.set(track[track.length - 1][1]);
+  return out;
+}
+
+// ------------------------------------------------------------------ the poses
+
+const P = (d, base) => compilePose(d, base);
+
+const HERO_STAND = P({
+  spine: [0.05, 0, 0], head: [-0.03, 0, 0],
+  uArmL: [-0.1, 0, 0.2], fArmL: [-0.35, 0, 0],
+  uArmR: [-0.25, 0, -0.22], fArmR: [-0.7, 0, 0], _blade: 0.45,
+  thighL: [-0.12, 0, 0.06], shinL: [0.15, 0, 0], thighR: [0.1, 0, -0.06], shinR: [0.1, 0, 0], _y: -0.02,
+});
+const HERO_RUN = P({ spine: [0.22, 0, 0], head: [-0.15, 0, 0], uArmR: [-0.35, 0, -0.25], fArmR: [-1.0, 0, 0], _blade: 1.25, uArmL: [0, 0, 0.15], fArmL: [-0.6, 0, 0] });
+const lunge = { thighL: [-0.5, 0, 0.08], shinL: [0.4, 0, 0], thighR: [0.4, 0, -0.08], shinR: [0.35, 0, 0], _y: -0.08 };
+const lungeR = { thighR: [-0.5, 0, -0.08], shinR: [0.4, 0, 0], thighL: [0.4, 0, 0.08], shinL: [0.35, 0, 0], _y: -0.08 };
+const HALF_PI = Math.PI / 2;
+
+export const HERO = {
+  stand: HERO_STAND,
+  run: HERO_RUN,
+  strike1: [
+    [0, HERO_STAND],
+    [0.28, P({ ...lunge, spine: [0.1, -0.45, 0], chest: [0, -0.35, 0], uArmR: [-1.45, -1.15, 0], fArmR: [-0.2, 0, 0], handR: [HALF_PI, 0, 0], uArmL: [-0.6, 0.4, 0.3], fArmL: [-0.8, 0, 0] }), easeOut],
+    [0.52, P({ ...lunge, spine: [0.15, 0.35, 0], chest: [0, 0.35, 0], uArmR: [-1.5, 0.75, 0], fArmR: [-0.1, 0, 0], handR: [HALF_PI, 0, 0], uArmL: [-0.2, 0, 0.6], fArmL: [-0.5, 0, 0] }), easeIn],
+    [1, P({ ...lunge, spine: [0.12, 0.5, 0], chest: [0, 0.4, 0], uArmR: [-1.2, 1.1, 0], fArmR: [-0.5, 0, 0], handR: [HALF_PI, 0, 0], uArmL: [-0.2, 0, 0.5], fArmL: [-0.5, 0, 0] }), easeOut],
+  ],
+  strike2: [
+    [0, HERO_STAND],
+    [0.26, P({ ...lungeR, spine: [0.1, 0.45, 0], chest: [0, 0.3, 0], uArmR: [-1.5, 0.95, 0], fArmR: [-0.6, 0, 0], handR: [HALF_PI, 0, 0], uArmL: [-0.2, 0, 0.5], fArmL: [-0.6, 0, 0] }), easeOut],
+    [0.5, P({ ...lungeR, spine: [0.15, -0.4, 0], chest: [0, -0.35, 0], uArmR: [-1.45, -0.95, 0], fArmR: [-0.05, 0, 0], handR: [HALF_PI, 0, 0], uArmL: [-0.7, 0.3, 0.3], fArmL: [-0.7, 0, 0] }), easeIn],
+    [1, P({ ...lungeR, spine: [0.12, -0.5, 0], chest: [0, -0.4, 0], uArmR: [-1.25, -1.3, 0], fArmR: [-0.4, 0, 0], handR: [HALF_PI, 0, 0], uArmL: [-0.6, 0.3, 0.3], fArmL: [-0.8, 0, 0] }), easeOut],
+  ],
+  strike3: [
+    [0, HERO_STAND],
+    [0.42, P({ spine: [-0.25, 0, 0], chest: [-0.15, 0, 0], head: [-0.2, 0, 0], uArmR: [-2.85, 0.15, 0], fArmR: [-0.5, 0, 0], _blade: -3.4, uArmL: [-2.75, -0.2, 0], fArmL: [-0.6, 0, 0], thighL: [-0.25, 0, 0.1], thighR: [0.2, 0, -0.1], _y: 0.06 }), easeOut],
+    [0.56, P({ spine: [0.6, 0, 0], chest: [0.2, 0, 0], head: [0.1, 0, 0], uArmR: [-1.05, 0.25, 0], fArmR: [-0.15, 0, 0], _blade: 1.0, uArmL: [-1.05, -0.3, 0], fArmL: [-0.2, 0, 0], thighL: [-0.85, 0, 0.12], shinL: [0.9, 0, 0], thighR: [0.55, 0, -0.1], shinR: [0.6, 0, 0], _y: -0.24 }), easeIn],
+    [1, P({ spine: [0.5, 0, 0], chest: [0.15, 0, 0], head: [0, 0, 0], uArmR: [-0.95, 0.25, 0], fArmR: [-0.2, 0, 0], _blade: 1.05, uArmL: [-0.95, -0.3, 0], fArmL: [-0.25, 0, 0], thighL: [-0.8, 0, 0.12], shinL: [0.85, 0, 0], thighR: [0.5, 0, -0.1], shinR: [0.55, 0, 0], _y: -0.22 })],
+  ],
+  dash: P({ spine: [0.55, 0, 0], chest: [0.1, 0, 0], head: [-0.35, 0, 0], uArmR: [0.75, 0, -0.35], fArmR: [-0.25, 0, 0], _blade: 2.4, uArmL: [0.8, 0, 0.35], fArmL: [-0.3, 0, 0], thighL: [-1.0, 0, 0.05], shinL: [1.0, 0, 0], thighR: [0.65, 0, -0.05], shinR: [0.6, 0, 0], _s: 1.14, _y: 0.04 }),
+  cast: [
+    [0, HERO_STAND],
+    [0.35, P({ spine: [0.05, -0.3, 0], chest: [0, -0.15, 0], head: [-0.15, 0.25, 0], uArmL: [-2.05, 0.2, 0.1], fArmL: [-0.1, 0, 0], handL: [0.4, 0, 0], uArmR: [0.15, 0, -0.3], fArmR: [-0.4, 0, 0], _blade: 1.0, ...lunge }), easeOut],
+    [1, P({ spine: [0.08, -0.3, 0], chest: [0, -0.15, 0], head: [-0.12, 0.25, 0], uArmL: [-1.75, 0.2, 0.1], fArmL: [-0.2, 0, 0], handL: [0.6, 0, 0], uArmR: [0.1, 0, -0.3], fArmR: [-0.5, 0, 0], _blade: 1.0, ...lunge })],
+  ],
+  charge: P({ spine: [0.3, 0, 0], chest: [0.1, 0, 0], head: [-0.1, 0, 0], uArmR: [-1.75, 0.4, 0], fArmR: [-0.95, 0, 0], _blade: HALF_PI, uArmL: [-1.75, -0.4, 0], fArmL: [-0.95, 0, 0], thighL: [-0.65, 0, 0.2], shinL: [1.0, 0, 0], thighR: [-0.65, 0, -0.2], shinR: [1.0, 0, 0], _y: -0.2 }),
+  release: P({ spine: [0.55, 0, 0], chest: [0.2, 0, 0], head: [-0.25, 0, 0], uArmR: [-0.75, 0.35, 0], fArmR: [-0.35, 0, 0], _blade: HALF_PI, uArmL: [-0.75, -0.35, 0], fArmL: [-0.35, 0, 0], thighL: [-1.05, 0, 0.3], shinL: [1.35, 0, 0], thighR: [-0.9, 0, -0.3], shinR: [1.45, 0, 0], _y: -0.36 }),
+  hurt: P({ spine: [-0.3, 0.1, 0], chest: [-0.15, 0, 0], head: [-0.3, 0, 0], uArmL: [0.25, 0, 0.55], fArmL: [-0.6, 0, 0], uArmR: [0.2, 0, -0.5], fArmR: [-0.7, 0, 0], _blade: 1.6, thighL: [-0.2, 0, 0.08], shinL: [0.3, 0, 0], thighR: [0.25, 0, -0.08], shinR: [0.2, 0, 0], _z: -0.1 }),
+  kneel: P({ spine: [0.55, 0, 0], chest: [0.2, 0, 0], head: [0.6, 0, 0], uArmL: [-0.4, 0, 0.1], fArmL: [-0.3, 0, 0], uArmR: [-0.4, 0, -0.1], fArmR: [-0.3, 0, 0], _blade: 1.4, thighL: [-1.45, 0, 0.12], shinL: [2.2, 0, 0], thighR: [-0.2, 0, -0.1], shinR: [1.9, 0, 0], _y: -0.42 }),
+};
+HERO.dead = [
+  [0, HERO.hurt],
+  [0.35, HERO.kneel, easeOut],
+  [1, P({ _p: 1.35, _y: -0.42, _z: 0.25 }, HERO.kneel), easeIn],
+];
+HERO.rise = [
+  [0, P({ _y: -1.7 }, HERO.kneel)],
+  [0.45, HERO.kneel, easeOut],
+  [0.75, P({ spine: [0.2, 0, 0], head: [-0.25, 0, 0], uArmL: [-0.2, 0, 0.5], uArmR: [-0.2, 0, -0.5], thighL: [-0.5, 0, 0.1], shinL: [0.7, 0, 0], thighR: [0.1, 0, -0.1], shinR: [0.4, 0, 0], _y: -0.12 }, HERO_STAND)],
+  [1, HERO_STAND],
+];
+
+const ASURA_STAND = P({ spine: [0.12, 0, 0], head: [-0.05, 0, 0], uArmL: [-0.05, 0, 0.18], fArmL: [-0.4, 0, 0], uArmR: [-0.3, 0, -0.18], fArmR: [-0.95, 0, 0], _blade: -0.35, thighL: [-0.1, 0, 0.1], shinL: [0.15, 0, 0], thighR: [0.12, 0, -0.1], shinR: [0.15, 0, 0], _y: -0.03 });
+export const SPEAR = {
+  stand: ASURA_STAND,
+  run: P({ spine: [0.25, 0, 0], uArmR: [-0.4, 0, -0.2], fArmR: [-1.0, 0, 0], _blade: -0.1, fArmL: [-0.6, 0, 0] }, ASURA_STAND),
+  windup: P({ spine: [-0.15, -0.6, 0], chest: [0, -0.25, 0], head: [0, 0.6, 0], uArmR: [-2.65, -0.25, -0.25], fArmR: [-0.55, 0, 0], _blade: -0.15, uArmL: [-1.55, 0.25, 0.2], fArmL: [-0.1, 0, 0], thighL: [-0.4, 0, 0.12], shinL: [0.25, 0, 0], thighR: [0.35, 0, -0.1], shinR: [0.3, 0, 0], _y: -0.06 }),
+  attack: [
+    [0, null],
+    [0.25, P({ spine: [0.35, 0.45, 0], chest: [0.1, 0.2, 0], head: [0, -0.4, 0], uArmR: [-1.55, 0.25, 0], fArmR: [-0.1, 0, 0], _blade: 0.2, uArmL: [0.3, 0, 0.35], fArmL: [-0.5, 0, 0], thighL: [-0.55, 0, 0.12], shinL: [0.4, 0, 0], thighR: [0.45, 0, -0.1], shinR: [0.35, 0, 0], _y: -0.08, _z: 0.1 }), easeIn],
+    [1, P({ spine: [0.3, 0.35, 0], chest: [0.05, 0.15, 0], head: [0, -0.3, 0], uArmR: [-1.1, 0.25, 0], fArmR: [-0.4, 0, 0], _blade: 0.6, uArmL: [0.2, 0, 0.3], fArmL: [-0.5, 0, 0], thighL: [-0.5, 0, 0.12], shinL: [0.4, 0, 0], thighR: [0.4, 0, -0.1], shinR: [0.35, 0, 0], _y: -0.07, _z: 0.1 }), easeOut],
+  ],
+};
+
+const BRUTE_STAND = P({ spine: [0.12, 0, 0], head: [-0.08, 0, 0], uArmL: [-0.55, -0.3, 0.1], fArmL: [-1.15, 0, 0], _shield: 0, uArmR: [-0.1, 0, -0.3], fArmR: [-0.5, 0, 0], _blade: 0.75, thighL: [-0.05, 0, 0.16], shinL: [0.12, 0, 0], thighR: [0.05, 0, -0.16], shinR: [0.12, 0, 0], _y: -0.04 });
+export const BRUTE = {
+  stand: BRUTE_STAND,
+  run: P({ spine: [0.22, 0, 0], uArmR: [-0.2, 0, -0.35], fArmR: [-0.7, 0, 0], _blade: 0.3 }, BRUTE_STAND),
+  windup: P({ spine: [-0.2, -0.2, 0], chest: [-0.1, 0, 0], head: [0.05, 0.15, 0], uArmR: [-2.95, 0.05, -0.1], fArmR: [-0.55, 0, 0], _blade: -2.8, uArmL: [-0.45, -0.1, 0.35], fArmL: [-1.0, 0, 0], _shield: 0.2, thighL: [-0.25, 0, 0.18], shinL: [0.3, 0, 0], thighR: [0.2, 0, -0.18], shinR: [0.25, 0, 0], _y: -0.05 }),
+  attack: [
+    [0, null],
+    [0.3, P({ spine: [0.55, 0.1, 0], chest: [0.15, 0, 0], head: [-0.15, 0, 0], uArmR: [-0.95, 0.15, 0], fArmR: [-0.1, 0, 0], _blade: 1.05, uArmL: [-0.4, -0.2, 0.3], fArmL: [-1.0, 0, 0], _shield: -0.45, thighL: [-0.6, 0, 0.2], shinL: [0.7, 0, 0], thighR: [0.45, 0, -0.18], shinR: [0.5, 0, 0], _y: -0.2 }), easeIn],
+    [1, P({ spine: [0.45, 0.1, 0], chest: [0.12, 0, 0], head: [-0.1, 0, 0], uArmR: [-0.9, 0.15, 0], fArmR: [-0.15, 0, 0], _blade: 1.1, uArmL: [-0.4, -0.2, 0.3], fArmL: [-1.0, 0, 0], _shield: -0.4, thighL: [-0.55, 0, 0.2], shinL: [0.65, 0, 0], thighR: [0.4, 0, -0.18], shinR: [0.45, 0, 0], _y: -0.18 })],
+  ],
+  block: P({ spine: [0.3, 0, 0], chest: [0.05, 0, 0], head: [0.1, 0, 0], uArmL: [-1.25, -0.5, 0], fArmL: [-0.95, 0, 0], _shield: -0.3, uArmR: [0.2, 0, -0.35], fArmR: [-0.6, 0, 0], _blade: 1.3, thighL: [-0.5, 0, 0.18], shinL: [0.7, 0, 0], thighR: [0.3, 0, -0.18], shinR: [0.6, 0, 0], _y: -0.16 }),
+};
+
+const DANCER_STAND = P({ spine: [0.25, 0, 0], head: [-0.2, 0, 0], uArmL: [-0.5, 0, 0.75], fArmL: [-0.9, 0, 0], uArmR: [-0.5, 0, -0.75], fArmR: [-0.9, 0, 0], thighL: [-0.45, 0, 0.3], shinL: [0.7, 0, 0], thighR: [-0.1, 0, -0.3], shinR: [0.55, 0, 0], _y: -0.13 });
+export const DANCER = {
+  stand: DANCER_STAND,
+  run: P({ spine: [0.4, 0, 0], uArmL: [0.6, 0, 0.5], uArmR: [0.6, 0, -0.5], fArmL: [-0.4, 0, 0], fArmR: [-0.4, 0, 0], _y: -0.06 }, DANCER_STAND),
+  windup: P({ spine: [0.35, -0.65, 0], chest: [0.1, -0.2, 0], head: [-0.2, 0.7, 0], uArmL: [-1.25, -0.55, 0], fArmL: [-0.9, 0, 0], uArmR: [-1.25, 0.55, 0], fArmR: [-0.9, 0, 0], thighL: [-0.75, 0, 0.35], shinL: [1.1, 0, 0], thighR: [-0.25, 0, -0.35], shinR: [0.9, 0, 0], _y: -0.24 }),
+  attack: [
+    [0, null],
+    [0.15, P({ spine: [0.2, 0, 0], uArmL: [-1.5, 0, 1.25], fArmL: [-0.15, 0, 0], uArmR: [-1.5, 0, -1.25], fArmR: [-0.15, 0, 0], thighL: [-0.6, 0, 0.2], shinL: [0.5, 0, 0], thighR: [0.4, 0, -0.2], shinR: [0.4, 0, 0], _y: -0.06, _z: 0.15 }), easeOut],
+    [0.75, P({ spine: [0.2, 0, 0], uArmL: [-1.5, 0, 1.25], fArmL: [-0.15, 0, 0], uArmR: [-1.5, 0, -1.25], fArmR: [-0.15, 0, 0], thighL: [-0.6, 0, 0.2], shinL: [0.5, 0, 0], thighR: [0.4, 0, -0.2], shinR: [0.4, 0, 0], _y: -0.06, _z: 0.4 }), (t) => t],
+    [1, P({ _z: 0.4 }, DANCER_STAND), easeOut],
+  ],
+};
+
+const GENERIC_HURT = P({ spine: [-0.3, 0.1, 0], chest: [-0.12, 0, 0], head: [-0.3, 0, 0], uArmL: [0.3, 0, 0.6], fArmL: [-0.5, 0, 0], uArmR: [0.3, 0, -0.6], fArmR: [-0.5, 0, 0], _z: -0.12 });
+const GENERIC_KNEEL = P({ spine: [0.6, 0, 0], chest: [0.2, 0, 0], head: [0.6, 0, 0], uArmL: [-0.3, 0, 0.15], uArmR: [-0.3, 0, -0.15], thighL: [-1.4, 0, 0.12], shinL: [2.2, 0, 0], thighR: [-0.25, 0, -0.1], shinR: [1.9, 0, 0], _y: -0.42 });
+export const COMMON = {
+  hurt: GENERIC_HURT,
+  dead: [
+    [0, GENERIC_HURT],
+    [0.3, GENERIC_KNEEL, easeOut],
+    [1, P({ _p: 1.3, _y: -0.45, _z: 0.2 }, GENERIC_KNEEL), easeIn],
+  ],
+  rise: [
+    [0, P({ _y: -1.9 }, GENERIC_KNEEL)],
+    [0.6, P({ _y: -0.1 }, GENERIC_KNEEL), easeOut],
+    [1, null],
+  ],
+};
+
+export const VISHASURA = {
+  stand: P({ hips: [0, 0, 0.05], spine: [0.02, 0.1, -0.04], head: [-0.08, -0.15, 0.08], uArmR: [-0.35, 0, -0.42], fArmR: [-0.95, 0, 0], handR: [1.3, 0, 0.42], uArmL: [0.25, 0, 0.55], fArmL: [-1.55, 0, 0], handL: [0, 0, 0.3], thighL: [-0.12, 0, 0.12], shinL: [0.2, 0, 0], thighR: [0.05, 0, -0.04], shinR: [0, 0, 0] }),
+};
+VISHASURA.talk = P({ head: [-0.12, -0.05, 0.04], uArmL: [-0.95, 0.25, 0.45], fArmL: [-0.85, 0, 0], handL: [0.3, 0, 0] }, VISHASURA.stand);
+VISHASURA.run = P({ spine: [0.2, 0, 0], hips: [0, 0, 0], head: [-0.1, 0, 0], uArmL: [0.1, 0, 0.2], fArmL: [-0.6, 0, 0] }, VISHASURA.stand);
+
+const SEAT = { thighL: [-1.5, 0, 0.14], shinL: [1.45, 0, 0], thighR: [-1.5, 0, -0.14], shinR: [1.45, 0, 0], _y: -0.42 };
+export const YAMA = {
+  stand: P({ ...SEAT, spine: [-0.04, 0, 0], head: [0.06, 0, 0], uArmR: [-0.45, 0, -0.4], fArmR: [-0.95, 0, 0], handR: [1.4, 0, 0.4], uArmL: [-0.45, 0, 0.22], fArmL: [-1.05, 0, 0], handL: [0.6, 0, 0] }),
+};
+YAMA.talk = P({ head: [-0.02, 0, 0], spine: [0.05, 0, 0], uArmL: [-1.15, 0.2, 0.35], fArmL: [-0.8, 0, 0], handL: [0.3, 0, 0] }, YAMA.stand);
+
+export const CHITRA = {
+  stand: P({ spine: [0.2, 0, 0], chest: [0.05, 0, 0], head: [0.45, 0, 0], uArmL: [-0.45, -0.45, 0.1], fArmL: [-1.35, 0, 0], handL: [0.3, 0.2, 0], uArmR: [-0.5, 0.35, -0.1], fArmR: [-1.25, 0, 0], handR: [0.4, 0, 0], thighL: [-0.05, 0, 0.06], thighR: [0.05, 0, -0.06] }),
+};
+CHITRA.talk = P({ spine: [0.05, 0, 0], head: [-0.12, 0, 0], uArmR: [-0.9, 0.3, -0.35], fArmR: [-0.9, 0, 0] }, CHITRA.stand);
+
+export const DUMMY = { stand: P({}) };
+
+/** Which pose set a kind uses. */
+export function familyOf(kind) {
+  switch (kind) {
+    case 'prince':
+    case 'player':
+      return 'hero';
+    case 'brute':
+      return 'brute';
+    case 'dancer':
+      return 'dancer';
+    case 'vishasura':
+      return 'vishasura';
+    case 'yama':
+      return 'yama';
+    case 'chitragupta':
+      return 'chitra';
+    case 'dummy':
+      return 'dummy';
+    default:
+      return 'spear';
+  }
+}
+
+const SETS = { hero: HERO, spear: SPEAR, brute: BRUTE, dancer: DANCER, vishasura: VISHASURA, yama: YAMA, chitra: CHITRA, dummy: DUMMY };
+
+/** Default action lengths (s) when the sim does not say (entity.actionDur wins). */
+export const DUR = { strike1: 0.32, strike2: 0.32, strike3: 0.5, cast: 0.4, dash: 0.2, hurt: 0.3, attack: 0.4, windup: 0.6, recover: 0.4, stagger: 0.4, dead: 0.9, rise: 1.4, release: 0.45, spawn: 0.8 };
+
+/**
+ * The animation "clip" an entity is in, from its sim fields: one of
+ * idle run strike1 strike2 strike3 dash cast special release hurt dead rise talk windup attack recover stagger block spawn.
+ * v: { action, combo, speed, rising, talking, releasing, spawning, alive } (the actor's view of the entity).
+ */
+export function clipOf(v) {
+  if (v.rising) return 'rise';
+  if (v.spawning) return 'spawn';
+  if (v.alive === false || v.action === 'dead') return 'dead';
+  if (v.releasing) return 'release';
+  switch (v.action) {
+    case 'strike':
+      return `strike${Math.min(3, Math.max(1, v.combo || 1))}`;
+    case 'run':
+    case 'move':
+      return 'run';
+    case 'dash':
+    case 'cast':
+    case 'hurt':
+    case 'windup':
+    case 'attack':
+    case 'recover':
+    case 'stagger':
+    case 'block':
+      return v.action;
+    case 'special':
+      return 'special';
+    default:
+      if (v.talking) return 'talk';
+      return (v.speed || 0) > 0.4 ? 'run' : 'idle';
+  }
+}
+
+const tmpA = new Float32Array(PL);
+
+/**
+ * The target pose for a clip at time t (s in the clip) for a family. Writes into out and returns it. Pure.
+ * ex: { speed, charge, telegraphT, dur } extra inputs.
+ */
+export function clipPose(out, family, clip, t, ex = {}) {
+  const set = SETS[family] || SPEAR;
+  const stand = set.stand;
+  const dur = ex.dur || DUR[clip] || 0.4;
+  const u = clamp01(t / dur);
+  const track = (tr) => {
+    // a track whose first or last pose is null starts or ends at the stand pose
+    const first = tr[0][1] || stand;
+    const last = tr[tr.length - 1][1] || stand;
+    if (first === tr[0][1] && last === tr[tr.length - 1][1]) return sampleTrack(out, tr, u);
+    const fixed = tr.map(([k, p, e], i) => [k, p || (i === 0 ? first : last), e]);
+    return sampleTrack(out, fixed, u);
+  };
+  switch (clip) {
+    case 'run':
+      out.set(set.run || stand);
+      return out;
+    case 'strike1':
+    case 'strike2':
+    case 'strike3':
+      if (set[clip]) return track(set[clip]);
+      if (set.attack) return track(set.attack);
+      break;
+    case 'dash':
+      out.set(set.dash || set.run || stand);
+      return out;
+    case 'cast':
+      if (set.cast) return track(set.cast);
+      break;
+    case 'special':
+      if (set.charge) return blendPose(out, stand, set.charge, smooth(clamp01((ex.charge ?? 1) * 1.6 + 0.25)));
+      if (set.windup) return out.set(set.windup), out;
+      break;
+    case 'release':
+      if (set.release) {
+        if (u < 0.25) return blendPose(out, set.charge, set.release, easeIn(u / 0.25));
+        out.set(set.release);
+        if (u > 0.7) blendPose(out, set.release, stand, smooth((u - 0.7) / 0.3));
+        return out;
+      }
+      break;
+    case 'windup': {
+      const w = set.windup;
+      if (w) return blendPose(out, stand, w, easeOut(clamp01(ex.telegraphT != null ? ex.telegraphT * 1.4 : u * 1.4)));
+      break;
+    }
+    case 'attack':
+      if (set.attack) {
+        const tr = set.attack;
+        const fixed = tr[0][1] ? tr : [[0, set.windup || stand], ...tr.slice(1)];
+        track(fixed);
+        // the twin-blade dancer whirls two whole turns (whole turns: the spin ends facing where it started)
+        if (family === 'dancer') out[R_YAW] += Math.PI * 4 * smooth(clamp01((u - 0.12) / 0.63));
+        return out;
+      }
+      break;
+    case 'recover':
+      if (set.attack) {
+        const tr = set.attack;
+        return blendPose(out, tr[tr.length - 1][1] || stand, stand, smooth(u));
+      }
+      break;
+    case 'block':
+      if (set.block) return blendPose(out, stand, set.block, easeOut(clamp01(u * 3)));
+      break;
+    case 'hurt':
+    case 'stagger':
+      return blendPose(out, stand, set.hurt || COMMON.hurt, Math.sin(Math.PI * Math.min(1, u)) * 0.9 + (u < 0.5 ? 0.1 : 0));
+    case 'dead':
+      if (family === 'dummy') return out.set(stand), out;
+      return track(set.dead || COMMON.dead);
+    case 'rise':
+      return track(set.rise || COMMON.rise);
+    case 'spawn':
+      return track(COMMON.rise);
+    case 'talk':
+      if (set.talk) return out.set(set.talk), out;
+      break;
+    default:
+      break;
+  }
+  out.set(stand);
+  return out;
+}
+
+/**
+ * Procedural layers on top of a pose (pure): the run cycle (phase in radians, amount 0..1), breathing, talking gestures.
+ * time: s since the actor appeared (for breathing / gestures).
+ */
+export function addLayers(out, family, clip, { phase = 0, amount = 0, time = 0, talk = 0, hurt = 0 } = {}) {
+  if (amount > 0.001) {
+    const s = Math.sin(phase);
+    const c = Math.cos(phase);
+    const a = amount;
+    const legA = family === 'brute' ? 0.55 : 0.75;
+    out[B.thighL * 3] += -s * legA * a;
+    out[B.thighR * 3] += s * legA * a;
+    out[B.shinL * 3] += Math.max(0, c) * 1.0 * a + 0.15 * a;
+    out[B.shinR * 3] += Math.max(0, -c) * 1.0 * a + 0.15 * a;
+    out[B.uArmL * 3] += s * 0.55 * a;
+    if (family !== 'hero' || clip === 'run') out[B.uArmR * 3] += -s * (family === 'hero' ? 0.25 : 0.45) * a;
+    out[B.hips * 3 + 1] += s * 0.12 * a;
+    out[B.chest * 3 + 1] += -s * 0.14 * a;
+    out[R_Y] += (Math.abs(c) * 0.07 - 0.03) * a;
+  }
+  // breathing (and a slow weight shift) everywhere
+  const br = Math.sin(time * 2.1);
+  out[B.chest * 3] += br * 0.025;
+  out[B.uArmL * 3 + 2] += br * 0.02;
+  out[B.uArmR * 3 + 2] -= br * 0.02;
+  out[B.head * 3] += Math.sin(time * 0.7) * 0.03;
+  if (talk > 0.001) {
+    const g = Math.sin(time * 5.3) * 0.5 + Math.sin(time * 3.1) * 0.5;
+    out[B.head * 3] += g * 0.08 * talk;
+    out[B.head * 3 + 1] += Math.sin(time * 1.9) * 0.12 * talk;
+    const arm = family === 'chitra' ? B.uArmR : B.uArmL;
+    out[arm * 3] += Math.sin(time * 2.7) * 0.25 * talk;
+    out[(arm + 1) * 3] += Math.sin(time * 3.4 + 1) * 0.2 * talk;
+  }
+  if (family === 'chitra' && clip !== 'talk') {
+    // the stylus scratching at the palm leaves
+    out[B.fArmR * 3 + 1] += Math.sin(time * 9) * 0.12;
+    out[B.handR * 3] += Math.sin(time * 13) * 0.15;
+  }
+  if (hurt > 0.001) {
+    out[B.spine * 3] -= 0.25 * hurt;
+    out[B.head * 3] -= 0.2 * hurt;
+    out[R_Z] -= 0.06 * hurt;
+  }
+  return out;
+}
+
+/** Run-cycle phase speed (rad/s) for a ground speed (m/s): a ~1.7 m stride, so feet do not skate. */
+export function runPhaseRate(speed, scale = 1) {
+  return (speed / (1.7 * scale)) * Math.PI * 2;
+}
+
+/**
+ * A critically damped spring, in place on s = { x, v }: one step toward target. Pure, frame-rate independent enough for dt <= 0.05.
+ * Returns s.x.
+ */
+export function spring(s, target, stiffness, dt) {
+  const w = stiffness;
+  const f = 1 + 2 * dt * w;
+  const oo = w * w;
+  const hoo = dt * oo;
+  const hhoo = dt * hoo;
+  const det = 1 / (f + hhoo);
+  const x = det * (f * s.x + dt * s.v + hhoo * target);
+  const v = det * (s.v + hoo * (target - s.x));
+  s.x = x;
+  s.v = v;
+  return x;
+}
+
+/**
+ * Cloth-chain state for the trailing sash / cloak / hair: three bones lagging more and more.
+ * update(chain, localVelX, localVelZ, turnRate, dt, time) -> writes chain.out [pitch0, roll0, pitch1, roll1, pitch2, roll2] (LOCAL angles).
+ */
+export function createChain() {
+  return {
+    p: [{ x: 0, v: 0 }, { x: 0, v: 0 }, { x: 0, v: 0 }],
+    r: [{ x: 0, v: 0 }, { x: 0, v: 0 }, { x: 0, v: 0 }],
+    hair: { x: 0, v: 0 },
+    out: new Float32Array(7),
+  };
+}
+
+const CHAIN_K = [14, 9, 6];
+export function updateChain(ch, vx, vz, turn, dt, time, { rest = 0.12, gain = 0.16, max = 1.45 } = {}) {
+  // forward speed swings the cloth back (positive pitch = toward -z); sideways speed and turning swing it across
+  const fwd = Math.max(-2, Math.min(14, vz));
+  const flutter = Math.min(1, Math.abs(fwd) / 8);
+  let prevP = 0;
+  let prevR = 0;
+  for (let i = 0; i < 3; i++) {
+    const tgtP = Math.min(max, rest + fwd * gain * (1 + i * 0.25)) + Math.sin(time * 11 - i * 1.3) * 0.12 * flutter;
+    const tgtR = Math.max(-0.9, Math.min(0.9, -vx * 0.1 - turn * 0.12)) + Math.sin(time * 7 - i) * 0.05 * flutter;
+    const p = spring(ch.p[i], tgtP, CHAIN_K[i], dt);
+    const r = spring(ch.r[i], tgtR, CHAIN_K[i], dt);
+    ch.out[i * 2] = p - prevP;
+    ch.out[i * 2 + 1] = r - prevR;
+    prevP = p;
+    prevR = r;
+  }
+  ch.out[6] = spring(ch.hair, Math.min(0.7, Math.max(-0.2, fwd * 0.07)), 10, dt);
+  return ch.out;
+}

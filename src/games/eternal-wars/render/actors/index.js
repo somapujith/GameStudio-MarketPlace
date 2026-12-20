@@ -1,43 +1,540 @@
-// STAND-IN (lead) until the ACTORS agent replaces this folder: a capsule per entity, turned to its facing.
+// Eternal Wars (ACTORS): the characters. createActors({ scene, materials, ctx }) -> { update(simState, alpha, dt), dispose(), anchor(id) }.
+// One actor per entity id: the player, every enemy, the hall NPCs (Yama at the 'throne' station, Chitragupta behind the 'desk',
+// Vishasura at the 'vishasura' station; or chamber.npcs) and the debug gallery. Each kind first tries
+// /models/eternal-wars/<kind>.glb (glb.js) and otherwise draws its procedural stand-in (designs.js), animated procedurally from the
+// sim fields (pose.js). Cost per actor: 1 draw call (painted vertex colours) or one per colour slot, +1 ink outline (not on 'low'),
+// +1 hit-flash shell only while flashing; every blob shadow together is 1 draw call. No per-frame allocations.
 import * as THREE from 'three';
 import { rotYFor } from '../../game/config.js';
+import { B, NB, makeSkeleton } from './rig.js';
+import { DESIGNS, designKindFor } from './designs.js';
+import { DUR, PL, R_P, R_ROLL, R_S, R_Y, R_YAW, R_Z, addLayers, blendPose, clipOf, clipPose, clamp01, createChain, familyOf, runPhaseRate, smooth, updateChain } from './pose.js';
+import { createInk, createShadows, createShellLevels, shellLevel } from './shells.js';
+import { createGhosts } from './ghosts.js';
+import { createGallery } from './gallery.js';
+import { instantiateModel, modelNow } from './glb.js';
+import { npcsForChamber, sharedFor } from './shared.js';
 
-export function createActors({ scene, materials }) {
-  const actors = new Map();
-  const geo = new THREE.CapsuleGeometry(0.45, 1, 4, 8);
-  const make = (e) => {
-    const g = new THREE.Group();
-    const color = e.id === 'player' ? '#c8283c' : e.boss ? '#ffe998' : '#7a3a8a';
-    const body = new THREE.Mesh(geo, materials.paint({ color }));
-    body.position.y = 0.95;
-    g.add(body);
-    scene.add(g);
-    return g;
-  };
-  const place = (g, e, alpha) => {
-    g.position.set(e.px + (e.x - e.px) * alpha, 0, e.pz + (e.z - e.pz) * alpha);
-    g.rotation.y = rotYFor(e.fx, e.fz);
-    g.scale.setScalar(e.alive === false ? Math.max(0.01, 1 - (e.dying || 0)) : 1);
-  };
+const TAU = Math.PI * 2;
+const wrap = (a) => a - TAU * Math.floor((a + Math.PI) / TAU);
+const FADE = { strike1: 0.06, strike2: 0.06, strike3: 0.08, dash: 0.05, hurt: 0.05, stagger: 0.05, attack: 0.05, release: 0.05, dead: 0.1, idle: 0.18, run: 0.14 };
+const SIM_TIMED = new Set(['strike1', 'strike2', 'strike3', 'dash', 'cast', 'hurt', 'stagger', 'windup', 'attack', 'recover', 'block']);
+const SHADOW_R = { brute: 0.75, yama: 0.42, dummy: 0.4 };
+// cloth chain tuning per family: rest angle, swing gain, parent compensation and which parents carry it
+const CHAIN = {
+  hero: { rest: 0.14, gain: 0.17, max: 1.5, comp: [B.hips, B.spine, B.chest] },
+  spear: { rest: 0.12, gain: 0.12, max: 1.2, comp: [B.hips] },
+  brute: { rest: 0.12, gain: 0.1, max: 1.0, comp: [B.hips] },
+  dancer: { rest: 0.16, gain: 0.18, max: 1.5, comp: [B.hips] },
+  vishasura: { rest: 0.1, gain: 0.1, max: 1.1, comp: [B.hips, B.spine, B.chest] },
+  yama: { rest: 0.35, gain: 0.05, max: 0.6, comp: [] },
+  chitra: { rest: 0.1, gain: 0.08, max: 0.8, comp: [B.hips, B.spine, B.chest] },
+  dummy: { rest: 0, gain: 0, max: 0, comp: [] },
+};
+
+function createLibrary(materials) {
+  const designs = new Map();
+  let vc;
   return {
-    update(state, alpha) {
-      const seen = new Set();
-      for (const e of [state.player, ...state.enemies]) {
-        if (!actors.has(e.id)) actors.set(e.id, make(e));
-        place(actors.get(e.id), e, alpha);
-        seen.add(e.id);
+    design(kind) {
+      if (!designs.has(kind)) designs.set(kind, DESIGNS[kind]());
+      return designs.get(kind);
+    },
+    /** The painted material with vertex colours when the WORLD materials support it (paint({ vertexColors: true })), else null. */
+    vertexMaterial() {
+      if (vc === undefined) {
+        try {
+          const m = materials.paint({ color: '#ffffff', vertexColors: true });
+          vc = m && m.vertexColors === true ? m : null;
+        } catch {
+          vc = null;
+        }
       }
-      for (const [id, g] of actors) {
-        if (!seen.has(id)) {
-          scene.remove(g);
+      return vc;
+    },
+    dispose() {
+      for (const d of designs.values()) {
+        d.geo.all.dispose();
+        for (const s of d.geo.slots) s.geometry.dispose();
+      }
+      designs.clear();
+    },
+  };
+}
+
+function skinned(geometry, material, skeleton) {
+  const m = new THREE.SkinnedMesh(geometry, material);
+  m.bind(skeleton, new THREE.Matrix4());
+  m.frustumCulled = false;
+  return m;
+}
+
+export function createActors({ scene, materials, ctx }) {
+  const shared = sharedFor(ctx);
+  const lib = createLibrary(materials);
+  const ink = createInk();
+  const flashLv = createShellLevels('#b8b0a8', 4);
+  const emberLv = createShellLevels('#c4501c', 4);
+  const spawnLv = createShellLevels('#7a4cc0', 4);
+  const shadows = createShadows(scene);
+  const ghosts = createGhosts({ scene, materials });
+  const gallery = createGallery({ ctx, shared, emitFx: (type, data) => shared.fx?.(type, data) });
+  const actors = new Map();
+  let frame = 0;
+  let talkSpeaker = null;
+  let npcChamber = undefined;
+  const npcs = [];
+  const offs = [];
+  const playerPos = { x: 0, z: 0, ok: false };
+  let pendingRise = false;
+
+  // ---------------------------------------------------------------- events
+  if (ctx?.on) {
+    offs.push(
+      ctx.on((type, d = {}) => {
+        switch (type) {
+          case 'transition':
+            if (d.kind === 'rebirth' && d.phase === 'in') {
+              const a = actors.get('player');
+              if (a) a.riseT = 0;
+              else pendingRise = true;
+            }
+            break;
+          case 'special': {
+            const a = actors.get('player');
+            if (a) a.releaseT = 0;
+            break;
+          }
+          case 'swing': {
+            const a = actors.get('player');
+            if (a) a.local = { clip: `strike${Math.min(3, Math.max(1, d.combo || 1))}`, t: 0, n: (a.local?.n || 0) + 1 };
+            break;
+          }
+          case 'cast': {
+            const a = actors.get('player');
+            if (a) a.local = { clip: 'cast', t: 0, n: (a.local?.n || 0) + 1 };
+            break;
+          }
+          case 'dialogue:start':
+          case 'dialogue:line':
+            talkSpeaker = d.speaker ?? d.line?.speaker ?? talkSpeaker;
+            break;
+          case 'dialogue:end':
+            talkSpeaker = null;
+            break;
+          case 'hit': {
+            const a = actors.get(d.id || (d.target === 'player' ? 'player' : ''));
+            if (a) {
+              a.kick = 1;
+              a.pulse = true;
+            }
+            break;
+          }
+          default:
+            break;
+        }
+      }),
+    );
+  }
+
+  // ---------------------------------------------------------------- actors
+  function createActor(id, kind, npc) {
+    const dk = designKindFor(kind === 'player' ? 'prince' : kind);
+    const d = lib.design(dk);
+    const group = new THREE.Group();
+    group.name = `ew-actor:${id}`;
+    const body = new THREE.Group();
+    group.add(body);
+    const { root, bones, skeleton } = makeSkeleton(d.layout);
+    for (const b of bones) b.rotation.order = 'YXZ';
+    body.add(root);
+    const meshes = [];
+    const vc = lib.vertexMaterial();
+    if (vc) meshes.push(skinned(d.geo.all, vc, skeleton));
+    else for (const s of d.geo.slots) meshes.push(skinned(s.geometry, materials.paint({ color: s.color }), skeleton));
+    for (const m of meshes) body.add(m);
+    const inkMesh = skinned(d.geo.all, ink, skeleton);
+    body.add(inkMesh);
+    const shell = skinned(d.geo.all, flashLv[0], skeleton);
+    shell.visible = false;
+    shell.renderOrder = 3;
+    body.add(shell);
+    scene.add(group);
+    const family = familyOf(kind === 'player' ? 'prince' : kind);
+    const a = {
+      id, kind, dk, npc, family, d, group, body, bones, skeleton, meshes, inkMesh, shell,
+      scale: d.scale,
+      out: new Float32Array(PL), from: new Float32Array(PL), target: new Float32Array(PL),
+      key: '', clip: 'idle', t: 0, fade: 1, fadeDur: 0.15,
+      phase: 0, time: Math.random() * 10, chain: createChain(),
+      yaw: 0, lx: NaN, lz: NaN, vx: 0, vz: 0, turn: 0,
+      riseT: -1, releaseT: -1, local: null, localN: 0, kick: 0, wobble: { x: 0, v: 0 }, wobbleZ: { x: 0, v: 0 },
+      spawnT: npc || id === 'player' ? 9 : 0, spawnMode: null, lastSpawn: null,
+      talkW: 0, look: 0, ghostT: 0, glb: null, glbState: 'pending', anchor: { x: 0, y: 0, z: 0 }, frame: 0,
+      view: { action: 'idle', combo: 1, speed: 0, alive: true, rising: false, releasing: false, spawning: false, talking: false },
+    };
+    a.out[R_S] = 1;
+    if (id === 'player' && pendingRise) {
+      a.riseT = 0;
+      pendingRise = false;
+    }
+    return a;
+  }
+
+  function destroy(a) {
+    scene.remove(a.group);
+    a.skeleton.dispose();
+    a.glb?.dispose();
+    shared.anchors.delete(a.id);
+  }
+
+  function swapToModel(a, model) {
+    try {
+      a.glb = instantiateModel(model);
+      a.body.add(a.glb.root);
+      for (const m of a.meshes) m.visible = false;
+      a.inkMesh.visible = false;
+      a.shell.visible = false;
+      a.glbState = 'glb';
+    } catch (err) {
+      console.warn('[eternal-wars] model swap failed, keeping the stand-in', err);
+      a.glbState = 'none';
+    }
+  }
+
+  function drive(e, kind, alpha, dt, npc, tier) {
+    let a = actors.get(e.id);
+    if (a && a.kind !== kind) {
+      destroy(a);
+      actors.delete(e.id);
+      a = null;
+    }
+    if (!a) {
+      a = createActor(e.id, kind, npc);
+      actors.set(e.id, a);
+    }
+    a.frame = frame;
+    if (a.glbState === 'pending') {
+      const m = modelNow(a.dk);
+      if (m === null) a.glbState = 'none';
+      else if (m) swapToModel(a, m);
+    }
+    animate(a, e, alpha, dt, tier);
+  }
+
+  function animate(a, e, alpha, dt, tier) {
+    const x = e.px != null ? e.px + (e.x - e.px) * alpha : e.x;
+    const z = e.pz != null ? e.pz + (e.z - e.pz) * alpha : e.z;
+    a.time += dt;
+    // velocity (for the cloth and the run cycle of entities without a speed field)
+    if (Number.isNaN(a.lx) || dt <= 0) {
+      a.lx = x;
+      a.lz = z;
+    }
+    const k = 1 - Math.exp(-dt * 12);
+    const ivx = dt > 0 ? (x - a.lx) / dt : 0;
+    const ivz = dt > 0 ? (z - a.lz) / dt : 0;
+    const jump = Math.abs(ivx) > 40 || Math.abs(ivz) > 40; // a teleport: no cloth whip
+    a.vx += ((jump ? 0 : ivx) - a.vx) * k;
+    a.vz += ((jump ? 0 : ivz) - a.vz) * k;
+    a.lx = x;
+    a.lz = z;
+    const speed = e.speed != null && !e.galleryClip ? e.speed : e.galleryClip ? e.speed || 0 : Math.hypot(a.vx, a.vz);
+
+    // facing (smoothed; the sim may snap it)
+    const fx = e.fx ?? 0;
+    const fz = e.fz ?? 1;
+    const targetYaw = fx || fz ? rotYFor(fx, fz) : a.yaw;
+    const prevYaw = a.yaw;
+    if (a.key === '') a.yaw = targetYaw;
+    const dy = wrap(targetYaw - a.yaw);
+    a.yaw = wrap(a.yaw + dy * (1 - Math.exp(-dt * (e.id === 'player' ? 24 : 11))));
+    a.turn += ((dt > 0 ? wrap(a.yaw - prevYaw) / dt : 0) - a.turn) * k;
+
+    // local timers
+    if (a.riseT >= 0) a.riseT += dt;
+    if (a.releaseT >= 0) a.releaseT += dt;
+    if (a.local) a.local.t += dt;
+    a.spawnT += dt;
+    a.kick = Math.max(0, a.kick - dt * 4);
+
+    // which clip
+    const v = a.view;
+    v.action = e.action;
+    v.combo = e.combo;
+    v.speed = speed;
+    v.alive = e.alive !== false;
+    v.rising = a.riseT >= 0 && a.riseT < DUR.rise;
+    const busy = e.action === 'dash' || e.action === 'hurt' || e.action === 'dead' || e.action === 'strike';
+    v.releasing = a.releaseT >= 0 && a.releaseT < DUR.release && !busy;
+    let spawnP = a.spawnT / DUR.spawn;
+    if (!a.npc && a.id !== 'player' && typeof e.spawn === 'number') {
+      if (a.lastSpawn != null && e.spawn !== a.lastSpawn) a.spawnMode = e.spawn > a.lastSpawn ? 'up' : 'down';
+      a.lastSpawn = e.spawn;
+      if (a.spawnMode === 'up') spawnP = e.spawn;
+      else if (a.spawnMode === 'down') spawnP = 1 - e.spawn;
+    }
+    v.spawning = !a.npc && a.id !== 'player' && spawnP < 1 && v.alive && !e.galleryClip;
+    const talking = a.npc ? talkSpeaker === a.kind : a.id === 'player' && talkSpeaker === 'prince';
+    v.talking = talking || e.galleryClip === 'talk';
+    a.talkW += ((v.talking ? 1 : 0) - a.talkW) * (1 - Math.exp(-dt * 6));
+
+    let clip = e.galleryClip || clipOf(v);
+    let t;
+    // the stand-in sims do not always set strike/cast actions: play them from the swing / cast events
+    const local = a.local;
+    if (!e.galleryClip && local && local.t < (DUR[local.clip] || 0.4) && (clip === 'idle' || clip === 'run') && v.alive) {
+      clip = local.clip;
+      t = local.t;
+    }
+    const key = clip.startsWith('strike') ? `${clip}:${e.combo}:${local?.n || 0}` : clip;
+    if (key !== a.key) {
+      a.from.set(a.out);
+      a.fade = a.key === '' ? 1 : 0;
+      a.fadeDur = FADE[clip] || 0.12;
+      a.key = key;
+      a.clip = clip;
+      a.t = 0;
+    } else a.t += dt;
+    if (t == null) {
+      if (e.galleryClip) t = e.galleryT;
+      else if (clip === 'rise') t = a.riseT;
+      else if (clip === 'release') t = a.releaseT;
+      else if (clip === 'spawn') t = spawnP * DUR.spawn;
+      else if (clip === 'dead' && typeof e.dying === 'number' && e.alive === false && a.id !== 'player') t = e.dying * DUR.dead;
+      else if ((SIM_TIMED.has(clip) || clip === 'dead') && typeof e.actionT === 'number') t = e.actionT;
+      else t = a.t;
+    }
+
+    // GLB: the model's own clips, only the sink / scale of spawning and dying stay procedural
+    if (a.glb) {
+      a.glb.play(clip, key);
+      a.glb.update(dt);
+      a.body.position.set(0, 0, 0);
+      a.body.rotation.set(0, 0, 0);
+      a.body.scale.setScalar(1);
+      finishActor(a, e, x, z, clip, t, tier, dt);
+      return;
+    }
+
+    const ex = poseExtras;
+    ex.charge = e.charge;
+    ex.telegraphT = e.telegraph ? e.telegraph.t : null;
+    ex.dur = e.actionDur || null;
+    clipPose(a.target, a.family, clip, t, ex);
+    a.target[R_YAW] = wrap(a.target[R_YAW]);
+    const moving = clip === 'run' || clip === 'idle' || clip === 'talk' || clip === 'cast';
+    const amount = moving ? clamp01(speed / (3.0 * a.scale)) : 0;
+    a.phase = (a.phase + runPhaseRate(speed, a.scale) * dt) % TAU;
+    const hurtExtra = Math.max(clip === 'hurt' || clip === 'stagger' ? 0 : a.kick * 0.8, 0);
+    layerOpts.phase = a.phase;
+    layerOpts.amount = amount;
+    layerOpts.time = a.time;
+    layerOpts.talk = a.talkW;
+    layerOpts.hurt = hurtExtra;
+    addLayers(a.target, a.family, clip, layerOpts);
+
+    // NPCs (and the prince while he talks) turn their heads toward whoever is near
+    if ((a.npc || v.talking) && playerPos.ok && a.id !== 'player') {
+      const dx = playerPos.x - x;
+      const dz = playerPos.z - z;
+      const dist = Math.hypot(dx, dz);
+      const want = dist < 8 ? Math.max(-0.9, Math.min(0.9, wrap(Math.atan2(dx, dz) - a.yaw))) : 0;
+      a.look += (want - a.look) * (1 - Math.exp(-dt * 4));
+      a.target[B.head * 3 + 1] += a.look * 0.75;
+      a.target[B.chest * 3 + 1] += a.look * 0.2;
+    }
+    if (a.fade < 1) {
+      a.fade = Math.min(1, a.fade + dt / a.fadeDur);
+      blendPose(a.out, a.from, a.target, smooth(a.fade));
+    } else a.out.set(a.target);
+
+    // bones
+    const o = a.out;
+    const bones = a.bones;
+    for (let i = 1; i < NB; i++) bones[i].rotation.set(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]);
+    // cloth: velocity in the actor's local frame
+    const cy = Math.cos(a.yaw);
+    const sy = Math.sin(a.yaw);
+    const lvx = a.vx * cy - a.vz * sy;
+    const lvz = a.vx * sy + a.vz * cy;
+    const cc = CHAIN[a.family] || CHAIN.spear;
+    const ch = updateChain(a.chain, lvx, lvz, a.turn, Math.min(dt, 0.05), a.time, cc);
+    let comp = o[R_P];
+    for (const bi of cc.comp) comp += o[bi * 3];
+    bones[B.tail0].rotation.x = o[B.tail0 * 3] + ch[0] - comp * 0.85;
+    bones[B.tail0].rotation.z = o[B.tail0 * 3 + 2] + ch[1];
+    bones[B.tail1].rotation.x = o[B.tail1 * 3] + ch[2];
+    bones[B.tail1].rotation.z = o[B.tail1 * 3 + 2] + ch[3];
+    bones[B.tail2].rotation.x = o[B.tail2 * 3] + ch[4];
+    bones[B.tail2].rotation.z = o[B.tail2 * 3 + 2] + ch[5];
+    bones[B.hair].rotation.x = o[B.hair * 3] + ch[6] - (o[B.spine * 3] + o[B.chest * 3] + o[B.head * 3]) * 0.5;
+
+    // the training dummy wobbles when struck (an underdamped spring kicked by each hit)
+    if (a.family === 'dummy') {
+      const hf = e.hurtFlash || 0;
+      if (hf > (a.lastFlash || 0) + 0.3 || a.pulse) a.wobble.v -= 3.2;
+      a.pulse = false;
+      a.lastFlash = hf;
+      o[R_P] = springTo(a.wobble, 0, 9, dt);
+    }
+
+    // root channels
+    const s = a.scale;
+    const st = o[R_S] || 1;
+    a.body.position.set(0, o[R_Y] * s, o[R_Z] * s);
+    a.body.rotation.set(o[R_P], o[R_YAW], o[R_ROLL], 'YXZ');
+    a.body.scale.set(s / Math.sqrt(st), s / Math.sqrt(st), s * st);
+    finishActor(a, e, x, z, clip, t, tier, dt);
+  }
+
+  const poseExtras = { charge: 0, telegraphT: null, dur: null };
+  const layerOpts = { phase: 0, amount: 0, time: 0, talk: 0, hurt: 0 };
+
+  function springTo(sp, target, w, dt) {
+    sp.v += (-(sp.x - target) * w * w - 2 * w * sp.v * 0.18) * dt;
+    sp.x += sp.v * dt;
+    return sp.x;
+  }
+
+  function finishActor(a, e, x, z, clip, t, tier, dt) {
+    a.group.position.set(x, 0, z);
+    a.group.rotation.y = a.yaw;
+    a.group.visible = true;
+    // spawning: rise out of the floor in a violet flush; dying enemies sink, flush ember-orange and shrink away
+    let shellMat = null;
+    let shadowK = 1;
+    const hurt = Math.max(e.hurtFlash || 0, a.kick * 0.7);
+    if (e.alive === false && a.id !== 'player' && typeof e.dying === 'number') {
+      const dz = smooth(clamp01((e.dying - 0.3) / 0.7));
+      a.body.position.y -= 0.35 * dz * a.scale;
+      a.body.scale.multiplyScalar(1 - 0.55 * dz * dz);
+      const lv = shellLevel(Math.sin(Math.PI * clamp01(e.dying * 1.1)) * 1.1, 4);
+      if (lv >= 0) shellMat = emberLv[lv];
+      shadowK = 1 - dz;
+      if (e.dying >= 0.985) a.group.visible = false;
+    } else if (clip === 'spawn') {
+      const p = clamp01(t / DUR.spawn);
+      const lv = shellLevel(1 - p, 4);
+      if (lv >= 0) shellMat = spawnLv[lv];
+      shadowK = p;
+    } else if (hurt > 0.05) {
+      const lv = shellLevel(hurt, 4);
+      if (lv >= 0) shellMat = flashLv[lv];
+    }
+    if (clip === 'rise') shadowK = clamp01(t / (DUR.rise * 0.45));
+    if (!a.glb) {
+      a.shell.visible = !!shellMat;
+      if (shellMat) a.shell.material = shellMat;
+      a.inkMesh.visible = tier !== 'low' && a.group.visible && !(e.alive === false && (e.dying || 0) > 0.6);
+    }
+    // the dash after-images (player only)
+    if (a.id === 'player' || e.galleryClip === 'dash') {
+      a.ghostT -= dt;
+      if (clip === 'dash' && !a.glb && a.ghostT <= 0 && tier !== 'low') {
+        a.group.updateMatrixWorld(true);
+        ghosts.spawn(a.skeleton, a.d.geo.all, 1);
+        a.ghostT = 0.045;
+      }
+    }
+    if (a.group.visible) shadows.add(x, z, (SHADOW_R[a.kind] ?? 0.5) * (a.kind === 'brute' ? 1 : a.scale), shadowK);
+    const an = a.anchor;
+    an.x = x;
+    an.z = z;
+    an.y = (a.family === 'yama' ? 1.31 : 1.72) * a.scale;
+    shared.anchors.set(a.id, an);
+  }
+
+  // ---------------------------------------------------------------- npcs
+  function syncNpcs() {
+    const ch = ctx?.state?.chamber || null;
+    if (ch === npcChamber) return;
+    npcChamber = ch;
+    npcs.length = 0;
+    for (const n of npcsForChamber(ch)) {
+      npcs.push({ ...n, px: n.x, pz: n.z, action: 'idle', alive: true, speed: 0, hurtFlash: 0 });
+    }
+  }
+
+  // ---------------------------------------------------------------- debug hooks (installed lazily: createView runs before installDebug)
+  let debugDone = false;
+  function ensureDebug() {
+    if (debugDone || typeof window === 'undefined') return;
+    const dbg = window.__eternalwars?.debug;
+    if (!dbg || window.__eternalwars.ctx !== ctx) return;
+    debugDone = true;
+    dbg.actors = {
+      /** One of each kind in a row with cycling actions: gallery({ facing: 'front'|'side'|'back', x, z, kinds }) ; gallery(false) */
+      gallery(opts = {}) {
+        if (opts === false) return gallery.stop();
+        return gallery.start(opts || {});
+      },
+      /** Hold every gallery actor at a clip and time: freeze('strike1', 0.15); freeze(null) resumes cycling. */
+      freeze: (clip, t) => gallery.freeze(clip, t),
+      /** A close debug camera: camera('close') frames the row, camera('close', 'brute') one kind, camera(null) restores the game camera. */
+      camera: (mode = 'close', target = null) => gallery.camera(mode, target),
+      list: () => [...actors.keys()],
+      stats: () => stats(),
+    };
+  }
+
+  function stats() {
+    let calls = 1;
+    for (const a of actors.values()) {
+      if (!a.group.visible) continue;
+      calls += a.glb ? 1 : a.meshes.length + (a.inkMesh.visible ? 1 : 0) + (a.shell.visible ? 1 : 0);
+    }
+    return { actors: actors.size, drawCalls: calls, vertexColours: !!lib.vertexMaterial(), kinds: [...new Set([...actors.values()].map((a) => a.kind))] };
+  }
+
+  return {
+    update(state, alpha = 1, dtIn = 1 / 60) {
+      const dt = Math.min(Math.max(dtIn || 0, 0), 0.1);
+      frame++;
+      ensureDebug();
+      const tier = ctx?.quality?.tier || 'medium';
+      shadows.begin();
+      const p = state?.player;
+      if (p) {
+        playerPos.x = p.px != null ? p.px + (p.x - p.px) * alpha : p.x;
+        playerPos.z = p.pz != null ? p.pz + (p.z - p.pz) * alpha : p.z;
+        playerPos.ok = true;
+        drive(p, 'player', alpha, dt, false, tier);
+      }
+      const list = state?.enemies;
+      if (list) for (let i = 0; i < list.length; i++) drive(list[i], list[i].kind, alpha, dt, false, tier);
+      syncNpcs();
+      for (const n of npcs) drive(n, n.kind, 1, dt, true, tier);
+      if (shared.galleryOn) {
+        gallery.step(dt);
+        for (const g of shared.gallery) drive(g, g.kind, 1, dt, g.npc, tier);
+      }
+      for (const [id, a] of actors) {
+        if (a.frame !== frame) {
+          destroy(a);
           actors.delete(id);
         }
       }
+      shadows.end();
+      ghosts.update(dt);
+      shared.player = actors.get('player') || null;
     },
+    /** Head position of an actor ('player', 'npc:yama', an enemy id), for cinematic cameras and effects. null when not drawn. */
+    anchor(id) {
+      return shared.anchors.get(id) || null;
+    },
+    stats,
     dispose() {
-      for (const g of actors.values()) scene.remove(g);
+      for (const off of offs) off();
+      gallery.dispose();
+      for (const a of actors.values()) destroy(a);
       actors.clear();
-      geo.dispose();
+      ghosts.dispose();
+      shadows.dispose();
+      ink.dispose();
+      for (const m of [...flashLv, ...emberLv, ...spawnLv]) m.dispose();
+      lib.dispose();
+      if (typeof window !== 'undefined' && window.__eternalwars?.debug?.actors && window.__eternalwars.ctx === ctx) delete window.__eternalwars.debug.actors;
     },
   };
 }
