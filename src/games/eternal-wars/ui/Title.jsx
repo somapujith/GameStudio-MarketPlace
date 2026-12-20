@@ -6,6 +6,7 @@ import { Icon } from './Icons.jsx';
 import { Glyph } from './Glyph.jsx';
 import { TITLE_BG } from './art.js';
 import { useMenuInput } from './useMenuInput.js';
+import { flushInput } from './flush.js';
 import './title.css';
 
 export function Wordmark({ className = '' }) {
@@ -27,6 +28,7 @@ export default function Title({ game, device, active = true, onSettings }) {
   const ctx = game.ctx;
   const begin = () => {
     ctx.emit?.('ui:begin', {});
+    flushInput(ctx); // the Enter that clicked Begin is also queued as 'interact' in the core
     ctx.run?.toHall?.();
   };
   useMenuInput({ game, menu: null, rootRef: root, active });

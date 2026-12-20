@@ -23,18 +23,10 @@ import { useDevice, watchDevice } from './device.js';
 import { isCompact, uiScale } from './layout.js';
 import { applySettings, loadSettings } from './settings.js';
 import { installUiDebug } from './debug.js';
+import { flushInput } from './flush.js';
 import './menus/menus.css';
 
-/** The core drops nothing while a menu is open: clear what was pressed there (input.flush when the lead adds it). */
-export function flushInput(ctx) {
-  const i = ctx?.input;
-  if (!i) return;
-  if (typeof i.flush === 'function') i.flush();
-  else if (typeof i.setEnabled === 'function') {
-    i.setEnabled(false);
-    i.setEnabled(true);
-  }
-}
+export { flushInput };
 
 /** Keep something mounted `ms` after it turns off (exit animations): 'on' | 'leaving' | 'off'. */
 function useLinger(on, ms) {

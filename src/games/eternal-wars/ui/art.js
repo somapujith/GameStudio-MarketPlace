@@ -1,14 +1,15 @@
 // Eternal Wars UI data (UI agent): image paths, speakers, blessing givers, elements, rarities and the six weapons of Mayasura's forge.
 // Images live in public/art/eternal-wars/ (made by ui/tools/make-art.py from assets-source/eternal-wars). Pure: no React, no DOM.
 import BAL from '../data/balance.json';
+import { PORTRAIT_IDS } from './portraits.gen.js';
 
 export const ART = '/art/eternal-wars';
 export const TITLE_BG = `${ART}/title.webp`;
 export const COVER_IMG = `${ART}/cover.webp`;
 export const ICON_IMG = `${ART}/icon.webp`;
 
-/** Speakers with a painted portrait on disk (the rest get a name plate). Update when make-art.py writes more. */
-export const PORTRAITS = new Set(['prince', 'vishasura', 'yama', 'chitragupta', 'mayasura']);
+/** Speakers with a painted portrait on disk (the rest get a name plate); make-art.py keeps portraits.gen.js in step. */
+export const PORTRAITS = new Set(PORTRAIT_IDS);
 
 export const SPEAKERS = Object.freeze({
   prince: { name: 'Amarendra', side: 'right' },

@@ -93,6 +93,7 @@ def main():
     hero = Image.open(os.path.join(src, 'characters', 'final', 'portrait-hero.png')).convert('RGB')
     save_webp(hero.crop((372, 40, 812, 480)).resize((256, 256), Image.LANCZOS), os.path.join(OUT, 'icon.webp'), quality=80)
 
+    made = []
     for speaker, (final, interim) in SPEAKERS.items():
         path = os.path.join(src, 'characters', 'final', final)
         if not os.path.exists(path):
@@ -103,6 +104,13 @@ def main():
         img = Image.open(path)
         img = img.resize((560, round(560 * img.size[1] / img.size[0])), Image.LANCZOS)
         save_webp(cut_out(img), os.path.join(OUT, 'portraits', f'{speaker}.webp'), quality=78)
+        made.append(speaker)
+    # the UI only asks for portraits that exist (no 404s): keep its list in step
+    gen = os.path.join(ROOT, 'src', 'games', 'eternal-wars', 'ui', 'portraits.gen.js')
+    with open(gen, 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write('// Written by ui/tools/make-art.py: the speakers with a painted portrait in public/art/eternal-wars/portraits/.\n')
+        fh.write(f"export const PORTRAIT_IDS = [{', '.join(repr(s) for s in made)}];\n")
+    print(f'{os.path.relpath(gen, ROOT)}: {made}')
 
     for giver, (rel, box) in GIVERS.items():
         img = Image.open(os.path.join(src, rel)).convert('RGB')
