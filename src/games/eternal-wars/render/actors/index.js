@@ -40,7 +40,12 @@ const CHAIN = {
 
 // the painted look of a real model: its own texture carries the detail, so no world-space brush (it would swim over a moving body)
 // and a lighter halftone; the stand-ins' rim and grazing ink stay
-const GLB_PAINT = { brush: 0, halftone: 0.6, rim: 1.15, ink: 0.4 };
+const GLB_PAINT = { brush: 0, halftone: 0.25, rim: 2.2, ink: 0.4 };
+const GLB_GAIN = 1.5; // the generated textures are darker than the stand-ins' picked colours: lift them so the hero pops off the floor
+// a model's size over its stand-in's (the models are built at the sheets' heights; Yama fills his giant's throne)
+const GLB_SCALE = { yama: 1.25 };
+// the models' ink hull (metres along the normals): a little bolder than the stand-ins' so a detailed texture still reads as one shape
+const GLB_INK = 0.045;
 
 function createLibrary(materials) {
   const designs = new Map();
@@ -83,6 +88,7 @@ function createLibrary(materials) {
         let m = null;
         try {
           m = materials.paint({ color: map ? '#ffffff' : `#${src?.color?.getHexString?.() || 'ffffff'}`, map, ...GLB_PAINT });
+          if (m?.color && map) m.color.setScalar(GLB_GAIN);
         } catch {
           m = null;
         }
@@ -90,6 +96,7 @@ function createLibrary(materials) {
       }
       return glbMats.get(key);
     },
+    glbMaterials: () => [...glbMats.values()],
     dispose() {
       glbMats.clear();
       own?.dispose();
@@ -113,6 +120,7 @@ export function createActors({ scene, materials, ctx }) {
   const shared = sharedFor(ctx);
   const lib = createLibrary(materials);
   const ink = createInk();
+  const inkGlb = createInk(undefined, GLB_INK);
   const flashLv = createShellLevels('#b8b0a8', 4);
   const emberLv = createInkLevels('#0e0816', 4); // a death floods the body with ink
   const flashWhite = createFlash('#ffffff');
@@ -275,14 +283,14 @@ export function createActors({ scene, materials, ctx }) {
       a.body.add(glb.root);
       a.glb = glb;
       a.meshes = glb.skinned;
-      a.inkMesh = twin(src, ink);
+      a.inkMesh = twin(src, inkGlb);
       a.shell = twin(src, flashLv[0]);
       a.shell.visible = false;
       a.shell.renderOrder = 3;
       a.ghostSkeleton = src.skeleton;
       a.ghostGeo = src.geometry;
       // the prince's Khadga in his right hand (the model carries only the scabbard)
-      if (a.dk === 'prince') a.held = attachHeld(glb.bones.handR, glb.sockets.handR, 'khadga', lib.vertexMaterial(), ink);
+      if (a.dk === 'prince') a.held = attachHeld(glb.bones.handR, glb.sockets.handR, 'khadga', lib.vertexMaterial(), inkGlb);
       a.glbState = 'glb';
     } catch (err) {
       console.warn('[eternal-wars] model swap failed, keeping the stand-in', err);
@@ -416,7 +424,7 @@ export function createActors({ scene, materials, ctx }) {
       if ((a.npc || v.talking) && playerPos.ok && a.id !== 'player') lookAt(a, x, z, dt, true);
       a.body.position.set(0, 0, 0);
       a.body.rotation.set(0, 0, 0);
-      a.body.scale.setScalar(1);
+      a.body.scale.setScalar(GLB_SCALE[a.dk] || 1);
       finishActor(a, e, x, z, clip, t, tier, dt);
       return;
     }
@@ -628,6 +636,18 @@ export function createActors({ scene, materials, ctx }) {
         };
       },
       stats: () => stats(),
+      /** Tune the models' painted look live: look({ gain, rim, ink, halftone, outline }) (gain: texture brightness, outline: ink metres). */
+      look(o = {}) {
+        for (const m of lib.glbMaterials()) {
+          if (!m?.uniforms) continue;
+          if (o.gain != null) m.uniforms.uColor.value.setScalar(o.gain);
+          if (o.rim != null) m.uniforms.uRim.value = o.rim;
+          if (o.ink != null) m.uniforms.uInk.value = o.ink;
+          if (o.halftone != null) m.uniforms.uHalftone.value = o.halftone;
+        }
+        if (o.outline != null) inkGlb.userData.push.value = o.outline;
+        return { outline: inkGlb.userData.push.value };
+      },
     };
   }
 
@@ -696,6 +716,7 @@ export function createActors({ scene, materials, ctx }) {
       rack.dispose();
       shadows.dispose();
       ink.dispose();
+      inkGlb.dispose();
       for (const m of [...flashLv, ...emberLv, ...spawnLv, flashWhite, flashBrass, flashCoral]) m.dispose();
       lib.dispose();
       disposeHeld();

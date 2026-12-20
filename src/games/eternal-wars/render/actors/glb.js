@@ -15,15 +15,23 @@ const cache = new Map(); // kind -> Promise<model | null>
 
 const GLB_MAGIC = 0x46546c67; // 'glTF'
 
-async function fetchModel(kind) {
+async function fetchBytes(kind) {
   try {
     if (typeof fetch !== 'function') return null;
-    const url = `${BASE}${kind}.glb`;
-    const res = await fetch(url);
+    const res = await fetch(`${BASE}${kind}.glb`);
     if (!res.ok) return null;
     if ((res.headers.get('content-type') || '').includes('text/html')) return null;
     const buf = await res.arrayBuffer();
-    if (buf.byteLength < 20 || new DataView(buf).getUint32(0, true) !== GLB_MAGIC) return null;
+    return buf.byteLength >= 20 && new DataView(buf).getUint32(0, true) === GLB_MAGIC ? buf : null;
+  } catch {
+    return null; // no server (tests), offline: the stand-in, quietly
+  }
+}
+
+async function fetchModel(kind) {
+  const buf = await fetchBytes(kind);
+  if (!buf) return null;
+  try {
     const [{ GLTFLoader }, SkeletonUtils, { MeshoptDecoder }] = await Promise.all([
       import('three/addons/loaders/GLTFLoader.js'),
       import('three/addons/utils/SkeletonUtils.js'),

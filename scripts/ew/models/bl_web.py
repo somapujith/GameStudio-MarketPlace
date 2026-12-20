@@ -96,7 +96,7 @@ def weight_colors():
 col_before = weight_colors() if DBG else None
 
 # ---- 3a. props: which vertices (decided before the cleanup so it leaves them alone)
-prop_bone = np.full(n, "", dtype=object)
+prop_bone = np.full(n, "", dtype=object)  # "" or the weights {bone: w} a prop vertex gets
 for pr in cfg.get("props", []):
     if "line" in pr:
         # a straight prop between two points (a scabbard): radius ra at the first end, r at the second
@@ -129,8 +129,21 @@ for pr in cfg.get("props", []):
     for ex in pr.get("exclude", []):
         lo, hi = np.array(ex[0]), np.array(ex[1])
         sel &= ~np.all((co >= lo) & (co <= hi), axis=1)
-    prop_bone[sel & (prop_bone == "")] = pr["bone"]
-    print("PROP", pr.get("name"), "->", pr["bone"], int(sel.sum()), "verts")
+    if "grip" in pr:
+        # follow the holding hand's own skin: the mean weights of the hand's vertices inside the grip box (a fitted arm bone may sit
+        # far from a raised fist, so the hand bone alone would tear the prop out of the hand)
+        lo, hi = np.array(pr["grip"][0]), np.array(pr["grip"][1])
+        gsel = np.all((co >= lo) & (co <= hi), axis=1) & ~sel & (prop_bone == "")
+        acc = {}
+        for i in np.nonzero(gsel)[0]:
+            for nm, x in weights_of(me.vertices[int(i)]).items(): acc[nm] = acc.get(nm, 0) + x
+        tot = sum(acc.values()) or 1
+        w = {nm: x / tot for nm, x in sorted(acc.items(), key=lambda t: -t[1])[:4]}
+        print("PROP", pr.get("name"), "grip", int(gsel.sum()), "verts", {nm: round(x, 2) for nm, x in w.items()})
+    else:
+        w = {pr["bone"]: 1.0}
+    for i in np.nonzero(sel & (prop_bone == ""))[0]: prop_bone[i] = w
+    print("PROP", pr.get("name"), "->", list(w), int(sel.sum()), "verts")
 
 # ---- 2. arm cleanup
 cleaned = np.zeros(n, bool)
@@ -161,10 +174,49 @@ if cfg.get("armClean", False):
 
 # ---- 3b. props rigid
 for i in np.nonzero(prop_bone != "")[0]:
-    set_weights(int(i), {prop_bone[i]: 1.0})
+    set_weights(int(i), dict(prop_bone[i]))
 select_only(mesh)
 bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
 bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+
+# ---- 3c. webbing: the generator joins a held prop to the arm or a cape to the legs with thin sheets of faces that tear into long
+# shards once the parts move apart. Pose the mesh through the clips: faces whose edges stretch past `stretch` x their rest length go.
+def posed_coords():
+    dg = bpy.context.evaluated_depsgraph_get(); ob = mesh.evaluated_get(dg); m2 = ob.to_mesh()
+    c = np.empty(len(m2.vertices) * 3, np.float32); m2.vertices.foreach_get("co", c); ob.to_mesh_clear(); return c.reshape(-1, 3)
+limit = float(cfg.get("stretch", cfg_all.get("stretch", 3.0)))
+if limit > 0 and arm.animation_data:
+    ev = np.empty(len(me.edges) * 2, np.int32); me.edges.foreach_get("vertices", ev); ev = ev.reshape(-1, 2)
+    rest = np.linalg.norm(co[ev[:, 0]] - co[ev[:, 1]], axis=1) + 1e-6
+    worst = np.zeros(len(ev), np.float32)
+    keep_act = arm.animation_data.action
+    for cn in ("idle", "run", "strike1", "strike2", "strike3", "cast", "dash", "hurt", "talk", "special", "attack", "windup", "death"):
+        act = bpy.data.actions.get(cn)
+        if not act: continue
+        arm.animation_data.action = act
+        try:
+            arm.animation_data.action_slot = act.slots[0]
+        except Exception:
+            pass
+        f0, f1 = act.frame_range
+        for u in (0.0, 0.35, 0.7, 1.0):
+            bpy.context.scene.frame_set(int(round(f0 + (f1 - f0) * u)))
+            pc = posed_coords()
+            worst = np.maximum(worst, np.linalg.norm(pc[ev[:, 0]] - pc[ev[:, 1]], axis=1) / rest)
+    arm.animation_data.action = keep_act
+    bad_e = (worst > limit) & (worst * rest > 0.04 * k)
+    if bad_e.any():
+        bad_v = np.zeros(n, bool); bad_v[ev[bad_e].ravel()] = True
+        bm = bmesh.new(); bm.from_mesh(me); bm.edges.ensure_lookup_table()
+        faces = {f for i in np.nonzero(bad_e)[0] for f in bm.edges[int(i)].link_faces}
+        bmesh.ops.delete(bm, geom=list(faces), context="FACES_ONLY")
+        loose = [v for v in bm.verts if not v.link_faces]
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+        bm.to_mesh(me); bm.free(); me.update()
+        print("STRETCH removed", len(faces), "faces (edges past", limit, "x)", "left", len(me.polygons))
+    else:
+        print("STRETCH none past", limit, "x")
+    bpy.context.scene.frame_set(1)
 
 # ---- 4. one material, the colour texture only
 mats = [m for m in me.materials if m]
@@ -248,7 +300,10 @@ if DBG:
         img.pixels.foreach_set(pxs.ravel()); img.filepath_raw = out; img.file_format = "PNG"; img.save()
         for f in files: os.remove(f)
     # selection: red props, cyan cleaned; then the weights before and after (red arms, green legs, blue trunk)
-    col = np.ones((n, 4), np.float32); col[prop_bone != ""] = (1, 0.1, 0.1, 1); col[cleaned] = (0.1, 0.9, 1, 1)
+    if len(me.vertices) != n: col_before = None  # (the stretch cleanup removed vertices: the before / after maps no longer line up)
+    n = len(me.vertices)
+    col = np.ones((n, 4), np.float32)
+    if len(prop_bone) == n: col[prop_bone != ""] = (1, 0.1, 0.1, 1); col[cleaned] = (0.1, 0.9, 1, 1)
     ca = me.color_attributes.new("dbg", "FLOAT_COLOR", "POINT")
     sc.display.shading.color_type = "VERTEX"
     me.color_attributes.active_color = ca
@@ -256,6 +311,7 @@ if DBG:
     for pb in arm.pose.bones: pb.rotation_quaternion = (1, 0, 0, 0); pb.location = (0, 0, 0); pb.scale = (1, 1, 1)
     files = []
     for tag, c in (("sel", col), ("wb", col_before), ("wa", weight_colors())):
+        if c is None: continue
         ca.data.foreach_set("color", c.ravel())
         files += [shoot(a, os.path.join(DBG, f"_{tag}{a}.png")) for a in (0, 180)]
     strip(files, os.path.join(DBG, f"{KIND}-sel.png"))

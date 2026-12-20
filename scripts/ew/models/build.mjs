@@ -35,7 +35,7 @@ for (const kind of kinds) {
   const mid = path.join(tmp, `${kind}.glb`);
   const out = path.join(outDir, `${kind}.glb`);
   const log = execFileSync(blender, ['-b', '-P', path.join(here, 'bl_web.py'), '--', input, mid, cfgPath, kind, ...(debug ? [debug] : [])], { encoding: 'utf8', maxBuffer: 64 << 20 });
-  for (const line of log.split('\n')) if (/^(WELD|DECIMATE|PROP|CLEAN|TEXTURE|EXPORTED|EXPORT option)/.test(line)) console.log(`  ${kind}: ${line.trim()}`);
+  for (const line of log.split('\n')) if (/^(WELD|DECIMATE|PROP|CLEAN|STRETCH|TEXTURE|EXPORTED|EXPORT option)/.test(line)) console.log(`  ${kind}: ${line.trim()}`);
   execFileSync('npx', ['-y', '@gltf-transform/cli@4.5.1', 'meshopt', mid, out, '--level', 'medium'], { stdio: 'inherit', shell: true });
   console.log(execFileSync('node', [path.join(here, 'inspect-glb.mjs'), out], { encoding: 'utf8' }).split('\n').filter((l) => /KiB|mesh /.test(l)).join('\n'));
 }
