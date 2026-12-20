@@ -11,12 +11,13 @@ import * as THREE from 'three';
 import { rotYFor } from '../../game/config.js';
 import { B, NB, makeSkeleton } from './rig.js';
 import { DESIGNS, designKindFor } from './designs.js';
-import { DUR, PL, R_P, R_ROLL, R_S, R_Y, R_YAW, R_Z, addLayers, blendPose, clipOf, clipPose, clamp01, createChain, familyOf, runPhaseRate, smooth, updateChain } from './pose.js';
+import { DUR, PL, R_P, R_ROLL, R_S, R_Y, R_YAW, R_Z, addLayers, blendPose, clipDur, clipOf, clipPose, clamp01, createChain, familyOf, runPhaseRate, smooth, updateChain } from './pose.js';
 import { createFlash, createInk, createInkLevels, createShadows, createShellLevels, recoilAt, shellLevel } from './shells.js';
 import { createGhosts } from './ghosts.js';
 import { createGallery } from './gallery.js';
 import { instantiateModel, modelNow } from './glb.js';
-import { attachHeld, disposeHeld } from './held.js';
+import { ARMS, attachHeld, disposeHeld, heldTip, setHeldModel, weaponNow } from './held.js';
+import { createToonKit } from './toon.js';
 import { npcsForChamber, sharedFor } from './shared.js';
 import { createRack } from './rack.js';
 
@@ -38,22 +39,23 @@ const CHAIN = {
   dummy: { rest: 0, gain: 0, max: 0, comp: [] },
 };
 
-// the painted look of a real model: its own texture carries the detail, so no world-space brush (it would swim over a moving body)
-// and a lighter halftone; the stand-ins' rim and grazing ink stay
-const GLB_PAINT = { brush: 0, halftone: 0.25, rim: 2.2, ink: 0.4 };
-// the generated textures are darker than the stand-ins' picked colours: lift them so the hero pops off the floor (Yama stays dark)
-const GLB_GAIN = { prince: 1.5, yama: 1.15, default: 1.4 };
+// the look of every character: the toon kit (toon.js: hard cel bands, the realm's shade, a hard warm rim, interior ink), per-kind
+// texture gain / chroma in toon.js LOOK so the prince pops off the plates and Yama stays dark
 // a model's size over its stand-in's (the models are built at the sheets' heights; Yama fills his giant's throne)
 const GLB_SCALE = { yama: 1.25 };
 // the models' ink hull (metres along the normals): a little bolder than the stand-ins' so a detailed texture still reads as one shape
 const GLB_INK = 0.055;
+// the held weapons' ink hull: thin (a blade is 2 cm thick; a body-width hull would swallow it)
+const HELD_INK = 0.016;
 
-function createLibrary(materials) {
+function createLibrary(materials, toon) {
   const designs = new Map();
   const glbMats = new Map();
   let vc;
   let own = null;
   return {
+    /** The stand-ins' and fallback props' toon material (vertex colours). */
+    toonVertex: () => toon.material({ vertexColors: true, look: 'standin' }),
     design(kind) {
       if (!designs.has(kind)) designs.set(kind, DESIGNS[kind]());
       return designs.get(kind);
@@ -81,15 +83,14 @@ function createLibrary(materials) {
       }
       return vc;
     },
-    /** The painted material for a model's own (PBR) material: the paint shader with its colour texture, one per texture. */
+    /** The toon material for a model's own (PBR) material: its colour texture in the character look, one per texture and kind. */
     glbMaterial(src, kind) {
       const map = src?.map || null;
-      const key = map ? map.uuid : `c:${src?.color?.getHexString?.() || 'fff'}`;
+      const key = `${kind}:${map ? map.uuid : `c:${src?.color?.getHexString?.() || 'fff'}`}`;
       if (!glbMats.has(key)) {
         let m = null;
         try {
-          m = materials.paint({ color: map ? '#ffffff' : `#${src?.color?.getHexString?.() || 'ffffff'}`, map, ...GLB_PAINT });
-          if (m?.color && map) m.color.setScalar(GLB_GAIN[kind] ?? GLB_GAIN.default);
+          m = map ? toon.material({ map, look: kind }) : toon.material({ color: `#${src?.color?.getHexString?.() || 'ffffff'}`, look: kind });
         } catch {
           m = null;
         }
@@ -97,7 +98,8 @@ function createLibrary(materials) {
       }
       return glbMats.get(key);
     },
-    glbMaterials: () => [...glbMats.values()],
+    /** A held weapon's material: its painted texture, or the fallback's vertex colours. */
+    heldMaterial: (w) => (w?.map ? toon.material({ map: w.map, look: 'weapon' }) : toon.material({ vertexColors: true, look: 'standin' })),
     dispose() {
       glbMats.clear();
       own?.dispose();
@@ -119,9 +121,11 @@ function skinned(geometry, material, skeleton) {
 
 export function createActors({ scene, materials, ctx }) {
   const shared = sharedFor(ctx);
-  const lib = createLibrary(materials);
+  const toon = createToonKit({ materials });
+  const lib = createLibrary(materials, toon);
   const ink = createInk();
   const inkGlb = createInk(undefined, GLB_INK);
+  const inkHeld = createInk(undefined, HELD_INK);
   const flashLv = createShellLevels('#b8b0a8', 4);
   const emberLv = createInkLevels('#0e0816', 4); // a death floods the body with ink
   const flashWhite = createFlash('#ffffff');
@@ -221,7 +225,7 @@ export function createActors({ scene, materials, ctx }) {
     for (const b of bones) b.rotation.order = 'YXZ';
     body.add(root);
     const meshes = [];
-    const vc = lib.vertexMaterial();
+    const vc = lib.toonVertex();
     if (vc) meshes.push(skinned(d.geo.all, vc, skeleton));
     else for (const s of d.geo.slots) meshes.push(skinned(s.geometry, materials.paint({ color: s.color }), skeleton));
     for (const m of meshes) body.add(m);
@@ -243,7 +247,7 @@ export function createActors({ scene, materials, ctx }) {
       riseT: -1, releaseT: -1, local: null, localN: 0, kick: 0, wobble: { x: 0, v: 0 }, wobbleZ: { x: 0, v: 0 },
       flashT: 9, flashDur: 0, flashMat: null, recoilT: 9, recoilX: 0, recoilZ: 0, recoilAmp: 0,
       spawnT: npc || id === 'player' ? 9 : 0, spawnMode: null, lastSpawn: null,
-      talkW: 0, look: 0, ghostT: 0, glb: null, glbState: 'pending', held: null, ghostSkeleton: skeleton, ghostGeo: d.geo.all, anchor: { x: 0, y: 0, z: 0 }, frame: 0,
+      talkW: 0, look: 0, ghostT: 0, glb: null, glbState: 'pending', held: [], heldPending: false, ghostSkeleton: skeleton, ghostGeo: d.geo.all, anchor: { x: 0, y: 0, z: 0 }, frame: 0,
       view: { action: 'idle', combo: 1, speed: 0, alive: true, rising: false, releasing: false, spawning: false, talking: false },
     };
     a.out[R_S] = 1;
@@ -290,8 +294,12 @@ export function createActors({ scene, materials, ctx }) {
       a.shell.renderOrder = 3;
       a.ghostSkeleton = src.skeleton;
       a.ghostGeo = src.geometry;
-      // the prince's Khadga in his right hand (the model carries only the scabbard)
-      if (a.dk === 'prince') a.held = attachHeld(glb.bones.handR, glb.sockets.handR, 'khadga', lib.vertexMaterial(), inkGlb);
+      // the weapons in the hands (the models are made without them): ARMS in held.js
+      for (const spec of ARMS[a.dk] || []) {
+        const h = attachHeld(glb.bones[`hand${spec.hand}`], glb.sockets[`hand${spec.hand}`], spec, lib.heldMaterial, inkHeld);
+        if (h) a.held.push(h);
+      }
+      a.heldPending = a.held.some((h) => !h.painted);
       a.glbState = 'glb';
     } catch (err) {
       console.warn('[eternal-wars] model swap failed, keeping the stand-in', err);
@@ -421,7 +429,7 @@ export function createActors({ scene, materials, ctx }) {
       a.phase = (a.phase + runPhaseRate(speed, a.scale) * dt) % TAU;
       if (!Number.isFinite(a.phase)) a.phase = 0;
       a.glb.play(clip, key, FADE[clip] || 0.12);
-      a.glb.update(dt, glbProgress(clip, t, a.phase, e));
+      a.glb.update(dt, glbProgress(clip, t, a.phase, e, a.family));
       if ((a.npc || v.talking) && playerPos.ok && a.id !== 'player') lookAt(a, x, z, dt, true);
       a.body.position.set(0, 0, 0);
       a.body.rotation.set(0, 0, 0);
@@ -499,10 +507,10 @@ export function createActors({ scene, materials, ctx }) {
   const layerOpts = { phase: 0, amount: 0, time: 0, talk: 0, hurt: 0 };
 
   /** The 0..1 progress of a driven model clip (null: let it loop on the mixer). The stand-in's own u = t / dur, so both match. */
-  function glbProgress(clip, t, phase, e) {
+  function glbProgress(clip, t, phase, e, family) {
     if (clip === 'run') return phase / TAU;
     if (clip === 'idle' || clip === 'talk' || clip === 'special' || clip === 'block') return null;
-    const dur = (SIM_TIMED.has(clip) && e.actionDur) || DUR[clip] || 0.4;
+    const dur = (SIM_TIMED.has(clip) && e.actionDur) || clipDur(family, clip);
     if (clip === 'windup' && e.telegraph && typeof e.telegraph.t === 'number') return clamp01(e.telegraph.t);
     return clamp01((t || 0) / dur);
   }
@@ -578,7 +586,18 @@ export function createActors({ scene, materials, ctx }) {
     a.shell.visible = !!shellMat;
     if (shellMat) a.shell.material = shellMat;
     a.inkMesh.visible = tier !== 'low' && a.group.visible && !(e.alive === false && (e.dying || 0) > 0.6);
-    if (a.held) a.held.inkMesh.visible = a.inkMesh.visible;
+    if (a.heldPending) {
+      // a weapon model that has arrived since replaces its fallback (or appears)
+      let pending = false;
+      for (const h of a.held) {
+        if (h.painted) continue;
+        const w = weaponNow(h.id);
+        if (w) setHeldModel(h, w, lib.heldMaterial, inkHeld);
+        else if (w === undefined) pending = true;
+      }
+      a.heldPending = pending;
+    }
+    for (const h of a.held) if (h.inkMesh) h.inkMesh.visible = a.inkMesh.visible;
     // the dash after-images (player only)
     if (a.id === 'player' || e.galleryClip === 'dash') {
       a.ghostT -= dt;
@@ -637,26 +656,44 @@ export function createActors({ scene, materials, ctx }) {
         };
       },
       stats: () => stats(),
-      /** Tune the models' painted look live: look({ gain, rim, ink, halftone, outline }) (gain: texture brightness, outline: ink metres). */
+      /** Tune the characters' look live: look({ gain, sat, lift, rim, ink, mid, outline, heldOutline }) (toon.js; outlines in metres). */
       look(o = {}) {
-        for (const m of lib.glbMaterials()) {
-          if (!m?.uniforms) continue;
-          if (o.gain != null) m.uniforms.uColor.value.setScalar(o.gain);
-          if (o.rim != null) m.uniforms.uRim.value = o.rim;
-          if (o.ink != null) m.uniforms.uInk.value = o.ink;
-          if (o.halftone != null) m.uniforms.uHalftone.value = o.halftone;
-        }
+        toon.tune(o);
         if (o.outline != null) inkGlb.userData.push.value = o.outline;
-        return { outline: inkGlb.userData.push.value };
+        if (o.heldOutline != null) inkHeld.userData.push.value = o.heldOutline;
+        return { outline: inkGlb.userData.push.value, heldOutline: inkHeld.userData.push.value };
       },
+      /** The world position of an actor's weapon tip and grip: weaponTip('player') -> { x, y, z, gx, gy, gz } | null. */
+      weaponTip: (id = 'player') => weaponTip(id),
     };
   }
+
+  // the visible weapon's tip and grip in world space, this frame (the actor's world matrices are brought up to date first)
+  const _tip = new THREE.Vector3();
+  const _grip = new THREE.Vector3();
+  function weaponTip(id = 'player', out = {}) {
+    const a = actors.get(id);
+    const h = a?.held?.[0];
+    if (!a || !h || !a.group.visible) return null;
+    a.group.updateMatrixWorld(true);
+    heldTip(h, _tip);
+    h.inner.getWorldPosition(_grip);
+    out.x = _tip.x;
+    out.y = _tip.y;
+    out.z = _tip.z;
+    out.gx = _grip.x;
+    out.gy = _grip.y;
+    out.gz = _grip.z;
+    return out;
+  }
+  shared.weaponTip = weaponTip;
 
   function stats() {
     let calls = 1;
     for (const a of actors.values()) {
       if (!a.group.visible) continue;
-      calls += a.meshes.length + (a.inkMesh.visible ? 1 : 0) + (a.shell.visible ? 1 : 0) + (a.held ? 1 + (a.held.inkMesh.visible ? 1 : 0) : 0);
+      calls += a.meshes.length + (a.inkMesh.visible ? 1 : 0) + (a.shell.visible ? 1 : 0);
+      for (const h of a.held) if (h.mesh) calls += 1 + (h.inkMesh.visible ? 1 : 0);
     }
     return { actors: actors.size, drawCalls: calls, vertexColours: !!lib.vertexMaterial(), kinds: [...new Set([...actors.values()].map((a) => a.kind))] };
   }
@@ -707,6 +744,7 @@ export function createActors({ scene, materials, ctx }) {
     anchor(id) {
       return shared.anchors.get(id) || null;
     },
+    weaponTip,
     stats,
     dispose() {
       for (const off of offs) off();
@@ -718,6 +756,9 @@ export function createActors({ scene, materials, ctx }) {
       shadows.dispose();
       ink.dispose();
       inkGlb.dispose();
+      inkHeld.dispose();
+      toon.dispose();
+      if (shared.weaponTip === weaponTip) shared.weaponTip = null;
       for (const m of [...flashLv, ...emberLv, ...spawnLv, flashWhite, flashBrass, flashCoral]) m.dispose();
       lib.dispose();
       disposeHeld();
