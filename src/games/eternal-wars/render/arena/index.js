@@ -69,8 +69,8 @@ export function buildArena(ch, deps) {
     get waitsFor() {
       return inner?.waitsFor || [];
     },
-    update(dt, time, run) {
-      inner?.update?.(dt, time, run);
+    update(dt, time, run, player) {
+      inner?.update?.(dt, time, run, player);
       // a prop this room stood in for has landed: rebuild (checked twice a second, only while the room still waits for one)
       if (inner?.waitsFor?.length && (check += dt) > 0.5) {
         check = 0;

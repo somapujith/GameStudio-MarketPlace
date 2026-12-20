@@ -11,6 +11,7 @@ import { buildFloor, createFlames } from './common.js';
 import { cliff, goldRect, goldStrip } from './surfaces.js';
 import { propPlacer } from './props.js';
 import { createGates } from './gates.js';
+import { EMBLEMS } from './emblems.gen.js';
 
 const GATE_W = 2.4; // opening width
 const GATE_H = 3.3; // opening height
@@ -88,7 +89,10 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
   for (const e of exits) {
     const gz = e.z - 0.45;
     const f = gateFrame(stone, e.x, gz, { w: GATE_W, oh: GATE_H, pal, rnd, hull });
-    gateSpecs.push({ exitId: e.id, x: e.x, z: gz - 0.05, w: f.opening.w, h: f.opening.h });
+    // the emblem frame: where this room's painters put the round frame (measured from the plate), else the kit's lintel medallion
+    const em = EMBLEMS[ch.plate]?.[e.id];
+    const disc = em ? { y: em[0], r: em[1], dx: em[2] } : f.disc || null;
+    gateSpecs.push({ exitId: e.id, x: e.x, z: gz - 0.05, w: f.opening.w, h: f.opening.h, disc });
     statueSpots.push({ x: e.x - (GATE_W / 2 + 1.55), z: gz + 0.35 }, { x: e.x + (GATE_W / 2 + 1.55), z: gz + 0.35 });
   }
   // cobras flanking the gates: neighbours closer than 1.7 m become one statue between them
@@ -313,7 +317,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
   const fl = flames.build();
   if (fl) group.add(fl);
 
-  const gates = createGates(gateSpecs, materials, lights);
+  const gates = createGates(gateSpecs, materials, lights, { fx: cfg.msaa ? 'full' : 'lite' });
   group.add(gates.group);
 
   return {
@@ -321,8 +325,8 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
     floor,
     gates,
     waitsFor: [...props.waitsFor],
-    update(dt, time, run) {
-      gates.update(dt, time, run?.doors || null);
+    update(dt, time, run, player) {
+      gates.update(dt, time, run?.doors || null, player || null);
     },
     dispose() {
       gates.dispose();

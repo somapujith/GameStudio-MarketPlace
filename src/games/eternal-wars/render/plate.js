@@ -259,6 +259,12 @@ export function createPlates({ scene, shared, tier = () => 'medium' }) {
     get active() {
       return active?.id || null;
     },
+    /** The active plate's projection (world -> clip of the plate camera) and its image size, for tools. */
+    get projection() {
+      if (!active?.mat) return null;
+      const img = active.mat.uniforms.uPlate.value?.image;
+      return { matrix: active.mat.uniforms.uPlateMat.value.elements.slice(), width: img?.width || 0, height: img?.height || 0 };
+    },
     /** Tune the active plate's grade live (debug): { ambient, sat, gain, vignette, shade, glow: [lo, hi] }. */
     setGrade(g = {}) {
       const u = active?.mat?.uniforms;
