@@ -5,9 +5,10 @@
 // Static stone is merged into one vertex-coloured mesh; gold, flames, lamps, banners and the moving gate parts are a few more draws.
 import * as THREE from 'three';
 import { prng } from '../textures.js';
-import { centroid, offsetPolygon, wallRuns, pointsAlong, insideConvex } from './geometry.js';
+import { centroid, offsetPolygon, wallRuns, pointsAlong, insideConvex, sideOf } from './geometry.js';
 import { STONE, brazier, brokenPillar, createBuilder, gateFrame, pillar, rubble, serpent, toppledPillar, wallAlong, banner, kitShapes, place } from './kit.js';
-import { buildFloor, createFlames, ribbon } from './common.js';
+import { buildFloor, createFlames } from './common.js';
+import { cliff, goldRect, goldStrip } from './surfaces.js';
 import { createGates } from './gates.js';
 
 const GATE_W = 2.4; // opening width
@@ -38,10 +39,11 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
 
   // ---- the floor and the platform under it
   const floor = buildFloor(ch, materials, cfg, {
-    seed: ch.seed || 1,
-    mandala: arrival ? null : { x: c.x, z: c.z, r: Math.min(maxX - minX, maxZ - minZ) * 0.36 },
+    realm: 'paataala', size: 2.2, band: 1.0, seed: ch.seed || 1, tint: '#a898b0', bandTint: '#b0a0b8', variation: 0.24,
+    medallion: { r: arrival ? 2.4 : 3.0, minR: 1.8 },
   });
   group.add(floor.mesh);
+  // the platform's dressed rim course, then the painted cliff falling into the abyss
   const rimPoly = offsetPolygon(poly, 0.6);
   for (const run of wallRuns(rimPoly)) {
     const dx = run.x1 - run.x0;
@@ -49,13 +51,14 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
     const len = Math.hypot(dx, dz);
     const ry = Math.atan2(-dz, dx);
     const S = kitShapes();
-    // the thick side of the platform, in courses, sinking into the abyss
-    for (let k = 0; k < 3; k++) {
-      const y = -0.6 - k * 1.1;
-      stone.add(S.box, { x: (run.x0 + run.x1) / 2 - run.nx * 0.6, y, z: (run.z0 + run.z1) / 2 - run.nz * 0.6, ry, sx: len + 0.2 - k * 0.4, sy: 1.1, sz: 1.2 + k * 0.1, color: k ? pal.dark : pal.b, ao: false });
-    }
-    // corbels under the rim
-    for (const p of pointsAlong(run, 2.4, 0.6)) stone.add(S.box, { x: p.x + run.nx * 0.1, y: -1.0, z: p.z + run.nz * 0.1, ry, sx: 0.5, sy: 1.6, sz: 0.6, color: pal.dark, ao: false });
+    stone.add(S.box, { x: (run.x0 + run.x1) / 2 - run.nx * 0.6, y: -0.45, z: (run.z0 + run.z1) / 2 - run.nz * 0.6, ry, sx: len + 0.2, sy: 0.9, sz: 1.2, color: pal.b, ao: false });
+    for (const p of pointsAlong(run, 2.4, 0.6)) stone.add(S.box, { x: p.x + run.nx * 0.08, y: -0.75, z: p.z + run.nz * 0.08, ry, sx: 0.5, sy: 1.0, sz: 0.5, color: pal.dark, ao: false });
+  }
+  const skirts = [];
+  const rock = cliff(offsetPolygon(poly, 0.62), materials, materials.quality, { top: -0.85, course: 0.4, depth: 10, taper: 0.45, jag: 0.45, rnd, tint: '#d8c8e0' });
+  if (rock) {
+    group.add(rock.mesh);
+    skirts.push(rock);
   }
 
   // ---- walls along the edges, gaps at the exits
@@ -160,22 +163,21 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
   }
 
   // ---- hazards (axis-aligned rects): molten gold channels, water, venom
-  const goldMat = materials.gold();
   for (const h of ch.hazards || []) {
     const w = h.x1 - h.x0;
     const d = h.z1 - h.z0;
     const cx = (h.x0 + h.x1) / 2;
     const cz = (h.z0 + h.z1) / 2;
     const S = kitShapes();
-    const mat = h.kind === 'gold' ? goldMat : h.kind === 'venom' ? materials.water('#9cff6a', '#2f6a1a') : h.kind === 'edge' ? null : materials.water('#7fe8e0', '#1f6a7a');
-    if (mat) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+    if (h.kind === 'gold') group.add(goldRect(h.x0, h.z0, h.x1, h.z1, 0.025, materials));
+    else if (h.kind !== 'edge') {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), h.kind === 'venom' ? materials.water('#9cff6a', '#2f6a1a') : materials.water('#7fe8e0', '#1f6a7a'));
       m.rotation.x = -Math.PI / 2;
       m.position.set(cx, 0.03, cz);
       group.add(m);
     }
-    // stone lips around the channel
-    for (const [x, z, sx, sz] of [[cx, h.z0, w + 0.24, 0.12], [cx, h.z1, w + 0.24, 0.12], [h.x0, cz, 0.12, d], [h.x1, cz, 0.12, d]]) stone.add(S.box, { x, y: 0.06, z, sx, sy: 0.12, sz, color: pal.dark, ao: false });
+    // a crusted black lip around the channel, just proud of the floor
+    for (const [x, z, sx, sz] of [[cx, h.z0 - 0.06, w + 0.24, 0.12], [cx, h.z1 + 0.06, w + 0.24, 0.12], [h.x0 - 0.06, cz, 0.12, d], [h.x1 + 0.06, cz, 0.12, d]]) stone.add(S.box, { x, y: 0.05, z, sx, sy: 0.1, sz, color: '#1a1020', ao: false });
     if (h.kind === 'gold') {
       const n = Math.max(1, Math.round(Math.max(w, d) / 3.5));
       for (let i = 0; i < n; i++) {
@@ -188,20 +190,29 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
   // ---- beyond the parapets: rivers of molten gold and the ruined colonnade (not on the arrival ledge: there the ledge looks over the depths)
   if (!arrival) {
     for (const side of [-1, 1]) {
-      const x = side < 0 ? minX - 2.1 : maxX + 2.1;
+      // a river of molten gold between the platform's cliff and the outer bank, its banks white-hot
+      const x = side < 0 ? minX - 2.0 : maxX + 2.0;
       const pts = [];
-      for (let z = minZ - 6; z <= maxZ + 6; z += 1) pts.push({ x: x + Math.sin(z * 0.35 + side) * 0.35, z });
-      const river = new THREE.Mesh(ribbon(pts, 2.0, -0.35), goldMat);
-      group.add(river);
-      for (let z = minZ; z <= maxZ; z += 4.5) lights.add({ x, y: 0.4, z, r: 5.5, color: '#ff8a26', intensity: 1.0, flicker: 0.12 });
-      // the far bank: a ledge with a colonnade, some pillars broken, banners hanging from the beams
+      for (let z = minZ - 7; z <= maxZ + 7; z += 0.8) pts.push({ x: x + Math.sin(z * 0.35 + side) * 0.3, z });
+      group.add(goldStrip(pts, 2.3, -0.9, materials));
+      for (let z = minZ; z <= maxZ; z += 4.5) lights.add({ x, y: 0.2, z, r: 6.5, color: '#ff8a26', intensity: 1.35, flicker: 0.12 });
+      // the outer bank: a ledge with a colonnade (only on a far side: on a near side it would hide the room), banners from the beams
+      const near = sideOf(side, 0) === 'near';
       const bank = side < 0 ? minX - 3.4 : maxX + 3.4;
       const S = kitShapes();
-      stone.add(S.box, { x: bank + side * 1.1, y: -0.9, z: (minZ + maxZ) / 2, sx: 2.6, sy: 2.2, sz: maxZ - minZ + 12, color: pal.dark, ao: false });
+      stone.add(S.box, { x: bank + side * 1.1, y: -0.75, z: (minZ + maxZ) / 2, sx: 2.6, sy: 1.5, sz: maxZ - minZ + 12, color: pal.dark, ao: false });
+      const bankRock = cliff(
+        [{ x: bank - side * 0.2, z: minZ - 6 }, { x: bank + side * 2.4, z: minZ - 6 }, { x: bank + side * 2.4, z: maxZ + 6 }, { x: bank - side * 0.2, z: maxZ + 6 }],
+        materials, materials.quality, { top: -1.5, course: 0.3, depth: 9, taper: 0.3, jag: 0.4, rnd, tint: '#c8b8d0' },
+      );
+      if (bankRock) {
+        group.add(bankRock.mesh);
+        skirts.push(bankRock);
+      }
       let prev = null;
       for (let z = minZ - 3; z <= maxZ + 4; z += 4.2) {
-        const broken = rnd() < 0.3;
-        if (broken) brokenPillar(stone, bank + side * 0.4, z, { h: 1.6, r: 0.55, pal, rnd, hull });
+        const broken = near || rnd() < 0.3;
+        if (broken) brokenPillar(stone, bank + side * 0.4, z, { h: near ? 1.0 : 1.6, r: 0.55, pal, rnd, hull });
         else pillar(stone, bank + side * 0.4, z, { h: 5.6, r: 0.55, pal, rnd, hull });
         if (prev && !broken && !prev.broken) {
           stone.add(S.box, { x: bank + side * 0.4, y: 5.75, z: (z + prev.z) / 2, sx: 1.3, sy: 0.55, sz: z - prev.z + 1.2, color: pal.b });
@@ -250,8 +261,8 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
     },
     dispose() {
       gates.dispose();
-      floor.texture?.dispose();
-      materials.release(floor.material);
+      floor.dispose();
+      for (const k of skirts) materials.release(k.material);
     },
   };
 }

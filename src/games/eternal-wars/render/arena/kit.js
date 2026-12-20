@@ -120,7 +120,7 @@ export function place(x, y, z, ry = 0, s = 1) {
 
 // ------------------------------------------------------------------------------------------------ palette of the stone and the metals
 export const STONE = {
-  paataala: { a: '#8a6488', b: '#7a5680', c: '#9b7494', dark: '#4e3356', trim: '#c99a58', cloth: '#a8243e', bronze: '#b8893f' },
+  paataala: { a: '#6a4a6c', b: '#5c4066', c: '#795a7a', dark: '#2e1c36', trim: '#c99a58', cloth: '#a8243e', bronze: '#b8893f' },
   hall: { a: '#2c2538', b: '#241e2e', c: '#352c44', dark: '#16121e', trim: '#d4a347', cloth: '#9a1f3a', bronze: '#c9963f' },
 };
 const pick = (rnd, arr) => arr[Math.floor(rnd() * arr.length) % arr.length];

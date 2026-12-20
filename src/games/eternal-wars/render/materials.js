@@ -4,10 +4,14 @@
 // paint() is ONE shader for every opaque surface (render/paint-shader.js): stepped key light, violet shadows with a halftone, warm rim, ink edges,
 // brushed world-space texture, the realm's point lights, the abyss fog and the scene exposure. Extra paint options (additive to the contract):
 //   ink (0..1, default 0.35), brush (0..1 strength of the brushed texture, default 0.35), map (a THREE.Texture multiplied in, uses the mesh uv),
-//   vertexColors (bool: multiply the mesh's color attribute), side (THREE.FrontSide | DoubleSide), transparent + opacity.
+//   vertexColors (bool: multiply the mesh's color attribute), side (THREE.FrontSide | DoubleSide), transparent + opacity,
+//   floor: { tiles (a 3 x 3 sheet texture), size (m per tile), origin [x, z], mirrorY, tint, variation } (the painted tile floor),
+//   room (bool: the room vignette toward the floor's edges, see setRoom), alpha (bool: the map's alpha is the coverage), atlas (bool: per-instance
+//   uv rect + tone attributes aAtlas / aTone, for instanced decals), grade: [tint hex, amount] (a map pulled toward the realm's colour).
 // A paint material behaves like a three material for the usual pokes: .color and .emissive are live THREE.Color, .opacity works, .clone() keeps
 // the shared lighting. Extra members (WORLD uses them, others may): shared (the shared uniforms), setTier(tier), setPalette(realm), frame(...),
-// gold(), water(color), veil(color), flame(), hull(), paintRaw(opts) (uncached: the caller disposes it).
+// gold(), water(color), veil(color), flame(), hull(), paintRaw(opts) (uncached: the caller disposes it), setRoom(poly) (the room vignette's edges).
+// gold() wants a float attribute `bank` on its geometry: metres to the nearest bank (arena/lava.js builds it), for its hard bright edges.
 import * as THREE from 'three';
 import { PAINT_FRAG, PAINT_VERT } from './paint-shader.js';
 import { brushTexture, floorTexture } from './textures.js';
@@ -16,12 +20,12 @@ import { tierConfig } from './quality.js';
 /** The light and colour of each realm (linear colours are made from these sRGB hex values). */
 export const PALETTES = Object.freeze({
   paataala: {
-    key: '#ffd2a6', keyI: 1.0, keyDir: [-0.42, 0.82, 0.38], sky: '#7a5592', ground: '#2e1a36', shade: '#9a6fa8', rim: '#ffb276', rimI: 0.55,
-    ink: '#1a0f26', fog: '#1d1233', fogA: [0.6, 7], fogD: [48, 90], vignette: 0.55,
+    key: '#e8c8b0', keyI: 0.62, keyDir: [-0.42, 0.82, 0.38], sky: '#5a3e78', ground: '#1e1028', shade: '#6a4a8a', rim: '#ffb276', rimI: 0.7,
+    ink: '#0c0614', fog: '#150c26', fogA: [0.6, 7], fogD: [48, 90], vignette: 1.15, room: [3.0, 0.45, 0.6, 0.3], pool: [0.72, 0.07, 2.1, 0],
   },
   hall: {
-    key: '#ffdcb4', keyI: 1.15, keyDir: [-0.3, 0.85, 0.42], sky: '#8c6aa4', ground: '#2a1c34', shade: '#8a6cb0', rim: '#ffc890', rimI: 0.6,
-    ink: '#0d0a16', fog: '#1e1226', fogA: [0.5, 6], fogD: [46, 85], vignette: 0.5, exposure: 1.12,
+    key: '#d8c8d8', keyI: 0.6, keyDir: [-0.3, 0.85, 0.42], sky: '#4a3a6a', ground: '#140c1e', shade: '#5a4a86', rim: '#ffc890', rimI: 0.75,
+    ink: '#07050c', fog: '#120a1a', fogA: [0.5, 6], fogD: [46, 85], vignette: 1.1, exposure: 1.05, room: [3.4, 0.45, 0.55, 0.28], pool: [0.72, 0.08, 2.2, 0],
   },
   mahatala: {
     key: '#e8fff4', keyI: 0.95, keyDir: [-0.4, 0.82, 0.4], sky: '#3f8c8c', ground: '#123038', shade: '#3f7f9a', rim: '#ff9c86', rimI: 0.5,
@@ -52,6 +56,9 @@ function createShared(maxPoints = 8) {
     uResolution: { value: new THREE.Vector2(1280, 720) },
     uVignette: { value: 0.55 },
     uBrush: { value: null },
+    uPool: { value: new THREE.Vector4(0.7, 0.05, 1, 0) }, // point lights: banding of the falloff (0..1), their own colour added (pools on dark stone), gain
+    uRoomEdge: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) },
+    uRoomFade: { value: new THREE.Vector4(2.6, 0.38, 0.55, 0.25) },
     uPointPos: { value: Array.from({ length: maxPoints }, () => new THREE.Vector4(0, -100, 0, 0)) },
     uPointCol: { value: Array.from({ length: maxPoints }, () => new THREE.Color(0, 0, 0)) },
     shadeDefault: { value: lin('#7c63b8') }, // (not a GLSL name: the default uShade object of every paint material that did not set its own)
@@ -85,7 +92,7 @@ export function createMaterials({ quality = 'medium' } = {}) {
 
   /** A paint material, uncached. */
   function paintRaw(opts = {}) {
-    const { color = '#ffce94', shade = null, halftone = 1, emissive = null, rim = 1, ink = 0.35, brush = 0.35, map = null, vertexColors = false, side = THREE.FrontSide, transparent = false, opacity = 1, hull = 0, edges = 0, gloss = 0 } = opts;
+    const { color = '#ffce94', shade = null, halftone = 1, emissive = null, rim = 1, ink = 0.35, brush = 0.35, map = null, vertexColors = false, side = THREE.FrontSide, transparent = false, opacity = 1, hull = 0, edges = 0, gloss = 0, floor = null, room = false, alpha = false, atlas = false, grade = null } = opts;
     const u = {
       uColor: { value: lin(color) },
       uShade: shade ? { value: lin(shade) } : shared.shadeDefault,
@@ -101,11 +108,26 @@ export function createMaterials({ quality = 'medium' } = {}) {
     };
     for (const k of Object.keys(shared)) if (k !== 'shadeDefault') u[k] = shared[k];
     if (map) u.uMap = { value: map };
+    if (floor) {
+      u.uTiles = { value: floor.tiles };
+      u.uTile = { value: new THREE.Vector4(floor.size ?? 2, floor.origin?.[0] ?? 0, floor.origin?.[1] ?? 0, floor.mirrorY ? 1 : 0) };
+      const t = lin(floor.tint || '#ffffff');
+      u.uFloorTone = { value: new THREE.Vector4(t.r, t.g, t.b, floor.variation ?? 0.16) };
+    }
+    if (grade) {
+      const t = lin(grade[0]);
+      u.uGrade = { value: new THREE.Vector4(t.r, t.g, t.b, grade[1] ?? 0.3) };
+    }
     const d = defines();
     if (map) d.PAINT_MAP = 1;
     if (hull) d.PAINT_HULL = 1;
     if (edges) d.PAINT_EDGES = 1; // needs the geometry's 'edge' attribute (arena/kit.js builders)
     if (gloss) d.PAINT_GLOSS = 1;
+    if (floor) d.PAINT_FLOOR = 1;
+    if (room) d.PAINT_ROOM = 1;
+    if (map && alpha) d.PAINT_ALPHA = 1;
+    if (map && atlas) d.PAINT_ATLAS = 1; // needs the instanced attributes aAtlas (uv offset xy, scale zw) and aTone (rgb, alpha)
+    if (grade && map) d.PAINT_GRADE = 1;
     const m = new THREE.ShaderMaterial({
       name: hull ? 'ew-hull' : 'ew-paint',
       uniforms: u,
@@ -126,7 +148,8 @@ export function createMaterials({ quality = 'medium' } = {}) {
     return keep(m);
   }
 
-  const keyOf = (o) => `p:${o.color}:${o.shade}:${o.halftone}:${o.emissive}:${o.rim}:${o.ink}:${o.brush}:${o.map ? o.map.uuid : ''}:${o.vertexColors ? 1 : 0}:${o.side ?? ''}:${o.transparent ? o.opacity : ''}:${o.hull || ''}:${o.edges || ''}:${o.gloss || ''}`;
+  const keyOf = (o) =>
+    `p:${o.color}:${o.shade}:${o.halftone}:${o.emissive}:${o.rim}:${o.ink}:${o.brush}:${o.map ? o.map.uuid : ''}:${o.vertexColors ? 1 : 0}:${o.side ?? ''}:${o.transparent ? o.opacity : ''}:${o.hull || ''}:${o.edges || ''}:${o.gloss || ''}:${o.room ? 1 : ''}:${o.alpha ? 1 : ''}:${o.atlas ? 1 : ''}:${o.grade ? o.grade.join('/') : ''}`;
 
   /** A shader material that is not lit (burning / glowing things): shares exposure, fog and time with the paint materials. */
   function unlit(name, frag, extra = {}, opts = {}) {
@@ -181,8 +204,11 @@ export function createMaterials({ quality = 'medium' } = {}) {
         }
         return paintRaw({ color: '#ffffff', map, brush: 0.2, ink: 0, rim: 0 });
       }),
-    /** Molten gold: flowing, crusted, unlit (it is the light). */
-    gold: () => get('gold', () => unlit('ew-gold', GOLD_FRAG, { uHot: { value: lin('#ffe7a0') }, uMid: { value: lin('#ff9a2a') }, uCrust: { value: lin('#7a2a10') } })),
+    /** Molten gold: flowing, crusted, unlit (it is the light); a hard white-hot band along its banks and an ink lip (needs the `bank` attribute). */
+    gold: () =>
+      get('gold', () =>
+        unlit('ew-gold', GOLD_FRAG, { uHot: { value: lin('#fff4c4') }, uMid: { value: lin('#ffab2e') }, uDeep: { value: lin('#e2560e') }, uCrust: { value: lin('#3a140c') }, uInk: shared.uInkColor }, { defines: { BANK: 1 } }),
+      ),
     /** Luminous water (the pool of rebirth, the silver channels of the hall). */
     water: (color = '#ffe2a8', deep = '#c98a3a') => get(`water:${color}:${deep}`, () => unlit('ew-water', WATER_FRAG, { uHot: { value: lin(color) }, uDeep: { value: lin(deep) } })),
     /** A shimmering portal veil (transparent, not additive). */
@@ -207,6 +233,34 @@ export function createMaterials({ quality = 'medium' } = {}) {
         }
       }
     },
+    /** The room vignette: the edges of the floor polygon (convex, either winding, up to 8 edges; more are merged by taking every k-th). */
+    setRoom(poly) {
+      const edges = shared.uRoomEdge.value;
+      for (const e of edges) e.set(0, 0, 0, 0);
+      if (!poly || poly.length < 3) return;
+      let cx = 0;
+      let cz = 0;
+      for (const q of poly) {
+        cx += q.x / poly.length;
+        cz += q.z / poly.length;
+      }
+      const n = poly.length;
+      const step = Math.ceil(n / edges.length);
+      for (let i = 0, k = 0; i < n && k < edges.length; i += step, k++) {
+        const a = poly[i];
+        const b = poly[(i + 1) % n];
+        let nx = b.z - a.z;
+        let nz = -(b.x - a.x);
+        const l = Math.hypot(nx, nz) || 1;
+        nx /= l;
+        nz /= l;
+        if ((a.x - cx) * nx + (a.z - cz) * nz < 0) {
+          nx = -nx;
+          nz = -nz;
+        }
+        edges[k].set(nx, nz, nx * a.x + nz * a.z, 1);
+      }
+    },
     setPalette(realm) {
       const p = PALETTES[realm] || PALETTES.paataala;
       shared.uKeyDir.value.set(...p.keyDir).normalize();
@@ -219,6 +273,8 @@ export function createMaterials({ quality = 'medium' } = {}) {
       shared.uFogColor.value.set(p.fog);
       shared.uFog.value.set(p.fogA[0], p.fogA[1], p.fogD[0], p.fogD[1]);
       shared.uVignette.value = p.vignette;
+      if (p.room) shared.uRoomFade.value.set(...p.room);
+      if (p.pool) shared.uPool.value.set(...p.pool);
       exposureBase = p.exposure ?? 1;
       return p;
     },
@@ -253,8 +309,15 @@ uniform float uTime;
 varying vec3 vWorld;
 varying vec2 vUv;
 varying float vPhase;
+#ifdef BANK
+attribute float bank;
+varying float vBank;
+#endif
 void main() {
   #include <batching_vertex>
+  #ifdef BANK
+  vBank = bank;
+  #endif
   vec3 transformed = position;
   vec4 inst = vec4(0.0);
   #ifdef USE_INSTANCING
@@ -311,18 +374,36 @@ vec4 finish(vec3 col, float a) {
 const GOLD_FRAG = /* glsl */ `
 uniform vec3 uHot;
 uniform vec3 uMid;
+uniform vec3 uDeep;
 uniform vec3 uCrust;
+uniform vec3 uInk;
+varying float vBank;
 void main() {
-  vec2 p = vWorld.xz * 0.18;
-  float a = brushAt(p + vec2(0.0, uTime * 0.05));
-  float b = brushAt(p * 1.7 + vec2(uTime * 0.021, -uTime * 0.07));
-  float n = a * 0.6 + b * 0.4;
-  vec3 col = mix(uMid, uHot, smoothstep(0.45, 0.72, n));
-  float crust = smoothstep(0.32, 0.22, n);
-  col = mix(col, uCrust, crust * 0.85);
+  // flow coordinates: across (uv.x, 0..1) and along (uv.y, metres); the paint drifts along the flow
+  vec2 p = vec2(vUv.x * 0.45, vUv.y * 0.11);
+  float a = brushAt(p + vec2(0.0, -uTime * 0.035));
+  float b = brushAt(p * 1.8 + vec2(0.31, -uTime * 0.075));
+  float s = streakAt(vec2(vUv.x * 0.3, vUv.y * 0.05 - uTime * 0.05));
+  float n = a * 0.55 + b * 0.45;
+  // the body: deep orange in the slow middle, hotter where the paint swirls
+  vec3 col = mix(uDeep, uMid, smoothstep(0.38, 0.55, n));
+  col = mix(col, uHot, smoothstep(0.66, 0.74, n) * 0.85);
+  // crust plates riding the middle of the flow, with glowing cracks around them
+  float mid = smoothstep(0.35, 0.9, vBank);
+  float c = smoothstep(0.34, 0.3, n + (s - 0.5) * 0.2) * mid;
+  float crack = smoothstep(0.03, 0.0, abs(n + (s - 0.5) * 0.2 - 0.335)) * mid;
+  col = mix(col, uCrust, c * 0.92);
+  col = mix(col, uHot, crack * 0.8);
+  // the hard bright edge along the banks (white-hot, a wobbling but crisp boundary), then the ink of the crusted lip
+  float fw = max(fwidth(vBank), 1e-4);
+  float edge = 0.2 + (a - 0.5) * 0.14;
+  float hot = 1.0 - smoothstep(edge - fw, edge + fw, vBank);
+  col = mix(col, uHot * 1.08, hot);
+  float lipW = 0.045 + (b - 0.5) * 0.03;
+  col = mix(col, uInk, 1.0 - smoothstep(lipW - fw, lipW + fw, vBank));
   // bright ripples running along the flow
-  float rip = smoothstep(0.86, 0.98, sin(vWorld.z * 2.2 + vWorld.x * 0.7 - uTime * 2.4 + n * 6.0) * 0.5 + 0.5);
-  col += uHot * rip * 0.35;
+  float rip = smoothstep(0.9, 0.98, sin(vUv.y * 2.4 - uTime * 2.2 + n * 7.0) * 0.5 + 0.5) * (1.0 - c);
+  col += uHot * rip * 0.22;
   gl_FragColor = finish(col, 1.0);
   #include <colorspace_fragment>
 }

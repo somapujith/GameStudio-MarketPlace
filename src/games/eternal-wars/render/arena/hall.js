@@ -55,7 +55,10 @@ export function buildHall(ch, { materials, cfg, lights }) {
 
   // ---- floor: black stone with brass inlay and the pool's rings
   const pool = st.pool;
-  const floor = buildFloor(ch, materials, cfg, { seed: ch.seed || 1, pool: { x: pool.x, z: pool.z, r: pool.r || 1.6 }, margin: 2, gloss: 0.55 });
+  const floor = buildFloor(ch, materials, cfg, {
+    realm: 'hall', size: 2.6, band: 1.25, seed: ch.seed || 1, gloss: 0.55, tint: '#8a7c9a', bandTint: '#a898b0', variation: 0.16,
+    medallion: { at: { x: c.x, z: c.z - 1.2 }, r: 3.4, minR: 2.2 },
+  });
   group.add(floor.mesh);
   // the surrounding floor (outside the walkable area) a step down, and a curb with a brass edge
   stone.add(S.box, { x: c.x, y: -0.35, z: c.z - 4, sx: maxX - minX + 40, sy: 0.5, sz: maxZ - minZ + 30, color: PAL.dark, ao: false });
@@ -147,8 +150,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
       if (portal) portal.material.uniforms.uOpen.value = 0.85 + Math.sin(time * 1.3) * 0.08;
     },
     dispose() {
-      floor.texture?.dispose();
-      materials.release(floor.material);
+      floor.dispose();
       if (portal) materials.release(portal.material);
     },
   };

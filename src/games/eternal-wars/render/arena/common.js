@@ -1,56 +1,39 @@
-// Shared arena parts (WORLD agent): the painted floor mesh, the platform rim, instanced flames and lamps, glowing ribbons (channels).
+// Shared arena parts (WORLD agent): the painted floor (tiles, band, ornaments), instanced flames and lamps, glowing ribbons (channels).
 import * as THREE from 'three';
-import { floorRect, floorUv } from './geometry.js';
-import { floorTexture } from '../textures.js';
+import { prng } from '../textures.js';
 import { kitShapes } from './kit.js';
+import { borderBand, floorOrnaments, tileFloor } from './surfaces.js';
 
-/** The walkable floor: a fan of the convex polygon, uv over its floorRect, painted texture. Returns { mesh, texture, material }. */
-export function buildFloor(ch, materials, cfg, { mandala = null, pool = null, seed = 1, margin = 1.5, gloss = 0 } = {}) {
-  const poly = ch.floor;
-  const rect = floorRect(poly, margin);
-  const n = poly.length;
-  const pos = new Float32Array((n + 1) * 3);
-  const uv = new Float32Array((n + 1) * 2);
-  const nor = new Float32Array((n + 1) * 3);
-  let cx = 0;
-  let cz = 0;
-  for (const p of poly) {
-    cx += p.x / n;
-    cz += p.z / n;
-  }
-  const put = (i, x, z) => {
-    pos.set([x, 0, z], i * 3);
-    uv.set(floorUv(rect, x, z), i * 2);
-    nor.set([0, 1, 0], i * 3);
+/**
+ * The walkable floor: the painted tile floor (arena/surfaces.js), the ornamental border band along its edges, the mandala medallion, inset
+ * panels, corner rosettes and scattered decals. opts: { realm, size (m per tile), band (m), tint, bandTint, gloss, seed, medallion (null: none;
+ * or medallionSpot options), decals (bool) }. Returns { mesh (a group), material (the tiles'), grid, layout: { medallion, panels, decals },
+ * dispose() }.
+ */
+export function buildFloor(ch, materials, cfg, { realm = 'paataala', size = 2.2, band = 1, tint = '#ffffff', bandTint = '#ffffff', gloss = 0, seed = 1, medallion = {}, decals = true, variation = 0.2 } = {}) {
+  const tier = materials.quality;
+  const group = new THREE.Group();
+  group.name = 'floor';
+  const mats = [];
+  const tiles = tileFloor(ch, materials, tier, { realm, size, band, tint, gloss, variation });
+  group.add(tiles.mesh);
+  mats.push(tiles.material);
+  const b = borderBand(ch, materials, tier, { realm, width: band, tint: bandTint });
+  group.add(b.mesh);
+  mats.push(b.material);
+  const orn = floorOrnaments(ch, materials, tier, { grid: tiles.grid, realm, band, rnd: prng(seed * 31 + 7), medallion, decals });
+  for (const m of orn.meshes) group.add(m);
+  mats.push(...orn.materials);
+  return {
+    mesh: group,
+    material: tiles.material,
+    grid: tiles.grid,
+    layout: { medallion: orn.medallion, panels: orn.panels, decals: orn.decals },
+    dispose() {
+      for (const m of mats) materials.release(m);
+      group.traverse((o) => o.geometry?.dispose());
+    },
   };
-  put(0, cx, cz);
-  poly.forEach((p, i) => put(i + 1, p.x, p.z));
-  // winding: make every triangle face up (+y)
-  const idx = [];
-  const a = poly[0];
-  const b = poly[1];
-  const up = (a.x - cx) * (b.z - cz) - (a.z - cz) * (b.x - cx) < 0; // counter-clockwise seen from above
-  for (let i = 0; i < n; i++) {
-    const j = ((i + 1) % n) + 1;
-    if (up) idx.push(0, i + 1, j);
-    else idx.push(0, j, i + 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  let texture = null;
-  try {
-    texture = floorTexture({ realm: ch.realm, seed, rect, size: cfg.floorTex, mandala, pool });
-  } catch (err) {
-    console.warn('[eternal-wars] floor texture failed', err);
-  }
-  const material = materials.paintRaw({ color: '#ffffff', map: texture, brush: 0.18, ink: 0, rim: 0, halftone: 0.7, gloss });
-  const mesh = new THREE.Mesh(g, material);
-  mesh.name = 'floor';
-  mesh.renderOrder = -1;
-  return { mesh, texture, material, rect };
 }
 
 /**
