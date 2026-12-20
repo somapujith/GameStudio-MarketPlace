@@ -35,6 +35,9 @@ function elementLayer(e, v, t, element, amt = 1) {
   else if (element === 'shadow') noiseHit(e, v, t, { dur: 0.4, type: 'highpass', f: 3800, peak: 0.25 * amt, attack: 0.06, hold: 0.04, tau: 0.08 });
 }
 
+/** Decibels -> a gain multiplier (cue trims, balanced by an offline render of every cue). */
+const dB = (x) => 10 ** (x / 20);
+
 const SPEAKER = {
   yama: { f: 98, form: 520, steps: [1, 0.89, 1] },
   vishasura: { f: 78, form: 380, steps: [1, 1.06, 0.94], hiss: true },
@@ -49,7 +52,7 @@ export const CUES = {
     play(e, v, t, a) {
       const p = a.pitch || 1;
       const d = a.heavy ? 0.3 : 0.2;
-      const flt = noiseHit(e, v, t, { dur: d + 0.08, f: 600 * p, Q: a.heavy ? 1.1 : 1.8, attack: d * 0.35, peak: a.heavy ? 1 : 0.75, tau: d * 0.3 });
+      const flt = noiseHit(e, v, t, { dur: d + 0.08, f: 600 * p, Q: a.heavy ? 1.1 : 1.8, attack: d * 0.35, peak: 1, tau: d * 0.3 });
       flt.frequency.setValueAtTime(600 * p, t);
       flt.frequency.exponentialRampToValueAtTime(2800 * p, t + d * 0.55);
       flt.frequency.exponentialRampToValueAtTime(1300 * p, t + d);
@@ -58,6 +61,7 @@ export const CUES = {
     },
   },
   hit: {
+    gain: dB(1.5),
     dur: (a) => (a.heavy ? 0.6 : 0.42),
     play(e, v, t, a) {
       e.hitBuf(v, 'thud', t, (a.heavy ? 0.78 : 1) * (0.94 + e.rand() * 0.12), a.heavy ? 1 : 0.75);
@@ -126,10 +130,10 @@ export const CUES = {
           break;
         }
         case 'shadow':
-          noiseHit(e, v, t, { dur: 0.8, type: 'highpass', f: 3200, attack: 0.15, peak: 0.4, hold: 0.05, tau: 0.15 });
-          tone(e, v, t, { f: 110, d: 0.5, attack: 0.1, peak: 0.2, hold: 0.1, tau: 0.2 });
-          tone(e, v, t, { f: 116.5, d: 0.5, attack: 0.1, peak: 0.2, hold: 0.1, tau: 0.2 });
-          tone(e, v, t, { type: 'sawtooth', f: 55, d: 0.5, attack: 0.1, peak: 0.2, hold: 0.1, tau: 0.2, lp: 220 });
+          noiseHit(e, v, t, { dur: 0.8, type: 'highpass', f: 3200, attack: 0.15, peak: 0.3, hold: 0.05, tau: 0.15 });
+          tone(e, v, t, { f: 110, d: 0.5, attack: 0.1, peak: 0.12, hold: 0.1, tau: 0.2 });
+          tone(e, v, t, { f: 116.5, d: 0.5, attack: 0.1, peak: 0.12, hold: 0.1, tau: 0.2 });
+          tone(e, v, t, { type: 'sawtooth', f: 55, d: 0.5, attack: 0.1, peak: 0.12, hold: 0.1, tau: 0.2, lp: 220 });
           break;
         default: // bolt: a bright divine spark
           tone(e, v, t, { f: 420, f2: 1300, d: 0.12, attack: 0.005, peak: 0.35, hold: 0.05, tau: 0.08 });
@@ -139,6 +143,7 @@ export const CUES = {
     },
   },
   slam: {
+    gain: dB(-2),
     dur: 1.3,
     play(e, v, t, a) {
       const c = Math.max(0.2, a.charge || 0);
@@ -165,6 +170,7 @@ export const CUES = {
     },
   },
   gong: {
+    gain: dB(-2),
     dur: 6,
     play(e, v, t, a) {
       e.hitBuf(v, 'gong', t, 0.92 * (a.rate || 1), 1);
@@ -186,6 +192,7 @@ export const CUES = {
     },
   },
   spawn: {
+    gain: dB(-8),
     dur: 0.6,
     play(e, v, t) {
       const n = e.noise(v, t, 0.5, 'brown');
@@ -200,6 +207,7 @@ export const CUES = {
     },
   },
   heal: {
+    gain: dB(-2),
     dur: 1.8,
     play(e, v, t) {
       e.hitBuf(v, 'bellSmall', t, 1, 0.6);
@@ -209,6 +217,7 @@ export const CUES = {
     },
   },
   zap: {
+    gain: dB(12),
     dur: 0.35,
     play(e, v, t) {
       noiseHit(e, v, t, { dur: 0.2, kind: 'crackle', type: 'highpass', f: 1200, attack: 0.002, peak: 0.7, hold: 0.05, tau: 0.05 });
@@ -216,6 +225,7 @@ export const CUES = {
     },
   },
   whizz: {
+    gain: dB(6),
     dur: 0.3,
     play(e, v, t) {
       noiseHit(e, v, t, { dur: 0.25, f: 2400, f2: 900, Q: 3, attack: 0.03, peak: 0.45, hold: 0.05, tau: 0.06 });
@@ -289,6 +299,7 @@ export const CUES = {
     },
   },
   templeBell: {
+    gain: dB(-2),
     dur: 5.2,
     play(e, v, t) {
       e.hitBuf(v, 'templeBell', t, 1, 0.85);
@@ -308,7 +319,7 @@ export const CUES = {
           g.gain.setValueAtTime(0, t);
           let s = t;
           while (s < t + 2.3) {
-            g.gain.linearRampToValueAtTime(0.3 + e.rand() * 0.7, s + 0.05);
+            g.gain.linearRampToValueAtTime(0.25 + e.rand() * 0.55, s + 0.05);
             s += 0.12 + e.rand() * 0.25;
           }
           g.gain.setTargetAtTime(0, t + 2.4, 0.35);
@@ -348,10 +359,10 @@ export const CUES = {
         case 'vishasura': {
           // a low dissonant drone: Sa, komal Re and the tritone, swelling under a serpent's hiss
           const lp = e.filter('lowpass', 260, 2);
-          const env = e.env(t, 1.0, 0.7, 0.8, 0.6);
+          const env = e.env(t, 1.0, 0.2, 0.8, 0.6);
           e.chain(lp, env, v.out);
           for (const [type, f] of [['sawtooth', 55], ['sawtooth', 58.27], ['triangle', 77.78]]) e.osc(v, type, f, t, 3.4).connect(lp);
-          noiseHit(e, v, t, { dur: 2.8, type: 'highpass', f: 4000, attack: 0.8, peak: 0.12, hold: 0.5, tau: 0.5 });
+          noiseHit(e, v, t, { dur: 2.8, type: 'highpass', f: 4000, attack: 0.8, peak: 0.08, hold: 0.5, tau: 0.5 });
           break;
         }
         default:
@@ -372,6 +383,7 @@ export const CUES = {
   },
   grind: {
     // stone doors grinding open: brown noise with a jittery, scraping amplitude, a sub rumble, and the thunk when they stop
+    gain: dB(-4),
     dur: 2.1,
     play(e, v, t) {
       const n = e.noise(v, t, 1.5, 'brown');
@@ -386,6 +398,7 @@ export const CUES = {
     },
   },
   doorPass: {
+    gain: dB(-2),
     dur: 0.8,
     play(e, v, t) {
       const flt = noiseHit(e, v, t, { dur: 0.5, f: 400, Q: 1, attack: 0.1, peak: 0.6, hold: 0.05, tau: 0.12 });
@@ -399,6 +412,7 @@ export const CUES = {
   // ---------------------------------------------------------------- dialogue, transitions, UI
   blip: {
     // a soft "voice" per line: three murmured syllables at the speaker's pitch through a vowel formant (no speech)
+    gain: dB(4),
     dur: 0.42,
     play(e, v, t, a) {
       const sp = SPEAKER[a.speaker] || SPEAKER.prince;
@@ -418,6 +432,7 @@ export const CUES = {
   },
   descent: {
     // a deep whoosh down through the gate, into a cavern echo
+    gain: dB(-2),
     dur: (a) => (a.dur || 1.6) + 3,
     play(e, v, t, a) {
       const D = a.dur || 1.6;
@@ -454,6 +469,7 @@ export const CUES = {
     },
   },
   cavernBoom: {
+    gain: dB(-2),
     dur: 4,
     play(e, v, t) {
       tone(e, v, t, { f: 60, f2: 30, d: 0.6, attack: 0.01, peak: 0.8, hold: 0.1, tau: 0.8 });
@@ -503,17 +519,18 @@ export const CUES = {
   uiHover: {
     dur: 0.08,
     play(e, v, t) {
-      tone(e, v, t, { f: 1320 * (0.97 + e.rand() * 0.06), d: 0.02, attack: 0.002, peak: 0.05, tau: 0.012 });
+      tone(e, v, t, { f: 1320 * (0.97 + e.rand() * 0.06), d: 0.02, attack: 0.002, peak: 0.18, tau: 0.012 });
     },
   },
   uiClick: {
     dur: 0.14,
     play(e, v, t) {
-      tone(e, v, t, { f: 620, f2: 300, d: 0.05, attack: 0.001, peak: 0.22, tau: 0.025 });
-      noiseHit(e, v, t, { dur: 0.02, type: 'highpass', f: 3000, attack: 0.0005, peak: 0.08, tau: 0.004 });
+      tone(e, v, t, { f: 620, f2: 300, d: 0.05, attack: 0.001, peak: 0.5, tau: 0.025 });
+      noiseHit(e, v, t, { dur: 0.02, type: 'highpass', f: 3000, attack: 0.0005, peak: 0.18, tau: 0.004 });
     },
   },
   uiOpen: {
+    gain: dB(-2),
     dur: 1.2,
     play(e, v, t) {
       e.hitBuf(v, 'bellSmall', t, 0.75, 0.2);

@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { BUFFERS, SR, modal, normalize, tanpura } from './buffers.js';
 import { WARM_ORDER } from './engine.js';
 import { prng } from './theory.js';

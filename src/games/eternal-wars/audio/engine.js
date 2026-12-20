@@ -123,19 +123,25 @@ export function createEngine({ tier = 'medium', seed = 1, cues = {}, AudioContex
     return entry;
   }
 
+  const clockMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
+  let warmMaxMs = 0;
+
   /** Render missing buffers for up to `budgetMs` (always at most one past the budget): called once per frame. */
   function warm(budgetMs = 2) {
     if (!ac) return 0;
-    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+    const t0 = clockMs();
     let made = 0;
     for (const name of WARM_ORDER) {
       if (buffers.has(name)) continue;
       if (name === 'impulse' && curTier === 'low') continue;
       buffer(name);
       made++;
-      if (typeof performance === 'undefined' || performance.now() - t0 >= budgetMs) break;
+      if (typeof performance === 'undefined' || clockMs() - t0 >= budgetMs) break;
     }
-    if (made) syncVerb();
+    if (made) {
+      warmMaxMs = Math.max(warmMaxMs, clockMs() - t0);
+      syncVerb();
+    }
     return made;
   }
 
@@ -373,6 +379,7 @@ export function createEngine({ tier = 'medium', seed = 1, cues = {}, AudioContex
         throttled: { ...throttle.dropped },
         cues: { ...counts },
         buffers: buffers.size,
+        warmMaxMs: Math.round(warmMaxMs * 10) / 10,
       };
     },
     close() {

@@ -1,4 +1,4 @@
-﻿import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEvents } from '../game/events.js';
 import { FakeAudioContext } from './fakeAudioContext.js';
 import { installAudio } from './index.js';

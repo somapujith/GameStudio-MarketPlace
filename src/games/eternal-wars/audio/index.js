@@ -142,9 +142,18 @@ export function installAudio(ctx, opts = {}) {
 
   // ------------------------------------------------------------ per frame: tier, warm-up, ducking, music, the special's charge
   let lastFrame = 0;
+  const cost = { avgMs: 0, maxMs: 0 }; // main-thread time of the audio frame hook (the 30 fps floor budget)
+  const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   function frame(dt) {
     attachDebug();
     if (!unlocked || !engine.ready || disposed) return;
+    const t0 = nowMs();
+    update(dt);
+    const ms = nowMs() - t0;
+    cost.avgMs += (ms - cost.avgMs) * 0.05;
+    cost.maxMs = Math.max(cost.maxMs, ms);
+  }
+  function update(dt) {
     const tier = ctx.quality?.tier || 'medium';
     engine.setTier(tier);
     engine.warm(2);
@@ -172,6 +181,7 @@ export function installAudio(ctx, opts = {}) {
         settings: { ...settings },
         dead,
         lastFrame,
+        frameMs: { avg: Math.round(cost.avgMs * 1000) / 1000, max: Math.round(cost.maxMs * 100) / 100 },
         ...engine.stats(),
         music: music.state(),
         meter: engine.meter(),

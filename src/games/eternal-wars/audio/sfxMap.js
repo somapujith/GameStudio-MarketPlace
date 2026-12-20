@@ -28,6 +28,7 @@ export const THROTTLE = Object.freeze({
   wave: { window: 0.3, burst: 1 },
   gong: { window: 0.5, burst: 1 },
   transition: { window: 0.2, burst: 1 },
+  'transition-in': { window: 0.2, burst: 1 },
 });
 
 export const CAST_KINDS = Object.freeze(['bolt', 'lightning', 'fire', 'wave', 'shadow']);
@@ -132,8 +133,8 @@ export function cueFor(type, data = {}, env = {}) {
       const kind = d.kind;
       const dur = Number(d.duration) > 0 ? Number(d.duration) : 1;
       if (d.phase === 'in') {
-        if (kind === 'descent') return cue('cavernBoom', 'transition', 6, 0.9, { dur });
-        if (kind === 'rebirth') return cue('rebirthIn', 'transition', 6, 0.7, { dur });
+        if (kind === 'descent') return cue('cavernBoom', 'transition-in', 6, 0.9, { dur });
+        if (kind === 'rebirth') return cue('rebirthIn', 'transition-in', 6, 0.7, { dur });
         return null;
       }
       if (kind === 'descent') return cue('descent', 'transition', 6, 1, { dur });

@@ -22,8 +22,8 @@ export const THEMES = Object.freeze({
   title: { raga: 'bhairav', sa: 138.59, bpm: 54, sub: 2, unit: 1, pluckEvery: 2, density: [0.1, 0.1], rest: [6, 12], range: [-5, 12],
     bellEvery: 32, bellChance: 0.7, bell: 'templeBell', tala: null, level: 0.6, motif: TITLE_MOTIF, intro: 'gong', breath: 0.1 },
   hall: { raga: 'yaman', sa: 146.83, bpm: 60, sub: 2, unit: 1, pluckEvery: 2, density: [0.15, 0.15], rest: [6, 14], range: [-5, 14],
-    bellEvery: 32, bellChance: 0.6, bell: 'templeBell', tala: null, level: 0.55, motif: null, intro: 'templeBell', breath: 0.1 },
-  paataala: { raga: 'todi', sa: 110, bpm: 100, sub: 4, unit: 2, pluckEvery: 8, density: [0.15, 0.8], rest: [8, 20], range: [-5, 12],
+    bellEvery: 32, bellChance: 0.6, bell: 'templeBell', tala: null, level: 0.85, motif: null, intro: 'templeBell', breath: 0.1 },
+  paataala: { raga: 'todi', sa: 110, bpm: 100, sub: 4, unit: 2, pluckEvery: 8, density: [0.15, 0.8], rest: [6, 14], range: [-5, 12],
     bellEvery: 128, bellChance: 0.4, bell: 'gong', tala: 'keherwa', level: 0.6, motif: null, intro: null, breath: 0.16 },
 });
 
@@ -169,7 +169,8 @@ export function createTheme(e, name, def, { rand, tier = 'medium', bus }) {
   const tanF0 = () => e.f0Of('tanpura') || 110;
   const stats = { steps: 0, notes: 0, strokes: 0, plucks: 0, bells: 0 };
   let queue = def.motif ? def.motif.map(([sw, oct, len, glide]) => ({ swara: sw, semi: semiOf(sw, oct), len, glide, andolan: raga.andolan.includes(sw) })) : [];
-  let nextNote = def.motif ? 2 : 4 + Math.floor(rand() * 4);
+  let nextNote = 2 + Math.floor(rand() * 3);
+  let resting = !def.motif; // the first phrase starts right away (the title's composed motif is already queued)
   let lastSemi = 0;
   let intensity = 0;
   let endAt = Infinity;
@@ -197,21 +198,29 @@ export function createTheme(e, name, def, { rand, tier = 'medium', bus }) {
       play(def.bell, t, def.bell === 'gong' ? 0.6 : (def.sa * 2) / 440, def.bell === 'gong' ? 0.16 : 0.16);
       stats.bells++;
     }
-    // the bansuri line: composed motif first (title), then generated phrases with rests between
+    // the bansuri line: composed motif first (title), then generated phrases, a breath (rest) after each
     if (i >= nextNote) {
-      if (!queue.length) {
-        const density = def.density[0] + (def.density[1] - def.density[0]) * intensity;
-        queue = makePhrase(rand, raga, { low: def.range[0], high: def.range[1], start: lastSemi, density });
+      if (!queue.length && !resting) {
         const [r0, r1] = def.rest;
         flute.release(t);
-        nextNote = i + Math.round((r0 + rand() * (r1 - r0)) * (1 - 0.5 * intensity));
+        resting = true;
+        nextNote = i + Math.max(2, Math.round((r0 + rand() * (r1 - r0)) * (1 - 0.6 * intensity)));
       } else {
+        if (!queue.length) {
+          const density = def.density[0] + (def.density[1] - def.density[0]) * intensity;
+          queue = makePhrase(rand, raga, { low: def.range[0], high: def.range[1], start: lastSemi, density });
+        }
+        resting = false;
         const n = queue.shift();
-        const dur = n.len * def.unit * clock.dur;
-        flute.note(t, freqOf(fluteSa, n.semi), dur, n.glide, n.andolan);
-        lastSemi = n.semi;
-        nextNote = i + n.len * def.unit;
-        stats.notes++;
+        if (n) {
+          flute.note(t, freqOf(fluteSa, n.semi), n.len * def.unit * clock.dur, n.glide, n.andolan);
+          lastSemi = n.semi;
+          nextNote = i + n.len * def.unit;
+          stats.notes++;
+        } else {
+          resting = true;
+          nextNote = i + 4;
+        }
       }
     }
     // the drums, by combat intensity
