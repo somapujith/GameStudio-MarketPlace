@@ -80,7 +80,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
     }
   }
   // lamps on some parapet finials
-  for (const run of sideRuns) for (const p of pointsAlong(run, 3.2, 0.3)) if (rnd() < 0.5 && !arrival) flames.add(p.x + run.nx * 0.3, 1.62, p.z + run.nz * 0.3, 0.2);
+  for (const run of sideRuns) for (const p of pointsAlong(run, 3.2, 0.3)) if (rnd() < 0.5 && !arrival) flames.add(p.x + run.nx * 0.3, 1.62, p.z + run.nz * 0.3, 0.2, { tone: 'teal' }); // naga lamps
 
   // ---- the gates at the exits (static frames merged; doors, veils and emblems are the gates module's)
   const gateSpecs = [];
@@ -115,7 +115,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
     if (!insideConvex(poly, p.x, p.z) || blocked(ch, p.x, p.z, 1.2)) continue;
     const fl = { x: p.x, y: 1.6, z: p.z };
     props.put('r-brazier', { x: p.x, z: p.z, h: 1.55, fit: { w: 1.5, d: 1.5 } }, () => brazier(alt, p.x, p.z, { pal, s: 1.2 }));
-    flames.add(fl.x, fl.y, fl.z, 0.85);
+    flames.add(fl.x, fl.y, fl.z, 0.85, { floor: 0 });
     lights.add({ x: fl.x, y: fl.y + 0.4, z: fl.z, r: 7.5, color: '#ff9a40', intensity: 1.5, flicker: 0.5 });
   }
 
@@ -143,7 +143,7 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
         const bs = Math.max(0.8, r / 0.45);
         const fl = { x: o.x, y: 1.33 * bs, z: o.z };
         props.put('r-brazier', { x: o.x, z: o.z, h: 1.28 * bs, fit: { w: 1.2 * bs, d: 1.2 * bs } }, () => brazier(alt, o.x, o.z, { pal, s: bs }));
-        flames.add(fl.x, fl.y, fl.z, 0.62);
+        flames.add(fl.x, fl.y, fl.z, 0.62, { floor: 0 });
         lights.add({ x: fl.x, y: fl.y + 0.4, z: fl.z, r: 6.5, color: '#ff9a40', intensity: 1.15, flicker: 0.5 });
         break;
       }
@@ -339,7 +339,7 @@ function blocked(ch, x, z, r) {
 
 /** The blessing shrine: a small mandapa (four posts, a domed roof) over an altar with a lotus, two lamps. */
 function shrineLights(x, z, { flames, lights }) {
-  for (const sx of [-1, 1]) flames.add(x + sx * 0.6, 0.6, z + 0.95, 0.16);
+  for (const sx of [-1, 1]) flames.add(x + sx * 0.6, 0.6, z + 0.95, 0.16, { tone: 'candle' });
   lights.add({ x, y: 1.4, z: z + 0.6, r: 5, color: '#ffb060', intensity: 0.8, flicker: 0.3 });
 }
 
@@ -386,7 +386,7 @@ function vishasuraDais(b, x, z, { pal, flames, lights }) {
   for (const sx of [-1, 1]) {
     const bx = x + sx * 1.9;
     const fl = brazier(b, bx, z - 0.6, { pal: { ...pal, bronze: '#4a3460', trim: '#a070e0', dark: '#1e1626' }, s: 0.85, tall: 1.2 });
-    flames.add(fl.x, fl.y, fl.z, 0.5);
+    flames.add(fl.x, fl.y, fl.z, 0.5, { tone: 'violet', floor: 0 });
     lights.add({ x: fl.x, y: fl.y + 0.3, z: fl.z, r: 5.5, color: '#b070ff', intensity: 1.1, flicker: 0.4 });
   }
 }
