@@ -144,6 +144,7 @@ describe('death defiance, currencies, the ledger and slots', () => {
   });
   it('shows key hints in the first chamber only, unless the player chose always / off', () => {
     expect(showKeyHints({ phase: 'chamber', depth: 1 })).toBe(true);
+    expect(showKeyHints({ phase: 'arrival', depth: 0 })).toBe(true);
     expect(showKeyHints({ phase: 'chamber', depth: 2 })).toBe(false);
     expect(showKeyHints({ phase: 'hall' })).toBe(false);
     expect(showKeyHints({ phase: 'chamber', depth: 1, boss: { hp: 1 } })).toBe(false);

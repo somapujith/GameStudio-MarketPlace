@@ -102,7 +102,7 @@ export const SLOT_ORDER = Object.freeze(['strike', 'special', 'cast', 'dash']);
 export function showKeyHints(snap = {}, hints = 'auto', touch = false) {
   if (touch || hints === 'off') return false;
   if (hints === 'always') return true;
-  return snap.phase === 'chamber' && Number(snap.depth) <= 1 && !snap.boss;
+  return (snap.phase === 'chamber' || snap.phase === 'arrival') && Number(snap.depth) <= 1 && !snap.boss;
 }
 
 /** The room the player is in, as a key: the painted room title shows for a moment each time it changes. '' before a run is placed. */

@@ -25,9 +25,14 @@ import { isCompact, uiScale } from './layout.js';
 import { applySettings, loadSettings } from './settings.js';
 import { installUiDebug } from './debug.js';
 import { flushInput } from './flush.js';
+import { setKeyBindings } from './format.js';
+import * as INPUT from '../game/input.js';
 import Gallery from './kit/Gallery.jsx';
 
 export { flushInput };
+
+// The keycaps follow the game's binding table when game/input.js exports one (BINDINGS); until then, the defaults.
+setKeyBindings(INPUT.BINDINGS || null);
 
 /** Keep something mounted `ms` after it turns off (exit animations): 'on' | 'leaving' | 'off'. */
 function useLinger(on, ms) {

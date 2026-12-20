@@ -147,7 +147,8 @@
 .ew-wtile:focus {
   box-shadow: none;
 }
-.ew-wtile:focus::before {
+.ew-wtile:focus::before,
+.ew-wtile[data-cur]::before {
   border-image-source: url('/art/eternal-wars/ui/painted/plate-hi.webp');
 }
 .ew-wtile:hover .ew-wtile-name,

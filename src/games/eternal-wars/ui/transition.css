@@ -9,10 +9,10 @@
 .ew-tr-fade {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 45%, #1d1530 0%, #110c1c 70%, #07050b 100%);
+  background: #0d0915;
 }
 .ew-tr.is-crimson .ew-tr-fade {
-  background: radial-gradient(ellipse at 50% 45%, #34101a 0%, #1a0710 70%, #07050b 100%);
+  background: #1a0710;
 }
 .ew-tr.is-out .ew-tr-fade {
   animation: ew-tr-fade-out var(--tr-dur) ease-in both;
@@ -101,19 +101,8 @@
 .ew-realmcard-shade {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse 60% 42% at 50% 50%, rgba(7, 5, 11, 0.62) 0%, rgba(7, 5, 11, 0.25) 60%, transparent 100%),
-    linear-gradient(180deg, rgba(7, 5, 11, 0.35) 0%, transparent 25%, transparent 70%, rgba(7, 5, 11, 0.7) 100%);
+  background: rgba(7, 5, 11, 0.38);
 }
-.ew-realmcard-corners .ew-corner {
-  position: absolute;
-  width: 7em;
-  height: 7em;
-}
-.ew-realmcard-corners .is-tl { top: 1.4em; left: 1.4em; }
-.ew-realmcard-corners .is-tr { top: 1.4em; right: 1.4em; transform: scaleX(-1); }
-.ew-realmcard-corners .is-bl { bottom: 1.4em; left: 1.4em; transform: scaleY(-1); }
-.ew-realmcard-corners .is-br { bottom: 1.4em; right: 1.4em; transform: scale(-1, -1); }
 .ew-realmcard-text {
   position: relative;
   display: grid;
@@ -122,36 +111,37 @@
   animation: ew-card-text 900ms 150ms var(--ew-ease-out) backwards;
 }
 @keyframes ew-card-text {
-  from { opacity: 0; transform: translateY(1em); letter-spacing: 0.4em; }
+  from {
+    opacity: 0;
+    transform: translateY(0.75em);
+  }
 }
 .ew-realmcard-deva {
-  font: 700 1.9em/1.2 var(--ew-font-display);
-  letter-spacing: 0.1em;
-  color: var(--ew-gold-1);
+  font: 500 1.6em/1.2 var(--ew-font-text);
+  letter-spacing: 0.04em;
+  color: #e3c27c;
   text-shadow: 0 0.06em 0 var(--ew-ink);
 }
 .ew-realmcard-title {
   white-space: nowrap;
-  font: 800 min(5.4em, 8vw)/1 var(--ew-font-display);
-  letter-spacing: 0.2em;
-  margin-right: -0.2em;
+  font: 700 min(5em, 8vw)/1 var(--ew-font-display);
+  letter-spacing: 0.06em;
+  margin-right: -0.06em;
   text-transform: uppercase;
-  background: linear-gradient(180deg, #fff8dc 10%, var(--ew-gold-1) 42%, var(--ew-gold-2) 66%, var(--ew-gold-1) 92%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0.04em 0 var(--ew-ink)) drop-shadow(0 0.02em 0 #3a2410);
+  color: #ecd29a;
+  -webkit-text-stroke: 0.012em #2a170b;
+  text-shadow:
+    0 0.03em 0 #3a2410,
+    0 0.05em 0 var(--ew-ink);
 }
 .ew-realmcard-line {
-  width: 22em;
   margin-top: 0.5em;
 }
 .ew-realmcard-sub {
   margin-top: 0.5em;
-  font: 600 1.4em/1.2 var(--ew-font-display);
-  letter-spacing: 0.08em;
+  font: 400 1.35em/1.2 var(--ew-font-text);
   color: var(--ew-parch);
-  text-shadow: 0 0.08em 0 var(--ew-ink);
+  text-shadow: 0 0.06em 0 var(--ew-ink);
 }
 @keyframes ew-card {
   0% { opacity: 0; }

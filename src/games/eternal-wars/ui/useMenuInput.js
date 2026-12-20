@@ -29,6 +29,16 @@ export function focusables(root) {
   return [...root.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null || el === document.activeElement);
 }
 
+/**
+ * Mark `el` as the menu's current item (data-cur), clearing the mark elsewhere in `root`. The styles key on it as well as :focus,
+ * because :focus does not match while the window itself has no focus (the menu still has to show where you are).
+ */
+export function markCurrent(root, el) {
+  if (!root || !el) return;
+  for (const o of root.querySelectorAll('[data-cur]')) if (o !== el) o.removeAttribute('data-cur');
+  el.setAttribute('data-cur', '');
+}
+
 /** Move the focus inside `root` toward `dir`. Returns the newly focused element (or null). */
 export function moveFocus(root, dir) {
   const list = focusables(root);
@@ -41,6 +51,7 @@ export function moveFocus(root, dir) {
   const i = nextFocus(rects, from, dir);
   const el = list[i];
   if (el && el !== document.activeElement) el.focus({ preventScroll: false });
+  if (el) markCurrent(root, el);
   return el || null;
 }
 
@@ -48,6 +59,7 @@ export function focusInitial(root) {
   if (!root) return;
   const el = root.querySelector('[data-autofocus]:not([disabled])') || focusables(root)[0];
   el?.focus({ preventScroll: true });
+  markCurrent(root, el);
 }
 
 const uiId = (el) => el?.getAttribute?.('data-ui') || el?.getAttribute?.('aria-label') || (el?.textContent || '').trim().slice(0, 40);
@@ -114,6 +126,7 @@ export function useMenuInput({ game, menu, rootRef, active: activeProp = true, o
       if (!el || !root.contains(el) || el === hovered) return;
       hovered = el;
       if (el.type !== 'range') el.focus({ preventScroll: true });
+      markCurrent(root, el);
       uiSound(ctx, 'hover', { el: uiId(el), menu });
     };
     const onClick = (e) => {
@@ -122,6 +135,11 @@ export function useMenuInput({ game, menu, rootRef, active: activeProp = true, o
       const s = el.getAttribute('data-sound');
       if (s !== 'none') uiSound(ctx, s || 'confirm', { el: uiId(el), menu });
     };
+    const onFocusIn = (e) => {
+      const el = e.target.closest?.(FOCUSABLE);
+      if (el && root.contains(el)) markCurrent(root, el);
+    };
+    root?.addEventListener('focusin', onFocusIn);
     root?.addEventListener('pointerover', onOver);
     root?.addEventListener('click', onClick);
 
@@ -189,6 +207,7 @@ export function useMenuInput({ game, menu, rootRef, active: activeProp = true, o
       window.removeEventListener('keydown', onKeyDown);
       offBack?.();
       root?.removeEventListener('pointerover', onOver);
+      root?.removeEventListener('focusin', onFocusIn);
       root?.removeEventListener('click', onClick);
     };
   }, [game, menu, rootRef, active, nav]);

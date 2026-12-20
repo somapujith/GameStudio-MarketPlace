@@ -1,6 +1,5 @@
 // A sheet of every kit piece (UI agent, debug only): __eternalwars.debug.ui.demo('kit'). For screenshots and design review.
 import { Glyph } from '../Glyph.jsx';
-import { Bell, Crest, Rosette, Seal, Torana } from './Ornaments.jsx';
 import { ArtIcon, Divider, Frame, IconFrame, Nameplate, Pips, Plate, Segmented, Slider, Toggle } from './Kit.jsx';
 import { iconUrl } from './icons.js';
 
@@ -12,7 +11,7 @@ export default function Gallery() {
       <div className="ew-scrim" />
       <Frame className="ew-gallery-a" crest>
         <p className="ew-kicker">The kit</p>
-        <h2 className="ew-h2 ew-gilded">Carved gold on lacquer</h2>
+        <h2 className="ew-h2 ew-gilded">The painted kit</h2>
         <Divider />
         <div className="ew-gallery-row">
           <Plate tone="primary">Begin</Plate>
@@ -68,11 +67,8 @@ export default function Gallery() {
           ))}
         </div>
         <div className="ew-gallery-row">
-          <Rosette className="ew-gallery-orn" />
-          <Crest className="ew-gallery-orn is-wide" />
-          <Bell className="ew-gallery-orn is-small" />
-          <Seal className="ew-gallery-orn" />
-          <Torana className="ew-gallery-orn is-wide" />
+          <Divider size="s" />
+          <Divider size="l" />
         </div>
       </Frame>
     </div>

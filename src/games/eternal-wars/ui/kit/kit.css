@@ -257,14 +257,17 @@
   font-size: 0.72em;
 }
 .ew-plate:hover,
-.ew-plate:focus {
+.ew-plate:focus,
+.ew-plate[data-cur] {
   color: #fff8ea;
 }
 .ew-plate:hover .ew-plate-face,
-.ew-plate:focus .ew-plate-face {
+.ew-plate:focus .ew-plate-face,
+.ew-plate[data-cur] .ew-plate-face {
   border-image-source: url('/art/eternal-wars/ui/painted/plate-hi.webp');
 }
-.ew-plate:focus .ew-plate-lotus {
+.ew-plate:focus .ew-plate-lotus,
+.ew-plate[data-cur] .ew-plate-lotus {
   opacity: 1;
 }
 .ew-plate:active .ew-plate-face {
@@ -290,18 +293,13 @@
   transition: opacity 120ms;
 }
 .ew-plate.is-quiet:hover,
-.ew-plate.is-quiet:focus {
+.ew-plate.is-quiet:focus,
+.ew-plate.is-quiet[data-cur] {
   color: #fff8ea;
 }
 .ew-plate.is-quiet:hover .ew-plate-face,
-.ew-plate.is-quiet:focus .ew-plate-face {
-  opacity: 1;
-}
-/* before the first move (or when the window has no focus) the menu's default item still shows as the one you are on */
-:not(:focus-within) > .ew-plate.is-quiet[data-autofocus] {
-  color: #fff8ea;
-}
-:not(:focus-within) > .ew-plate.is-quiet[data-autofocus] .ew-plate-face {
+.ew-plate.is-quiet:focus .ew-plate-face,
+.ew-plate.is-quiet[data-cur] .ew-plate-face {
   opacity: 1;
 }
 .ew-plate.is-danger {
@@ -451,7 +449,9 @@
 }
 .ew-field:focus-within::before,
 .ew-field:hover::before,
-.ew-field:focus-within::after {
+.ew-field:focus-within::after,
+.ew-field:has([data-cur])::before,
+.ew-field:has([data-cur])::after {
   opacity: 1;
 }
 .ew-field-label {

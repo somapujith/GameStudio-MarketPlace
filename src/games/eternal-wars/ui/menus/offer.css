@@ -303,13 +303,15 @@
 
 /* ---- focus / hover: the card rises; the others step back */
 .ew-card:hover,
-.ew-card:focus {
+.ew-card:focus,
+.ew-card[data-cur] {
   transform: translateY(-0.5em);
 }
-.ew-cards:focus-within .ew-card:not(:focus):not(.is-chosen) {
+.ew-cards:has([data-cur]) .ew-card:not([data-cur]):not(.is-chosen) {
   filter: brightness(0.72) saturate(0.85);
 }
-.ew-card:focus .ew-card-icon {
+.ew-card:focus .ew-card-icon,
+.ew-card[data-cur] .ew-card-icon {
   transform: scale(1.04);
 }
 .ew-card:active {

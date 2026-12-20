@@ -8,6 +8,9 @@ import {
   fmtTime,
   forgeView,
   glyphFor,
+  bindingGlyphs,
+  codeLabel,
+  setKeyBindings,
   hpFrac,
   promptGlyph,
   realmLabel,
@@ -256,3 +259,31 @@ describe('ledgerRows', () => {
     expect(ledgerRows().map((r) => r.n)).toEqual([0, 0, 0, 0]);
   });
 });
+
+describe('glyphs from the game bindings', () => {
+  it('labels codes and mouse buttons', () => {
+    expect(codeLabel('KeyQ')).toBe('Q');
+    expect(codeLabel('ShiftLeft')).toBe('Shift');
+    expect(codeLabel('Escape')).toBe('Esc');
+    expect(codeLabel('Digit1')).toBe('1');
+    expect(codeLabel('Mouse0')).toBe('L-click');
+    expect(codeLabel('MouseRight')).toBe('R-click');
+    expect(codeLabel('rmb')).toBe('R-click');
+  });
+  it('reads either table shape; a mouse button wins, then the first key', () => {
+    const a = bindingGlyphs({ KeyJ: 'strike', Mouse0: 'strike', Space: 'dash', ShiftLeft: 'dash', KeyQ: 'cast', Mouse2: 'special', KeyW: 'up' });
+    expect(a).toMatchObject({ strike: 'L-click', dash: 'Space', cast: 'Q', special: 'R-click', interact: 'E' });
+    expect(a.up).toBeUndefined();
+    const b = bindingGlyphs({ strike: ['KeyJ', 'Mouse0'], special: { keys: ['KeyL'], mouse: ['Mouse2'] }, cast: ['KeyQ', 'KeyK'] });
+    expect(b).toMatchObject({ strike: 'L-click', special: 'R-click', cast: 'Q', dash: 'Space' });
+    expect(bindingGlyphs(null).strike).toBe('J');
+  });
+  it('setKeyBindings switches every glyph, null restores the defaults', () => {
+    setKeyBindings({ KeyQ: 'cast' });
+    expect(glyphFor('cast', 'kb')).toBe('Q');
+    expect(glyphFor('cast', 'pad')).toBe('RT');
+    setKeyBindings(null);
+    expect(glyphFor('cast', 'kb')).toBe('K');
+  });
+});
+
