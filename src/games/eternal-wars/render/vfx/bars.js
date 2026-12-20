@@ -15,9 +15,9 @@ export const BAR = Object.freeze({
   chipRate: 0.5, // health fraction per second (plus chipAccel x the gap): big chunks drain faster
   chipAccel: 2.4,
   flash: 0.12, // s the fill flashes white on a hit
-  h: 0.14,
-  w: Object.freeze({ spear: 0.95, dancer: 0.95, archer: 0.95, naga: 1.05, brute: 1.4, dummy: 1.0, default: 1.0 }),
-  above: 0.4, // m above the head anchor
+  h: 0.19,
+  w: Object.freeze({ spear: 1.1, dancer: 1.1, archer: 1.1, naga: 1.2, brute: 1.55, dummy: 1.15, default: 1.15 }),
+  above: 0.38, // m above the head anchor
   cap: 32,
 });
 
@@ -95,7 +95,7 @@ void main() {
   // the slanted body of the bar (leaning like '/', the brush stroke of the painted UI)
   float x = m.x - pip - m.y * 0.45;
   float W = vSize.x - pip - 0.45 * H;
-  float b = 0.024;
+  float b = 0.03;
   float a = vHp.z;
   vec3 col;
   if (armour && m.x < pip + 0.01) {

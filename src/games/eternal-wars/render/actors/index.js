@@ -155,7 +155,8 @@ export function createActors({ scene, materials, ctx }) {
               // the crisp flash: 1-2 frames of solid colour (a tick only glints)
               a.flashT = 0;
               a.flashDur = tick ? 0.018 : d.heavy ? 0.052 : 0.035; // 1-2 frames at 60 fps (1 at 30)
-              a.flashMat = d.target === 'player' ? flashCoral : d.blocked ? flashBrass : tick ? flashLv[1] : flashWhite;
+              // (reduced motion: a softer glint instead of a solid flash)
+              a.flashMat = ctx?.quality?.reducedMotion ? flashLv[tick ? 2 : 1] : d.target === 'player' ? flashCoral : d.blocked ? flashBrass : tick ? flashLv[1] : flashWhite;
               if (!tick && d.target !== 'player') {
                 // shoved along the blow (from the prince), harder for heavy blows, barely when a shield takes it
                 const p = playerPos.ok ? playerPos : null;

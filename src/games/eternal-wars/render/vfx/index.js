@@ -114,7 +114,7 @@ export function createVfx({ scene, materials, ctx }) {
     splatGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     splatGeo.setIndex(idx);
   }
-  const splatMat = keepM(new THREE.MeshBasicMaterial({ color: '#ffffff', depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  const splatMat = keepM(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   const splats = family(splatGeo, splatMat, 24, 'splat');
   splats.mesh.renderOrder = 1;
   const families = [sparks, puffs, dust, stars, rings, bolts, ink, splats];
@@ -245,25 +245,25 @@ export function createVfx({ scene, materials, ctx }) {
       spawn(fam.pool, x + Math.cos(a) * d, 0.15 + rand() * 0.3, z + Math.sin(a) * d, Math.cos(a) * 0.8, rise * (0.5 + rand()), Math.sin(a) * 0.8, life * (0.7 + rand() * 0.5), size * (0.7 + rand() * 0.6), 1, 1, 1, 0.6, 2.5, 0, 0, 0);
     }
   }
-  const INK_HEX = '#0e0816';
+  const INK_HEX = '#160b20';
   /** A death bursts into ink: droplets flung out and up (they fall and skid), a splat under the body, a few small ones around. */
   function inkBurst(x, z, big = false) {
     const c = rgb(INK_HEX);
     const cr = c.r;
     const cg = c.g;
     const cb = c.b;
-    const n = scaleN(big ? 22 : 14);
+    const n = scaleN(big ? 16 : 10);
     for (let i = 0; i < n; i++) {
       const a = rand() * TAU;
       const sp = (big ? 6 : 4.6) * (0.35 + rand() * 0.8);
-      spawn(ink.pool, x + Math.cos(a) * 0.2, 0.6 + rand() * 0.9, z + Math.sin(a) * 0.2, Math.cos(a) * sp, 1.2 + rand() * 3.6, Math.sin(a) * sp, 0.4 + rand() * 0.4, 0.06 + rand() * 0.08, cr, cg, cb, 0, 1.4, 15, 0.07, 0);
+      spawn(ink.pool, x + Math.cos(a) * 0.2, 0.6 + rand() * 0.9, z + Math.sin(a) * 0.2, Math.cos(a) * sp, 1.2 + rand() * 3.6, Math.sin(a) * sp, 0.3 + rand() * 0.3, 0.045 + rand() * 0.06, cr, cg, cb, 0, 1.4, 15, 0.07, 0);
     }
-    splat(x, z, big ? 1.3 : 0.95, 1.9);
-    const m = tier() === 'low' ? 2 : 4;
+    splat(x, z, big ? 0.85 : 0.6, 1.3);
+    const m = tier() === 'low' ? 2 : 3;
     for (let i = 0; i < m; i++) {
       const a = rand() * TAU;
-      const d = (big ? 1.3 : 1.0) * (0.6 + rand() * 0.6);
-      splat(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.14 + rand() * 0.2, 1.5 + rand() * 0.4);
+      const d = (big ? 1.1 : 0.85) * (0.6 + rand() * 0.6);
+      splat(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.1 + rand() * 0.14, 1.0 + rand() * 0.3);
     }
   }
   function splat(x, z, r, life) {
@@ -544,7 +544,7 @@ export function createVfx({ scene, materials, ctx }) {
         if (d.source === 'strike' && clock - lastSwing.t < 0.3) {
           slashTangent(lastSwing, d.x, d.z, tan);
           const drop = tan.drop * 0.5 + (rand() - 0.5) * 0.25;
-          slashes.spawn(d.x - tan.x * 0.1, 1.05, d.z - tan.z * 0.1, tan.x, drop, tan.z, big ? 2.0 : 1.45, big);
+          slashes.spawn(d.x - tan.x * 0.1, 1.05, d.z - tan.z * 0.1, tan.x, drop, tan.z, big ? 2.6 : 1.95, big);
           burstSparks(d.x, y, d.z, hex, big ? 16 : 10, big ? 10 : 8, { up: 2.4, dirX: tan.x * 0.9 + ux * 0.45, dirZ: tan.z * 0.9 + uz * 0.45, spread: 0.45 });
         } else {
           burstSparks(d.x, y, d.z, hex, big ? 16 : 9, big ? 9 : 7, { dirX: ux * 0.8, dirZ: uz * 0.8, spread: 0.7 });

@@ -12,11 +12,11 @@ export const NUM = Object.freeze({
   lifeBig: 1.15,
   stackWindow: 0.45, // s: another hit on the same target within this adds to its number
   fade: 0.28,
-  size: Object.freeze({ small: 0.34, normal: 0.46, heavy: 0.6, big: 0.74 }), // glyph height, metres
+  size: Object.freeze({ small: 0.44, normal: 0.6, heavy: 0.78, big: 0.96 }), // glyph height, metres
   rise: 2.3, // m/s up at the start (view space)
   grav: 3.4, // m/s^2 pulling it back: a short arc that peaks ~0.7 s in
   drift: Object.freeze([0.18, 0.5]), // m/s sideways, random side
-  above: 0.35, // m above the head anchor
+  above: 0.75, // m above the head anchor (clear of the health bar)
   avoid: 0.12, // extra margin (NDC fraction of the prince's half-width) kept clear around him
 });
 

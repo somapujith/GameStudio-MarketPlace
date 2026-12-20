@@ -105,12 +105,13 @@ float ragged(float x, float seed) {
 void main() {
   vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
   float r = length(p) / length(vec2(uAspect, 1.0) * 0.5);
-  float v = smoothstep(0.42, 1.08, r);
-  // two brushed ink bands (top and bottom) with ragged edges: a painted frame closing in a little
-  float edgeT = 0.055 * uK + 0.012 * ragged(vUv.x * 26.0, 3.1) * uK;
-  float edgeB = 0.055 * uK + 0.012 * ragged(vUv.x * 23.0, 7.7) * uK;
+  float v = smoothstep(0.25, 1.0, r);
+  // two brushed ink bands (top and bottom) with ragged edges: a painted frame closing in
+  float edgeT = 0.075 * uK + 0.018 * ragged(vUv.x * 26.0, 3.1) * uK;
+  float edgeB = 0.075 * uK + 0.018 * ragged(vUv.x * 23.0, 7.7) * uK;
   float band = max(1.0 - smoothstep(edgeB - 0.004, edgeB + 0.004, vUv.y), smoothstep(1.0 - edgeT - 0.004, 1.0 - edgeT + 0.004, vUv.y));
-  float a = uK * max(v * 0.78, band * 0.92);
+  // the whole frame dims a little, the edges a lot, the bands are solid ink
+  float a = uK * max(0.14 + v * 0.8, band * 0.95);
   gl_FragColor = vec4(uInk, a);
 }`;
 

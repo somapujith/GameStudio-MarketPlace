@@ -93,7 +93,7 @@ export function createSlashes({ root, ctx, cap = 14 }) {
       let s = list.find((e) => !e.alive);
       if (!s) s = list.reduce((a, b) => (b.born < a.born ? b : a));
       const l = Math.hypot(tx, ty, tz) || 1;
-      Object.assign(s, { alive: true, x, y, z, tx: tx / l, ty: ty / l, tz: tz / l, len, w: heavy ? 0.3 : 0.22, age: 0, life: heavy ? 0.24 : 0.18, heavy, born: ++seq });
+      Object.assign(s, { alive: true, x, y, z, tx: tx / l, ty: ty / l, tz: tz / l, len, w: heavy ? 0.5 : 0.36, age: 0, life: heavy ? 0.26 : 0.2, heavy, born: ++seq });
     },
     update(dt) {
       const cam = ctx?.view?.camera;
@@ -119,10 +119,10 @@ export function createSlashes({ root, ctx, cap = 14 }) {
         m4.setPosition(P);
         ink.setMatrixAt(n, m4);
         ink.setColorAt(n, colInk);
-        m4.makeBasis(XS.copy(X).multiplyScalar(L), YS.copy(Y).multiplyScalar(s.w * thin * 0.34), Z);
+        m4.makeBasis(XS.copy(X).multiplyScalar(L), YS.copy(Y).multiplyScalar(s.w * thin * 0.42), Z);
         m4.setPosition(P.addScaledVector(Y, s.w * 0.06));
         core.setMatrixAt(n, m4);
-        hot.copy(s.heavy ? hotHeavy : hotLight).multiplyScalar(Math.max(0, 1 - u * 0.8));
+        hot.copy(s.heavy ? hotHeavy : hotLight).multiplyScalar(1.6 * Math.max(0, 1 - u * 0.8));
         core.setColorAt(n, hot);
         n++;
       }
