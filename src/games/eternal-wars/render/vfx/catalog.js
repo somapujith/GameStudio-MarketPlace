@@ -117,6 +117,7 @@ export const RAMPS = Object.freeze({
   ink: Object.freeze({ mid: '#2a1836', hot: '#5e4474' }),
   inkFloor: Object.freeze({ mid: '#1c0f24', hot: '#3a2348' }),
   smoke: Object.freeze({ mid: '#3b3040', hot: '#7a6a78' }),
+  fireCore: Object.freeze({ mid: '#ffb000', hot: '#fffbe0' }),
   dust: Object.freeze({ mid: '#c9a77a', hot: '#f3e2c2' }),
   stone: Object.freeze({ mid: '#8a6a52', hot: '#e0b27a' }),
   ember: Object.freeze({ mid: '#ff5a12', hot: '#ffe27a' }),

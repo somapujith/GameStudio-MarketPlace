@@ -483,6 +483,9 @@ export function createPaintedFx({ root, ctx }) {
           pa.age[j] = -(0.05 + k * 0.05);
         }
         A(idOf('impact', 2), x, 1.0, z, 2.6, 0.2, E.pop, rand() * TAU, 1.8);
+        // the hot core: a yellow-white star on top for the first frames
+        const c = A(idOf('impact', 7), x, 1.0, z, 2.4, 0.15, E.pop, rand() * TAU, 2.0);
+        air.ramp('air', c, R.fireCore);
         // dark smoke curls up out of it once the bloom has burst
         const n0 = pa.n;
         particles('puff', cnt(4), x, 1.9, z, R.smoke, { speed: 1.2, up: 1.2, grav: -0.6, drag: 1.5, life: 0.8, size: 0.75 });

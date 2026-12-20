@@ -67,8 +67,8 @@ void main() {
   float pp = max(fwidth(prog), 1e-4);
   float filled = inside * clamp((t - prog) / pp + 0.5, 0.0, 1.0);
   float front = inside * clamp(1.3 - abs(prog - t) / pp, 0.0, 1.0) * step(0.02, t) * step(t, 0.995);
-  float wash = inside * 0.13;
-  float a = max(max(edge, front), wash + filled * (0.22 + 0.16 * hot));
+  float wash = inside * 0.07;
+  float a = max(max(edge, front), wash + filled * (0.15 + 0.2 * hot));
   vec3 col = fillColor;
   col = mix(col, edgeColor, max(edge, front));
   col = mix(col, hotColor, hot * 0.55);
