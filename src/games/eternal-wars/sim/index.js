@@ -9,14 +9,16 @@
 //
 // player.action      'idle' | 'run' | 'strike' | 'dash' | 'cast' | 'special' | 'hurt' | 'dead'
 // player.actionT     seconds since the current action began (restarts for every swing of the combo, and when idle <-> run flips)
-// player.combo       1..3 during 'strike' (which swing: 1 and 2 light, 3 the heavy wide one), 0 otherwise
-//                    swing timings (s): 1 and 2 active at 0.10, end 0.36; 3 active at 0.17, end 0.47 (all / mods.strikeSpeedMul)
-// player.specialPhase  during 'special': 'charge' (held; player.charge 0..1 over 0.6 s) -> 'lunge' (0.2 s dash forward) -> 'recover' (0.3 s)
+// player.combo       1..3 during 'strike' (which swing: 1 and 2 light, 3 the heavy overhead chop), 0 otherwise; the dash-strike is 1
+// player.dashStrike  true while the swing is the dash-strike
+// player.actionDur   s: the current swing / dash / cast / flinch lasts (swings: 17 / 24 / 42 frames, the dash-strike 18; / strikeSpeedMul)
+// player.hitAt       s: the current swing's active frame (4 / 8 / 15 frames, the dash-strike 2), 0 outside a swing
+// player.specialPhase  during 'special': 'charge' (0.1 s wind-up; held, player.charge 0..1 over 0.35 s more) -> 'lunge' (0.15 s) -> 'recover' (0.3 s)
 // player.charge      0..1 special charge (kept through the lunge so the slam can be sized), 0 otherwise
 // player.fx, fz      unit facing. Snaps to the move direction while running, to the aim when a swing / cast / special starts
 // player.speed       m/s this step;  player.vx, vz  velocity
-// player.iframes     s of invulnerability left (dash 0.22, after a hit 0.6);  player.hurtFlash 1 -> 0 over 0.35 s after a hit
-// player.dashCharges, dashMax   dash charges now / max (mods.dashCharges)
+// player.iframes     s of invulnerability left (dash 0.24, after a hit 0.6);  player.hurtFlash 1 -> 0 over 0.35 s after a hit
+// player.dashCharges, dashMax   dash charges now / max (2 + the extra ones of mods.dashCharges; the clip refills together)
 // player.gems, gemMax, gemT     divine-cast charges; gemT 0..1 progress of the next one (one every 4 s / mods.gemRegenMul, +0.25 per kill)
 //
 // enemy.kind         'spear' | 'brute' | 'dancer' | 'dummy'
@@ -41,7 +43,8 @@
 // zones:       { id, kind, owner, x, z, r, t, life, dps, element }
 //
 // EVENTS (contract + additions marked *):
-// swing {combo, x, z, fx, fz, heavy, *range, *arc}  at the swing's active frame (when the blade sweeps)
+// swing {combo, x, z, fx, fz, heavy, *range, *arc, *shape: 'arc'|'rect', *w, *dash}  at the swing's active frame (when the blade sweeps)
+// *dash-steer {x, z, fx, fz}  a direction pressed in the dash's first 3 frames re-aimed it   *guard-break {id, kind, x, z}  a brute's shield gave
 // hit {target, id, kind, x, z, amount, element, heavy, crit, blocked, *source: 'strike'|'special'|'cast'|'dash'|'effect'|'zone'|'status'|'hazard'|'spear'|'slam'|'slash'}
 // kill {id, kind, x, z, boss}   dash {x, z, fx, fz}   cast {kind, x, z, fx, fz}   special {x, z, fx, fz, charge} (on release)
 // player-hurt {amount, hp}   player-dead {x, z}   spawn {id, kind, x, z}   heal {amount, hp}   chain {from, to: [{x, z, *id}], element}
@@ -74,7 +77,7 @@ import { TIMESCALE, durationOf } from './timescale.js';
 import { buildFloor, collide } from './geom.js';
 import { buildNav, createNav, updateNav } from './nav.js';
 import { chain, damageCircle, healPlayer, hurtPlayer, killEnemy, knockEnemy, nudgeInside, setStatus, spawnZone, stepProjectiles, stepZones, runEffects, NO_EFFECTS, UNBLOCKABLE } from './combat.js';
-import { notePresses, stepPlayer } from './player.js';
+import { clearPresses, createPressBuffer, dashMaxOf, notePresses, stepPlayer } from './player.js';
 import { dancerSeesSwing, makeEnemy, primeEnemy, stepEnemies } from './enemies.js';
 
 const DEFAULT_MODS = Object.freeze({
@@ -88,14 +91,14 @@ const DEFAULT_MODS = Object.freeze({
  */
 export const LAST_KILL_IFRAMES = durationOf(TIMESCALE.lastKill) + 1;
 
-const NEUTRAL = Object.freeze({ moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, aiming: false, strike: false, dash: false, cast: false, interact: false, pause: false, special: false, specialReleased: false });
+const NEUTRAL = Object.freeze({ moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, aiming: false, strike: false, dash: false, cast: false, interact: false, pause: false, special: false, specialPress: false, specialReleased: false });
 
 function makePlayer() {
   return {
     id: 'player', x: 0, z: 0, px: 0, pz: 0, fx: 0, fz: -1, r: PLAYER.r, hp: PLAYER.health, maxHp: PLAYER.health,
     gems: PLAYER.cast.gemMax, gemMax: PLAYER.cast.gemMax, gemT: 0, alive: true,
     action: 'idle', combo: 0, actionT: 0, charge: 0, iframes: 0, hurtFlash: 0, speed: 0,
-    vx: 0, vz: 0, dashCharges: 1, dashMax: 1, specialPhase: null,
+    vx: 0, vz: 0, dashCharges: dashMaxOf(null), dashMax: dashMaxOf(null), specialPhase: null, dashStrike: false, actionDur: 0, hitAt: 0,
   };
 }
 
@@ -111,8 +114,8 @@ export function createSim({ rng, emit = () => {} } = {}) {
   const W = {
     state, rng, emit, mods: { ...DEFAULT_MODS, effects: [] }, chamber: null, floor: null, obstacles: [], hazards: [],
     nextId: 1, tgSeq: 0, attackers: 0, maxAttackers: PACING.maxAttackers[0], realmIndex: 0,
-    buf: null, bufT: 0, comboT: 0, nextCombo: 1, strikeHit: false, strikeScale: 1, castFired: false, dashRecharge: 0, dashSpeed: 0,
-    specPhase: null, specT: 0, lungeSpeed: 0, hazAcc: 0, hazT: PACING.hazardTick, hazardTick: PACING.hazardTick,
+    buf: createPressBuffer(), comboT: 0, nextCombo: 1, swing: null, strikeHit: false, strikeScale: 1, castFired: false, dashRecharge: 0, dashSpeed: 0,
+    sinceDash: 99, specCd: 0, specPhase: null, specT: 0, lungeSpeed: 0, hazAcc: 0, hazT: PACING.hazardTick, hazardTick: PACING.hazardTick,
     shakeSlam: PLAYER.shake.slam, effectDepth: 0, god: false, kills: 0, damageTaken: 0, waveIndex: 0,
     bigKills: 0, lastKill: null, // presentation bookkeeping (combat.js killEnemy): big foes killed, the most recent kill
     projPool: [], zonePool: [],
@@ -171,9 +174,10 @@ export function createSim({ rng, emit = () => {} } = {}) {
     state.zones.length = 0;
     state.enemies.length = 0;
     W.attackers = 0;
-    W.buf = null;
-    W.bufT = 0;
+    clearPresses(W);
     W.comboT = 0;
+    W.specCd = 0;
+    W.sinceDash = 99;
     W.hazAcc = 0;
     W.hazT = W.hazardTick;
     W.waveIndex = 0;
@@ -216,7 +220,10 @@ export function createSim({ rng, emit = () => {} } = {}) {
     p.combo = 0;
     p.charge = 0;
     p.specialPhase = null;
-    p.dashCharges = p.dashMax = Math.max(1, Math.min(3, W.mods.dashCharges | 0 || 1));
+    p.dashCharges = p.dashMax = dashMaxOf(W.mods);
+    p.dashStrike = false;
+    p.actionDur = 0;
+    p.hitAt = 0;
     // the hall is the pool of rebirth: whoever enters it is whole again
     if (c?.kind === 'hall' || c?.realm === 'hall') {
       p.hp = p.maxHp;
@@ -454,7 +461,7 @@ export function createSim({ rng, emit = () => {} } = {}) {
       setMods(m);
       hasTick = W.mods.effects.some((ef) => ef && ef.on === 'tick');
       const p = state.player;
-      p.dashMax = Math.max(1, Math.min(3, W.mods.dashCharges | 0 || 1));
+      p.dashMax = dashMaxOf(W.mods);
       if (p.dashCharges > p.dashMax) p.dashCharges = p.dashMax;
     },
     setPlayer({ hp, maxHp, gemMax } = {}) {

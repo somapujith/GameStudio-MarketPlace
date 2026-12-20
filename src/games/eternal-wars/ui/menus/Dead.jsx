@@ -1,13 +1,11 @@
-// The end of a life (UI agent). menu 'dead': Yama's seal stamps down in crimson over an oxblood wash, "Yama awaits", and
-// Chitragupta, keeper of the ledger, reads the run from a palm-leaf manuscript (chambers, foes, Punya, gold, time) with each figure
-// counting up in turn. Return to Yama -> ctx.run.toHall(). menu 'slice-end': the same ledger under a gold Paataala seal,
-// "To be continued", Return to the hall.
+// The end of a life (UI agent). menu 'dead': Yama's painted seal settles, "Yama awaits", and Chitragupta, keeper of the ledger,
+// reads the run from a painted panel (chambers, foes, Punya, gold, time) with each figure counting up in turn. Return to Yama ->
+// ctx.run.toHall(). menu 'slice-end': the same ledger under the Paataala seal, "To be continued", Return to the hall.
 import { useRef } from 'react';
 import { ART } from '../art.js';
 import { fellWhere, fmtNum, fmtTime, ledgerRows } from '../format.js';
 import { useMenuInput } from '../useMenuInput.js';
-import { Divider, Plate } from '../kit/Kit.jsx';
-import { Seal } from '../kit/Ornaments.jsx';
+import { Divider, Frame, Plate } from '../kit/Kit.jsx';
 import { useCountUp } from '../kit/motion.js';
 import { uiSound } from '../kit/sound.js';
 import './end.css';
@@ -51,16 +49,14 @@ function LedgerRow({ row, i, ctx, reduced }) {
 export function Ledger({ snap, ctx, reduced, title = 'The ledger of Chitragupta' }) {
   const rows = ledgerRows(snap);
   return (
-    <div className="ew-ledger">
-      <span className="ew-ledger-hole is-l" aria-hidden="true" />
-      <span className="ew-ledger-hole is-r" aria-hidden="true" />
+    <Frame className="ew-ledger">
       <p className="ew-ledger-title">{title}</p>
       <dl className="ew-ledger-rows">
         {rows.map((r, i) => (
           <LedgerRow key={r.id} row={r} i={i} ctx={ctx} reduced={reduced} />
         ))}
       </dl>
-    </div>
+    </Frame>
   );
 }
 
@@ -74,8 +70,9 @@ function EndScreen({ game, snap, menu, tone, seal, title, sub, note, action, ui,
       <img className="ew-end-keeper ew-anim" src={`${ART}/portraits/chitragupta.webp`} alt="" draggable="false" />
       <div className="ew-end-main">
         <div className="ew-end-stamp ew-anim" onAnimationStart={() => tone === 'gold' && uiSound(ctx, 'reward', { el: `stamp-${menu}` })}>
-          <span className="ew-end-splash" aria-hidden="true" />
-          <Seal word={seal} />
+          <span className={`ew-end-seal ${seal.length > 2 ? 'is-long' : ''}`} lang="sa">
+            {seal}
+          </span>
         </div>
         <h2 className="ew-end-title ew-gilded ew-anim">{title}</h2>
         <p className="ew-end-sub ew-anim">{sub}</p>

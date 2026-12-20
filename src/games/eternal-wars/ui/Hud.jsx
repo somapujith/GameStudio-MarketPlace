@@ -1,20 +1,19 @@
-// The in-game HUD (UI agent). Minimal footprint, maximum clarity:
-//   bottom left   the prince's medallion, the health bar (numbers, a damage trail that chips away, segment ticks, a low-health pulse),
-//                 the divine-cast gem charges and death-defiance lotuses
-//   bottom right  the four ability slots (painted slot icons in gold rings, key glyph plates, cooldown sweeps, a ready ring, the
-//                 blessing that fills each slot as a small badge)
-//   top left      the realm / chamber plate and the held blessings as a column of rarity-framed icons
-//   top right     Punya, gold and Ashtadhatu with painted icons; a gain counts up and pops a "+N"
-//   top centre    a boss bar (when the snapshot has one);   lower centre  the interaction prompt plate
-// React renders from the ~10 Hz snapshot; health, gems and cooldowns are written straight to the DOM by requestAnimationFrame loops
-// reading game.ctx.sim.state.player (60 fps, no React work per frame). The HUD hides during cinematics and the last-kill moment.
+// The in-game HUD (UI agent). It stays out of the way: about 6 % of the screen, all of it painted bitmap art, nothing framed.
+//   bottom left   a thin painted health bar (a damage trail chips away behind the fill), "77 / 100" beside it, the divine-cast
+//                 counter, and the death-defiance lotus buds above the bar when the run grants any
+//   left edge     the held blessings: a narrow column of small diamond frames at mid-height (the frame's metal is the rarity) with
+//                 tiny level tags; the names and texts live in the pause screen
+//   bottom right  the currencies, tiny: number + icon, a soft pop and "+N" on a gain
+//   top centre    the room's painted title for two seconds on entry (no permanent plate); a boss bar in boss fights
+//   bottom centre a quiet interaction prompt; in the first chamber only (or with control hints on) a strip of key hints
+// React renders from the ~10 Hz snapshot; health and the cast counter are written straight to the DOM by a requestAnimationFrame
+// loop reading game.ctx.sim.state.player (60 fps, no React work per frame). The HUD hides during cinematics and the last-kill moment.
 import { memo, useEffect, useReducer, useRef, useState } from 'react';
 import { Icon, castIcon } from './Icons.jsx';
 import { Glyph } from './Glyph.jsx';
-import { blessingElement, castElement, clamp01, currencies, fmtNum, hpFrac, realmLabel } from './format.js';
-import { ELEMENTS, REALM_DEVA, giverInfo, rarityInfo } from './art.js';
-import { ArtIcon, IconFrame, Pips } from './kit/Kit.jsx';
-import { Corner, Lotus, Rosette } from './kit/Ornaments.jsx';
+import { blessingElement, clamp01, currencies, fmtNum, hpFrac, realmLabel } from './format.js';
+import { REALM_DEVA, rarityInfo } from './art.js';
+import { ArtIcon } from './kit/Kit.jsx';
 import { blessingIconUrl, iconUrl } from './kit/icons.js';
 import { useCountUp } from './kit/motion.js';
 import {
@@ -22,21 +21,17 @@ import {
   SLOT_ORDER,
   currencyGain,
   defianceOf,
-  healthTicks,
   hudHidden,
   lowLevel,
   reduceHudVisibility,
-  slotBlessing,
+  roomKey,
+  showKeyHints,
+  shownCurrencies,
   stepTrail,
 } from './hud.js';
 import './hud.css';
 
-const ABILITIES = {
-  strike: { label: 'Strike', glyph: 'sword' },
-  special: { label: 'Special', glyph: 'special' },
-  cast: { label: 'Divine cast', glyph: null },
-  dash: { label: 'Dash', glyph: 'dash' },
-};
+const ACTION_LABEL = { strike: 'Strike', special: 'Special', cast: 'Cast', dash: 'Dash' };
 
 /** 0..1 of an ability's cooldown still to run, from whatever the sim publishes (p.cd[id], or p.<id>Cd / p.<id>CdMax). */
 export function cooldownOf(p, id) {
@@ -79,10 +74,11 @@ function Vitals({ game, snap }) {
   const fill = useRef(null);
   const trail = useRef(null);
   const num = useRef(null);
-  const gemsRef = useRef(null);
+  const max = useRef(null);
+  const cast = useRef(null);
   const f0 = hpFrac(snap.hp, snap.maxHp);
-  const ticks = healthTicks(snap.maxHp);
-  const fills = gemFills(snap.gems, snap.gemMax, snap.gemT);
+  const gemMax = Math.max(0, Math.round(snap.gemMax || 0));
+  const gems = Math.max(0, Math.min(gemMax, Math.floor(snap.gems || 0)));
   const def = defianceOf(snap);
 
   useEffect(() => {
@@ -92,7 +88,8 @@ function Vitals({ game, snap }) {
     let tr = -1;
     let hold = 0;
     let txt = '';
-    let gemKey = '';
+    let mtxt = '';
+    let ctxt = '';
     let lvl = -1;
     let trW = '';
     const tick = (t) => {
@@ -116,16 +113,15 @@ function Vitals({ game, snap }) {
       }
       const s = `${Math.ceil(Math.max(0, p.hp))}`;
       if (s !== txt && num.current) num.current.textContent = txt = s;
-      const gf = gemFills(p.gems, p.gemMax, p.gemT);
-      const key = gf.map((v) => v.toFixed(2)).join();
-      if (key !== gemKey && gemsRef.current) {
-        const els = gemsRef.current.children;
-        if (els.length !== gf.length) return; // the snapshot re-renders the count
-        gemKey = key;
-        gf.forEach((v, i) => {
-          els[i].style.setProperty('--g', v.toFixed(3));
-          els[i].classList.toggle('is-full', v >= 1);
-        });
+      const m = `${Math.round(p.maxHp || 0)}`;
+      if (m !== mtxt && max.current) max.current.textContent = mtxt = m;
+      const g = Math.max(0, Math.floor(p.gems || 0));
+      const c = `${g}`;
+      if (c !== ctxt && cast.current) {
+        ctxt = c;
+        const b = cast.current.querySelector('b');
+        if (b) b.textContent = c;
+        cast.current.classList.toggle('is-empty', g < 1);
       }
     };
     raf = requestAnimationFrame(tick);
@@ -134,14 +130,14 @@ function Vitals({ game, snap }) {
 
   return (
     <div className="ew-vitals ew-anim" ref={root} data-low={lowLevel(f0)}>
-      <div className="ew-medal" aria-hidden="true">
-        <Rosette className="ew-medal-rosette" />
-        <span className="ew-medal-ring" />
-        <span className="ew-medal-face">
-          <img src="/art/eternal-wars/ui/medal-prince.webp" alt="" draggable="false" />
+      {def && (
+        <span className="ew-dd" role="img" aria-label={`${def.left} of ${def.max} death defiance`}>
+          {Array.from({ length: def.max }, (_, i) => (
+            <i key={i} className={i < def.left ? 'is-on' : 'is-off'} />
+          ))}
         </span>
-      </div>
-      <div className="ew-vitals-main">
+      )}
+      <div className="ew-vitals-row">
         <div
           className="ew-hpbar"
           role="meter"
@@ -153,105 +149,48 @@ function Vitals({ game, snap }) {
           <span className="ew-hpbar-well">
             <span className="ew-hpbar-trail" ref={trail} style={{ '--f': f0 }} />
             <span className="ew-hpbar-fill" ref={fill} style={{ '--f': f0 }} />
-            {ticks.map((x) => (
-              <span key={x} className="ew-hpbar-tick" style={{ left: `${x * 100}%` }} />
-            ))}
           </span>
-          <span className="ew-hpbar-num ew-num">
-            <b ref={num}>{Math.ceil(snap.hp || 0)}</b>
-            <span className="ew-hpbar-max">
-              {' / '}
-              {Math.round(snap.maxHp || 0)}
+          <span className="ew-hpbar-frame" aria-hidden="true" />
+        </div>
+        <span className="ew-hpbar-num ew-num">
+          <b ref={num}>{Math.ceil(snap.hp || 0)}</b>
+          <span className="ew-hpbar-max">
+            {' / '}
+            <span ref={max}>{Math.round(snap.maxHp || 0)}</span>
+          </span>
+        </span>
+        {gemMax > 0 && (
+          <span
+            className={`ew-cast ew-num ${gems < 1 ? 'is-empty' : ''}`}
+            ref={cast}
+            role="img"
+            aria-label={`${gems} of ${gemMax} gem charges`}
+          >
+            <span className="ew-cast-gem" aria-hidden="true">
+              <i />
+            </span>
+            <span className="ew-cast-n">
+              <b>{gems}</b>
+              <span className="ew-cast-max">/{gemMax}</span>
             </span>
           </span>
-        </div>
-        <div className="ew-vitals-sub">
-          <div className="ew-gems" ref={gemsRef} aria-label={`${Math.floor(snap.gems || 0)} of ${fills.length} gem charges`}>
-            {fills.map((v, i) => (
-              <span key={i} className={`ew-gem ${v >= 1 ? 'is-full' : ''}`} style={{ '--g': v }} />
-            ))}
-          </div>
-          {def && (
-            <Pips n={def.max} on={def.left} kind="lotus" className="ew-defiance" label={`${def.left} of ${def.max} death defiance`} />
-          )}
-        </div>
+        )}
       </div>
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------------------------------------------- abilities
-function SlotIcon({ id, element }) {
-  const fallback = <Icon name={id === 'cast' ? castIcon(element) : ABILITIES[id].glyph} size="62%" />;
-  return <ArtIcon url={iconUrl('slots', id)} fallback={fallback} />;
-}
-
-function Abilities({ game, snap, device }) {
-  const rootRef = useRef(null);
-  const element = castElement(snap);
-  const gems = Math.floor(snap.gems || 0);
-  useEffect(() => {
-    let raf = 0;
-    const last = {};
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const p = game.ctx.sim?.state?.player;
-      const box = rootRef.current;
-      if (!p || !box) return;
-      for (const el of box.children) {
-        const id = el.dataset.ability;
-        if (!id) continue;
-        const cd = cooldownOf(p, id);
-        const active = p.action === id || (id === 'special' && p.charge > 0);
-        const charge = id === 'special' ? clamp01(p.charge || 0) : 0;
-        const key = `${cd.toFixed(3)}|${active}|${charge.toFixed(3)}`;
-        if (last[id] === key) continue;
-        last[id] = key;
-        el.style.setProperty('--cd', cd.toFixed(3));
-        el.style.setProperty('--charge', charge.toFixed(3));
-        el.classList.toggle('is-active', active);
-        const cooling = cd > 0.001;
-        if (!cooling && el.classList.contains('is-cooling')) {
-          el.classList.remove('is-ready');
-          void el.offsetWidth; // restart the ready ring
-          el.classList.add('is-ready');
-        }
-        el.classList.toggle('is-cooling', cooling);
-      }
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [game]);
+// ---------------------------------------------------------------------------------------------------------------- key hints
+/** The first chamber teaches the keys: a quiet row of glyph + word. No buttons, no cooldown rings. */
+export function KeyHints({ device }) {
   return (
-    <div className="ew-abilities ew-anim" ref={rootRef}>
-      {SLOT_ORDER.map((id) => {
-        const b = slotBlessing(snap.blessings, id);
-        return (
-          <div
-            key={id}
-            className={`ew-slot is-${id} ${id === 'cast' && gems < 1 ? 'is-empty' : ''}`}
-            data-ability={id}
-            title={ABILITIES[id].label}
-            style={{
-              '--el': id === 'cast' && element ? ELEMENTS[element]?.color : undefined,
-            }}
-          >
-            <span className="ew-slot-ring" aria-hidden="true" />
-            <span className="ew-slot-disc">
-              <SlotIcon id={id} element={element} />
-              <span className="ew-slot-cd" />
-            </span>
-            <span className="ew-slot-flash" aria-hidden="true" />
-            {b && (
-              <IconFrame rarity={b.rarity || 'common'} className="ew-slot-badge">
-                <ArtIcon url={blessingIconUrl(b)} fallback={<Icon name={castIcon(blessingElement(b))} size="70%" />} />
-              </IconFrame>
-            )}
-            {id === 'cast' && <span className="ew-slot-count ew-num">{gems}</span>}
-            <Glyph action={id} device={device} className="ew-slot-key" />
-          </div>
-        );
-      })}
+    <div className="ew-hints ew-anim" aria-label="Controls">
+      {SLOT_ORDER.map((id) => (
+        <span key={id} className="ew-hint" data-ability={id}>
+          <Glyph action={id} device={device} />
+          <span>{ACTION_LABEL[id]}</span>
+        </span>
+      ))}
     </div>
   );
 }
@@ -262,8 +201,9 @@ const CURRENCY_FALLBACK = {
   gold: 'coin',
   ashtadhatu: 'ashtadhatu',
 };
+const CURRENCY_LABEL = { punya: 'Punya', gold: 'Gold', ashtadhatu: 'Ashtadhatu' };
 
-const Currency = memo(function Currency({ id, value, label, reduced }) {
+const Currency = memo(function Currency({ id, value, reduced }) {
   const numRef = useRef(null);
   const prev = useRef(null);
   const [pop, setPop] = useState(null);
@@ -274,19 +214,19 @@ const Currency = memo(function Currency({ id, value, label, reduced }) {
   }, [value]);
   useCountUp(numRef, value, { from: value, reduced, fmt: fmtNum });
   return (
-    <div className={`ew-cur is-${id} ${pop ? 'is-pop' : ''}`} title={label}>
-      <span className="ew-cur-icon">
-        <ArtIcon url={iconUrl('currency', id)} fallback={<Icon name={CURRENCY_FALLBACK[id]} size="100%" />} />
-      </span>
-      <span className="ew-cur-n ew-num" ref={numRef}>
-        {fmtNum(value)}
-      </span>
+    <div className={`ew-cur is-${id} ${pop ? 'is-pop' : ''}`}>
       {pop && (
-        <span className="ew-cur-gain ew-num ew-anim" key={pop.key} onAnimationEnd={() => setPop(null)}>
+        <span className="ew-cur-gain ew-num" key={pop.key} onAnimationEnd={() => setPop(null)}>
           +{fmtNum(pop.n)}
         </span>
       )}
-      <span className="ew-sr">{label}</span>
+      <span className="ew-cur-n ew-num" ref={numRef}>
+        {fmtNum(value)}
+      </span>
+      <span className="ew-cur-icon">
+        <ArtIcon url={iconUrl('currency', id)} fallback={<Icon name={CURRENCY_FALLBACK[id]} size="100%" />} />
+      </span>
+      <span className="ew-sr">{CURRENCY_LABEL[id]}</span>
     </div>
   );
 });
@@ -295,54 +235,68 @@ export function Currencies({ snap, reduced = false }) {
   const c = currencies(snap);
   return (
     <div className="ew-currencies ew-anim">
-      <Currency id="punya" value={c.punya} label="Punya" reduced={reduced} />
-      <Currency id="gold" value={c.gold} label="Gold" reduced={reduced} />
-      <Currency id="ashtadhatu" value={c.ashtadhatu} label="Ashtadhatu" reduced={reduced} />
+      {shownCurrencies(c)
+        .slice()
+        .reverse()
+        .map((id) => (
+          <Currency key={id} id={id} value={c[id]} reduced={reduced} />
+        ))}
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------------------------------------------- realm + blessings
-
-function RealmPlate({ snap }) {
+// ---------------------------------------------------------------------------------------------------------------- room title
+/** The realm / chamber name, painted, for a moment on room entry; then it fades. Nothing permanent. */
+export const ROOM_TITLE_MS = 2600;
+const roomTitleOf = (snap, key) => {
   const { title, sub } = realmLabel(snap);
-  const realm = !snap.realm || snap.phase === 'hall' ? 'hall' : snap.realm;
+  return { key, title, sub, deva: REALM_DEVA[key === 'hall' ? 'hall' : snap.realm] || '' };
+};
+function RoomTitle({ snap }) {
+  const key = roomKey(snap);
+  const [shown, setShown] = useState(() => (key ? roomTitleOf(snap, key) : null));
+  useEffect(() => {
+    if (!key) return undefined;
+    setShown((s) => (s && s.key === key ? s : roomTitleOf(snap, key)));
+    const t = setTimeout(() => setShown(null), ROOM_TITLE_MS);
+    return () => clearTimeout(t);
+    // only a new room re-shows it; the snapshot changes ten times a second
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  if (!shown) return null;
   return (
-    <div className="ew-realm ew-anim">
-      <Corner className="ew-realm-corner" bud={false} />
-      <span className="ew-realm-deva" lang="sa">
-        {REALM_DEVA[realm] || ''}
-      </span>
-      <span className="ew-realm-title">{title}</span>
-      {sub && (
-        <span className="ew-realm-sub">
-          <i className="ew-realm-dot" aria-hidden="true" />
-          {sub}
+    <div className="ew-roomtitle" key={shown.key} role="status">
+      {shown.deva && (
+        <span className="ew-roomtitle-deva" lang="sa">
+          {shown.deva}
         </span>
       )}
+      <span className="ew-roomtitle-name">{shown.title}</span>
+      <span className="ew-roomtitle-rule" aria-hidden="true" />
+      {shown.sub && <span className="ew-roomtitle-sub">{shown.sub}</span>}
     </div>
   );
 }
 
+// ---------------------------------------------------------------------------------------------------------------- blessings
 function Blessings({ list }) {
   if (!Array.isArray(list) || !list.length) return null;
   return (
     <ul className="ew-blessings" aria-label="Blessings">
-      {list.slice(0, 12).map((b, i) => {
-        const el = blessingElement(b);
-        const giver = giverInfo(b.giver);
+      {list.slice(0, 16).map((b, i) => {
         const rar = rarityInfo(b.rarity).id;
         return (
           <li
             key={b.id || i}
-            className={`ew-bless is-${giver.side} ew-anim`}
+            className={`ew-bless is-${rar}`}
             style={{ '--i': i }}
-            title={`${b.name || 'Blessing'}${b.level > 1 ? ` (level ${b.level})` : ''} - ${giver.name}`}
+            aria-label={`${b.name || 'Blessing'}${b.level > 1 ? `, level ${b.level}` : ''}`}
           >
-            <IconFrame rarity={rar}>
-              <ArtIcon url={blessingIconUrl(b)} fallback={<Icon name={castIcon(el)} size="70%" />} />
-            </IconFrame>
-            {b.level > 1 && <span className="ew-bless-lv ew-num">{b.level}</span>}
+            <span className="ew-bless-icon">
+              <ArtIcon url={blessingIconUrl(b)} fallback={<Icon name={castIcon(blessingElement(b))} size="70%" />} />
+            </span>
+            <span className="ew-bless-frame" aria-hidden="true" />
+            {b.level > 1 && <span className="ew-bless-lv ew-num">Lv.{b.level}</span>}
           </li>
         );
       })}
@@ -374,7 +328,6 @@ function BossBar({ game, boss }) {
     return () => cancelAnimationFrame(raf);
   }, [game]);
   const f0 = hpFrac(boss.hp, boss.maxHp);
-  const phases = Math.max(1, Math.min(4, Number(boss.phases) || 3));
   return (
     <div
       className="ew-boss ew-anim"
@@ -388,17 +341,15 @@ function BossBar({ game, boss }) {
         <span className="ew-hpbar-well">
           <span className="ew-hpbar-trail" ref={trail} style={{ '--f': f0 }} />
           <span className="ew-hpbar-fill" ref={fill} style={{ '--f': f0 }} />
-          {Array.from({ length: phases - 1 }, (_, i) => (
-            <span key={i} className="ew-hpbar-tick is-phase" style={{ left: `${((i + 1) / phases) * 100}%` }} />
-          ))}
         </span>
+        <span className="ew-hpbar-frame" aria-hidden="true" />
       </span>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------------------------------------------- prompt
-export function Prompt({ game, prompt, device }) {
+export function Prompt({ game, prompt, device, raised = false }) {
   if (!prompt || !prompt.text) return null;
   if (device === 'touch') {
     const input = game.ctx.input;
@@ -413,44 +364,37 @@ export function Prompt({ game, prompt, device }) {
         onPointerUp={() => input?.release?.('interact')}
         onPointerCancel={() => input?.release?.('interact')}
       >
-        <Icon name="hand" size="1.3em" />
+        <Icon name="hand" size="1.2em" />
         <span>{prompt.text}</span>
       </button>
     );
   }
   return (
-    <div className="ew-prompt ew-anim" role="status" key={prompt.id || prompt.text}>
-      <Lotus className="ew-prompt-fin is-l" />
+    <div className={`ew-prompt ew-anim ${raised ? 'is-raised' : ''}`} role="status" key={prompt.id || prompt.text}>
       <Glyph action="interact" device={device} keyLabel={prompt.key || 'E'} />
       <span className="ew-prompt-text">{prompt.text}</span>
-      <Lotus className="ew-prompt-fin is-r" />
     </div>
   );
 }
 
-export default function Hud({ game, snap, device, touch, reduced = false }) {
+export default function Hud({ game, snap, device, touch, reduced = false, hints = 'auto' }) {
   const vis = useHudVisibility(game);
-  const hidden = hudHidden(vis, snap);
+  const hidden = hudHidden(vis, snap) || !!(snap.menu && snap.menu !== 'dialogue');
+  const keyHints = showKeyHints(snap, hints, touch);
   return (
     <div className={`ew-hud ${touch ? 'is-touch' : ''} ${hidden ? 'is-hidden' : ''}`} aria-hidden={hidden || undefined}>
       <div className="ew-lowedge" aria-hidden="true" />
-      <div className="ew-hud-tl">
-        <RealmPlate snap={snap} />
-        <Blessings list={snap.blessings} />
-      </div>
-      <div className="ew-hud-tr">
+      {!snap.boss && !snap.menu && <RoomTitle snap={snap} />}
+      <Blessings list={snap.blessings} />
+      <div className="ew-hud-br">
         <Currencies snap={snap} reduced={reduced} />
       </div>
       {snap.boss && snap.boss.maxHp > 0 && <BossBar game={game} boss={snap.boss} />}
       <div className="ew-hud-bl">
         <Vitals game={game} snap={snap} />
       </div>
-      {!touch && (
-        <div className="ew-hud-br">
-          <Abilities game={game} snap={snap} device={device} />
-        </div>
-      )}
-      {!touch && !snap.menu && <Prompt game={game} prompt={snap.prompt} device={device} />}
+      {keyHints && !snap.menu && <KeyHints device={device} />}
+      {!touch && !snap.menu && <Prompt game={game} prompt={snap.prompt} device={device} raised={keyHints} />}
     </div>
   );
 }

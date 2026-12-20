@@ -72,6 +72,10 @@ const HERO_RUN = P({ spine: [0.22, 0, 0], head: [-0.15, 0, 0], uArmR: [-0.35, 0,
 const lunge = { thighL: [-0.5, 0, 0.08], shinL: [0.4, 0, 0], thighR: [0.4, 0, -0.08], shinR: [0.35, 0, 0], _y: -0.08 };
 const lungeR = { thighR: [-0.5, 0, -0.08], shinR: [0.4, 0, 0], thighL: [0.4, 0, 0.08], shinL: [0.35, 0, 0], _y: -0.08 };
 const HALF_PI = Math.PI / 2;
+// the third swing's arms and blade (radians in chest space; the chop is measured by actors' reach test against sim/tuning.js)
+const S3_ARM = -1.72;
+const S3_HIT = -0.3;
+const S3_END = P({ spine: [0.5, 0, 0], chest: [0.16, 0, 0], head: [0.08, 0, 0], uArmR: [-1.45, 0.22, 0], fArmR: [-0.1, 0, 0], _blade: -0.12, uArmL: [-1.45, -0.27, 0], fArmL: [-0.15, 0, 0], thighL: [-0.85, 0, 0.12], shinL: [0.9, 0, 0], thighR: [0.55, 0, -0.1], shinR: [0.6, 0, 0], _y: -0.22 });
 
 export const HERO = {
   stand: HERO_STAND,
@@ -88,11 +92,14 @@ export const HERO = {
     [0.5, P({ ...lungeR, spine: [0.15, -0.4, 0], chest: [0, -0.35, 0], uArmR: [-1.45, -0.95, 0], fArmR: [-0.05, 0, 0], handR: [HALF_PI, 0, 0], uArmL: [-0.7, 0.3, 0.3], fArmL: [-0.7, 0, 0] }), easeIn],
     [1, P({ ...lungeR, spine: [0.12, -0.5, 0], chest: [0, -0.4, 0], uArmR: [-1.25, -1.3, 0], fArmR: [-0.4, 0, 0], handR: [HALF_PI, 0, 0], uArmL: [-0.6, 0.3, 0.3], fArmL: [-0.8, 0, 0] }), easeOut],
   ],
+  // the overhead chop: raised high, brought down along the facing so the blade crosses the front at full reach (arms out, tip ~1.8 m ahead
+  // at waist height: the sim's 'rect' blow) and ends with the tip on the floor ahead of him, not buried at his feet
   strike3: [
     [0, HERO_STAND],
     [0.42, P({ spine: [-0.25, 0, 0], chest: [-0.15, 0, 0], head: [-0.2, 0, 0], uArmR: [-2.85, 0.15, 0], fArmR: [-0.5, 0, 0], _blade: -3.4, uArmL: [-2.75, -0.2, 0], fArmL: [-0.6, 0, 0], thighL: [-0.25, 0, 0.1], thighR: [0.2, 0, -0.1], _y: 0.06 }), easeOut],
-    [0.56, P({ spine: [0.6, 0, 0], chest: [0.2, 0, 0], head: [0.1, 0, 0], uArmR: [-1.05, 0.25, 0], fArmR: [-0.15, 0, 0], _blade: 1.0, uArmL: [-1.05, -0.3, 0], fArmL: [-0.2, 0, 0], thighL: [-0.85, 0, 0.12], shinL: [0.9, 0, 0], thighR: [0.55, 0, -0.1], shinR: [0.6, 0, 0], _y: -0.24 }), easeIn],
-    [1, P({ spine: [0.5, 0, 0], chest: [0.15, 0, 0], head: [0, 0, 0], uArmR: [-0.95, 0.25, 0], fArmR: [-0.2, 0, 0], _blade: 1.05, uArmL: [-0.95, -0.3, 0], fArmL: [-0.25, 0, 0], thighL: [-0.8, 0, 0.12], shinL: [0.85, 0, 0], thighR: [0.5, 0, -0.1], shinR: [0.55, 0, 0], _y: -0.22 })],
+    [0.54, P({ spine: [0.42, 0, 0], chest: [0.14, 0, 0], head: [0.05, 0, 0], uArmR: [S3_ARM, 0.22, 0], fArmR: [-0.08, 0, 0], _blade: S3_HIT, uArmL: [S3_ARM, -0.27, 0], fArmL: [-0.12, 0, 0], thighL: [-0.85, 0, 0.12], shinL: [0.9, 0, 0], thighR: [0.55, 0, -0.1], shinR: [0.6, 0, 0], _y: -0.2 }), easeIn],
+    [0.64, S3_END, easeOut],
+    [1, P({ _y: -0.2, spine: [0.48, 0, 0] }, S3_END)],
   ],
   dash: P({ spine: [0.55, 0, 0], chest: [0.1, 0, 0], head: [-0.35, 0, 0], uArmR: [0.75, 0, -0.35], fArmR: [-0.25, 0, 0], _blade: 2.4, uArmL: [0.8, 0, 0.35], fArmL: [-0.3, 0, 0], thighL: [-1.0, 0, 0.05], shinL: [1.0, 0, 0], thighR: [0.65, 0, -0.05], shinR: [0.6, 0, 0], _s: 1.14, _y: 0.04 }),
   cast: [
@@ -335,8 +342,33 @@ export function clipDur(family, clip) {
   return ENEMY_DUR[family]?.[clip] ?? DUR[clip] ?? 0.4;
 }
 
-/** Default action lengths (s) when the sim does not say (entity.actionDur wins). */
-export const DUR = { strike1: 0.32, strike2: 0.32, strike3: 0.5, cast: 0.4, dash: 0.2, hurt: 0.3, attack: 0.4, windup: 0.6, recover: 0.4, stagger: 0.4, dead: 0.9, rise: 1.4, release: 0.45, spawn: 0.8 };
+/**
+ * Default action lengths (s) when the sim does not say (entity.actionDur wins). The prince's follow sim/tuning.js PLAYER: swings 17 / 24
+ * / 42 frames, the cast 0.25 s, the dash 0.2 s, the flinch 0.22 s, the special's lunge + recovery 0.15 + 0.3 s.
+ */
+export const DUR = { strike1: 17 / 60, strike2: 24 / 60, strike3: 42 / 60, cast: 0.25, dash: 0.2, hurt: 0.22, attack: 0.4, windup: 0.6, recover: 0.4, stagger: 0.4, dead: 0.9, rise: 1.4, release: 0.45, spawn: 0.8 };
+
+/**
+ * The prince's swings on the sim's clock. Per clip: u0 = where in the clip (0..1) a swing starts (its wind-up already under way: the
+ * sim's wind-up is only 4-15 frames) and hit = where the Khadga's tip crosses the front (measured by forward kinematics in
+ * hero-reach.test.js). heroSwingU(clip, t, hitAt, dur) maps the sim's time in a swing to the clip so the blade crosses the front on the
+ * sim's active frame exactly, then follows through to the end of the swing. The baked model clips are the same tracks, so the 3D prince
+ * is driven through the same map.
+ */
+export const HERO_SWING = Object.freeze({
+  strike1: Object.freeze({ u0: 0.2, hit: 0.483 }),
+  strike2: Object.freeze({ u0: 0.2, hit: 0.444 }),
+  strike3: Object.freeze({ u0: 0.15, hit: 0.54 }),
+});
+export function heroSwingU(clip, t, hitAt, dur) {
+  const k = HERO_SWING[clip];
+  if (!k || !(hitAt > 0) || !(dur > hitAt)) return clamp01(t / (dur || DUR[clip] || 0.4));
+  if (t <= hitAt) return k.u0 + (k.hit - k.u0) * clamp01(t / hitAt);
+  return k.hit + (1 - k.hit) * clamp01((t - hitAt) / (dur - hitAt));
+}
+
+/** The special's wind-up before the slam (sim/tuning.js PLAYER.special.windup): the gather pose is reached in it, a hold powers it up. */
+export const HERO_SPECIAL_WINDUP = 0.1;
 
 /**
  * The animation "clip" an entity is in, from its sim fields: one of
@@ -407,7 +439,8 @@ export function clipPose(out, family, clip, t, ex = {}) {
       if (set.cast) return track(set.cast);
       break;
     case 'special':
-      if (set.charge) return blendPose(out, stand, set.charge, smooth(clamp01((ex.charge ?? 1) * 1.6 + 0.25)));
+      // ex.gather (0..1, the wind-up's progress; 1 when not given, as in the baked loop) brings in 3/4 of the pose, the charge the rest
+      if (set.charge) return blendPose(out, stand, set.charge, smooth(clamp01((ex.gather ?? 1) * (0.75 + 0.25 * (ex.charge ?? 1)))));
       if (set.windup) return out.set(set.windup), out;
       break;
     case 'release':

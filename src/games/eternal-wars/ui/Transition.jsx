@@ -1,12 +1,11 @@
 // The full-screen transition overlay (UI agent): listens to `transition` / `transition:done` and paints an ink wipe or a fade, out over
 // `duration` (the screen covers) and in over `duration` (it uncovers). On 'descent' the realm's title card covers the arrival: the
-// lead's painted backdrop full-bleed with a slow pan, the Devanagari name, the realm in gilded capitals, its epithet and a flourish,
-// inside a frame of carved corners. It holds, then dissolves into the scene.
+// lead's painted backdrop full-bleed with a slow pan, the Devanagari name, the realm's name, a painted divider and its epithet. It
+// holds, then dissolves into the scene.
 import { memo, useEffect, useReducer, useRef, useState } from 'react';
 import { REALM_BACKDROPS, REALM_DEVA } from './art.js';
 import { CARD_HOLD_MS, realmCard, reduceTransition, transitionLook } from './transition.js';
 import { Divider } from './kit/Kit.jsx';
-import { Corner } from './kit/Ornaments.jsx';
 import { uiSound } from './kit/sound.js';
 import './transition.css';
 
@@ -44,12 +43,6 @@ export function RealmCard({ card, reduced, ms }) {
     <div className={`ew-realmcard ${reduced ? 'is-reduced' : ''}`} role="status" style={{ '--card-ms': `${ms}ms` }}>
       <div className="ew-realmcard-bg" style={{ backgroundImage: `url(${bg})` }} />
       <div className="ew-realmcard-shade" />
-      <span className="ew-realmcard-corners" aria-hidden="true">
-        <Corner className="is-tl" />
-        <Corner className="is-tr" />
-        <Corner className="is-bl" />
-        <Corner className="is-br" />
-      </span>
       <div className="ew-realmcard-text">
         {REALM_DEVA[card.realm] && (
           <p className="ew-realmcard-deva" lang="sa">
@@ -57,7 +50,7 @@ export function RealmCard({ card, reduced, ms }) {
           </p>
         )}
         <h2 className="ew-realmcard-title">{card.title}</h2>
-        <Divider className="ew-realmcard-line" />
+        <Divider size="l" className="ew-realmcard-line" />
         <p className="ew-realmcard-sub">{card.sub}</p>
       </div>
     </div>

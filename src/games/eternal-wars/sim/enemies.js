@@ -188,7 +188,7 @@ function aiSpear(W, e, cfg, p, dt) {
         tg.t = 1;
         // the spear flies along the telegraphed line and stops at its end: it can only hurt inside the shape
         emitAttack(W, e);
-        spawnProjectile(W, 'spear', 'enemy', tg.x, tg.z, tg.fx, tg.fz, cfg.projSpeed, cfg.projR, tg.len / cfg.projSpeed, cfg.dmg, 'physical', false, e.id);
+        spawnProjectile(W, 'spear', 'enemy', tg.x, tg.z, tg.fx, tg.fz, cfg.projSpeed, cfg.projR, Math.max(0, tg.len - cfg.projR) / cfg.projSpeed, cfg.dmg, 'physical', false, e.id);
         e.telegraph = null;
         e.action = 'attack';
         e.actionT = 0;
@@ -227,6 +227,11 @@ function aiBrute(W, e, cfg, p, dt) {
   const uz = dz / d;
   if (e._backCd > 0) e._backCd -= dt;
   if (e._fastTurn > 0) e._fastTurn -= dt;
+  // the guard recovers a blow's worth every guardDecay s without one
+  if (e._guard > 0 && (e._guardT = (e._guardT || 0) + dt) >= cfg.guardDecay) {
+    e._guard--;
+    e._guardT = 0;
+  }
   switch (e.action) {
     case 'idle':
     case 'move':

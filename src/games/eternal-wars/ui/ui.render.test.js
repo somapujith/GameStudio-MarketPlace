@@ -68,29 +68,39 @@ const baseSnap = {
 };
 
 describe('HUD', () => {
-  it('draws health, three gems, abilities, currencies, the realm and blessings', () => {
+  it('draws health, the cast counter, currencies, the room title and blessings, and no ability buttons', () => {
     const h = html(Hud, {
       game: makeGame(),
       snap: { ...baseSnap, ...SAMPLE.hud, prompt: null },
       device: 'kb',
       touch: false,
     });
-    expect(h).toMatch(/>64<\/b><span class="ew-hpbar-max"> \/ 100</);
+    expect(h).toMatch(/>64<\/b><span class="ew-hpbar-max"> \/ <span>100</);
     expect(h).toContain('aria-label="Health"');
-    expect(h.match(/class="ew-gem[ "]/g)).toHaveLength(3);
-    expect(h.match(/class="ew-hpbar-tick"/g)).toHaveLength(3); // every 25 health
-    expect(h).toContain('/art/eternal-wars/icons/currency/punya.webp');
-    expect(h).toContain('/art/eternal-wars/icons/slots/strike.webp');
-    expect(h).toContain('/art/eternal-wars/icons/blessings/indra-strike.webp');
-    expect(h).toContain('पाताल');
+    expect(h).toContain('ew-hpbar-frame');
     expect(h).toContain('2 of 3 gem charges');
-    for (const id of ['strike', 'cast', 'dash', 'special']) expect(h).toContain(`data-ability="${id}"`);
+    expect(h).toContain('<b>2</b><span class="ew-cast-max">/3</span>');
+    expect(h).not.toContain('ew-hpbar-tick');
+    expect(h).toContain('/art/eternal-wars/icons/currency/punya.webp');
+    expect(h).toContain('/art/eternal-wars/icons/blessings/indra-strike.webp');
+    expect(h).toContain('पाताल'); // the room title, shown on entry
     expect(h).toContain('>42<');
     expect(h).toContain('>135<');
     expect(h).toContain('Paataala');
     expect(h).toContain('Chamber 2');
     expect(h.match(/class="ew-bless /g)).toHaveLength(4);
+    expect(h).toContain('ew-bless is-divine'); // the frame's metal is the rarity
+    expect(h).toContain('>Lv.2<');
+    expect(h).not.toContain('data-ability'); // no ability buttons after the first chamber
+    expect(h).not.toContain('ew-realm'); // no permanent room plate
+  });
+  it('teaches the keys in the first chamber only, or always with hints on', () => {
+    const first = { ...baseSnap, depth: 1 };
+    const h = html(Hud, { game: makeGame(), snap: first, device: 'kb', touch: false });
+    for (const id of ['strike', 'cast', 'dash', 'special']) expect(h).toContain(`data-ability="${id}"`);
     expect(h).toContain('>J<'); // the strike key
+    expect(html(Hud, { game: makeGame(), snap: first, device: 'kb', touch: false, hints: 'off' })).not.toContain('ew-hints');
+    expect(html(Hud, { game: makeGame(), snap: baseSnap, device: 'kb', touch: false, hints: 'always' })).toContain('ew-hints');
   });
   it('shows the prompt pill with the key for the device', () => {
     const snap = {
@@ -108,10 +118,10 @@ describe('HUD', () => {
       }),
     ).not.toContain('Take the door');
   });
-  it('moves to the touch layout without ability icons', () => {
+  it('moves to the touch layout without key hints', () => {
     const h = html(Hud, {
       game: makeGame(),
-      snap: baseSnap,
+      snap: { ...baseSnap, depth: 1 },
       device: 'touch',
       touch: true,
     });
@@ -247,7 +257,7 @@ describe('weapon rack', () => {
     expect(h).toContain('Equipped');
     expect(h).toContain('ew-wtile is-soon');
     expect(h).toContain('>8<'); // the Katar's price
-    expect(h).toContain('<b>2</b> Ashtadhatu');
+    expect(h).toContain('<b>3</b> Ashtadhatu');
     expect(h).toContain('The prince&#x27;s straight sword');
   });
   it('works without a forge in the snapshot', () => {

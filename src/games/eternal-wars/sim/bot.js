@@ -26,6 +26,7 @@ export function createBot({ rng, skill = 'average' } = {}) {
   let pauseLeft = 0;
   let castCd = 0;
   let holding = false;
+  let holdT = 0;
   let lastCombo = 0;
 
   function move(dx, dz, scale = 1) {
@@ -190,7 +191,9 @@ export function createBot({ rng, skill = 'average' } = {}) {
       }
       escape(threat, p);
       const left = (1 - threat.t) * threat.dur;
-      const runTime = Math.max(0, esc.need) / PLAYER.speed;
+      // mid-swing he cannot walk until the swing lets go (its end at the latest): people dash out of it instead
+      const locked = p.action === 'strike' || p.action === 'special' ? Math.max(0, (p.actionDur || 0.4) - p.actionT) : 0;
+      const runTime = Math.max(0, esc.need) / PLAYER.speed + locked;
       move(esc.x, esc.z);
       if (runTime > left - 0.04 && p.dashCharges > 0 && p.action !== 'dash') a.dash = true;
       return a;
@@ -246,7 +249,9 @@ export function createBot({ rng, skill = 'average' } = {}) {
         const bx = target.x - target.fx * (target.r + 1.3);
         const bz = target.z - target.fz * (target.r + 1.3);
         const front = (-dx * target.fx + -dz * target.fz) / (d || 1) > -0.2;
-        if (front && d < 3.6 && p.dashCharges > 0 && (p.action === 'idle' || p.action === 'run' || p.action === 'strike') && rng() < P.dashFlank * dt * 6) {
+        const behind = Math.hypot(bx - p.x, bz - p.z);
+        const dashReach = PLAYER.dash.dist * (sim.mods?.dashDistMul || 1);
+        if (front && d < 3.6 && behind < dashReach * 0.95 && p.dashCharges > 0 && (p.action === 'idle' || p.action === 'run' || p.action === 'strike') && rng() < P.dashFlank * dt * 6) {
           // dash past it (the dash goes through bodies) and turn on its back
           move(bx - p.x, bz - p.z);
           a.dash = true;
@@ -266,7 +271,13 @@ export function createBot({ rng, skill = 'average' } = {}) {
           return a;
         }
       } else if (plan.kind === 'special') {
+        // the slam went off (the sim lets go at full charge) or never started: stop holding
+        if (holding && holdT > 0.15 && !(p.action === 'special' && p.specialPhase === 'charge')) {
+          holding = false;
+          a.special = false;
+        }
         if (holding) {
+          holdT += dt;
           aim(dx, dz);
           a.special = true;
           if (p.charge >= 0.95 || d > 4.5) {
@@ -278,6 +289,7 @@ export function createBot({ rng, skill = 'average' } = {}) {
         }
         if (d < 4 && (p.action === 'idle' || p.action === 'run')) {
           holding = true;
+          holdT = 0;
           aim(dx, dz);
           a.special = true;
           return a;

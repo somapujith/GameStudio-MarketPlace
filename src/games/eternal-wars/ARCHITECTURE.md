@@ -78,14 +78,48 @@ a ray through the orthographic camera onto y = 0).
 { moveX, moveZ        -1..1 world space (already normalised so the diagonal is not faster)
   aimX, aimZ          unit vector, world space: right stick (turned like the move) > the ground under the mouse relative to the player > the move direction > (0,0)
   aiming              true when the aim comes from the mouse or the right stick
-  strike, dash, cast, interact, pause     true for exactly ONE step after a press (buffered for 120 ms if the sim is in hitstop or busy)
-  special             true while held (charge);  specialReleased  true for one step on release
+  strike, dash, cast, interact, pause     true for exactly ONE step after a press (the sim buffers combat presses itself, per kind)
+  specialPress        true for ONE step after the special's press (a click shorter than a step still fires it)
+  special             true while held (a hold powers the slam up);  specialReleased  true for one step on release
 }
 ```
-Keys: WASD / arrows move; LMB or J strike; Space dash; RMB or K cast; Shift or L special (hold); E interact; Esc / P pause.
-Gamepad: left stick move, right stick aim, X/Square strike, A/Cross dash, RT cast, Y/Triangle special, B/Circle interact, Start pause.
+**The controls (the reference roguelite's layout) are ONE table, `BINDINGS` in game/input.js** (keys by KeyboardEvent.code with a short
+`glyph` and an `alt`, the mouse button, the pad button with its Xbox / PlayStation names): the key, mouse and pad maps are built from it,
+and the UI draws its glyphs and its controls list from it.
+Keys: WASD / arrows move; **LMB** (or J) strike; **RMB** (or L) special; **Shift or Space** dash; **Q** (or K) cast; E interact; Esc / P pause.
+Gamepad: left stick move, right stick aim, X/Square strike, Y/Triangle special, A/Cross dash, RT cast, B/Circle interact, Start pause.
 Touch (UI agent draws the controls): `ctx.input.setTouchStick(x, z)`, `ctx.input.press(name)` / `ctx.input.release(name)` for strike/dash/cast/special/interact/pause.
-`ctx.input.held(name)` is there for UI menus. While `state.menu` is set the actions are all neutral.
+`ctx.input.held(name)` is there for UI menus. While `state.menu` is set the actions are all neutral. A click on the canvas, or on a HUD
+layer over it, is the game's; a click on a UI control (button, link, input, `[role=button]`, `[data-ew-ui]`) is not. A click also aims.
+
+### Combat feel: the numbers (COMBAT; sim/tuning.js PLAYER, sim/player.js)
+Matched to the reference isometric roguelite's data (its frames at 60 fps; its distances x 0.012 m per unit: its 1920-unit screen = our
+23.1 m), then pushed where that makes the hands faster:
+```
+                     reference                                   ours
+run                  540 u/s = 6.5 m/s, rotation 216000 deg/s    6.5 m/s, velocity meets the keys in ONE step, facing snaps
+visual turn          cosmetic 1340 deg/s (180 deg in 134 ms)     120 rad/s = 6900 deg/s (180 deg in 26 ms); actions snap at once
+strike 1 / 2 / 3     wind-up 4 / 10 / 18 frames                  4 / 8 / 15 frames (the blade crosses the front on that frame)
+  next swing from    fire + 11 / 14 / 25 frames (15/24/43 total) 14 / 21 / 38 frames (combo 1.22 s; reference 1.37 s)
+  no-dash commit     5 / 3 / 12 frames after the hit             3 / 3 / 8 frames
+  combo window       0.425 / 0.35 s after the hit                0.45 / 0.45 s
+  moving             S1 walk at 35%, S2/S3 held, S3 lunge 600u/s S1 drift 35%, S2/S3 held, S3 lunges 1.2 m; moving frees a swing at its chain point
+  damage             20 / 25 / 30                                12 / 14 / 28 (calibrated: tuning.js CALIBRATION)
+  hit shape          arc 165 deg x 3.1 m; S3 rect 2.9 x 1.7 m     arc 149 deg x 2.0 m; S3 rect 2.1 x 1.4 m (= the Khadga's visible reach)
+  auto-lock          100 u / 90 deg; S3 400 u / 135 deg           3.4 m / +-45 deg (mouse +-30); S3 5 m / +-66 deg (mouse +-35)
+dash                 0.21 s, 300-400 u (3.6-4.8 m), ease-out     0.2 s, 4.2 m, speed falling to 20% (fast out), fires on the press step
+  invulnerable       0.24 s                                       0.24 s
+  charges            1 (+1 from the first mirror upgrade)         2 (+1 from the "second dash" blessing), the clip refills together
+  recharge           0.74 s full clip                             0.55 s after the last dash ends; chains from 7 frames; late WASD re-aims (3 frames)
+  after the dash     speed x0.65 for 15 frames                    none (the run takes over at full speed)
+dash-strike          instant, 400 u/s lunge, 0.45 s window        2-frame slash + 0.7 m lunge, from 7 frames into the dash to 0.25 s after; combo goes on at 2
+special              0.3 s charge then fire, 0.5 s cooldown       tap: slam at 0.25 s; hold: +0.35 s power-up (auto-release); 0.5 s cooldown
+cast                 13-frame wind-up, rooted                     thrown on the press frame, dash-cancelable at once, moving frees it after 0.15 s
+input buffer         trigger lock                                 dash 0.15 s, strike 0.25 s, special / cast 0.2 s; the newest press wins
+```
+Measured in a real browser with real key / mouse events (`node scripts/ew/feel-probe.mjs --port <vite> --cdp <port> --gpu`): see the
+probe's report. Hero swing poses: render/actors/pose.js HERO_SWING maps the sim's swing clock to the clips so the blade crosses the front
+on the active frame; render/actors/hero-reach.test.js checks the blade's reach and sweep against each hit shape.
 
 ## Chamber data (RUN agent makes it; WORLD agent draws it; COMBAT agent collides with it)
 ```
@@ -118,6 +152,7 @@ sim.state = {
   time, hitstop (always 0 now: kept for old readers), shake (0..1, decays; the camera's only shake source),
   player: { id:'player', x, z, px, pz, fx, fz, r, hp, maxHp, gems, gemMax, gemT (0..1 refill progress), alive,
             action: 'idle'|'run'|'strike'|'dash'|'cast'|'special'|'hurt'|'dead', combo (1..3 while striking), actionT (s in action), charge (0..1),
+            actionDur (s: the current swing / dash / cast / flinch), hitAt (s: the swing's active frame), dashStrike (the swing is the dash-strike),
             iframes (s), hurtFlash (0..1), speed (m/s now) },
   enemies: [{ id, kind, x, z, px, pz, fx, fz, r, hp, maxHp, alive, dying (0..1 death animation progress, removed at 1), spawn (0..1),
               action: 'idle'|'move'|'windup'|'attack'|'recover'|'stagger'|'block'|'dead', actionT,

@@ -1,53 +1,68 @@
 /* Overlays (UI agent): toasts and the chamber-cleared banner. */
 .ew-toasts {
   position: absolute;
-  top: 5.6em;
-  left: 50%;
+  top: 1.25em;
+  right: 1.25em;
   z-index: 45;
   display: grid;
-  justify-items: center;
+  justify-items: end;
   gap: 0.5em;
-  transform: translateX(-50%);
   pointer-events: none;
 }
 .ew-toast {
+  --hud-ink:
+    0 0.06em 0 var(--ew-ink), 0.05em 0 0 var(--ew-ink), -0.05em 0 0 var(--ew-ink), 0 -0.05em 0 var(--ew-ink);
   position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
-  gap: 0.7em;
-  min-height: 2.6em;
+  gap: 0.5em;
   max-width: 34em;
-  padding: 0.45em 2.4em 0.4em 2.2em;
-  font: 600 1em/1.2 var(--ew-font-display);
+  padding: 0.25em 0.5em;
+  font: 600 0.95em/1.2 var(--ew-font-text);
   color: var(--ew-parch);
-  text-shadow: 0 0.07em 0 var(--ew-ink);
-  background:
-    var(--ew-grain) 0 0 / 16em 16em,
-    linear-gradient(90deg, rgba(13, 9, 21, 0) 0%, rgba(13, 9, 21, 0.92) 16%, rgba(13, 9, 21, 0.92) 84%, rgba(13, 9, 21, 0) 100%);
-  animation: ew-toast-in 240ms var(--ew-ease-out) both;
+  text-shadow: var(--hud-ink);
+  animation: ew-toast-in 220ms var(--ew-ease-out) both;
 }
-.ew-toast::before,
-.ew-toast::after {
+.ew-toast.is-gold {
+  color: #f3dca6;
+}
+.ew-toast.is-good {
+  color: #cdeed6;
+}
+.ew-toast.is-bad {
+  color: #f6c2b4;
+}
+/* a blessing arrives on the painted plate */
+.ew-toast.is-blessing {
+  min-height: 3em;
+  padding: 0.5em 1.75em 0.5em 1.25em;
+  font-size: 1em;
+  text-shadow: 0 0.06em 0 var(--ew-ink);
+}
+.ew-toast.is-blessing::before {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 0.11em;
-  background: linear-gradient(90deg, transparent, var(--tone, var(--ew-gold-2)) 22%, var(--tone, var(--ew-gold-2)) 78%, transparent);
+  inset: 0;
+  z-index: -1;
+  border-style: solid;
+  border-width: calc(26 * var(--pk));
+  border-image: url('/art/eternal-wars/ui/painted/plate.webp') 26 fill / calc(26 * var(--pk)) stretch;
 }
-.ew-toast::before { top: 0; }
-.ew-toast::after { bottom: 0; }
-.ew-toast.is-gold { --tone: var(--ew-gold-1); color: var(--ew-gold-0); }
-.ew-toast.is-good { --tone: #7fdca0; color: #d9ffe5; }
-.ew-toast.is-bad { --tone: #ff7a62; color: #ffd6cc; }
 .ew-toast.is-leaving {
   animation: ew-toast-out 300ms ease-in both;
 }
 @keyframes ew-toast-in {
-  from { opacity: 0; transform: translateY(-0.7em); }
+  from {
+    opacity: 0;
+    transform: translateX(0.75em);
+  }
 }
 @keyframes ew-toast-out {
-  to { opacity: 0; transform: translateY(-0.5em); }
+  to {
+    opacity: 0;
+    transform: translateY(-0.4em);
+  }
 }
 .ew-toast-text {
   display: grid;
@@ -55,28 +70,31 @@
   padding-top: 0.1em;
 }
 .ew-toast-text small {
-  font: 600 0.68em/1.2 var(--ew-font-text);
+  font: 600 0.62em/1.2 var(--ew-font-text);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ew-parch-dim);
+  color: var(--ew-label-c);
 }
-.ew-toast.is-blessing {
-  font-size: 1.12em;
-  padding-left: 1.6em;
+.ew-toast.is-blessing .ew-toast-text {
+  font: 600 1.05em/1.15 var(--ew-font-display);
+  color: var(--ew-title-c);
+}
+.ew-toast.is-blessing .ew-toast-text small {
+  font-family: var(--ew-font-text);
 }
 .ew-toast-iframe.ew-iframe {
-  --sz: 2.5em;
+  --sz: 2.25em;
 }
 .ew-toast-icon {
   display: block;
-  width: 1.8em;
-  height: 1.8em;
+  width: 1.4em;
+  height: 1.4em;
 }
 
 /* ---- chamber cleared */
 .ew-banner {
   position: absolute;
-  top: 24%;
+  top: 22%;
   left: 0;
   right: 0;
   z-index: 44;
@@ -92,68 +110,44 @@
   82% { opacity: 1; }
   100% { opacity: 0; }
 }
-.ew-banner-band {
-  position: absolute;
-  inset: 0;
-  background:
-    var(--ew-grain) 0 0 / 16em 16em,
-    linear-gradient(90deg, rgba(13, 9, 21, 0) 0%, rgba(13, 9, 21, 0.86) 26%, rgba(13, 9, 21, 0.86) 74%, rgba(13, 9, 21, 0) 100%);
-  transform-origin: 50% 50%;
-  animation: ew-banner-unfurl 360ms var(--ew-ease-out) both;
-}
-.ew-banner-band::before,
-.ew-banner-band::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 0.13em;
-  background: linear-gradient(90deg, transparent 8%, var(--ew-gold-2) 30%, var(--ew-gold-1) 50%, var(--ew-gold-2) 70%, transparent 92%);
-}
-.ew-banner-band::before { top: 0.35em; }
-.ew-banner-band::after { bottom: 0.35em; }
-@keyframes ew-banner-unfurl {
-  from { transform: scaleX(0.2); opacity: 0; }
-}
 .ew-banner-row {
   position: relative;
   display: flex;
   align-items: center;
   gap: 1em;
 }
-.ew-banner-fl {
-  width: 4.4em;
-  height: 1.3em;
-  animation: ew-fade-in 300ms 200ms ease-out backwards;
-}
 .ew-banner-title {
-  font: 800 2.6em/1 var(--ew-font-display);
-  letter-spacing: 0.2em;
-  margin-right: -0.2em;
-  text-transform: uppercase;
-  background: linear-gradient(180deg, #fff8dc 10%, var(--ew-gold-1) 45%, var(--ew-gold-2) 70%, var(--ew-gold-1) 95%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0.05em 0 var(--ew-ink));
-  animation: ew-banner-title 420ms 80ms var(--ew-ease-out) backwards;
+  font: 600 2.3em/1 var(--ew-font-display);
+  color: #f0e2c2;
+  text-shadow:
+    0 0.05em 0 var(--ew-ink),
+    0.03em 0 0 var(--ew-ink),
+    -0.03em 0 0 var(--ew-ink),
+    0 -0.03em 0 var(--ew-ink);
+  animation: ew-fade-in 360ms 60ms var(--ew-ease-out) backwards;
 }
-@keyframes ew-banner-title {
-  from { opacity: 0; letter-spacing: 0.6em; }
+.ew-banner-div {
+  margin-top: 0.4em;
+  animation: ew-fade-in 300ms 160ms ease-out backwards;
 }
 .ew-banner-sub {
   position: relative;
-  margin-top: 0.35em;
-  font: 700 1em/1 var(--ew-font-display);
-  letter-spacing: 0.12em;
+  margin-top: 0.25em;
+  font: 600 1em/1 var(--ew-font-text);
   color: var(--ew-parch);
-  text-shadow: 0 0.07em 0 var(--ew-ink);
+  text-shadow:
+    0 0.06em 0 var(--ew-ink),
+    0.05em 0 0 var(--ew-ink),
+    -0.05em 0 0 var(--ew-ink),
+    0 -0.05em 0 var(--ew-ink);
   animation: ew-fade-in 300ms 300ms ease-out backwards;
 }
-.ew-ui.is-reduced .ew-banner-band,
 .ew-ui.is-reduced .ew-banner-title {
   animation: ew-fade-in 160ms ease-out both;
 }
 .ew-ui.is-reduced .ew-toast.is-leaving {
   animation: ew-fade-out 200ms ease-in both !important;
+}
+.ew-ui.is-touch .ew-toasts {
+  top: max(4.5em, 70px);
 }

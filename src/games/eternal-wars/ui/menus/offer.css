@@ -1,24 +1,15 @@
-/* The blessing offer (UI agent). Portrait left in the giver's colour wash, head + three cards right, hints under them. */
+/* The blessing offer (UI agent). Portrait left, the giver's sigil, name and line above three cards on the painted rarity frames.
+   Card geometry is in --ck, one pixel of the painted card (card-*.webp, 351 px wide): the frame is 9-sliced so it can grow in
+   height while the round socket at the top (where the icon sits) never stretches. */
 .ew-offer {
-  --g-1: var(--ew-gold-1);
-  --g-deep: var(--ew-lac-2);
+  --ck: calc(var(--pp) * 2.05);
 }
 .ew-offer-wash {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(
-      ellipse 42% 85% at 14% 72%,
-      color-mix(in srgb, var(--g-deep) 88%, transparent) 0%,
-      color-mix(in srgb, var(--g-deep) 40%, transparent) 55%,
-      transparent 80%
-    ),
-    linear-gradient(0deg, rgba(5, 3, 9, 0.7), transparent 30%);
-  animation: ew-fade-in 300ms ease-out both;
+  display: none;
 }
 .ew-offer-portrait {
   position: absolute;
-  left: -0.5em;
+  left: 1.5vw; /* fully on screen: the portrait art is a complete figure */
   bottom: 0;
   height: 95%;
   width: auto;
@@ -26,6 +17,8 @@
   object-fit: contain;
   object-position: bottom left;
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 84%, transparent 100%); /* the waist fades instead of ending in a straight cut */
   animation: ew-portrait-in 340ms var(--ew-ease-out) both;
 }
 .ew-offer-vessel {
@@ -39,82 +32,96 @@
 @keyframes ew-portrait-in {
   from {
     opacity: 0;
-    transform: translateX(-2.2em);
+    transform: translateX(-1.5em);
   }
 }
 .ew-offer-main {
   position: absolute;
   top: 0;
   bottom: 0;
-  right: 2.4em;
+  right: 2.5em;
   width: 51em;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1.15em;
+  gap: 1.25em;
 }
 
-/* ---- the head: sigil, nameplate, spoken line */
+/* ---- the head: sigil in the painted ring, the name, who they are, a painted divider, their line */
 .ew-offer-head {
   display: grid;
   justify-items: center;
-  gap: 0.5em;
-  animation: ew-drop-in 260ms var(--ew-ease-out) both;
+  animation: ew-fade-in 260ms var(--ew-ease-out) both;
 }
-.ew-offer-sigil.ew-iframe {
-  --sz: 3.6em;
-  margin-bottom: -0.35em;
-  z-index: 2;
+.ew-offer-sigil {
+  position: relative;
+  width: calc(150 * var(--pk));
+  height: calc(151 * var(--pk));
+  margin-bottom: 0.25em;
 }
-.ew-offer-plate {
-  height: 2.8em;
+.ew-offer-sigil::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/art/eternal-wars/ui/painted/ring.webp') center / contain no-repeat;
 }
-.ew-offer-plate .ew-np-body {
-  align-items: center;
-  text-align: center;
-  min-width: 14em;
+.ew-offer-sigil .ew-articon {
+  position: absolute;
+  inset: 16%;
+  width: auto;
+  height: auto;
+  border-radius: 50%;
+  overflow: hidden;
 }
-.ew-offer-plate .ew-np-name {
-  font-size: 1.35em;
-  letter-spacing: 0.16em;
+.ew-offer-sigil .ew-articon img {
+  object-fit: cover;
+}
+.ew-offer-name {
+  font: 600 1.9em/1.05 var(--ew-font-display);
+  color: var(--ew-title-c);
+  text-shadow: 0 0.05em 0 var(--ew-ink);
+}
+.ew-offer-sub {
+  margin-top: 0.3em;
+  font: 600 0.66em/1.2 var(--ew-font-text);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ew-label-c);
+}
+.ew-offer-div {
+  margin-top: 0.25em;
 }
 .ew-offer-line {
   max-width: 34em;
   margin-top: 0.25em;
-  font: 500 1.08em/1.35 var(--ew-font-text);
+  font: 400 1.05em/1.35 var(--ew-font-text);
   color: var(--ew-parch);
   text-align: center;
-  text-shadow: 0 0.08em 0 var(--ew-ink);
-}
-.ew-offer-line::before,
-.ew-offer-line::after {
-  font: 800 1.3em/0 var(--ew-font-display);
-  color: var(--g-1);
-  vertical-align: -0.18em;
+  text-shadow: 0 0.06em 0 var(--ew-ink);
 }
 .ew-offer-line::before {
   content: '\201C';
-  margin-right: 0.12em;
 }
 .ew-offer-line::after {
   content: '\201D';
-  margin-left: 0.08em;
 }
 
 /* ---- hints */
 .ew-offer-hint {
   display: flex;
-  gap: 1.8em;
-  font: 600 0.82em/1 var(--ew-font-text);
-  letter-spacing: 0.06em;
+  gap: 1.75em;
+  font: 500 0.86em/1 var(--ew-font-text);
   color: var(--ew-parch-dim);
   animation: ew-fade-in 300ms 300ms ease-out both;
 }
 .ew-offer-hint span {
   display: inline-flex;
   align-items: center;
-  gap: 0.4em;
+  gap: 0.35em;
+}
+.ew-offer-hint span > :last-of-type {
+  margin-right: 0.2em;
 }
 .ew-offer.is-choosing .ew-offer-hint {
   opacity: 0;
@@ -125,325 +132,127 @@
 .ew-cards {
   display: flex;
   align-items: stretch;
-  gap: 1.5em;
+  gap: 1.25em;
+  padding-top: calc(30 * var(--ck));
 }
 .ew-card {
-  --bw: 0.16em;
-  --frame: linear-gradient(
-    165deg,
-    var(--ew-gold-0) 0%,
-    var(--ew-gold-2) 22%,
-    var(--ew-gold-3) 52%,
-    var(--ew-gold-2) 78%,
-    var(--ew-gold-1) 100%
-  );
-  --rar-line: var(--ew-gold-3);
-  --rar-c: var(--ew-gold-1);
-  --orn-gem: var(--ew-crimson);
+  --rar-c: #d2ab7c;
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 15.6em;
-  min-height: 23.6em;
-  padding: 1.5em 1.35em 1.1em;
+  width: calc(351 * var(--ck));
+  min-height: calc(450 * var(--ck));
+  padding: calc(172 * var(--ck)) calc(46 * var(--ck)) calc(54 * var(--ck));
   border: 0;
   background: none;
   color: var(--ew-parch);
   text-align: center;
   cursor: pointer;
-  animation: ew-card-in 320ms var(--ew-ease-back) both;
+  animation: ew-card-in 300ms var(--ew-ease-out) both;
   animation-delay: calc(90ms + var(--i, 0) * 70ms);
-  transition: transform 180ms var(--ew-ease-out);
+  transition:
+    transform 160ms var(--ew-ease-out),
+    filter 160ms;
 }
 @keyframes ew-card-in {
   from {
     opacity: 0;
-    transform: translateY(2.2em) scale(0.96);
+    transform: translateY(1.5em);
   }
 }
 .ew-card-bg {
   position: absolute;
   inset: 0;
   z-index: -1;
-  border: var(--bw) solid transparent;
-  border-radius: 0.22em;
-  background:
-    var(--ew-grain) 0 0 / 16em 16em,
-    radial-gradient(
-        ellipse 95% 42% at 50% 22%,
-        color-mix(in srgb, var(--g-deep) 75%, var(--g-1) 25%) 0%,
-        color-mix(in srgb, var(--g-deep) 60%, transparent) 55%,
-        transparent 100%
-      )
-      padding-box,
-    linear-gradient(180deg, var(--ew-lac-2) 0%, var(--ew-lac-1) 55%, var(--ew-lac-0) 100%) padding-box,
-    var(--frame) border-box;
-  box-shadow:
-    0 0 0 0.07em var(--ew-ink),
-    inset 0 0 0 0.07em var(--ew-ink),
-    inset 0 0 0 0.36em color-mix(in srgb, var(--ew-lac-1) 90%, transparent),
-    inset 0 0 0 0.42em var(--rar-line),
-    inset 0 0 0 0.48em var(--ew-ink),
-    0 0.5em 0 0.06em rgba(5, 3, 9, 0.6);
-  transition: filter 160ms;
+  border-style: solid;
+  border-width: calc(170 * var(--ck)) calc(64 * var(--ck)) calc(64 * var(--ck));
+  border-image: url('/art/eternal-wars/ui/painted/card-common.webp') 170 64 64 fill / calc(170 * var(--ck)) calc(64 * var(--ck))
+    calc(64 * var(--ck)) stretch;
+  filter: drop-shadow(0 0.3em 0 rgba(4, 2, 8, 0.5));
 }
-/* common: a bronze rule, square studs */
-.ew-card.is-common {
-  --bw: 0.13em;
-  --frame: linear-gradient(165deg, var(--ew-stone-1) 0%, var(--ew-gold-3) 30%, var(--ew-gold-4) 60%, var(--ew-gold-3) 100%);
-  --rar-line: color-mix(in srgb, var(--ew-gold-4) 80%, transparent);
-  --rar-c: var(--ew-stone-1);
-}
-.ew-card-corners i {
-  position: absolute;
-  width: 0.7em;
-  height: 0.7em;
-  background: linear-gradient(135deg, var(--ew-stone-0), var(--ew-gold-3) 60%, var(--ew-gold-4));
-  box-shadow: 0 0 0 0.07em var(--ew-ink);
-  transform: rotate(45deg);
-}
-.ew-card-corners .is-tl {
-  top: 0.5em;
-  left: 0.5em;
-}
-.ew-card-corners .is-tr {
-  top: 0.5em;
-  right: 0.5em;
-}
-.ew-card-corners .is-bl {
-  bottom: 0.5em;
-  left: 0.5em;
-}
-.ew-card-corners .is-br {
-  bottom: 0.5em;
-  right: 0.5em;
-}
-/* rare: gold with a blue rule and lotus rosettes */
 .ew-card.is-rare {
-  --rar-line: #74c4ff;
-  --rar-c: #9ed6ff;
-  --orn-gem: #4b9be0;
+  --rar-c: #a9c6e6;
 }
-.ew-card-corners.is-rosettes .ew-rosette {
-  position: absolute;
-  width: 1.9em;
-  height: 1.9em;
-  margin: -0.55em;
+.ew-card.is-rare .ew-card-bg {
+  border-image-source: url('/art/eternal-wars/ui/painted/card-rare.webp');
 }
-.ew-card-corners.is-rosettes .is-tl {
-  top: 0;
-  left: 0;
-}
-.ew-card-corners.is-rosettes .is-tr {
-  top: 0;
-  right: 0;
-}
-.ew-card-corners.is-rosettes .is-bl {
-  bottom: 0;
-  left: 0;
-}
-.ew-card-corners.is-rosettes .is-br {
-  bottom: 0;
-  right: 0;
-}
-/* epic: carved brackets, a violet rule, bead bands down the sides, a gem crest */
 .ew-card.is-epic {
-  padding-left: 1.7em;
-  padding-right: 1.7em;
-  --bw: 0.18em;
-  --rar-line: #c99bff;
-  --rar-c: #dcbcff;
-  --orn-gem: #9a5fe0;
+  --rar-c: #c9a6ee;
 }
-.ew-card.is-epic .ew-card-bg::after {
-  content: '';
-  position: absolute;
-  top: 2.6em;
-  bottom: 2.6em;
-  left: 0.55em;
-  right: 0.55em;
-  background:
-    radial-gradient(circle at 50% 50%, var(--ew-gold-1) 0 0.11em, var(--ew-gold-3) 0.12em 0.15em, transparent 0.17em) 0 0 / 0.36em 0.56em
-      repeat-y,
-    radial-gradient(circle at 50% 50%, var(--ew-gold-1) 0 0.11em, var(--ew-gold-3) 0.12em 0.15em, transparent 0.17em) 100% 0 / 0.36em 0.56em
-      repeat-y;
-  opacity: 0.85;
+.ew-card.is-epic .ew-card-bg {
+  border-image-source: url('/art/eternal-wars/ui/painted/card-epic.webp');
 }
-.ew-card-corners.is-brackets .ew-corner {
-  position: absolute;
-  width: 3.4em;
-  height: 3.4em;
-}
-.ew-card-corners.is-brackets .is-tl {
-  top: -0.28em;
-  left: -0.28em;
-}
-.ew-card-corners.is-brackets .is-tr {
-  top: -0.28em;
-  right: -0.28em;
-  transform: scaleX(-1);
-}
-.ew-card-corners.is-brackets .is-bl {
-  bottom: -0.28em;
-  left: -0.28em;
-  transform: scaleY(-1);
-}
-.ew-card-corners.is-brackets .is-br {
-  bottom: -0.28em;
-  right: -0.28em;
-  transform: scale(-1, -1);
-}
-.ew-card-crest {
-  position: absolute;
-  top: -1.95em;
-  left: 50%;
-  width: 5.4em;
-  height: 2.1em;
-  transform: translateX(-50%);
-}
-/* divine: a thick gold-leaf frame with an outer rule, a torana arch over the art, rays */
 .ew-card.is-divine {
-  --bw: 0.26em;
-  --frame: linear-gradient(165deg, #fffbe6 0%, var(--ew-gold-1) 20%, var(--ew-gold-2) 45%, var(--ew-gold-1) 70%, #fffbe6 100%);
-  --rar-line: var(--ew-gold-0);
-  --rar-c: var(--ew-gold-0);
-  --orn-gem: var(--ew-crimson);
+  --rar-c: #f0cf6e;
 }
+/* the divine frame carries a sun crest 30 px taller: it rises above the card instead of pushing the text down */
 .ew-card.is-divine .ew-card-bg {
-  box-shadow:
-    0 0 0 0.07em var(--ew-ink),
-    0 0 0 0.22em var(--ew-gold-2),
-    0 0 0 0.29em var(--ew-ink),
-    inset 0 0 0 0.07em var(--ew-ink),
-    inset 0 0 0 0.36em color-mix(in srgb, var(--ew-lac-1) 90%, transparent),
-    inset 0 0 0 0.42em var(--rar-line),
-    inset 0 0 0 0.48em var(--ew-ink),
-    0 0.5em 0 0.06em rgba(5, 3, 9, 0.6);
-}
-.ew-card-arch {
-  position: absolute;
-  top: 0.75em;
-  left: 0.75em;
-  right: 0.75em;
-  width: calc(100% - 1.5em);
-  height: 4.6em;
-}
-.ew-card.is-divine .ew-card-corners.is-brackets .ew-corner {
-  width: 3.8em;
-  height: 3.8em;
+  top: calc(-30 * var(--ck));
+  border-top-width: calc(200 * var(--ck));
+  border-image: url('/art/eternal-wars/ui/painted/card-divine.webp') 200 64 64 fill / calc(200 * var(--ck)) calc(64 * var(--ck))
+    calc(64 * var(--ck)) stretch;
 }
 
-/* ---- content */
+/* the blessing's painted icon, round, in the frame's socket */
+.ew-card-icon {
+  position: absolute;
+  left: 50%;
+  top: calc(46 * var(--ck));
+  width: calc(106 * var(--ck));
+  height: calc(106 * var(--ck));
+  margin-left: calc(-53 * var(--ck));
+  border-radius: 50%;
+  overflow: hidden;
+  background: #140d14;
+  transition: transform 160ms var(--ew-ease-out);
+}
+.ew-card-icon .ew-articon img {
+  object-fit: cover;
+}
 .ew-card-num {
   position: absolute;
-  top: 0.85em;
-  left: 0.85em;
-  z-index: 3;
+  top: calc(122 * var(--ck));
+  left: calc(54 * var(--ck));
 }
 .ew-card-new {
-  position: absolute;
-  top: 1.15em;
-  right: 1em;
-  z-index: 4;
-  padding: 0.3em 0.75em 0.2em;
-  font: 800 0.66em/1 var(--ew-font-display);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--ew-gold-0);
-  background: linear-gradient(180deg, var(--ew-maroon-hi), var(--ew-oxblood));
-  box-shadow: inset 0 0 0 0.1em var(--ew-gold-2), 0 0 0 0.07em var(--ew-ink);
-  clip-path: polygon(0.4em 0, calc(100% - 0.4em) 0, 100% 50%, calc(100% - 0.4em) 100%, 0.4em 100%, 0 50%);
-}
-.ew-card-finial {
-  position: absolute;
-  top: -1.3em;
-  left: 50%;
-  width: 2.6em;
-  height: 2.2em;
-  transform: translateX(-50%);
-  --orn-mid: var(--ew-gold-1);
-  --orn-hi: #fffbe6;
-  --orn-lo: var(--ew-gold-3);
-}
-.ew-card-art {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 7.4em;
-  height: 7.4em;
-  margin: 0.35em 0 0.85em;
-}
-.ew-card-icon.ew-iframe {
-  --sz: 7em;
-  transition: transform 200ms var(--ew-ease-back);
-}
-.ew-card-rays {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 8.9em;
-  height: 8.9em;
-  transform: translate(-50%, -50%);
-  --orn-mid: var(--ew-gold-1);
-  opacity: 0.85;
-}
-.ew-card-burst {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 0.2em solid var(--ew-gold-0);
-  opacity: 0;
-  pointer-events: none;
+  margin-right: 0.75em;
+  color: var(--ew-gold-1);
 }
 .ew-card-giver {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45em;
-  font: 700 0.68em/1.2 var(--ew-font-display);
-  letter-spacing: 0.2em;
+  font: 600 0.6em/1.2 var(--ew-font-text);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--g-1);
-  text-shadow: 0 0.08em 0 var(--ew-ink);
+  color: var(--ew-label-c);
 }
 .ew-card-giver i {
   font-style: normal;
-  font-size: 0.7em;
-  color: var(--ew-gold-3);
 }
 .ew-card-name {
-  margin-top: 0.2em;
-  font: 800 1.42em/1.05 var(--ew-font-display);
-  color: var(--ew-gold-0);
-  text-shadow: 0 0.07em 0 var(--ew-ink);
-  transition: color 150ms;
+  margin-top: 0.3em;
+  font: 600 1.3em/1.1 var(--ew-font-display);
+  color: var(--ew-title-c);
+  text-shadow: 0 0.05em 0 var(--ew-ink);
+  text-wrap: balance;
 }
 .ew-card-tag {
-  margin-top: 0.5em;
-  padding: 0.22em 0.75em 0.12em;
-  font: 700 0.64em/1.1 var(--ew-font-display);
-  letter-spacing: 0.2em;
+  margin-top: 0.4em;
+  font: 600 0.6em/1 var(--ew-font-text);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ew-gold-1);
-  background: rgba(7, 5, 11, 0.55);
-  box-shadow: inset 0 0 0 0.09em color-mix(in srgb, var(--ew-gold-3) 80%, transparent);
-  clip-path: polygon(0.45em 0, calc(100% - 0.45em) 0, 100% 50%, calc(100% - 0.45em) 100%, 0.45em 100%, 0 50%);
-}
-.ew-card-div {
-  margin: 0.55em 0 0.45em;
-  width: 86%;
+  color: var(--ew-parch-dim);
 }
 .ew-card-text {
   flex: 1;
-  font: 500 0.98em/1.38 var(--ew-font-text);
+  margin-top: 0.6em;
+  font: 400 0.92em/1.4 var(--ew-font-text);
   color: var(--ew-parch);
   text-wrap: pretty;
 }
 .ew-rt {
   font-style: normal;
-  font-weight: 700;
+  font-weight: 600;
 }
 .ew-rt.is-num {
   color: var(--ew-gold-1);
@@ -463,148 +272,84 @@
 .ew-card-foot {
   display: grid;
   justify-items: center;
-  gap: 0.45em;
-  margin-top: 0.7em;
+  gap: 0.4em;
+  margin-top: 0.75em;
 }
 .ew-card-level {
   display: inline-flex;
   align-items: center;
-  gap: 0.6em;
-  font-size: 0.8em;
-  color: var(--ew-gold-1);
+  gap: 0.4em;
+  font: 600 0.8em/1 var(--ew-font-text);
+  color: var(--ew-parch-dim);
 }
 .ew-card-replaces {
-  font: 500 0.74em/1.2 var(--ew-font-text);
+  font: 400 0.8em/1.2 var(--ew-font-text);
   color: var(--ew-parch-dim);
 }
 .ew-card-replaces b {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ew-parch);
 }
 .ew-card-rarity {
-  padding: 0.32em 1.1em 0.22em;
-  font: 800 0.82em/1 var(--ew-font-display);
-  letter-spacing: 0.3em;
-  margin-right: -0.3em;
+  font: 700 0.62em/1 var(--ew-font-text);
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--rar-c);
-  text-shadow: 0 0.08em 0 var(--ew-ink);
-  background: rgba(7, 5, 11, 0.6);
-  box-shadow: inset 0 0.09em 0 color-mix(in srgb, var(--rar-c) 45%, transparent), inset 0 -0.09em 0 color-mix(in srgb, var(--rar-c) 45%, transparent);
-}
-.ew-card-take {
-  position: absolute;
-  left: 50%;
-  bottom: -2.4em;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45em;
-  transform: translate(-50%, -0.4em);
-  font: 700 0.8em/1 var(--ew-font-display);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ew-gold-0);
-  text-shadow: 0 0.08em 0 var(--ew-ink);
-  opacity: 0;
-  transition:
-    opacity 140ms,
-    transform 180ms var(--ew-ease-out);
-  pointer-events: none;
 }
 
-/* ---- focus / hover: the card rises, the frame brightens, "Take" shows */
+/* ---- focus / hover: the card rises; the others step back */
 .ew-card:hover,
-.ew-card:focus {
-  transform: translateY(-0.6em);
+.ew-card:focus,
+.ew-card[data-cur] {
+  transform: translateY(-0.5em);
 }
-.ew-card:hover .ew-card-bg,
-.ew-card:focus .ew-card-bg {
-  filter: brightness(1.14) saturate(1.05);
+.ew-cards:has([data-cur]) .ew-card:not([data-cur]):not(.is-chosen) .ew-card-bg,
+.ew-cards:has([data-cur]) .ew-card:not([data-cur]):not(.is-chosen) .ew-card-icon {
+  filter: brightness(0.62) saturate(0.8);
 }
-.ew-card:focus .ew-card-bg {
-  box-shadow:
-    0 0 0 0.07em var(--ew-ink),
-    0 0 0 0.2em var(--ew-gold-1),
-    0 0 0 0.27em var(--ew-ink),
-    inset 0 0 0 0.07em var(--ew-ink),
-    inset 0 0 0 0.36em color-mix(in srgb, var(--ew-lac-1) 90%, transparent),
-    inset 0 0 0 0.42em var(--rar-line),
-    inset 0 0 0 0.48em var(--ew-ink),
-    0 0.5em 0 0.06em rgba(5, 3, 9, 0.6);
-}
-.ew-cards:focus-within .ew-card:not(:focus):not(.is-chosen) {
-  filter: brightness(0.8);
-}
-.ew-card {
-  transition: transform 180ms var(--ew-ease-out), filter 180ms;
-}
-.ew-card:focus .ew-card-take {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-.ew-card:hover .ew-card-icon,
-.ew-card:focus .ew-card-icon {
-  transform: scale(1.05);
+.ew-card:focus .ew-card-icon,
+.ew-card[data-cur] .ew-card-icon {
+  transform: scale(1.04);
 }
 .ew-card:active {
-  transform: translateY(-0.3em) scale(0.99);
+  transform: translateY(-0.25em);
 }
 
-/* ---- the choice: the chosen card stamps, the others fall away */
+/* ---- the choice: the chosen card settles, the others fall away */
 .ew-card.is-chosen {
-  animation: ew-card-chosen 460ms var(--ew-ease-out) both;
+  animation: ew-card-chosen 420ms var(--ew-ease-out) both;
   z-index: 2;
 }
 .ew-card.is-chosen .ew-card-icon {
-  animation: ew-card-stamp 380ms var(--ew-ease-back) both;
-}
-.ew-card.is-chosen .ew-card-burst {
-  animation: ew-card-burst 460ms var(--ew-ease-out) both;
-}
-.ew-card.is-chosen .ew-card-take {
-  opacity: 0;
+  animation: ew-card-stamp 360ms var(--ew-ease-out) both;
 }
 @keyframes ew-card-chosen {
   0% {
-    transform: translateY(-0.6em) scale(1);
+    transform: translateY(-0.5em);
   }
-  35% {
-    transform: translateY(-1em) scale(1.07);
+  40% {
+    transform: translateY(-0.8em) scale(1.03);
   }
   100% {
-    transform: translateY(-0.8em) scale(1.04);
-    opacity: 1;
+    transform: translateY(-0.6em) scale(1.02);
   }
 }
 @keyframes ew-card-stamp {
   0% {
-    transform: scale(1.3);
-  }
-  60% {
-    transform: scale(0.94);
+    transform: scale(1.18);
   }
   100% {
     transform: scale(1);
   }
 }
-@keyframes ew-card-burst {
-  0% {
-    opacity: 1;
-    transform: scale(0.9);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.75);
-  }
-}
 .ew-card.is-dismissed {
-  animation: ew-card-out 260ms ease-in both;
+  animation: ew-card-out 240ms ease-in both;
   pointer-events: none;
 }
 @keyframes ew-card-out {
   to {
     opacity: 0;
-    transform: translateY(1.6em) scale(0.97);
+    transform: translateY(1.25em);
   }
 }
 
@@ -612,10 +357,13 @@
   display: grid;
   justify-items: center;
   gap: 1em;
-  font: 600 1.1em/1.3 var(--ew-font-display);
+  font: 500 1.1em/1.3 var(--ew-font-text);
 }
 
-/* compact (phones): smaller cards, no portrait */
+/* compact (phones): smaller cards, the portrait faded back */
+.ew-ui.is-compact .ew-offer {
+  --ck: calc(var(--pp) * 1.75);
+}
 .ew-ui.is-compact .ew-offer-portrait {
   opacity: 0.35;
 }
@@ -624,15 +372,6 @@
   left: 0;
   width: auto;
 }
-.ew-ui.is-compact .ew-card {
-  width: 13em;
-  min-height: 22em;
-}
 .ew-ui.is-compact .ew-offer-line {
   display: none;
-}
-/* the divine sunburst needs room above the giver line */
-.ew-card.is-divine .ew-card-art {
-  margin-top: 0.7em;
-  margin-bottom: 1.35em;
 }

@@ -1,5 +1,5 @@
-/* The dialogue (UI agent): ink letterbox, painted portrait over the speaker's wash, a gilded lacquer panel with a nameplate banner,
-   typewriter text, line pips, a bobbing temple bell, Skip. */
+/* The dialogue (UI agent): plain ink letterbox, the painted portrait, the painted oxblood dialogue box (9-slice, lotus corners) with
+   the painted name tab over its top edge, typewriter text, a painted chevron when the line is done, Skip. */
 .ew-dlg {
   position: absolute;
   inset: 0;
@@ -10,31 +10,17 @@
   position: absolute;
   left: 0;
   right: 0;
-  height: 8.5vh;
+  height: 7vh;
   background: var(--ew-ink);
   animation: ew-bar-in 300ms var(--ew-ease-out) both;
-}
-.ew-letterbox::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 0.12em;
-  background: linear-gradient(90deg, transparent, var(--ew-gold-3) 20%, var(--ew-gold-2) 50%, var(--ew-gold-3) 80%, transparent);
 }
 .ew-letterbox.is-top {
   top: 0;
   transform-origin: top;
 }
-.ew-letterbox.is-top::after {
-  bottom: 0;
-}
 .ew-letterbox.is-bottom {
   bottom: 0;
   transform-origin: bottom;
-}
-.ew-letterbox.is-bottom::after {
-  top: 0;
 }
 .ew-dlg.is-leaving .ew-letterbox {
   animation: ew-bar-out 260ms ease-in both;
@@ -49,31 +35,6 @@
     transform: scaleY(0);
   }
 }
-.ew-dlg-wash {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      ellipse 38% 80% at 16% 78%,
-      color-mix(in srgb, var(--g-deep, #1d1530) 85%, transparent) 0%,
-      color-mix(in srgb, var(--g-deep, #1d1530) 35%, transparent) 55%,
-      transparent 80%
-    ),
-    linear-gradient(0deg, rgba(5, 3, 9, 0.75) 0%, rgba(5, 3, 9, 0.35) 30%, transparent 55%);
-  animation: ew-fade-in 300ms ease-out both;
-}
-.ew-dlg.is-right .ew-dlg-wash {
-  background:
-    radial-gradient(
-      ellipse 38% 80% at 84% 78%,
-      color-mix(in srgb, var(--g-deep, #1d1530) 85%, transparent) 0%,
-      color-mix(in srgb, var(--g-deep, #1d1530) 35%, transparent) 55%,
-      transparent 80%
-    ),
-    linear-gradient(0deg, rgba(5, 3, 9, 0.75) 0%, rgba(5, 3, 9, 0.35) 30%, transparent 55%);
-}
-.ew-dlg.is-leaving .ew-dlg-wash,
 .ew-dlg.is-leaving .ew-dlg-portrait,
 .ew-dlg.is-leaving .ew-dlg-box,
 .ew-dlg.is-leaving .ew-dlg-skip {
@@ -82,8 +43,8 @@
 
 .ew-dlg-skip.ew-plate {
   position: absolute;
-  top: calc(8.5vh + 1em);
-  right: 1.6em;
+  top: calc(3.5vh - 0.98em);
+  right: 1.5em;
   z-index: 3;
   animation: ew-fade-in 300ms 200ms ease-out both;
 }
@@ -91,7 +52,7 @@
 .ew-dlg-portrait {
   position: absolute;
   bottom: 0;
-  left: 0.5vw;
+  left: 1.5vw;
   z-index: 1;
   height: min(90vh, 52em);
   width: auto;
@@ -99,6 +60,8 @@
   object-fit: contain;
   object-position: bottom;
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 84%, transparent 100%); /* the waist fades instead of ending in a straight cut */
   animation: ew-dlg-portrait-in 320ms var(--ew-ease-out) both;
 }
 .ew-dlg.is-right .ew-dlg-portrait {
@@ -109,28 +72,32 @@
 @keyframes ew-dlg-portrait-in {
   from {
     opacity: 0;
-    transform: translateX(-2.5em) scale(0.98);
+    transform: translateX(-2em);
   }
 }
 @keyframes ew-dlg-portrait-in-r {
   from {
     opacity: 0;
-    transform: translateX(2.5em) scale(0.98);
+    transform: translateX(2em);
   }
 }
 
-/* ---- the panel */
+/* ---- the painted box */
 .ew-dlg-box.ew-frame {
   position: absolute;
   z-index: 2;
-  bottom: calc(8.5vh - 2.4em);
+  bottom: calc(7vh + 1em);
   left: max(25em, 31vw);
   right: 3em;
-  min-height: 9.6em;
-  max-width: 58em;
-  padding: 2.1em 2.4em 1.3em;
+  min-height: 8.5em;
+  max-width: 46em;
+  padding: 2em 2.5em 1.25em;
   cursor: pointer;
   animation: ew-dlg-box-in 260ms 60ms var(--ew-ease-out) both;
+}
+.ew-dlg-box .ew-frame-bg {
+  border-width: calc(70 * var(--pk));
+  border-image: url('/art/eternal-wars/ui/painted/dialogue.webp') 70 fill / calc(70 * var(--pk)) stretch;
 }
 .ew-dlg.is-right .ew-dlg-box.ew-frame {
   left: 3em;
@@ -140,35 +107,33 @@
 .ew-dlg.no-portrait .ew-dlg-box.ew-frame {
   left: 50%;
   right: auto;
-  width: min(58em, calc(100vw - 6em));
+  width: min(46em, calc(100vw - 6em));
   transform: translateX(-50%);
   animation-name: ew-fade-in;
 }
 @keyframes ew-dlg-box-in {
   from {
     opacity: 0;
-    transform: translateY(1.2em);
+    transform: translateY(1em);
   }
 }
 .ew-dlg-name.ew-nameplate {
   position: absolute;
-  top: -1.4em;
-  left: 1.8em;
+  top: -1.25em;
+  left: 2.5em;
   z-index: 4;
-  animation: ew-dlg-name-in 260ms 120ms var(--ew-ease-back) both;
+  animation: ew-fade-in 260ms 120ms var(--ew-ease-out) both;
 }
-@keyframes ew-dlg-name-in {
-  from {
-    opacity: 0;
-    transform: translateX(-0.8em);
-  }
+.ew-dlg.is-right .ew-dlg-name.ew-nameplate {
+  left: auto;
+  right: 2.5em;
 }
 .ew-dlg-text {
-  min-height: 3.1em;
+  min-height: 3em;
   margin: 0;
-  font: 500 1.28em/1.48 var(--ew-font-text);
+  font: 400 1.2em/1.5 var(--ew-font-text);
   color: var(--ew-parch);
-  text-shadow: 0 0.06em 0 var(--ew-ink);
+  text-shadow: 0 0.05em 0 var(--ew-ink);
   text-wrap: pretty;
 }
 .ew-dlg-rest {
@@ -178,71 +143,58 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 1.2em;
-  margin-top: 0.4em;
-  min-height: 2.2em;
-}
-.ew-dlg-count {
-  margin-right: auto;
-  font-size: 0.85em;
-  color: var(--ew-parch-dim);
+  gap: 1.25em;
+  margin-top: 0.25em;
+  min-height: 2em;
 }
 .ew-dlg-next {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.55em;
-  min-height: 2.2em;
-  padding: 0 2.1em 0 0.4em;
+  gap: 0.5em;
+  min-height: 2em;
+  padding: 0 1.75em 0 0.5em;
   border: 0;
   background: none;
   color: var(--ew-parch-faint);
-  font: 700 0.86em/1 var(--ew-font-display);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font: 500 0.9em/1 var(--ew-font-text);
   cursor: pointer;
   opacity: 0.45;
   transition:
     opacity 160ms,
     color 160ms;
 }
+.ew-dlg-next-label {
+  padding-top: 0.1em;
+}
 .ew-dlg-next.is-ready {
   opacity: 1;
-  color: var(--ew-gold-0);
+  color: var(--ew-parch);
 }
-.ew-dlg-bell {
+.ew-dlg-chev {
   position: absolute;
   right: 0;
   top: 50%;
-  width: 1.25em;
-  height: 1.65em;
-  margin-top: -0.95em;
-  transform-origin: 50% 8%;
+  width: calc(31 * var(--pk));
+  height: calc(45 * var(--pk));
+  margin-top: calc(-22.5 * var(--pk));
+  background: url('/art/eternal-wars/ui/painted/chevron-r.webp') center / contain no-repeat;
   opacity: 0;
 }
-.ew-dlg-next.is-ready .ew-dlg-bell {
+.ew-dlg-next.is-ready .ew-dlg-chev {
   opacity: 1;
-  animation: ew-bell 1.4s ease-in-out infinite;
+  animation: ew-chev 1.2s ease-in-out infinite;
 }
-@keyframes ew-bell {
+@keyframes ew-chev {
   0%,
   100% {
-    transform: translateY(0) rotate(0);
+    transform: translateX(0);
   }
-  20% {
-    transform: translateY(0.18em) rotate(9deg);
-  }
-  40% {
-    transform: translateY(0) rotate(-7deg);
-  }
-  60% {
-    transform: translateY(0.1em) rotate(4deg);
-  }
-  80% {
-    transform: translateY(0) rotate(0);
+  50% {
+    transform: translateX(0.2em);
   }
 }
-.ew-ui.is-reduced .ew-dlg-next.is-ready .ew-dlg-bell {
+.ew-ui.is-reduced .ew-dlg-next.is-ready .ew-dlg-chev {
   animation: none;
 }
 

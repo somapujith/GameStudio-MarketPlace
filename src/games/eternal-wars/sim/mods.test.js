@@ -25,7 +25,7 @@ describe('mods', () => {
       a.dash = i === 0;
       a.moveX = 1;
     });
-    expect(h.sim.state.player.x).toBeGreaterThan(5 * 1.4);
+    expect(h.sim.state.player.x).toBeGreaterThan(PLAYER.dash.dist * 1.4);
   });
 
   it('damageTakenMul scales hurts', () => {

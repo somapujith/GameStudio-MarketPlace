@@ -1,16 +1,40 @@
-// Input as actions (lead). Keyboard, mouse, gamepad and touch all feed the same action set; gameplay reads only
+// Input as actions (lead; controls: COMBAT). Keyboard, mouse, gamepad and touch all feed the same action set; gameplay reads only
 // `input.actions`, refreshed once per fixed step by `input.sample(ctx)`. See ARCHITECTURE.md "Input".
 import { INPUT_BUFFER_S, STEP, screenToWorldDir } from './config.js';
 
-export const PRESS_ACTIONS = ['strike', 'dash', 'cast', 'interact', 'pause'];
+/** Actions that are presses (true for one step); `special` is also a hold (actions.special) and its press is actions.specialPress. */
+export const PRESS_ACTIONS = ['strike', 'dash', 'cast', 'special', 'interact', 'pause'];
 
-const KEYMAP = {
-  KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  KeyJ: 'strike', Space: 'dash', KeyK: 'cast', ShiftLeft: 'special', ShiftRight: 'special', KeyL: 'special',
-  KeyE: 'interact', Escape: 'pause', KeyP: 'pause', Enter: 'interact',
-};
-// standard gamepad mapping: 0 A/Cross, 1 B/Circle, 2 X/Square, 3 Y/Triangle, 7 RT, 9 Start
-const PADMAP = { 0: 'dash', 1: 'interact', 2: 'strike', 3: 'special', 7: 'cast', 9: 'pause' };
+/**
+ * The controls, for the game AND for the UI's glyphs (one table: the key map below is built from it). Per action: keys (KeyboardEvent
+ * .code, the first is the one to show; `glyph` is its short label), mouse (MouseEvent.button), pad (standard-mapping button index) with
+ * the face names per pad family. The reference's layout: left click strike, right click special, Space / Shift dash, Q cast.
+ */
+export const BINDINGS = Object.freeze({
+  move: Object.freeze({ label: 'Move', keys: Object.freeze(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']), glyph: 'WASD', pad: Object.freeze({ stick: 'left', xbox: 'LS', ps: 'L3' }) }),
+  aim: Object.freeze({ label: 'Aim', glyph: 'Mouse', pad: Object.freeze({ stick: 'right', xbox: 'RS', ps: 'R3' }) }),
+  strike: Object.freeze({ label: 'Strike', mouse: 0, keys: Object.freeze(['KeyJ']), glyph: 'LMB', alt: 'J', pad: Object.freeze({ button: 2, xbox: 'X', ps: 'Square' }) }),
+  special: Object.freeze({ label: 'Special', mouse: 2, keys: Object.freeze(['KeyL']), glyph: 'RMB', alt: 'L', hold: true, pad: Object.freeze({ button: 3, xbox: 'Y', ps: 'Triangle' }) }),
+  dash: Object.freeze({ label: 'Dash', keys: Object.freeze(['ShiftLeft', 'ShiftRight', 'Space']), glyph: 'Shift', alt: 'Space', pad: Object.freeze({ button: 0, xbox: 'A', ps: 'Cross' }) }),
+  cast: Object.freeze({ label: 'Cast', keys: Object.freeze(['KeyQ', 'KeyK']), glyph: 'Q', alt: 'K', pad: Object.freeze({ button: 7, xbox: 'RT', ps: 'R2' }) }),
+  interact: Object.freeze({ label: 'Interact', keys: Object.freeze(['KeyE', 'Enter']), glyph: 'E', pad: Object.freeze({ button: 1, xbox: 'B', ps: 'Circle' }) }),
+  pause: Object.freeze({ label: 'Pause', keys: Object.freeze(['Escape', 'KeyP']), glyph: 'Esc', pad: Object.freeze({ button: 9, xbox: 'Menu', ps: 'Options' }) }),
+});
+
+const MOVE_KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
+const KEYMAP = { ...MOVE_KEYS };
+const PADMAP = {};
+const MOUSEMAP = {};
+for (const [name, b] of Object.entries(BINDINGS)) {
+  if (name === 'move' || name === 'aim') continue;
+  for (const k of b.keys || []) KEYMAP[k] = name;
+  if (b.pad?.button != null) PADMAP[b.pad.button] = name;
+  if (b.mouse != null) MOUSEMAP[b.mouse] = name;
+}
+// keys whose browser default (scrolling, focus moves) must not happen during play
+const NO_DEFAULT = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+// a click on these is the UI's, never a strike
+const UI_TARGETS = 'button, a, input, select, textarea, label, [role="button"], [role="menuitem"], [role="slider"], [data-ew-ui]';
 const DEAD = 0.18;
 const moveW = { x: 0, z: 0 };
 const aimW = { x: 0, z: 0 };
@@ -35,7 +59,7 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
 
   const actions = {
     moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, aiming: false,
-    strike: false, dash: false, cast: false, interact: false, pause: false, special: false, specialReleased: false,
+    strike: false, dash: false, cast: false, interact: false, pause: false, special: false, specialPress: false, specialReleased: false,
   };
 
   const press = (name) => {
@@ -47,7 +71,7 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
   const onKeyDown = (e) => {
     const name = KEYMAP[e.code];
     if (!name) return;
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    if (NO_DEFAULT.has(e.code)) e.preventDefault();
     if (!e.repeat) press(name);
     else held.add(name);
   };
@@ -61,17 +85,26 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
     mouse.active = true;
     mouse.moved = 2.5; // seconds the mouse keeps the aim after it stops moving
   };
+  // a click on the game: the canvas, or anything over it that is not the UI's own control (the HUD layers pass clicks through)
+  const onGame = (e) => e.target === canvas || !(e.target && typeof e.target.closest === 'function' && e.target.closest(UI_TARGETS));
   const onMouseDown = (e) => {
-    if (e.target !== canvas) return;
-    if (e.button === 0) press('strike');
-    if (e.button === 2) press('cast');
+    const name = MOUSEMAP[e.button];
+    if (!name || !onGame(e)) return;
+    if (e.target === canvas) e.preventDefault(); // no text selection on Shift + click, no drag
+    if (typeof e.clientX === 'number') {
+      mouse.sx = e.clientX;
+      mouse.sy = e.clientY;
+      mouse.active = true;
+    }
+    mouse.moved = 2.5; // a click aims too
+    press(name);
   };
   const onMouseUp = (e) => {
-    if (e.button === 0) release('strike');
-    if (e.button === 2) release('cast');
+    const name = MOUSEMAP[e.button];
+    if (name) release(name);
   };
   const onContext = (e) => {
-    if (e.target === canvas) e.preventDefault();
+    if (onGame(e)) e.preventDefault();
   };
   const onBlur = () => {
     held.clear();
@@ -113,6 +146,7 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
   function sample(ctx, dt = STEP) {
     const pad = readPad();
     for (const k of PRESS_ACTIONS) actions[k] = false;
+    actions.specialPress = false;
     actions.specialReleased = false;
     if (!enabled || ctx?.state?.menu) {
       actions.moveX = actions.moveZ = 0;
@@ -163,14 +197,16 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
     actions.aimX = al > 1e-4 ? ax / al : 0;
     actions.aimZ = al > 1e-4 ? az / al : 0;
 
-    // buffered presses: delivered for one step (the sim buffers combat presses itself); held over hitstop until they expire
+    // buffered presses: delivered for one step (the sim buffers combat presses itself, per kind); held over hitstop until they expire
     const busy = (ctx?.sim?.state?.hitstop || 0) > 0;
     for (const [name, left] of queued) {
-      actions[name] = true;
+      if (name === 'special') actions.specialPress = true;
+      else actions[name] = true;
       if (!busy) queued.delete(name);
       else if (left - dt <= 0) queued.delete(name);
       else queued.set(name, left - dt);
     }
+    // the special is a hold as well: held while its key / button is down, or for the step its press arrives (a click shorter than a step)
     const sp = held.has('special');
     actions.special = sp;
     actions.specialReleased = specialWas && !sp;

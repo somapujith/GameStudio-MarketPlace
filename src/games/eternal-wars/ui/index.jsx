@@ -25,9 +25,14 @@ import { isCompact, uiScale } from './layout.js';
 import { applySettings, loadSettings } from './settings.js';
 import { installUiDebug } from './debug.js';
 import { flushInput } from './flush.js';
+import { setKeyBindings } from './format.js';
+import * as INPUT from '../game/input.js';
 import Gallery from './kit/Gallery.jsx';
 
 export { flushInput };
+
+// The keycaps follow the game's binding table when game/input.js exports one (BINDINGS); until then, the defaults.
+setKeyBindings(INPUT.BINDINGS || null);
 
 /** Keep something mounted `ms` after it turns off (exit animations): 'on' | 'leaving' | 'off'. */
 function useLinger(on, ms) {
@@ -148,7 +153,7 @@ export default function UiRoot({ game, snap: liveSnap }) {
       ) : (
         dlg === 'off' &&
         menu !== 'dead' &&
-        menu !== 'slice-end' && <Hud game={game} snap={snap} device={device} touch={touch} reduced={reduced} />
+        menu !== 'slice-end' && <Hud game={game} snap={snap} device={device} touch={touch} reduced={reduced} hints={settings.hints} />
       )}
       {!title && touch && !menu && dlg === 'off' && <TouchControls game={game} snap={snap} />}
       <HurtVignette game={game} reduced={reduced} />
