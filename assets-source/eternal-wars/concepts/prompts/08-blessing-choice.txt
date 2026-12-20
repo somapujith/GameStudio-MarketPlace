@@ -1,0 +1,5 @@
+IMAGE: IN-GAME SCREEN MOCK-UP - "Choose your blessing: Devas or Asuras"
+Same isometric three-quarter top-down game camera. A cleared chamber; defeated enemies are fading into embers. The warrior prince stands before a small carved shrine.
+Above the shrine float three glowing blessing orbs, each carrying a clear emblem: Indra's vajra (blue-white lightning), Agni's flame (orange-gold fire), and an Asura blessing (a horned iron crown wreathed in violet and ember smoke). Behind each orb, a huge translucent painted bust of the giver appears in the air: Indra crowned in gold, Agni with hair of flame, and a proud Asura lord with ochre markings.
+The choice must feel like picking a side in the war between Order and Chaos: two Deva lights and one Asura light, the room lit half gold, half violet.
+No text, no menus, no numbers: the choice is shown entirely in the world.

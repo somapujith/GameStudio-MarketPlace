@@ -1,0 +1,3 @@
+IMAGE: CHARACTER STYLE SHEET - "The warrior prince"
+A character model sheet on plain warm-grey paper: the warrior prince (long wavy black hair, full beard, powerful build, bare chest, gold armlets, rudraksha necklace, red-and-gold silk sash over one shoulder, dhoti, leather sandals, long straight sword) shown full body in a turnaround: front, three-quarter, side and back, all at the same scale and in a neutral standing pose. Along the right side, three head studies: calm, fierce war cry, and grief.
+Same painterly halftone rendering as the rest of the set, but with neutral even lighting and a plain background so a 3D modeller can build from it. No text labels, no numbers.

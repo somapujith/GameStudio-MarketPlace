@@ -1,0 +1,5 @@
+ENEMIES OF MAHATALA: the Nagas who guard the drowned temples.
+LAYOUT OVERRIDE: an ENEMY LINEUP on warm-grey paper: three types side by side at the same scale, front three-quarter view, with a small row of weapon details underneath.
+(1) NAGA WARRIOR: an armoured human torso on a long serpent tail of green scales, a cobra hood behind the head, a long spear and a small round shield.
+(2) CONCH PRIESTESS: a Naga caster with a serpent tail, sea-green robes and pearl jewellery, holding a large glowing conch shell, water swirling around her.
+(3) NAGA HATCHLINGS: a small group of young serpents with tiny hoods, quick and vicious.

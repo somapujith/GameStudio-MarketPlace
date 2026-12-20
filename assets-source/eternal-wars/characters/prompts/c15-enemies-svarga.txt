@@ -1,0 +1,6 @@
+ENEMIES OF SVARGA: the host of Indra that guards the city of the Devas.
+LAYOUT OVERRIDE: an ENEMY LINEUP on warm-grey paper: three types side by side at the same scale, front three-quarter view, with a small row of weapon details underneath.
+(1) DEVA GUARD: golden armour, a tall shield with a sun emblem, a long spear, white and blue silks, a calm golden face-mask helmet.
+(2) APSARA ARCHER: graceful, flowing pink and gold silks, a tall curved bow strung with light, arrows of light.
+(3) SUPARNA: an eagle-winged warrior with an eagle's head, golden-brown feathers, taloned feet and a curved sword.
+They are proud soldiers of Order, beautiful and severe.

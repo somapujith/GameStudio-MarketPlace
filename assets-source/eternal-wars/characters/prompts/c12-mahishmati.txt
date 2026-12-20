@@ -1,0 +1,6 @@
+CHARACTERS: MAHISHMATI MEMORIES, three people from the prince's life, seen as memories: their figures glow in faded golden light, slightly translucent, their painted edges dissolving into golden mist.
+LAYOUT OVERRIDE: three full-body figures side by side at the same scale, each with one head study above or beside it:
+(1) THE QUEEN MOTHER: a regal, stern woman in her fifties in a white and gold silk saree, heavy gold temple jewellery, a commanding posture, regret in her eyes.
+(2) HIS WIFE: a fierce young warrior princess in deep red and gold, a bow in her hand, proud and defiant.
+(3) THE OLD SWORDSMAN BOUND BY AN OATH: a tall, bald, grey-bearded veteran warrior in plain dark armour with a long sword, head bowed in guilt.
+None of them may resemble any real actor.

@@ -1,0 +1,15 @@
+{
+ "objects": 1,
+ "vertices": 23904,
+ "triangles": 30000,
+ "materials": 1,
+ "textures": 1,
+ "texture_sizes": [
+  "2048x2048"
+ ],
+ "size_m": [
+  0.936,
+  0.389,
+  1.903
+ ]
+}

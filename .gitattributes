@@ -1,0 +1,6 @@
+# Eternal Wars design binaries (art, 3D models, Word documents) are stored with Git LFS
+assets-source/eternal-wars/**/*.png filter=lfs diff=lfs merge=lfs -text
+assets-source/eternal-wars/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+assets-source/eternal-wars/**/*.glb filter=lfs diff=lfs merge=lfs -text
+docs/eternal-wars/**/*.docx filter=lfs diff=lfs merge=lfs -text
+docs/eternal-wars/**/*.png filter=lfs diff=lfs merge=lfs -text

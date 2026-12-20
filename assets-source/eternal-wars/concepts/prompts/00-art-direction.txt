@@ -1,0 +1,13 @@
+ART DIRECTION (applies to every image in this set)
+Concept art for a stylised real-time 3D action game set in the fourteen realms (lokas) of Indian cosmology, where Devas and Asuras fight an eternal war.
+Render it like a frame from a hand-painted animated feature film:
+- painterly 3D forms with visible brush strokes, strongest in skies, clouds and large surfaces
+- a fine halftone dot texture printed into the shadows and across glowing light sources (sun, fire, gems)
+- occasional slight colour-misregistration fringes on edges, like an offset print
+- bold, readable silhouettes; dramatic low-sun or rim lighting
+- atmospheric haze that separates foreground, middle ground and background
+Base palette: deep indigo shadows (#18152f), magenta and coral mid-tones (#ff5367), peach and gold highlights (#ffce94, #ffe998). Each realm shifts the palette as described in its brief.
+Indian architecture and costume must be specific and grounded: carved stone temple towers (gopurams and shikharas), chhatris, stepwells, pillared mandapas, brass and gold ornament, silk drapes.
+The attached image is a STYLE REFERENCE ONLY, for brushwork, halftone texture, lighting and palette handling. Do not copy its city, its character, its pose, its composition or its subject.
+No text, letters, numbers, logos or watermarks anywhere in the image.
+Landscape format, 3:2 or wider.

@@ -1,0 +1,5 @@
+IMAGE: IN-GAME SCREENSHOT MOCK-UP - "Boss fight: the king of the Devas"
+Isometric three-quarter top-down game camera. A circular arena of white cloud-marble in Svarga, ringed by golden pillars, open sky beyond with flying vimanas and golden temple spires.
+Indra, king of the Devas, is huge on screen: crowned, golden armour, riding a storm cloud, raising the vajra. Glowing red danger circles on the arena floor show where his lightning will strike next. The many-tusked white elephant charges along the arena edge as a hazard, kicking up cloud. The small warrior prince dodges between the danger circles.
+A long gold brush-stroke boss health bar across the top of the screen with a small crown emblem, and the prince's red health stroke at bottom-left. No readable text or numbers.
+Rose, gold and white palette, with storm-violet around Indra. It must read clearly as a playable boss fight.

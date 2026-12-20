@@ -1,0 +1,6 @@
+IMAGE: IN-GAME SCREENSHOT MOCK-UP - "Isometric action roguelike: a combat chamber in Paataala Lokam"
+Fixed isometric three-quarter top-down game camera (about 50 degrees down), the whole chamber visible as one arena, like a real-time action game screenshot.
+The chamber: an octagonal sunken stone hall in the ruins of Tripura, cracked carved floor with a faded mandala, channels of molten gold along two edges as hazards, two broken pillars as cover, a sealed ornate gateway at the top of the room, gem light from above.
+The warrior prince (small on screen but with a clear silhouette: long wavy hair, red-and-gold sash, white dhoti, long sword) is mid-dash, leaving a coral after-image trail, slashing through a wave of eight Asura soldiers of three readable types: spear throwers at range, heavy shield brutes, fast twin-blade dancers. Crackling blue-white lightning wraps his sword: a blessing from the king of the Devas.
+A minimal HUD painted in the same style: a red brush-stroke health bar at bottom-left with three small gem charges under it, four round ability icons in a row beside it, one small gem currency icon at top-right. No readable text or numbers.
+It must read clearly as gameplay: enemies spaced for combat, readable attack effects, clean floor space.

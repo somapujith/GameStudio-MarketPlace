@@ -1,0 +1,497 @@
+{
+  "_about": "Eternal Wars balance: the single source of truth for run structure, rewards, blessings, combat numbers and economy. simulate.py reads it and checks every design target with Monte Carlo runs. Values are design choices; the 'why' notes explain each. Times in seconds, health and damage in points.",
+  "version": 1,
+  "run": {
+    "realms": [
+      {
+        "id": "paataala",
+        "name": "Paataala",
+        "chambers": 6,
+        "boss": "lohapala",
+        "shop_after": 4,
+        "elite_chance": 0.15,
+        "elite_from": 3
+      },
+      {
+        "id": "mahatala",
+        "name": "Mahatala",
+        "chambers": 6,
+        "boss": "kadru",
+        "shop_after": 4,
+        "elite_chance": 0.2,
+        "elite_from": 1
+      },
+      {
+        "id": "svarga",
+        "name": "Svarga",
+        "chambers": 4,
+        "boss": "indra",
+        "shop_after": 2,
+        "elite_chance": 0.25,
+        "elite_from": 1
+      }
+    ],
+    "why": "16 combat chambers + 3 bosses + 3 Mahabali trades = 22 stops; at 35-55 s a chamber a full run is 15-25 minutes, the target session length.",
+    "doors": {
+      "count_weights": {
+        "1": 0.15,
+        "2": 0.55,
+        "3": 0.3
+      },
+      "why": "Mean 2.15 choices: a real decision most of the time, a forced path 15% of the time to keep runs varied."
+    },
+    "first_reward": "blessing",
+    "reward_weights": {
+      "blessing": 34,
+      "punya": 18,
+      "gold": 14,
+      "lotus": 10,
+      "soma": 8,
+      "forge": 6,
+      "ashtadhatu": 2
+    },
+    "reward_rules": {
+      "lotus_weight_per_missing_health": 2.0,
+      "soma_needs_blessing": true,
+      "forge_from_chamber": 2,
+      "forge_max_per_run": 2,
+      "forge_max_per_realm": 1,
+      "ashtadhatu_from_realm": 2,
+      "blessing_pity_after_choices": 3,
+      "why": "Blessings are the spine of a run (40% weight). Lotus becomes likelier the more hurt the prince is (x(1 + 2 * missing fraction)). Pity: after 2 door choices without a blessing door, the next choice always has one."
+    },
+    "elite": {
+      "reward_multiplier": 2,
+      "budget_multiplier": 1.5,
+      "blessing_rarity_rolls": 2,
+      "why": "Risk for reward: 1.5x the enemies, double the reward, best-of-two rarity on blessings."
+    },
+    "realm_entry_heal": 0.3,
+    "why_entry_heal": "A sacred spring between realms heals 30% of max health: a breather between biomes."
+  },
+  "blessings": {
+    "givers": {
+      "indra": {
+        "side": "deva",
+        "element": "lightning",
+        "weight": 1.0
+      },
+      "agni": {
+        "side": "deva",
+        "element": "fire",
+        "weight": 1.0
+      },
+      "varuna": {
+        "side": "deva",
+        "element": "water",
+        "weight": 1.0
+      },
+      "vishasura": {
+        "side": "asura",
+        "element": "shadow",
+        "weight": 1.5
+      }
+    },
+    "why_weights": "Three Deva givers and one Asura giver; Vishasura at 1.5 gives the Asura side 1.5 / 4.5 = 33% of blessing doors, so alliances stay reachable.",
+    "pool_per_giver": {
+      "slot": 4,
+      "passive": 4,
+      "upgraded": 2,
+      "legendary": 1
+    },
+    "slots": [
+      "strike",
+      "special",
+      "cast",
+      "dash"
+    ],
+    "alliances_per_deva_giver": 2,
+    "offer": {
+      "cards": 3,
+      "from_door_giver": 2,
+      "from_other_side": 1,
+      "why": "Every shrine tempts: two cards from the door's giver, one from the other side of the war."
+    },
+    "card_weights": {
+      "slot_empty": 1.5,
+      "slot_filled_other_giver": 0.8,
+      "passive": 1.0,
+      "upgraded": 0.8,
+      "legendary": 0.5,
+      "alliance": 0.22
+    },
+    "prerequisites": {
+      "upgraded": "the giver's blessing in that slot",
+      "legendary": "any 2 of the giver's blessings",
+      "alliance": "one blessing from each of the two givers"
+    },
+    "rarity": {
+      "base": {
+        "common": 0.68,
+        "rare": 0.24,
+        "epic": 0.07,
+        "divine": 0.01
+      },
+      "per_depth": {
+        "rare": 0.004,
+        "epic": 0.002,
+        "divine": 0.0003
+      },
+      "multiplier": {
+        "common": 1.0,
+        "rare": 1.3,
+        "epic": 1.6,
+        "divine": 2.0
+      },
+      "why": "Commons dominate early; each chamber shifts 0.63 points from Common towards higher rarities, so deep chambers feel richer."
+    },
+    "levels": {
+      "max": 10,
+      "first_step": 0.25,
+      "decay": 0.85,
+      "formula": "bonus(L) = first_step * (1 - decay^(L-1)) / (1 - decay)",
+      "why": "+25%, +21%, +18% ... diminishing, so Soma always helps but never breaks one blessing."
+    },
+    "power_value": {
+      "strike": 0.3,
+      "special": 0.2,
+      "cast": 0.15,
+      "dash": 0.08,
+      "passive": 0.08,
+      "upgraded": 0.12,
+      "legendary": 0.25,
+      "alliance": 0.3,
+      "why": "Share of the prince's damage each kind adds at Common, level 1."
+    },
+    "defence_value": {
+      "dash": 0.06,
+      "passive": 0.02,
+      "why": "Dash and some passives also cut damage taken (multiplicative)."
+    }
+  },
+  "combat": {
+    "player": {
+      "health": 100,
+      "dps": 30,
+      "why": "Khadga: 12 + 12 + 28 = 52 damage per 0.95 s combo = 55 DPS, at about 55% time attacking = 30 effective DPS."
+    },
+    "enemy_points": {
+      "spear": 2,
+      "dancer": 3,
+      "brute": 4,
+      "naga": 3,
+      "conch": 3,
+      "devaGuard": 4,
+      "apsara": 3,
+      "garuda": 3
+    },
+    "hp_per_point": 30,
+    "budget": {
+      "base": 15,
+      "per_chamber": 1.65,
+      "why": "Budget B = 10 + 2.2 * chamber index: chamber 1 is about 4 enemies, chamber 16 about 15."
+    },
+    "realm_hp_factor": [
+      1.0,
+      1.65,
+      2.3
+    ],
+    "pressure": [
+      0.52,
+      0.58,
+      0.74
+    ],
+    "why_pressure": "Health an average player loses per second of fighting. Later realms hit harder (Asura war-bands, then the Naga deep, then the host of Indra) while fights stay within 25-55 s.",
+    "noise_sigma": 0.5,
+    "bosses": {
+      "lohapala": {
+        "health": 4400,
+        "pressure_multiplier": 1.15,
+        "phases": 3
+      },
+      "kadru": {
+        "health": 7700,
+        "pressure_multiplier": 1.2,
+        "phases": 3
+      },
+      "indra": {
+        "health": 13500,
+        "pressure_multiplier": 1.25,
+        "phases": 3
+      }
+    },
+    "skill": {
+      "novice": 1.42,
+      "average": 1.0,
+      "expert": 0.65,
+      "why": "Multiplies damage taken: a novice takes 1.42x, an expert 0.65x."
+    },
+    "targets": {
+      "combat_seconds": [
+        25,
+        55
+      ],
+      "boss_seconds": [
+        75,
+        180
+      ]
+    },
+    "waves": {
+      "points_per_wave": 8,
+      "seconds_per_wave": 6,
+      "why": "Spawning, closing in and repositioning: each wave of about 8 points adds 5 s that damage cannot shorten."
+    },
+    "boss_phase_seconds": 8,
+    "why_hp": "Enemy health = budget points x 30 x realm factor: a spear thrower about 60, a brute about 120 in Paataala; realms 2 and 3 scale x1.8 and x3.0 to keep pace with blessing power.",
+    "run_form_sigma": 0.25,
+    "why_form": "Good and bad runs: each run the player plays at their skill times a log-normal factor (sigma 0.25), so outcomes are smooth, not all-or-nothing.",
+    "learning": {
+      "per_run": 0.005,
+      "floor": 0.8,
+      "why": "Players improve: each run they take 0.5% less damage, down to 80% of where they started (about 40 runs to reach the floor)."
+    }
+  },
+  "economy": {
+    "punya": {
+      "per_chamber": [
+        1,
+        1.5,
+        2.5
+      ],
+      "door": [
+        7,
+        10,
+        14
+      ],
+      "boss": [
+        20,
+        30,
+        45
+      ],
+      "first_boss_bonus": 20,
+      "spread": 0.2
+    },
+    "gold": {
+      "per_chamber": [
+        15,
+        18,
+        22
+      ],
+      "door": [
+        50,
+        65,
+        80
+      ],
+      "spread": 0.3
+    },
+    "ashtadhatu": {
+      "boss": [
+        1,
+        2,
+        3
+      ],
+      "first_boss_bonus": [
+        3,
+        4,
+        5
+      ],
+      "door": 1
+    },
+    "soma_levels": 1,
+    "lotus_heal": 0.3,
+    "shop": {
+      "price_factor": [
+        1.0,
+        1.2,
+        1.4
+      ],
+      "items": {
+        "lotus": {
+          "price": 45,
+          "heal": 0.35
+        },
+        "blessing": {
+          "price": 100
+        },
+        "soma": {
+          "price": 120
+        }
+      },
+      "why": "Mahabali's prices: by his first stall the median player can afford a lotus or, with a gold door, a blessing; never everything."
+    },
+    "wheel": {
+      "costs": [
+        30,
+        60,
+        120,
+        240,
+        480
+      ],
+      "spokes": {
+        "vitality": {
+          "levels": 5,
+          "deva": "+6 max health per level",
+          "asura": "heal 1 per kill per level",
+          "deva_value": {
+            "health": 6
+          },
+          "cost_multiplier": 2
+        },
+        "strength": {
+          "levels": 5,
+          "deva": "+3% damage per level",
+          "asura": "+7% damage below half health per level",
+          "deva_value": {
+            "damage": 0.03
+          }
+        },
+        "swiftness": {
+          "levels": 2,
+          "deva": "an extra dash charge",
+          "asura": "dashes damage enemies",
+          "deva_value": {
+            "defence": 0.03
+          }
+        },
+        "divine_cast": {
+          "levels": 3,
+          "deva": "+1 gem charge",
+          "asura": "faster gem refill",
+          "deva_value": {
+            "damage": 0.03
+          }
+        },
+        "second_life": {
+          "levels": 3,
+          "deva": "revive once at 20 / 25 / 30% health",
+          "asura": "revive with a curse",
+          "deva_value": {
+            "revive": [
+              0.2,
+              0.25,
+              0.3
+            ]
+          },
+          "cost_multiplier": 4
+        },
+        "fortune": {
+          "levels": 3,
+          "deva": "+10% Punya per level",
+          "asura": "+15% gold per level",
+          "deva_value": {
+            "punya": 0.1
+          }
+        },
+        "favour": {
+          "levels": 3,
+          "deva": "first blessing Rare or better; +4% Rare per further level",
+          "asura": "Soma weight +25% per level",
+          "deva_value": {
+            "rare": 0.04
+          }
+        },
+        "defiance": {
+          "levels": 3,
+          "deva": "block the first hit in a chamber (about 2 / 4 / 6% less damage)",
+          "asura": "strike back when hit",
+          "deva_value": {
+            "defence": 0.02
+          }
+        }
+      },
+      "buy_order": [
+        "vitality",
+        "second_life",
+        "strength",
+        "vitality",
+        "favour",
+        "defiance",
+        "swiftness",
+        "divine_cast",
+        "fortune"
+      ],
+      "why": "Costs double per level (30 to 480): the first levels come every run or two, the last are long goals.",
+      "why_multipliers": "The safety nets cost more: a revive is worth a whole extra health bar, so Second life costs 4x and Vitality 2x the base price."
+    },
+    "forge": {
+      "unlock_weapon": {
+        "gada": 3,
+        "dhanush": 4,
+        "chakra": 5,
+        "urumi": 6,
+        "katar": 8
+      },
+      "unlock_aspect": 3,
+      "aspect_level_costs": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "why": "A new weapon every 1-3 Lohapala kills early; maxing every aspect is a long-tail goal."
+    }
+  },
+  "targets": {
+    "first_run_reach_boss": {
+      "novice": [
+        0.35,
+        0.65
+      ],
+      "average": [
+        0.7,
+        0.92
+      ]
+    },
+    "beat_lohapala_no_upgrades": {
+      "novice": [
+        0.05,
+        0.25
+      ],
+      "average": [
+        0.3,
+        0.6
+      ],
+      "expert": [
+        0.8,
+        0.99
+      ]
+    },
+    "victory_no_upgrades": {
+      "novice": [
+        0.0,
+        0.02
+      ],
+      "average": [
+        0.01,
+        0.1
+      ],
+      "expert": [
+        0.15,
+        0.45
+      ]
+    },
+    "runs_to_first_victory_median": {
+      "novice": [
+        30,
+        70
+      ],
+      "average": [
+        12,
+        30
+      ],
+      "expert": [
+        2,
+        8
+      ]
+    },
+    "blessings_full_run": [
+      8,
+      12
+    ],
+    "alliance_offered_by_realm_2_end": [
+      0.4,
+      0.75
+    ],
+    "median_gold_first_shop_covers_lotus": true
+  }
+}

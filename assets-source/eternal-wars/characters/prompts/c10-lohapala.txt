@@ -1,0 +1,4 @@
+CHARACTER: LOHAPALA, THE IRON GATEKEEPER, a colossal iron guardian built by the Asura architect to guard the gate of Tripura (a boss).
+About three times human height. An ancient body of dark iron with gold inlay in the patterns of temple carvings. Four arms: two swing a massive chain ending in a spiked iron weight, two hold a great carved iron temple door used as a shield. Its face is a serene carved deity mask, cracked across one eye. A furnace in its chest glows with molten gold. Moss and glowing gems grow in its joints; broken chains hang from its wrists.
+LAYOUT OVERRIDE: front, side and back views, plus two close-ups: the cracked mask, and the chest furnace opened.
+It must feel like an ancient temple statue brought to life, not a robot.

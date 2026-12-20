@@ -1,0 +1,4 @@
+IMAGE: IN-GAME SCREENSHOT MOCK-UP - "How the game looks when you play it"
+A third-person over-the-shoulder camera behind the warrior prince (long wavy hair, red-and-gold sash, sword) fighting a group of five Asura foot soldiers in a sunken temple courtyard in the underworld realm. He is mid-swing; one enemy is staggered by the hit with a bright impact flash.
+It must look like a real-time 3D game, not an illustration: a clear readable play space, enemies spaced for combat, a believable game camera height, the same painterly halftone rendering applied to 3D geometry.
+A minimal HUD painted in the same style: a health bar shaped like a red brush stroke at top-left, three round ability icons at bottom-right (sword, shield, flame), a small enemy health stroke above the staggered enemy. No readable text or numbers in the HUD.

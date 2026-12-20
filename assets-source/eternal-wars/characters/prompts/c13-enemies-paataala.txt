@@ -1,0 +1,6 @@
+ENEMIES OF PAATAALA: the Asura warband that haunts the ruins of Tripura.
+LAYOUT OVERRIDE: an ENEMY LINEUP on warm-grey paper: three enemy types side by side at the same scale, front three-quarter view, with a small row of weapon details underneath.
+(1) SPEAR THROWER: lean, purple skin, short horns, light leather and gold armour, a bundle of javelins on the back, poised to throw.
+(2) SHIELD BRUTE: huge and heavy, purple skin, big curled horns, a large round bronze shield bearing a snarling face, a heavy studded club, gold-studded armour.
+(3) TWIN-BLADE DANCER: lithe and fast, curved twin daggers, a flowing violet sash, crouched and ready to spring.
+They are soldiers of the eternal war, fierce but not mindless.
