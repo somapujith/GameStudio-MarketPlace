@@ -3,7 +3,7 @@
 // (ctx.run.toHall()) and Settings. Enter / gamepad A begins; arrows / d-pad move.
 import { useRef } from 'react';
 import { Glyph } from './Glyph.jsx';
-import { TITLE_BG } from './art.js';
+import { ART, TITLE_BG } from './art.js';
 import { useMenuInput } from './useMenuInput.js';
 import { flushInput } from './flush.js';
 import { Divider, Plate } from './kit/Kit.jsx';
@@ -11,17 +11,10 @@ import { uiSound } from './kit/sound.js';
 import './title.css';
 
 export function Wordmark({ className = '' }) {
+  // the painted logo (assets-source/eternal-wars/keyart/logo-a.png, cut out): carved gold with the Devanagari title
   return (
-    <h1 className={`ew-wordmark ${className}`} aria-label="Eternal Wars">
-      <span className="ew-wordmark-deva" aria-hidden="true" lang="sa">
-        अनन्त युद्ध
-      </span>
-      <span className="ew-wordmark-a" aria-hidden="true">
-        Eternal
-      </span>
-      <span className="ew-wordmark-b" aria-hidden="true">
-        Wars
-      </span>
+    <h1 className={`ew-wordmark is-painted ${className}`} aria-label="Eternal Wars">
+      <img className="ew-wordmark-img" src={`${ART}/logo.webp`} alt="" draggable="false" />
     </h1>
   );
 }

@@ -116,3 +116,8 @@
   left: 50%;
   transform: translateX(-50%);
 }
+
+/* the painted logo replaces the typeset wordmark */
+.ew-wordmark.is-painted { margin: 0; line-height: 0; }
+.ew-wordmark-img { display: block; width: min(46vw, 40em); height: auto; filter: drop-shadow(0 0.4em 0.6em rgba(0, 0, 0, 0.55)); pointer-events: none; user-select: none; }
+.ew-ui.is-compact .ew-wordmark-img { width: min(78vw, 26em); }
