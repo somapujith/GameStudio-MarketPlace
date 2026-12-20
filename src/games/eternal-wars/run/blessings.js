@@ -185,7 +185,7 @@ const DEFS = [
   { id: 'vishasura-passive0', name: 'Blood Price', text: 'Kills heal 3 health, but you take 10% more damage.',
     mods: () => ({ damageTakenMul: 1.1 }), fx: (pw) => [['kill', (api) => api.heal?.(3 * pw)]] },
   { id: 'vishasura-passive1', name: 'Broken Horn', text: 'Deal 18% more damage, but take 8% more.', mods: (pw) => ({ damageMul: 1 + 0.18 * pw, damageTakenMul: 1.08 }) },
-  { id: 'vishasura-passive2', name: 'Two Shadows', text: 'Gain a second dash charge.', mods: () => ({ dashCharges: 2 }) },
+  { id: 'vishasura-passive2', name: 'Two Shadows', text: 'Gain an extra dash charge.', mods: () => ({ dashCharges: 2 }) },
   { id: 'vishasura-passive3', name: 'Ember Eyes', text: 'Hits on weakened foes deal extra shadow damage.',
     fx: (pw) => [['hit', (api, ev) => enemyHit(ev) && has(api, ev.id, 'weaken') && api.damageCircle?.(ev.x, ev.z, 0.8, 3 * pw, 'shadow')]] },
   { id: 'vishasura-up-strike', needsSlot: 'strike', name: 'Deep Venom', text: 'Striking a weakened foe cuts it twice.',
