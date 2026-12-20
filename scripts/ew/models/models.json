@@ -16,7 +16,7 @@
         "size": 2048,
         "sharpen": 0.0,
         "saturation": 1.0,
-        "quality": 88
+        "quality": 82
       }
     },
     "vishasura": {
@@ -36,7 +36,14 @@
           "bone": "fArmL"
         }
       ],
-      "stretch": 0
+      "stretch": 0,
+      "painted": true,
+      "texture": {
+        "size": 1024,
+        "sharpen": 0.0,
+        "saturation": 1.0,
+        "quality": 88
+      }
     },
     "yama": {
       "src": "final/r03-yama/yama-s2-rigged.glb",
@@ -95,10 +102,24 @@
           ]
         }
       ],
-      "stretch": 0
+      "stretch": 0,
+      "painted": true,
+      "texture": {
+        "size": 1024,
+        "sharpen": 0.0,
+        "saturation": 1.0,
+        "quality": 88
+      }
     },
     "chitragupta": {
-      "src": "final/r04-chitragupta/chitragupta-s1-rigged.glb"
+      "src": "final/r04-chitragupta/chitragupta-s1-rigged.glb",
+      "painted": true,
+      "texture": {
+        "size": 1024,
+        "sharpen": 0.0,
+        "saturation": 1.0,
+        "quality": 88
+      }
     },
     "brute": {
       "src": "final2/brute-hq/brute-s3-rigged4.glb",
