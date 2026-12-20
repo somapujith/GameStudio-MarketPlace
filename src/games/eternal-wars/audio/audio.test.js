@@ -4,7 +4,7 @@ import { FakeAudioContext } from './fakeAudioContext.js';
 import { installAudio } from './index.js';
 import { CUES } from './synth.js';
 
-function setup({ tier = 'medium', settings = null } = {}) {
+function setup({ tier = 'medium', settings = null, AC = FakeAudioContext } = {}) {
   const events = createEvents();
   const frames = [];
   const store = { settings };
@@ -22,7 +22,7 @@ function setup({ tier = 'medium', settings = null } = {}) {
       return () => frames.splice(frames.indexOf(fn), 1);
     },
   };
-  const audio = installAudio(ctx, { AudioContextClass: FakeAudioContext });
+  const audio = installAudio(ctx, { AudioContextClass: AC });
   const ac = () => FakeAudioContext.instances[FakeAudioContext.instances.length - 1];
   const frame = (dt = 1 / 30) => {
     ac()?.advance(dt);
@@ -335,6 +335,30 @@ describe('installAudio', () => {
     } finally {
       delete globalThis.Worker;
     }
+  });
+
+  it('resamples the buffers for a browser that rejects low buffer rates (old Safari)', () => {
+    class PickyAudioContext extends FakeAudioContext {
+      createBuffer(ch, len, sr) {
+        if (sr < 22050) throw new Error('NotSupportedError');
+        return super.createBuffer(ch, len, sr);
+      }
+    }
+    const { ctx, audio, frame } = setup({ AC: PickyAudioContext });
+    ctx.audio.unlock();
+    for (let i = 0; i < 40; i++) frame();
+    expect(ctx.audio.state().buffers).toBe(17);
+    expect(ctx.audio.play('gong')).toBe(true);
+    expect(errors).not.toHaveBeenCalled();
+    audio.dispose();
+  });
+
+  it('linear resampling keeps the shape and scales the length', async () => {
+    const { resample } = await import('./engine.js');
+    const out = resample(Float32Array.from([0, 1, 2, 3]), 2);
+    expect(out.length).toBe(8);
+    expect(Array.from(out.slice(0, 6))).toEqual([0, 0.5, 1, 1.5, 2, 2.5]);
+    expect(resample(Float32Array.from([1, 1, 1, 1]), 0.5).length).toBe(2);
   });
 
   it('the special charge hums while held and stops on release', () => {

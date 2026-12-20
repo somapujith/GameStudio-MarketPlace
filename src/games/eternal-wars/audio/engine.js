@@ -18,6 +18,19 @@ export const MUSIC_BUFFERS = Object.freeze(['noise', 'tanpura', 'gong', 'templeB
 /** Buffers warmed in this order after the unlock: the music's, then the reverb, then what combat needs first. */
 export const WARM_ORDER = Object.freeze([...MUSIC_BUFFERS, 'impulse', 'thud', 'brown', 'clang', 'bellSmall', 'na', 'ge', 'tin', 'te', 'ke', 'thom', 'crackle', 'nagara']);
 
+/** Linear resampling by a factor k (out length = in length * k). */
+export function resample(d, k) {
+  const n = Math.max(1, Math.round(d.length * k));
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = i / k;
+    const j = Math.floor(x);
+    const f = x - j;
+    out[i] = (d[j] || 0) * (1 - f) + (d[j + 1] || 0) * f;
+  }
+  return out;
+}
+
 /** Reverb send per realm (the hall of Yama is a vast stone hall; Paataala a cavern). */
 const VERB = { hall: { music: 0.32, sfx: 0.2, ret: 0.5 }, paataala: { music: 0.38, sfx: 0.24, ret: 0.55 }, default: { music: 0.3, sfx: 0.18, ret: 0.5 } };
 
@@ -90,7 +103,16 @@ export function createEngine({ tier = 'medium', seed = 1, cues = {}, AudioContex
   let workerStart = 0;
 
   function addBuffer(name, chans, sr, f0) {
-    const buf = ac.createBuffer(chans.length, chans[0].length, sr);
+    let buf;
+    try {
+      buf = ac.createBuffer(chans.length, chans[0].length, sr);
+    } catch {
+      // an older browser that only takes rates near its own (old Safari: 22.05-96 kHz): resample to the context rate
+      const k = ac.sampleRate / sr;
+      chans = chans.map((d) => resample(d, k));
+      sr = ac.sampleRate;
+      buf = ac.createBuffer(chans.length, chans[0].length, sr);
+    }
     chans.forEach((d, i) => (buf.copyToChannel ? buf.copyToChannel(d, i) : buf.getChannelData(i).set(d)));
     const entry = { buffer: buf, f0: f0 || 0 };
     buffers.set(name, entry);
