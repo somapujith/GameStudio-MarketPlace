@@ -46,7 +46,7 @@ const GLB_GAIN = { prince: 1.5, yama: 1.15, default: 1.4 };
 // a model's size over its stand-in's (the models are built at the sheets' heights; Yama fills his giant's throne)
 const GLB_SCALE = { yama: 1.25 };
 // the models' ink hull (metres along the normals): a little bolder than the stand-ins' so a detailed texture still reads as one shape
-const GLB_INK = 0.045;
+const GLB_INK = 0.055;
 
 function createLibrary(materials) {
   const designs = new Map();
