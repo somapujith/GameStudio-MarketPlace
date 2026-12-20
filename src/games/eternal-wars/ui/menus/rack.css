@@ -13,8 +13,8 @@
   object-fit: contain;
   object-position: bottom left;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 84%, transparent 100%); /* the waist fades instead of ending in a straight cut */
+  -webkit-mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%);
+  mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%); /* the waist fades instead of ending in a straight cut */
   animation: ew-portrait-in 340ms var(--ew-ease-out) both;
 }
 .ew-rack-panel.ew-frame {
@@ -116,7 +116,9 @@
   filter: drop-shadow(0 0.08em 0 rgba(0, 0, 0, 0.7));
 }
 .ew-weapon-art.is-locked {
-  filter: brightness(0.32) saturate(0.2) sepia(0.4);
+  /* locked: still the full painting, quieted (desaturated, a little dimmer) with the lock beside it */
+  filter: grayscale(0.8) sepia(0.25) brightness(0.78);
+  opacity: 0.92;
 }
 .ew-wtile-lock {
   position: absolute;
@@ -194,7 +196,7 @@
   margin-top: 0.4em;
 }
 .ew-rack-stage .ew-weapon-art.is-locked {
-  filter: brightness(0.62) saturate(0.35) sepia(0.25);
+  filter: grayscale(0.55) sepia(0.2) brightness(0.88);
 }
 .ew-rack-big {
   position: relative;

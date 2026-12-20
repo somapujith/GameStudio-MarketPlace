@@ -60,8 +60,8 @@
   object-fit: contain;
   object-position: bottom;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 84%, transparent 100%); /* the waist fades instead of ending in a straight cut */
+  -webkit-mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%);
+  mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%); /* the waist fades instead of ending in a straight cut */
   animation: ew-dlg-portrait-in 320ms var(--ew-ease-out) both;
 }
 .ew-dlg.is-right .ew-dlg-portrait {
