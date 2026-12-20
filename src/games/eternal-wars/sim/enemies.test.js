@@ -287,6 +287,17 @@ describe('waves and clearing', () => {
     expect(h.sim.state.enemies).toHaveLength(0);
   });
 
+  it('spawnWave returns the enemies; dummies and debug spawns never hold a chamber open', () => {
+    const h = harness({ chamber: emptyRoom({ kind: 'hall', realm: 'hall' }) });
+    const made = h.sim.spawnWave([{ kind: 'dummy', x: 2, z: 0 }]);
+    expect(made.map((e) => e.kind)).toEqual(['dummy']);
+    h.sim.debug.spawn('spear', 0, -6);
+    h.sim.debug.killAll();
+    h.run(0.2);
+    expect(h.sim.state.cleared).toBe(true);
+    expect(h.of('cleared')).toHaveLength(0);
+  });
+
   it('a chamber without waves starts cleared; runChamber clears a full 3-wave chamber', () => {
     expect(harness().sim.state.cleared).toBe(true);
     const r = runChamber({ seed: 3, skill: 'expert' });

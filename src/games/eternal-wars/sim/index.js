@@ -226,20 +226,23 @@ export function createSim({ rng, emit = () => {} } = {}) {
     return e;
   }
 
+  /** Spawn a list of enemies [{kind, x, z}] (each rises for 0.9 s); returns them. Training dummies never hold a chamber open. */
   function spawnWave(list) {
     const items = Array.isArray(list) ? list : [];
-    let n = 0;
+    const made = [];
+    let fighters = 0;
     for (const s of items) {
       if (!s) continue;
-      addEnemy(s.kind, s.x, s.z);
-      n++;
+      const e = addEnemy(s.kind, s.x, s.z);
+      made.push(e);
+      if (e.kind !== 'dummy') fighters++;
     }
     const index = W.waveIndex++;
     W.waveClearSent = false;
     state.wave = W.waveIndex;
-    if (n > 0) state.cleared = false;
-    emit('wave', { index, count: n, total: state.waves });
-    return n;
+    if (fighters > 0) state.cleared = false;
+    emit('wave', { index, count: made.length, total: state.waves });
+    return made;
   }
 
   // ------------------------------------------------------------ separation: bodies do not overlap (the dash passes through enemies)
