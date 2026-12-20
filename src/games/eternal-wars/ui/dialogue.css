@@ -52,7 +52,7 @@
 .ew-dlg-portrait {
   position: absolute;
   bottom: 0;
-  left: 0.5vw;
+  left: 1.5vw;
   z-index: 1;
   height: min(90vh, 52em);
   width: auto;
@@ -60,6 +60,8 @@
   object-fit: contain;
   object-position: bottom;
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 84%, transparent 100%); /* the waist fades instead of ending in a straight cut */
   animation: ew-dlg-portrait-in 320ms var(--ew-ease-out) both;
 }
 .ew-dlg.is-right .ew-dlg-portrait {

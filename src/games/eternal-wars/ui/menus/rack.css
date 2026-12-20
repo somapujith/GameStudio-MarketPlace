@@ -5,7 +5,7 @@
 }
 .ew-rack-smith {
   position: absolute;
-  left: -1em;
+  left: 1.5vw; /* fully on screen: the portrait art is a complete figure */
   bottom: 0;
   height: 88%;
   width: auto;
@@ -13,6 +13,8 @@
   object-fit: contain;
   object-position: bottom left;
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 84%, transparent 100%); /* the waist fades instead of ending in a straight cut */
   animation: ew-portrait-in 340ms var(--ew-ease-out) both;
 }
 .ew-rack-panel.ew-frame {
