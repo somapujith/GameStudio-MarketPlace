@@ -78,7 +78,7 @@ export function createActors({ scene, materials, ctx }) {
   const spawnLv = createShellLevels('#7a4cc0', 4);
   const shadows = createShadows(scene);
   const ghosts = createGhosts({ scene, materials });
-  const gallery = createGallery({ ctx, shared, emitFx: (type, data) => shared.fx?.(type, data) });
+  const gallery = createGallery({ ctx, shared, emitFx: (type, data) => shared.fx?.(type, { ...data, gallery: true }) });
   const actors = new Map();
   let frame = 0;
   let talkSpeaker = null;

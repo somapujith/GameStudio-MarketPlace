@@ -149,7 +149,7 @@ function asuraBase(b, { bulk = 1, hornSize = 1, hair = C.hair, mane = 0.36 } = {
   body(b, { skin: C.asura, bulk, waist: C.leather, torso: C.asura, legs: C.cream, shin: C.asura, feet: C.leather });
   hairMane(b, hair, { len: mane, width: 1 });
   horns(b, C.horn, { size: hornSize });
-  b.add(xform(sphere(1, 10, 8), b.at('chest', 0, 0.04, 0), null, [0.255 * bulk, 0.2, 0.158 * bulk]), 'chest', C.leather); // vest
+  b.add(xform(sphere(1, 10, 8), b.at('chest', 0, 0.02, 0), null, [0.275 * bulk, 0.2, 0.172 * bulk]), 'chest', C.leather); // vest
   b.add(xform(sphere(1, 10, 6), b.at('chest', 0, -0.02, 0.07), null, [0.12 * bulk, 0.1, 0.1]), 'chest', C.asura); // open front
   b.add(xform(torus(0.19 * bulk, 0.035, 4, 16), b.at('hips', 0, 0.07, 0), [Math.PI / 2, 0, 0], [1, 0.8, 1]), 'hips', C.gold);
   b.add(xform(box(0.2 * bulk, 0.36, 0.03), b.at('hips', 0, -0.15, 0.15 * bulk), [0.1, 0, 0]), 'hips', C.red);
