@@ -1,132 +1,449 @@
-// STAND-IN (lead) until the COMBAT agent replaces this whole folder. Implements the ARCHITECTURE.md sim contract minimally:
-// the player walks and dashes inside the floor polygon and around obstacles; enemies stand still and die to one strike.
+// Eternal Wars combat simulation (COMBAT agent). Pure and deterministic: no three, no DOM, no Math.random, no Date.now.
+// Contract: ARCHITECTURE.md "The simulation". Numbers: tuning.js (calibrated by calibration.test.js). Files:
+//   index.js (this: state, step order, waves, separation, the effects api, debug)   player.js (the prince)   enemies.js (Asura AI)
+//   combat.js (damage, kills, projectiles, zones, statuses)   geom.js (floor polygon, circles, telegraph shapes)   bot.js (a scripted player)
+//
+// ---------------------------------------------------------------------------------------------------------------------------------
+// FIELDS THE RENDERERS READ (ACTORS animates from these; every one is kept current each step)
+//
+// player.action      'idle' | 'run' | 'strike' | 'dash' | 'cast' | 'special' | 'hurt' | 'dead'
+// player.actionT     seconds since the current action began (restarts for every swing of the combo, and when idle <-> run flips)
+// player.combo       1..3 during 'strike' (which swing: 1 and 2 light, 3 the heavy wide one), 0 otherwise
+//                    swing timings (s): 1 and 2 active at 0.10, end 0.36; 3 active at 0.17, end 0.47 (all / mods.strikeSpeedMul)
+// player.specialPhase  during 'special': 'charge' (held; player.charge 0..1 over 0.6 s) -> 'lunge' (0.2 s dash forward) -> 'recover' (0.3 s)
+// player.charge      0..1 special charge (kept through the lunge so the slam can be sized), 0 otherwise
+// player.fx, fz      unit facing. Snaps to the move direction while running, to the aim when a swing / cast / special starts
+// player.speed       m/s this step;  player.vx, vz  velocity
+// player.iframes     s of invulnerability left (dash 0.22, after a hit 0.6);  player.hurtFlash 1 -> 0 over 0.35 s after a hit
+// player.dashCharges, dashMax   dash charges now / max (mods.dashCharges)
+// player.gems, gemMax, gemT     divine-cast charges; gemT 0..1 progress of the next one (one every 4 s / mods.gemRegenMul, +0.25 per kill)
+//
+// enemy.kind         'spear' | 'brute' | 'dancer' | 'dummy'
+// enemy.action       'idle' | 'move' | 'windup' | 'attack' | 'recover' | 'stagger' | 'block' | 'dodge' | 'dead'
+//                    windup = telegraphing (enemy.telegraph is set); attack = the blow itself (0.14-0.2 s right after t hits 1);
+//                    recover = after the blow (the dancer's 0.8 s vulnerable window: enemy.vulnerable = true);
+//                    stagger = flinched / shield broken (no attacks); block = the brute's shield just stopped a blow (0.25 s);
+//                    dodge = the dancer skipping away from a swing (0.22 s)
+// enemy.attack       during windup / attack: 'throw' (spear) | 'slam' (brute) | 'slash1' | 'slash2' (dancer), else null
+// enemy.combo        the dancer's slash number (1 | 2) while slashing, else 0
+// enemy.actionT      seconds in the current action
+// enemy.telegraph    null | { shape: 'line'|'circle'|'cone', x, z, fx, fz, r, len, w, arc, t (0..1), dur (s), seq (unique per telegraph) }
+//                    line: from x,z along fx,fz, length len, full width w (spear).  circle: centre x,z radius r (brute slam, centred
+//                    0.9 m ahead of it).  cone: apex x,z facing fx,fz, radius r, full angle arc in radians (dancer).
+//                    Damage lands only inside the shape at t = 1 (the spear flies along its line and stops at its end).
+// enemy.fx, fz       unit facing (the brute's shield faces this way: it blocks blows from the front 120 degrees)
+// enemy.spawn        0 -> 1 over 0.7 s spawn-in (cannot act or be hurt meanwhile);  enemy.dying 0 -> 1 over 0.8 s, then removed
+// enemy.hurtFlash    1 -> 0 over 0.3 s after damage;  enemy.blockFlash 1 -> 0 over 0.3 s after a blocked blow
+// enemy.speed        m/s this step;  enemy.statuses {burn, slow, weaken, shock} seconds left (statusPow: their strength)
+//
+// projectiles: { id, kind: 'spear'|'bolt'|'lightning'|'fire'|'wave'|'shadow', owner, x, z, px, pz, vx, vz, r, life }  (pooled objects)
+// zones:       { id, kind, owner, x, z, r, t, life, dps, element }
+//
+// EVENTS (contract + additions marked *):
+// swing {combo, x, z, fx, fz, heavy, *range, *arc}  at the swing's active frame (when the blade sweeps)
+// hit {target, id, kind, x, z, amount, element, heavy, crit, blocked, *source: 'strike'|'special'|'cast'|'dash'|'effect'|'zone'|'status'|'hazard'|'spear'|'slam'|'slash'}
+// kill {id, kind, x, z, boss}   dash {x, z, fx, fz}   cast {kind, x, z, fx, fz}   special {x, z, fx, fz, charge} (on release)
+// player-hurt {amount, hp}   player-dead {x, z}   spawn {id, kind, x, z}   heal {amount, hp}   chain {from, to: [{x, z, *id}], element}
+// telegraph {id, kind, shape, x, z, *fx, *fz, *r, *len, *w, *arc, *duration, *attack}
+// wave {index (0-based), count (enemies in it), *total (waves in the chamber)}   cleared {}
+// zone {id, kind, x, z, r, *life, *owner}   projectile {id, kind, x, z, *owner, *vx, *vz, *r, *life}
+// *projectile-end {id, kind, x, z, reason: 'hit'|'wall'|'blocked'|'expire'}   *enemy-attack {id, kind, attack, shape, x, z, fx, fz, r, len} (the blow lands)
+// *slam {x, z, r, charge} (the special lands)   *dodge {id, kind, x, z, fx, fz} (a dancer skips away)   *cast-empty {x, z} (no gems)
+// *wave-clear {index, remaining} (every enemy of the waves so far is dead; `remaining` waves of chamber.waves are not spawned yet)
+// ---------------------------------------------------------------------------------------------------------------------------------
+import { ENEMY, PACING, PLAYER, REALM_INDEX, enemyHealth } from './tuning.js';
+import { buildFloor, collide } from './geom.js';
+import { chain, damageCircle, healPlayer, hurtPlayer, killEnemy, knockEnemy, nudgeInside, setStatus, spawnZone, stepProjectiles, stepZones, runEffects, NO_EFFECTS, UNBLOCKABLE } from './combat.js';
+import { notePresses, stepPlayer } from './player.js';
+import { dancerSeesSwing, makeEnemy, primeEnemy, stepEnemies } from './enemies.js';
+
+const DEFAULT_MODS = Object.freeze({
+  damageMul: 1, strikeSpeedMul: 1, moveSpeedMul: 1, dashDistMul: 1, dashCharges: 1, damageTakenMul: 1, gemRegenMul: 1,
+  castDamageMul: 1, specialDamageMul: 1, castKind: 'bolt', dashKind: null, effects: [],
+});
+
+const NEUTRAL = Object.freeze({ moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, aiming: false, strike: false, dash: false, cast: false, interact: false, pause: false, special: false, specialReleased: false });
+
+function makePlayer() {
+  return {
+    id: 'player', x: 0, z: 0, px: 0, pz: 0, fx: 0, fz: -1, r: PLAYER.r, hp: PLAYER.health, maxHp: PLAYER.health,
+    gems: PLAYER.cast.gemMax, gemMax: PLAYER.cast.gemMax, gemT: 0, alive: true,
+    action: 'idle', combo: 0, actionT: 0, charge: 0, iframes: 0, hurtFlash: 0, speed: 0,
+    vx: 0, vz: 0, dashCharges: 1, dashMax: 1, specialPhase: null,
+  };
+}
+
 export function createSim({ rng, emit = () => {} } = {}) {
+  if (typeof rng !== 'function') throw new Error('createSim needs an rng (ctx.rng.fork("sim"))');
   const state = {
     time: 0, hitstop: 0, shake: 0, cleared: true,
-    player: { id: 'player', x: 0, z: 0, px: 0, pz: 0, fx: 0, fz: -1, r: 0.45, hp: 100, maxHp: 100, gems: 3, gemMax: 3, gemT: 0, alive: true,
-      action: 'idle', combo: 0, actionT: 0, charge: 0, iframes: 0, hurtFlash: 0, speed: 0 },
-    enemies: [], projectiles: [], zones: [],
+    player: makePlayer(), enemies: [], projectiles: [], zones: [],
+    wave: 0, waves: 0, // additions: waves spawned so far / waves in the chamber
   };
-  let chamber = null;
-  let mods = {};
-  let nextId = 1;
-  let dashT = 0;
 
-  function inside(x, z) {
-    const f = chamber?.floor;
-    if (!f || f.length < 3) return true;
-    let sign = 0; // convex polygon, either winding: inside = every edge's cross product has the same sign
-    for (let i = 0; i < f.length; i++) {
-      const a = f[i];
-      const b = f[(i + 1) % f.length];
-      const c = (b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x);
-      if (Math.abs(c) < 1e-9) continue;
-      if (sign === 0) sign = Math.sign(c);
-      else if (Math.sign(c) !== sign) return false;
+  // the world every internal module works on
+  const W = {
+    state, rng, emit, mods: { ...DEFAULT_MODS, effects: [] }, chamber: null, floor: null, obstacles: [], hazards: [],
+    nextId: 1, tgSeq: 0, attackers: 0, maxAttackers: PACING.maxAttackers[0], realmIndex: 0,
+    buf: null, bufT: 0, comboT: 0, nextCombo: 1, strikeHit: false, strikeScale: 1, castFired: false, dashRecharge: 0, dashSpeed: 0,
+    specPhase: null, specT: 0, lungeSpeed: 0, hazAcc: 0, hazT: PACING.hazardTick, hazardTick: PACING.hazardTick,
+    shakeSlam: PLAYER.shake.slam, effectDepth: 0, god: false, kills: 0, damageTaken: 0, waveIndex: 0,
+    projPool: [], zonePool: [],
+    api: null,
+    findEnemy(id) {
+      const list = state.enemies;
+      for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+      return null;
+    },
+    dancerSeesSwing: (e) => dancerSeesSwing(W, e),
+  };
+
+  // ------------------------------------------------------------ the blessing api (ARCHITECTURE.md "Modifiers and blessing effects")
+  W.api = {
+    damageCircle: (x, z, r, amount, element = 'physical') => damageCircle(W, x, z, r, amount, element, 'effect', 0, UNBLOCKABLE | NO_EFFECTS),
+    chain: (fromEnemyId, jumps, range, amount, element = 'lightning') => chain(W, fromEnemyId, jumps, range, amount, element),
+    status: (enemyId, kind, seconds, power) => setStatus(W, W.findEnemy(enemyId), kind, seconds, power),
+    zone: (kind, x, z, r, seconds, dps, element) => spawnZone(W, kind, 'player', x, z, r, seconds, dps, element || kind),
+    heal: (amount) => healPlayer(W, amount),
+    knockback(enemyId, fromX, fromZ, force) {
+      const e = W.findEnemy(enemyId);
+      if (e && e.alive) knockEnemy(e, fromX, fromZ, force);
+    },
+    nearest(x, z, n = 1, range = Infinity) {
+      const out = [];
+      for (const e of state.enemies) {
+        if (!e.alive || e.spawn < 1 || e.kind === 'dummy') continue;
+        const d = Math.hypot(e.x - x, e.z - z);
+        if (d <= range) out.push({ e, d });
+      }
+      out.sort((a, b) => a.d - b.d);
+      return out.slice(0, n).map((o) => o.e);
+    },
+    player: () => state.player,
+    enemy: (id) => W.findEnemy(id),
+    rng: () => rng(),
+    emit: (type, data) => emit(type, data),
+  };
+
+  function setMods(m) {
+    const next = { ...DEFAULT_MODS, ...(m || {}) };
+    next.effects = Array.isArray(next.effects) ? next.effects.slice() : [];
+    for (const k of ['damageMul', 'strikeSpeedMul', 'moveSpeedMul', 'dashDistMul', 'damageTakenMul', 'gemRegenMul', 'castDamageMul', 'specialDamageMul']) {
+      if (!Number.isFinite(next[k])) next[k] = 1;
     }
-    return true;
+    W.mods = next;
   }
 
-  return {
+  function resetTransient() {
+    state.hitstop = 0;
+    state.shake = 0;
+    W.projPool.push(...state.projectiles);
+    state.projectiles.length = 0;
+    W.zonePool.push(...state.zones);
+    state.zones.length = 0;
+    state.enemies.length = 0;
+    W.attackers = 0;
+    W.buf = null;
+    W.bufT = 0;
+    W.comboT = 0;
+    W.hazAcc = 0;
+    W.hazT = W.hazardTick;
+    W.waveIndex = 0;
+    W.waveClearSent = false;
+    state.wave = 0;
+  }
+
+  function loadChamber(c) {
+    W.chamber = c || null;
+    resetTransient();
+    W.floor = buildFloor(c?.floor);
+    W.obstacles = Array.isArray(c?.obstacles) ? c.obstacles.filter((o) => o && Number.isFinite(o.x) && Number.isFinite(o.z) && o.r > 0) : [];
+    W.hazards = (Array.isArray(c?.hazards) ? c.hazards : []).map((h) => ({
+      ...h,
+      dps: h.dps || 0,
+      slow: h.slow || 0,
+      minX: Math.min(h.x0, h.x1), maxX: Math.max(h.x0, h.x1), minZ: Math.min(h.z0, h.z1), maxZ: Math.max(h.z0, h.z1),
+    }));
+    W.realmIndex = REALM_INDEX[c?.realm] ?? 0;
+    W.maxAttackers = PACING.maxAttackers[W.realmIndex] ?? 2;
+    state.waves = Array.isArray(c?.waves) ? c.waves.length : 0;
+    state.cleared = state.waves === 0;
+
+    const p = state.player;
+    p.x = p.px = c?.entry?.x ?? 0;
+    p.z = p.pz = c?.entry?.z ?? 0;
+    nudgeInside(W, p, p.r);
+    p.px = p.x;
+    p.pz = p.z;
+    p.fx = 0;
+    p.fz = -1;
+    p.vx = p.vz = 0;
+    p.speed = 0;
+    p.iframes = 0;
+    p.hurtFlash = 0;
+    p.combo = 0;
+    p.charge = 0;
+    p.specialPhase = null;
+    p.dashCharges = p.dashMax = Math.max(1, Math.min(3, W.mods.dashCharges | 0 || 1));
+    // the hall is the pool of rebirth: whoever enters it is whole again
+    if (c?.kind === 'hall' || c?.realm === 'hall') {
+      p.hp = p.maxHp;
+      p.alive = true;
+      p.gems = p.gemMax;
+      p.gemT = 0;
+    }
+    p.action = p.alive ? 'idle' : 'dead';
+    p.actionT = 0;
+    // training dummies: stations with id 'dummy', or chamber.dummies [{x, z}]
+    const dummies = [];
+    for (const s of c?.stations || []) if (s && s.id === 'dummy') dummies.push(s);
+    for (const d of c?.dummies || []) if (d) dummies.push(d);
+    for (const d of dummies) addEnemy('dummy', d.x, d.z, true);
+  }
+
+  function addEnemy(kind, x, z, instant = false) {
+    const k = ENEMY[kind] ? kind : 'spear';
+    const hp = k === 'dummy' ? ENEMY.dummy.hp : enemyHealth(k, W.realmIndex);
+    const e = makeEnemy(W, k, Number(x) || 0, Number(z) || 0, hp);
+    e.kind = kind in ENEMY ? kind : k;
+    nudgeInside(W, e, e.r);
+    e.px = e.x;
+    e.pz = e.z;
+    // face the prince
+    const p = state.player;
+    const dx = p.x - e.x;
+    const dz = p.z - e.z;
+    const l = Math.hypot(dx, dz);
+    if (l > 1e-6) {
+      e.fx = dx / l;
+      e.fz = dz / l;
+    }
+    primeEnemy(W, e);
+    if (instant) e.spawn = 1;
+    state.enemies.push(e);
+    emit('spawn', { id: e.id, kind: e.kind, x: e.x, z: e.z });
+    return e;
+  }
+
+  function spawnWave(list) {
+    const items = Array.isArray(list) ? list : [];
+    let n = 0;
+    for (const s of items) {
+      if (!s) continue;
+      addEnemy(s.kind, s.x, s.z);
+      n++;
+    }
+    const index = W.waveIndex++;
+    W.waveClearSent = false;
+    state.wave = W.waveIndex;
+    if (n > 0) state.cleared = false;
+    emit('wave', { index, count: n, total: state.waves });
+    return n;
+  }
+
+  // ------------------------------------------------------------ separation: bodies do not overlap (the dash passes through enemies)
+  function separate() {
+    const list = state.enemies;
+    const p = state.player;
+    const pSolid = p.alive && p.action !== 'dash';
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      if (!a.alive || a.spawn < 1) continue;
+      const ma = ENEMY[a.kind]?.mass || 1;
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j];
+        if (!b.alive || b.spawn < 1) continue;
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const min = a.r + b.r;
+        const dd = dx * dx + dz * dz;
+        if (dd >= min * min) continue;
+        const d = Math.sqrt(dd) || 1e-4;
+        const push = min - d;
+        const mb = ENEMY[b.kind]?.mass || 1;
+        const wa = mb / (ma + mb);
+        const nx = dd > 0 ? dx / d : 1;
+        const nz = dd > 0 ? dz / d : 0;
+        a.x -= nx * push * wa;
+        a.z -= nz * push * wa;
+        b.x += nx * push * (1 - wa);
+        b.z += nz * push * (1 - wa);
+      }
+      if (pSolid) {
+        const dx = a.x - p.x;
+        const dz = a.z - p.z;
+        const min = a.r + p.r;
+        const dd = dx * dx + dz * dz;
+        if (dd < min * min) {
+          const d = Math.sqrt(dd) || 1e-4;
+          const push = min - d;
+          const wa = 1.5 / (ma + 1.5); // the prince weighs 1.5 light enemies; the brute (3) shoves him
+          const nx = dd > 0 ? dx / d : 1;
+          const nz = dd > 0 ? dz / d : 0;
+          a.x += nx * push * wa;
+          a.z += nz * push * wa;
+          p.x -= nx * push * (1 - wa);
+          p.z -= nz * push * (1 - wa);
+        }
+      }
+    }
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      if (a.alive && a.spawn >= 1) collide(W.floor, W.obstacles, a, a.r);
+    }
+    if (pSolid) collide(W.floor, W.obstacles, p, p.r);
+  }
+
+  function checkCleared() {
+    const list = state.enemies;
+    // drop finished corpses (in place)
+    let w = 0;
+    let alive = 0;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e.alive && e.dying >= 1) continue;
+      list[w++] = e;
+      if (e.alive && e.kind !== 'dummy') alive++;
+    }
+    list.length = w;
+    if (state.cleared || W.waveIndex === 0) return;
+    if (alive > 0) {
+      W.waveClearSent = false;
+      return;
+    }
+    const remaining = Math.max(0, state.waves - W.waveIndex);
+    if (remaining > 0) {
+      if (!W.waveClearSent) {
+        W.waveClearSent = true;
+        emit('wave-clear', { index: W.waveIndex - 1, remaining });
+      }
+      return;
+    }
+    state.cleared = true;
+    emit('cleared', {});
+    runEffects(W, 'clear', {});
+  }
+
+  const tickEv = { dt: 0 };
+  let hasTick = false;
+
+  function step(dt, actions) {
+    const a = actions || NEUTRAL;
+    state.time += dt;
+    const p = state.player;
+    p.px = p.x;
+    p.pz = p.z;
+    const list = state.enemies;
+    for (let i = 0; i < list.length; i++) {
+      list[i].px = list[i].x;
+      list[i].pz = list[i].z;
+    }
+    const pr = state.projectiles;
+    for (let i = 0; i < pr.length; i++) {
+      pr[i].px = pr[i].x;
+      pr[i].pz = pr[i].z;
+    }
+    notePresses(W, a);
+    if (state.hitstop > 0) {
+      state.hitstop = Math.max(0, state.hitstop - dt);
+      return;
+    }
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 3);
+
+    stepPlayer(W, dt, a);
+    stepEnemies(W, dt);
+    separate();
+    stepProjectiles(W, dt);
+    stepZones(W, dt);
+    if (hasTick) {
+      tickEv.dt = dt;
+      runEffects(W, 'tick', tickEv);
+    }
+    checkCleared();
+  }
+
+  const sim = {
     state,
     get chamber() {
-      return chamber;
+      return W.chamber;
     },
-    loadChamber(c) {
-      chamber = c;
-      state.enemies.length = 0;
-      state.projectiles.length = 0;
-      state.zones.length = 0;
-      const p = state.player;
-      p.x = p.px = c?.entry?.x ?? 0;
-      p.z = p.pz = c?.entry?.z ?? 0;
-      p.fx = 0;
-      p.fz = -1;
-      state.cleared = !(c?.waves?.length);
+    get mods() {
+      return W.mods;
     },
-    spawnWave(list) {
-      for (const s of list) {
-        const id = `e${nextId++}`;
-        state.enemies.push({ id, kind: s.kind, x: s.x, z: s.z, px: s.x, pz: s.z, fx: 0, fz: 1, r: 0.5, hp: 20, maxHp: 20, alive: true, dying: 0, spawn: 1,
-          action: 'idle', actionT: 0, telegraph: null, statuses: {}, hurtFlash: 0, boss: false, phase: 1 });
-        emit('spawn', { id, kind: s.kind, x: s.x, z: s.z });
-      }
-      state.cleared = false;
+    loadChamber,
+    spawnWave,
+    /** Addition: spawn the next list of chamber.waves (returns false when none is left). */
+    spawnNextWave() {
+      const waves = W.chamber?.waves;
+      if (!Array.isArray(waves) || W.waveIndex >= waves.length) return false;
+      spawnWave(waves[W.waveIndex]);
+      return true;
     },
+    step,
     setMods(m) {
-      mods = m || {};
+      setMods(m);
+      hasTick = W.mods.effects.some((ef) => ef && ef.on === 'tick');
+      const p = state.player;
+      p.dashMax = Math.max(1, Math.min(3, W.mods.dashCharges | 0 || 1));
+      if (p.dashCharges > p.dashMax) p.dashCharges = p.dashMax;
     },
     setPlayer({ hp, maxHp, gemMax } = {}) {
       const p = state.player;
-      if (maxHp != null) p.maxHp = maxHp;
-      if (hp != null) p.hp = Math.min(hp, p.maxHp);
-      if (gemMax != null) p.gemMax = gemMax;
-    },
-    step(dt, a) {
-      state.time += dt;
-      const p = state.player;
-      p.px = p.x;
-      p.pz = p.z;
-      for (const e of state.enemies) {
-        e.px = e.x;
-        e.pz = e.z;
-        if (!e.alive && e.dying < 1) e.dying = Math.min(1, e.dying + dt * 2);
+      if (Number.isFinite(maxHp) && maxHp > 0) p.maxHp = maxHp;
+      if (Number.isFinite(gemMax) && gemMax >= 0) {
+        p.gemMax = gemMax;
+        if (p.gems > gemMax) p.gems = gemMax;
       }
-      state.enemies = state.enemies.filter((e) => e.alive || e.dying < 1);
-      if (state.hitstop > 0) {
-        state.hitstop -= dt;
-        return;
-      }
-      state.shake = Math.max(0, state.shake - dt * 3);
-      if (a.dash && dashT <= 0) {
-        dashT = 0.18;
-        emit('dash', { x: p.x, z: p.z, fx: p.fx, fz: p.fz });
-      }
-      const sp = dashT > 0 ? 18 * (mods.dashDistMul || 1) : 6 * (mods.moveSpeedMul || 1);
-      let mx = a.moveX;
-      let mz = a.moveZ;
-      if (dashT > 0) {
-        mx = p.fx;
-        mz = p.fz;
-        dashT -= dt;
-      }
-      if (Math.hypot(mx, mz) > 0.01) {
-        const l = Math.hypot(mx, mz);
-        p.fx = mx / l;
-        p.fz = mz / l;
-      }
-      const nx = p.x + mx * sp * dt;
-      const nz = p.z + mz * sp * dt;
-      const blocked = (chamber?.obstacles || []).some((o) => Math.hypot(nx - o.x, nz - o.z) < o.r + p.r);
-      if (inside(nx, nz) && !blocked) {
-        p.x = nx;
-        p.z = nz;
-      }
-      p.speed = Math.hypot(mx, mz) * sp;
-      p.action = dashT > 0 ? 'dash' : p.speed > 0.1 ? 'run' : 'idle';
-      if (a.strike) {
-        emit('swing', { combo: 1, x: p.x, z: p.z, fx: p.fx, fz: p.fz, heavy: false });
-        for (const e of state.enemies) {
-          if (e.alive && Math.hypot(e.x - p.x, e.z - p.z) < 2.2) {
-            e.alive = false;
-            e.hp = 0;
-            state.hitstop = 0.06;
-            state.shake = 0.4;
-            emit('hit', { target: 'enemy', id: e.id, kind: e.kind, x: e.x, z: e.z, amount: 20, element: 'physical', heavy: false });
-            emit('kill', { id: e.id, kind: e.kind, x: e.x, z: e.z, boss: false });
-          }
+      if (Number.isFinite(hp)) {
+        p.hp = Math.max(0, Math.min(hp, p.maxHp));
+        if (p.hp > 0 && !p.alive) {
+          p.alive = true;
+          p.action = 'idle';
+          p.actionT = 0;
         }
-      }
-      if (!state.cleared && state.enemies.every((e) => !e.alive)) {
-        state.cleared = true;
-        emit('cleared', {});
-      }
+      } else if (p.hp > p.maxHp) p.hp = p.maxHp;
     },
+    /** Additions for tests / the calibration bot: running totals. */
+    stats() {
+      return { kills: W.kills, damageTaken: W.damageTaken, attackers: W.attackers };
+    },
+    api: W.api,
     debug: {
-      killAll() {
-        for (const e of state.enemies) e.alive = false;
+      god(on = true) {
+        W.god = !!on;
       },
-      god() {},
+      killAll() {
+        for (const e of state.enemies) if (e.alive && e.kind !== 'dummy') killEnemy(W, e);
+      },
+      spawn(kind = 'spear', x = 0, z = -4) {
+        const e = addEnemy(kind, x, z);
+        if (kind !== 'dummy') state.cleared = false;
+        return e.id;
+      },
+      hurt(n = 10) {
+        const p = state.player;
+        const was = p.iframes;
+        p.iframes = 0;
+        const god = W.god;
+        W.god = false;
+        hurtPlayer(W, n, 'physical', p.x + p.fx, p.z + p.fz, 'debug', null);
+        W.god = god;
+        if (!p.alive) return;
+        p.iframes = Math.max(p.iframes, was);
+      },
+      heal() {
+        const p = state.player;
+        if (!p.alive) {
+          p.alive = true;
+          p.action = 'idle';
+          p.actionT = 0;
+        }
+        healPlayer(W, p.maxHp);
+      },
     },
   };
+  setMods(null);
+  return sim;
 }
+
+export { NEUTRAL as NEUTRAL_ACTIONS };

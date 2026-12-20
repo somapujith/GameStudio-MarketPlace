@@ -1,0 +1,112 @@
+// Test kit (COMBAT agent): a Paataala combat chamber built from balance.json and a headless run of it with the scripted bot.
+// Used by calibration.test.js (and handy from a console: import { runChamber } ...). Pure and deterministic.
+import BAL from '../data/balance.json';
+import { createRng } from '../game/rng.js';
+import { STEP } from '../game/config.js';
+import { createSim } from './index.js';
+import { createBot } from './bot.js';
+
+export function octagon(w = 24, d = 18, cut = 4) {
+  const x = w / 2;
+  const z = d / 2;
+  return [
+    { x: -x + cut, z: -z }, { x: x - cut, z: -z }, { x, z: -z + cut }, { x, z: z - cut },
+    { x: x - cut, z }, { x: -x + cut, z }, { x: -x, z: z - cut }, { x: -x, z: -z + cut },
+  ];
+}
+
+/** Enemy budget of a Paataala chamber at `depth` (1-based), split into `waves` waves of Asura (balance.json points). */
+export function composeWaves(rng, depth = 2, waves = 3) {
+  const pts = BAL.combat.enemy_points;
+  const kinds = ['spear', 'brute', 'dancer'];
+  let budget = Math.round(BAL.combat.budget.base + BAL.combat.budget.per_chamber * depth);
+  const out = [];
+  for (let w = 0; w < waves; w++) {
+    let left = w === waves - 1 ? budget : Math.round(budget / (waves - w));
+    budget -= left;
+    const list = [];
+    while (left >= 2) {
+      const fit = kinds.filter((k) => pts[k] <= left);
+      const kind = fit[Math.floor(rng() * fit.length)];
+      list.push(kind);
+      left -= pts[kind];
+    }
+    budget += left; // a point that did not fit rolls into the next wave
+    out.push(list);
+  }
+  return out;
+}
+
+/** A 24 x 18 m octagon like the concept art: two pillars, a molten-gold channel on each side, the entry at the bottom. */
+export function testChamber(rng, depth = 2) {
+  const entry = { x: 0, z: 7 };
+  const kinds = composeWaves(rng, depth, 3);
+  const waves = kinds.map((list) =>
+    list.map((kind) => {
+      let x = 0;
+      let z = 0;
+      for (let i = 0; i < 20; i++) {
+        x = -9 + rng() * 18;
+        z = -7 + rng() * 10;
+        if (Math.hypot(x - entry.x, z - entry.z) > 6) break;
+      }
+      return { kind, x, z };
+    }),
+  );
+  return {
+    id: `test-paataala-${depth}`, seed: 1, realm: 'paataala', kind: 'combat', floor: octagon(),
+    obstacles: [{ id: 'p1', kind: 'pillar', x: -5, z: -1, r: 0.8, h: 3 }, { id: 'p2', kind: 'pillar', x: 5, z: 1.5, r: 0.8, h: 3 }],
+    hazards: [
+      { id: 'g1', kind: 'gold', x0: -12, z0: -3, x1: -10.6, z1: 3, dps: 10, slow: 0.2 },
+      { id: 'g2', kind: 'gold', x0: 10.6, z0: -3, x1: 12, z1: 3, dps: 10, slow: 0.2 },
+    ],
+    entry, exits: [{ id: 'a', x: 0, z: -9, fx: 0, fz: -1 }], stations: [], waves, boss: null, decor: { variant: 0 },
+  };
+}
+
+/**
+ * Play one chamber with the bot. The next wave arrives `waveDelay` s after the previous one is dead (the RUN agent's flow does the same).
+ * Returns { time, damage, pressure, cleared, dead, kills, hitsTaken, bySource }.
+ */
+export function runChamber({ seed = 1, skill = 'average', depth = 2, maxTime = 150, waveDelay = 1.2, mods = null } = {}) {
+  const rng = createRng(seed);
+  let pending = -1;
+  let hitsTaken = 0;
+  let blocked = 0;
+  let telegraphs = 0;
+  const bySource = {};
+  const tgByKind = {};
+  const aliveByKind = {};
+  const sim = createSim({
+    rng: rng.fork('sim'),
+    emit: (type, d) => {
+      if (type === 'wave-clear') pending = waveDelay;
+      if (type === 'telegraph') {
+        telegraphs++;
+        tgByKind[d.kind] = (tgByKind[d.kind] || 0) + 1;
+      }
+      if (type === 'hit' && d.target === 'enemy' && d.blocked) blocked++;
+      if (type === 'hit' && d.target === 'player') {
+        hitsTaken++;
+        bySource[d.source] = (bySource[d.source] || 0) + d.amount;
+      }
+    },
+  });
+  if (mods) sim.setMods(mods);
+  sim.loadChamber(testChamber(rng.fork('chamber'), depth));
+  sim.setPlayer({ hp: BAL.combat.player.health, maxHp: BAL.combat.player.health });
+  const bot = createBot({ rng: rng.fork('bot'), skill });
+  sim.spawnNextWave();
+  let t = 0;
+  while (t < maxTime && !sim.state.cleared && sim.state.player.alive) {
+    if (pending > 0) {
+      pending -= STEP;
+      if (pending <= 0) sim.spawnNextWave();
+    }
+    sim.step(STEP, bot.update(sim, STEP));
+    for (const e of sim.state.enemies) if (e.alive && e.spawn >= 1) aliveByKind[e.kind] = (aliveByKind[e.kind] || 0) + STEP;
+    t += STEP;
+  }
+  const damage = sim.stats().damageTaken;
+  return { time: t, damage, pressure: damage / t, cleared: sim.state.cleared, dead: !sim.state.player.alive, kills: sim.stats().kills, hitsTaken, bySource, blocked, telegraphs, tgByKind, aliveByKind };
+}
