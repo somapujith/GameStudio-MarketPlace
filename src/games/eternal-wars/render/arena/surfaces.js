@@ -195,7 +195,7 @@ function atlasQuads(items, materials, name, lo, { renderOrder = 1, name: meshNam
  * The floor's ornaments: the mandala medallion, inset panels on whole tiles, rosettes on the band's corners and the scattered decals.
  * Returns { meshes: [...], materials: [...], medallion, panels, decals } (the layout, for the caller to keep props off them).
  */
-export function floorOrnaments(ch, materials, tier, { grid, realm = 'paataala', band = 1, rnd = Math.random, medallion = {}, decals = true, medTone = 0.7, ornTone = 0.85 } = {}) {
+export function floorOrnaments(ch, materials, tier, { grid, realm = 'paataala', band = 1, rnd = Math.random, medallion = {}, decals = true, medTone = 0.7, ornTone = 0.85, decalTone = 0.72 } = {}) {
   const cfg = surfConfig(tier);
   const out = { meshes: [], materials: [], medallion: null, panels: [], decals: [] };
   // the medallion
@@ -223,7 +223,7 @@ export function floorOrnaments(ch, materials, tier, { grid, realm = 'paataala', 
     const items = list.map((d) => {
       const col = d.kind % 4;
       const row = Math.floor(d.kind / 4);
-      return { x: d.x, z: d.z, size: d.size, rot: d.rot, tone: d.tone, alpha: DECALS[d.kind] === 'ink' ? 0.9 : 1, cell: [col / 4, (1 - row) / 2, 0.25, 0.5], y: 0.02 };
+      return { x: d.x, z: d.z, size: d.size, rot: d.rot, tone: d.tone * decalTone, alpha: DECALS[d.kind] === 'ink' ? 0.9 : 1, cell: [col / 4, (1 - row) / 2, 0.25, 0.5], y: 0.02 };
     });
     const dq = atlasQuads(items, materials, 'decals', cfg.lo, { renderOrder: 3, name: 'decals' });
     if (dq) {

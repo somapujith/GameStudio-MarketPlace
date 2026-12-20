@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { prng } from '../textures.js';
 import { centroid, offsetPolygon, wallRuns, pointsAlong, insideConvex, sideOf } from './geometry.js';
-import { STONE, brazier, brokenPillar, createBuilder, gateFrame, pillar, rubble, serpent, toppledPillar, wallAlong, banner, kitShapes, place } from './kit.js';
+import { STONE, brazier, brokenPillar, createBuilder, crystals, gateFrame, pillar, rockCluster, rubble, serpent, toppledPillar, urn, wallAlong, banner, kitShapes, place } from './kit.js';
 import { buildFloor, createFlames } from './common.js';
 import { cliff, goldRect, goldStrip } from './surfaces.js';
 import { createGates } from './gates.js';
@@ -51,8 +51,8 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
     const len = Math.hypot(dx, dz);
     const ry = Math.atan2(-dz, dx);
     const S = kitShapes();
-    stone.add(S.box, { x: (run.x0 + run.x1) / 2 - run.nx * 0.6, y: -0.45, z: (run.z0 + run.z1) / 2 - run.nz * 0.6, ry, sx: len + 0.2, sy: 0.9, sz: 1.2, color: pal.b, ao: false });
-    for (const p of pointsAlong(run, 2.4, 0.6)) stone.add(S.box, { x: p.x + run.nx * 0.08, y: -0.75, z: p.z + run.nz * 0.08, ry, sx: 0.5, sy: 1.0, sz: 0.5, color: pal.dark, ao: false });
+    stone.add(S.box, { x: (run.x0 + run.x1) / 2 - run.nx * 0.6, y: -0.45, z: (run.z0 + run.z1) / 2 - run.nz * 0.6, ry, sx: len + 0.2, sy: 0.9, sz: 1.2, color: '#2a1c34', ao: false });
+    for (const p of pointsAlong(run, 2.4, 0.6)) stone.add(S.box, { x: p.x + run.nx * 0.08, y: -0.75, z: p.z + run.nz * 0.08, ry, sx: 0.5, sy: 1.0, sz: 0.5, color: '#1a1024', ao: false });
   }
   const skirts = [];
   const rock = cliff(offsetPolygon(poly, 0.62), materials, materials.quality, { top: -0.85, course: 0.4, depth: 10, taper: 0.45, jag: 0.45, rnd, tint: '#d8c8e0' });
@@ -162,6 +162,33 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
     rubble(stone, x, z, { n: 3, spread: 0.5, pal, rnd, size: 0.16 });
   }
 
+  // ---- density: urns along the far and side walls, glowing crystals at the far walls' foot (teal light pools)
+  const glow = createBuilder(rnd);
+  const free = (x, z, r) => insideConvex(poly, x, z) && !blocked(ch, x, z, r) && !(floor.layout.medallion && Math.hypot(floor.layout.medallion.x - x, floor.layout.medallion.z - z) < floor.layout.medallion.r + r);
+  for (const run of runs) {
+    if (run.side === 'near') continue;
+    for (const p of pointsAlong(run, 3.1, 0.9)) {
+      const x = p.x - run.nx * 0.55;
+      const z = p.z - run.nz * 0.55;
+      if (!free(x, z, 0.6)) continue;
+      const roll = rnd();
+      if (roll < 0.42) urn(stone, x, z, { s: 0.85 + rnd() * 0.35, pal, rnd });
+      else if (roll < 0.58 && run.side === 'far') {
+        crystals(glow, x, z, { s: 0.8 + rnd() * 0.3, color: rnd() < 0.6 ? '#3fe0d0' : '#b070ff', rnd });
+        lights.add({ x: x - run.nx * 0.6, y: 0.8, z: z - run.nz * 0.6, r: 4.2, color: '#40d8c8', intensity: 0.85, flicker: 0.06 });
+      }
+    }
+  }
+  // ---- foreground framing: dark rock formations rising from the abyss beyond the near walls (low: they frame, never hide the floor)
+  const rocks = createBuilder(prng((ch.seed || 1) * 5 + 1));
+  for (const run of runs) {
+    if (run.side !== 'near') continue;
+    for (const p of pointsAlong(run, 2.8, -0.6)) {
+      const d = 2.6 + rnd() * 1.6;
+      rockCluster(rocks, p.x + run.nx * d, p.z + run.nz * d, { s: 0.7 + rnd() * 0.5, y0: -3.2, top: -0.9 + rnd() * 1.2, rnd, hull });
+    }
+  }
+
   // ---- hazards (axis-aligned rects): molten gold channels, water, venom
   for (const h of ch.hazards || []) {
     const w = h.x1 - h.x0;
@@ -240,6 +267,18 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
   if (stoneGeo) {
     const m = new THREE.Mesh(stoneGeo, materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.45, brush: 0.5, rim: 1, edges: 0.7 }));
     m.name = 'stone';
+    group.add(m);
+  }
+  const glowGeo = glow.build();
+  if (glowGeo) {
+    const m = new THREE.Mesh(glowGeo, materials.paint({ color: '#ffffff', vertexColors: true, emissive: '#1c5a58', rim: 1.8, ink: 0.3, brush: 0.1, halftone: 0.3 }));
+    m.name = 'crystals';
+    group.add(m);
+  }
+  const rockGeo = rocks.build();
+  if (rockGeo) {
+    const m = new THREE.Mesh(rockGeo, materials.paint({ color: '#ffffff', vertexColors: true, ink: 0.8, brush: 0.45, rim: 1.6, halftone: 1, shade: '#2a1a3a' }));
+    m.name = 'framing';
     group.add(m);
   }
   const hullGeo = hull?.build();

@@ -81,7 +81,7 @@ def bleed(rgb, alpha, thresh=0.02):
     return np.where(solid[..., None], rgb, out)
 
 
-def key_white(rgb, bg_thresh=0.9, enclosed=0.0):
+def key_white(rgb, bg_thresh=0.9, enclosed=0.0, halo=2):
     """Alpha for a painting on white: the background is the near-white region connected to the border (white inside the painting stays);
     a 2 px band along it gets a partial alpha from how far each texel is from white, and its colour is un-mixed from the white."""
     whiteness = rgb.min(axis=2)
@@ -90,7 +90,7 @@ def key_white(rgb, bg_thresh=0.9, enclosed=0.0):
     bg = np.isin(lab, border[border > 0])
     if enclosed > 0:
         bg |= whiteness > enclosed  # also the white caught inside closed outlines (crack loops)
-    ring = ndimage.binary_dilation(bg, iterations=2) & ~bg
+    ring = ndimage.binary_dilation(bg, iterations=halo) & ~bg
     a_edge = np.clip((1.0 - whiteness) / 0.45, 0, 1)
     alpha = np.where(bg, 0.0, np.where(ring, a_edge, 1.0))
     a3 = np.maximum(alpha, 1e-3)[..., None]
@@ -316,7 +316,7 @@ def process_decals(src, out_dir, preview, cell=256):
         j, i = divmod(k, cols)
         x0, x1 = int(i * W / cols), int((i + 1) * W / cols)
         y0, y1 = int(j * H / rows), int((j + 1) * H / rows)
-        c_rgb, c_a = key_white(rgb[y0:y1, x0:x1], enclosed=0.93)
+        c_rgb, c_a = key_white(rgb[y0:y1, x0:x1], enclosed=0.93, halo=8)  # light grey edge strokes become see-through
         sq, (bw, bh) = square_crop(c_rgb, c_a, 1.05, 0.3)
         inner = cell - 8  # a 4 px clear margin: the mipmaps never bleed a neighbour in
         atlas[j * cell + 4:j * cell + 4 + inner, i * cell + 4:i * cell + 4 + inner] = resize(sq, inner, inner)

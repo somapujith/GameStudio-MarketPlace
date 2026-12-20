@@ -244,9 +244,9 @@ void main() {
     float f = clamp(1.0 - dl / max(pp.w, 1e-3), 0.0, 1.0);
     f *= f;
     // painted pools: the falloff in three soft-edged bands, the band edges wobble with the brush
-    float fq = f * 3.0 + (br - 0.5) * 0.35;
+    float fq = max(f * 3.0 + (br - 0.5) * 0.35, 0.0);
     float fb = (floor(fq) + smoothstep(0.82, 1.0, fract(fq))) / 3.0;
-    f = mix(f, fb, uPool.x);
+    f = mix(f, fb, uPool.x) * step(1e-4, f); // (never negative: outside its reach a light adds nothing)
     float nd = clamp(dot(N, d / max(dl, 1e-3)) * 0.6 + 0.4, 0.0, 1.0);
     col += (base + uPool.y) * uPointCol[i] * (f * nd * uPool.z);
     #ifdef PAINT_GLOSS

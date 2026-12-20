@@ -304,3 +304,50 @@ export function banner(b, x, y, z, { w = 0.9, h = 2.2, ry = 0, color = '#a8243e'
   b.add(S.box, { x, y: y - h + 0.08, z, ry, sx: w * 1.02, sy: 0.14, sz: 0.05, color: trim, ao: false });
   b.add(S.cone4, { x, y: y - h - 0.2, z, ry: ry + Math.PI / 4, sx: w * 0.7, sy: 0.4, sz: w * 0.06, rx: Math.PI, color, ao: false });
 }
+
+/** A temple urn (a big kalasha pot) on a low plinth: dark glazed body, gold bands at the shoulder and lip. */
+export function urn(b, x, z, { s = 1, pal = STONE.paataala, rnd = Math.random, body = null } = {}) {
+  const S = shapes();
+  const P = place(x, 0, z, rnd() * Math.PI, s);
+  const glaze = body || pick(rnd, ['#3a2446', '#2e2a4a', '#4a2034']);
+  b.add(S.box, { parent: P, y: 0.09, sx: 0.78, sy: 0.18, sz: 0.78, color: pal.dark });
+  b.add(S.kalasha, { parent: P, y: 0.18, sx: 1.25, sy: 1.15, sz: 1.25, color: glaze, jitter: 0.05 });
+  b.add(S.torus, { parent: P, y: 0.66, rx: Math.PI / 2, sx: 1.0, sy: 1.0, sz: 0.5, color: pal.trim, jitter: 0.03, ao: false });
+  b.add(S.torus, { parent: P, y: 0.92, rx: Math.PI / 2, sx: 0.5, sy: 0.5, sz: 0.4, color: pal.trim, jitter: 0.03, ao: false });
+}
+
+/** A cluster of glowing crystals growing from the floor at a wall's foot (add to an emissive builder): 3..5 shards leaning outward. */
+export function crystals(b, x, z, { s = 1, color = '#3fe0d0', rnd = Math.random, n = 4 } = {}) {
+  const S = shapes();
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * Math.PI * 2;
+    const d = i === 0 ? 0 : 0.2 + rnd() * 0.25;
+    const h = (i === 0 ? 1.3 : 0.55 + rnd() * 0.6) * s;
+    b.add(S.gem, { x: x + Math.cos(a) * d * s, y: h * 0.42, z: z + Math.sin(a) * d * s, sx: 0.28 * s, sy: h, sz: 0.28 * s, rx: Math.cos(a) * 0.35 * (i ? 1 : 0.2), rz: -Math.sin(a) * 0.35 * (i ? 1 : 0.2), ry: rnd() * 3, color, jitter: 0.12, ao: false });
+  }
+}
+
+/**
+ * Dark rock formations rising from the abyss (foreground framing): angular, flat-faced chunks (pyramids, wedges, slabs), a tall leaning
+ * shard, all near-black violet so they read as silhouettes with lit tops. y0 = their foot, top = the highest point.
+ */
+export function rockCluster(b, x, z, { s = 1, y0 = -2, top = 0.6, color = '#170f20', rnd = Math.random, hull = null } = {}) {
+  const S = shapes();
+  const H = top - y0;
+  const P = place(x, y0, z, rnd() * Math.PI, 1);
+  const add = (geo, o) => {
+    b.add(geo, { parent: P, color, jitter: 0.18, ao: false, ...o });
+    hull?.add(geo, { parent: P, ao: false, ...o });
+  };
+  // the main crag: a wide pyramid, tipped
+  add(S.cone4, { y: H * 0.5, sx: 2.2 * s, sy: H, sz: 1.8 * s, ry: rnd() * 3, rx: (rnd() - 0.5) * 0.25, rz: (rnd() - 0.5) * 0.25 });
+  // a leaning shard beside it, taller and thin
+  const a = rnd() * Math.PI * 2;
+  add(S.cone4, { x: Math.cos(a) * 0.8 * s, y: H * 0.55, z: Math.sin(a) * 0.8 * s, sx: 0.8 * s, sy: H * (1.0 + rnd() * 0.25), sz: 0.7 * s, rx: Math.sin(a) * 0.3, rz: -Math.cos(a) * 0.3, ry: rnd() * 3 });
+  // broken slabs and angular stones around the foot
+  for (let i = 0; i < 3; i++) {
+    const t = rnd() * Math.PI * 2;
+    const d = (1.0 + rnd() * 0.6) * s;
+    add(i % 2 ? S.gem : S.box, { x: Math.cos(t) * d, y: H * (0.25 + rnd() * 0.2), z: Math.sin(t) * d, sx: (0.7 + rnd() * 0.5) * s, sy: (0.4 + rnd() * 0.4) * s * (i % 2 ? 1.4 : 1), sz: (0.6 + rnd() * 0.5) * s, rx: (rnd() - 0.5) * 0.7, rz: (rnd() - 0.5) * 0.7, ry: rnd() * 3 });
+  }
+}
