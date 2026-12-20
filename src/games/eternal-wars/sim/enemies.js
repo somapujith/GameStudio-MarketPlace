@@ -14,6 +14,10 @@ export function makeEnemy(W, kind, x, z, hp) {
     action: 'idle', actionT: 0, telegraph: null,
     statuses: { burn: 0, slow: 0, weaken: 0, shock: 0 }, statusPow: { burn: 0, slow: 0, weaken: 0, shock: 0 },
     hurtFlash: 0, blockFlash: 0, boss: false, phase: 1, combo: 0, vulnerable: false, speed: 0, attack: null,
+    // hit reactions (for the actors): the direction the last blow pushed it, seconds since it, its weight, what it did
+    hitFx: 0, hitFz: 0, hitT: 99, hitWeight: null, react: null,
+    // death: how long its death animation runs (s) and how fast the killing blow threw the body (m/s; it slides to a stop)
+    dieTime: cfg.dieTime ?? PACING.dieTime, launch: 0, _lvx: 0, _lvz: 0,
     // internals
     _tg: { shape: 'circle', x: 0, z: 0, r: 0, len: 0, w: 0, arc: 0, fx: 0, fz: 1, t: 0, dur: 0, seq: 0 },
     _cd: 0, _token: false, _staggerT: 0, _backCd: 0, _fastTurn: 0, _strafe: 1, _strafeT: 0, _dodgeCd: 0,
@@ -523,8 +527,23 @@ export function stepEnemies(W, dt) {
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
     if (!e.alive) {
-      if (e.dying < 1) e.dying = Math.min(1, e.dying + dt / PACING.dieTime);
-      e.speed = 0;
+      if (e.dying < 1) e.dying = Math.min(1, e.dying + dt / (e.dieTime || PACING.dieTime));
+      e.actionT += dt;
+      // a body thrown by the killing blow slides to a stop (walls and pillars stop it too)
+      if (e._lvx !== 0 || e._lvz !== 0) {
+        e.x += e._lvx * dt;
+        e.z += e._lvz * dt;
+        collide(W.floor, W.obstacles, e, e.r * 0.6);
+        const kk = Math.exp(-PACING.launchDrag * dt);
+        e._lvx *= kk;
+        e._lvz *= kk;
+        e.speed = Math.sqrt(e._lvx * e._lvx + e._lvz * e._lvz);
+        if (e.speed < 0.05) {
+          e._lvx = 0;
+          e._lvz = 0;
+          e.speed = 0;
+        }
+      } else e.speed = 0;
       continue;
     }
     if (e.spawn < 1) {
@@ -535,7 +554,10 @@ export function stepEnemies(W, dt) {
     if (!e.alive) continue;
     if (e.hurtFlash > 0) e.hurtFlash = Math.max(0, e.hurtFlash - dt / 0.3);
     if (e.blockFlash > 0) e.blockFlash = Math.max(0, e.blockFlash - dt / 0.3);
-    e.actionT += dt;
+    if (e.hitT < 99) e.hitT += dt;
+    if (e.react && e.action !== 'stagger' && e.action !== 'block' && e.hitT > 0.4) e.react = null;
+    // slowed foes act slower too (their wind-ups last longer: half the slow's strength)
+    e.actionT += e.statuses.slow > 0 ? dt * (1 - Math.min(0.9, e.statusPow.slow) * 0.5) : dt;
     if (e._cd > 0) e._cd -= dt;
     V.x = 0;
     V.z = 0;

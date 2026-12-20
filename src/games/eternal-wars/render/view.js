@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { createMaterials } from './materials.js';
 import { createActors } from './actors/index.js';
 import { createVfx } from './vfx/index.js';
+import { attachHitboxes } from './debug-hitboxes.js';
 import { createGfx } from './renderer.js';
 import { setupGovernor } from './adapt.js';
 import { TIERS, prefOf, tierConfig } from './quality.js';
@@ -81,6 +82,7 @@ export function createView({ canvas, ctx }) {
   };
   const actors = safe('actors', () => createActors({ scene, materials, ctx }), { update() {}, dispose() {} });
   const vfx = safe('vfx', () => createVfx({ scene, materials, ctx }), { onEvent() {}, update() {}, dispose() {} });
+  safe('hitboxes', () => attachHitboxes({ scene, ctx })); // COMBAT's debug overlay of the hurtboxes (F9 in dev / ?debug)
 
   let arena = null;
   let backdrop = null;

@@ -37,13 +37,13 @@ export const PLAYER = Object.freeze({
   // aim uses mouseCos, a narrower cone: the cursor is the player's own aim). Reach and arc are the blade's: the hero poses (render/actors/
   // pose.js) put the Khadga's tip ~1.8 m out across the front at hitAt (+ the lunge still to come), checked by actors' reach test.
   strikes: Object.freeze([
-    swing({ dmg: 12, hitAt: 4 * F, commit: 3 * F, chainAt: 14 * F, dur: 17 * F, window: 0.45, moveMul: 0.35,
+    swing({ dmg: 11, hitAt: 4 * F, commit: 3 * F, chainAt: 14 * F, dur: 17 * F, window: 0.45, moveMul: 0.35,
       lunge: 0.25, lungeAt: Object.freeze([0, 5 * F]), shape: 'arc', range: 2.0, arc: 2.6, knock: 1.5, heavy: false,
       lock: Object.freeze({ range: 3.4, cos: 0.7, mouseCos: 0.87 }) }),
-    swing({ dmg: 14, hitAt: 8 * F, commit: 3 * F, chainAt: 21 * F, dur: 24 * F, window: 0.45, moveMul: 0,
+    swing({ dmg: 13, hitAt: 8 * F, commit: 3 * F, chainAt: 21 * F, dur: 24 * F, window: 0.45, moveMul: 0,
       lunge: 0.3, lungeAt: Object.freeze([3 * F, 9 * F]), shape: 'arc', range: 2.0, arc: 2.6, knock: 2, heavy: false,
       lock: Object.freeze({ range: 3.4, cos: 0.7, mouseCos: 0.87 }) }),
-    swing({ dmg: 28, hitAt: 15 * F, commit: 8 * F, chainAt: 38 * F, dur: 42 * F, window: 0, moveMul: 0,
+    swing({ dmg: 26, hitAt: 15 * F, commit: 8 * F, chainAt: 38 * F, dur: 42 * F, window: 0, moveMul: 0,
       lunge: 1.2, lungeAt: Object.freeze([10 * F, 17 * F]), shape: 'rect', range: 2.1, w: 1.4, arc: 1.2, knock: 7, heavy: true,
       lock: Object.freeze({ range: 5, cos: 0.4, mouseCos: 0.82 }) }),
   ]),
@@ -111,7 +111,7 @@ export const ENEMY = Object.freeze({
     windup: 0.7, track: 0.6, lead: 0.7, // the line follows the prince (leading a runner) for 60% of the windup, then locks: a side-step beats it
     len: 13, w: 0.5, projSpeed: 24, projR: 0.25, dmg: 9,
     attackT: 0.15, recover: 0.45, cooldown: Object.freeze([1.6, 2.4]), first: Object.freeze([0.8, 1.8]),
-    flinch: 0.3, minRange: 3, maxRange: 13,
+    flinch: 0.3, minRange: 3, maxRange: 13, dieTime: 0.8,
     hopRange: 3.2, hopCd: 3.5, hopSpeed: 12, hopT: 0.25, // cornered within 3.2 m: hops 3 m back (not more than every 3.5 s)
   }),
   brute: Object.freeze({
@@ -120,19 +120,22 @@ export const ENEMY = Object.freeze({
     attackT: 0.2, recover: 0.9, cooldown: Object.freeze([1.2, 1.8]), first: Object.freeze([0.6, 1.4]),
     backStagger: 0.6, backStaggerCd: 2.2, recoverTurn: 6, blockShow: 0.25,
     guard: 6, guardBreak: 1.2, guardDecay: 1.2, // 6 blows on the shield (a heavy one is 2) break it for 1.2 s; it mends one per 1.2 s
+    dieTime: 1.1, // the big body topples slower
   }),
   dancer: Object.freeze({
     r: 0.4, speed: 5.0, mass: 1, engage: 2.0, orbit: 1.4,
     windup: 0.45, track: 0.4, coneR: 2.4, arc: 1.75, lunge: 7, dmg: 6,
     attackT: 0.14, recover: 0.8, vulnerableMul: 1.25, cooldown: Object.freeze([1.0, 1.6]), first: Object.freeze([0.5, 1.2]),
-    reach: 3.0, flinch: 0.22, dodgeChance: 0.35, dodgeCd: 2, dodgeT: 0.22, dodgeSpeed: 11,
+    reach: 3.0, flinch: 0.22, dodgeChance: 0.35, dodgeCd: 2, dodgeT: 0.22, dodgeSpeed: 11, dieTime: 0.7,
   }),
   dummy: Object.freeze({ r: 0.5, hp: 300, mass: 99, regen: 2.5, flinch: 0.25 }),
 });
 
 export const PACING = Object.freeze({
   spawnTime: 0.9, // spawn-in: cannot act or be hurt
-  dieTime: 0.8, // death animation, then removed
+  dieTime: 0.8, // death animation, then removed (a kind's own ENEMY[kind].dieTime wins)
+  launchExtra: 0.25, // a body thrown by a heavy blow lands this much later
+  launchDrag: 7, // a thrown body slides to a stop (velocity x e^(-drag t))
   maxAttackers: Object.freeze([2, 2, 3]), // per realm: at most this many enemies telegraphing / attacking at once (fair pressure)
   tokenRetry: Object.freeze([0.25, 0.6]), // an enemy refused a token waits this long before asking again
   hazardTick: 0.5, // hazard damage is applied (and reported) in ticks
@@ -142,7 +145,7 @@ export const PACING = Object.freeze({
 // CALIBRATION: why the enemy numbers are what they are (measured by calibration.test.js; re-run it after any change here or in the AI)
 //
 // 1. What the model asks for. balance.json abstracts a fight into: enemy health = points x 30 (spear 60, dancer 90, brute 120), the
-//    prince's effective DPS = 30 (the Khadga's ~45 DPS while mashing (12 + 14 + 28 per 1.22 s) plus dash-strikes, ~55-65% of the time),
+//    prince's effective DPS = 30 (the Khadga's ~41 DPS while mashing (11 + 13 + 26 per 1.22 s) plus dash-strikes, ~60-70% of the time),
 //    ~6 s of overhead per wave, and an average
 //    player losing pressure[0] = 0.52 health per second of fighting in Paataala. A slice-1 chamber (depth 1-3) has 17-20 points =
 //    500-600 health in 3 waves, so the model predicts ~30-35 s per chamber and ~17 health lost per chamber.
@@ -161,14 +164,17 @@ export const PACING = Object.freeze({
 //    and lands only inside its shape at t = 1, so a player who reads it walks or dashes out; the average one reads ~70% in time.
 //    That leaves ~2 blows landing per chamber, so the damage per blow sets the pressure: spear 9, brute slam 12 (the big, slow,
 //    obvious one), dancer slash 6 (one double slash lands once at most: the second slash only punishes a dodge the wrong way).
-//    Measured at those numbers (2026-12-21, the reference-matched controls: S2 and S3 hold the prince where he stands, so the brute's
-//    slam lands more often on a swinging prince: it was 14, now 12; the bot dashes out of a swing it is locked in, as people do):
+//    Measured at those numbers (2026-12-22, HURTBOXES: every blow is now tested against the bodies as drawn (hurtbox.js) instead of
+//    the enemy's centre inside the arc, so blows that visibly graze a body land; that raised the hit rate (chambers 29.9 -> 29.3 s,
+//    only 34 of 48 in 25-55 s, the short ones under 25 s). The Khadga's damage went 12 / 14 / 28 -> 11 / 13 / 26 (-7%) to give the
+//    model's effective DPS back; the brute's slam stays 12):
 //
 //      bot (BOT_SKILL in bot.js)  chambers  health lost / s  mean chamber  chambers in 25-55 s  health lost / chamber
-//      average                    48        0.518            29.9 s        37 / 48              15.5
-//      novice                     48        0.753 (1.45x)    32.5 s        36 / 48              24.5
-//      expert                     48        0.329 (0.64x)    30.1 s        36 / 48               9.9
-//    (before the controls change: average 0.564 / 29.8 s / 38 of 48, novice 1.52x, expert 0.70x)
+//      average                    48        0.530            31.2 s        40 / 48              16.5
+//      novice                     48        0.775 (1.46x)    33.0 s        42 / 48              25.6
+//      expert                     48        0.329 (0.62x)    31.6 s        39 / 48              10.4
+//    (before hurtboxes, at 12 / 14 / 28: average 0.518 / 29.9 s / 37 of 48, novice 1.45x, expert 0.64x;
+//     before the controls change: average 0.564 / 29.8 s / 38 of 48, novice 1.52x, expert 0.70x)
 //    balance.json's skill multipliers are novice 1.42x and expert 0.65x: the bots bracket the model the same way.
 //    (Measured in SIM seconds since hit-stop became a presentation time-scale (timescale.js). Before, the sim froze 45-80 ms per
 //    landed blow and those frozen steps counted as fighting time: 0.536 / 31.8 s. The health lost per chamber did not change; the

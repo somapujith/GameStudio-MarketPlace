@@ -79,10 +79,13 @@ import { buildNav, createNav, updateNav } from './nav.js';
 import { chain, damageCircle, healPlayer, hurtPlayer, killEnemy, knockEnemy, nudgeInside, setStatus, spawnZone, stepProjectiles, stepZones, runEffects, NO_EFFECTS, UNBLOCKABLE } from './combat.js';
 import { clearPresses, createPressBuffer, dashMaxOf, notePresses, stepPlayer } from './player.js';
 import { dancerSeesSwing, makeEnemy, primeEnemy, stepEnemies } from './enemies.js';
+import { WEAPONS, weaponOf } from './weapons.js';
+import { HURTBOX, partsOf } from './hurtbox.js';
 
 const DEFAULT_MODS = Object.freeze({
   damageMul: 1, strikeSpeedMul: 1, moveSpeedMul: 1, dashDistMul: 1, dashCharges: 1, damageTakenMul: 1, gemRegenMul: 1,
   castDamageMul: 1, specialDamageMul: 1, castKind: 'bolt', dashKind: null, effects: [],
+  weapon: 'khadga', critChance: 0, critMul: 1.5,
 });
 
 /**
@@ -99,20 +102,22 @@ function makePlayer() {
     gems: PLAYER.cast.gemMax, gemMax: PLAYER.cast.gemMax, gemT: 0, alive: true,
     action: 'idle', combo: 0, actionT: 0, charge: 0, iframes: 0, hurtFlash: 0, speed: 0,
     vx: 0, vz: 0, dashCharges: dashMaxOf(null), dashMax: dashMaxOf(null), specialPhase: null, dashStrike: false, actionDur: 0, hitAt: 0,
+    weapon: 'khadga', stage: null, target: null,
   };
 }
 
 export function createSim({ rng, emit = () => {} } = {}) {
   if (typeof rng !== 'function') throw new Error('createSim needs an rng (ctx.rng.fork("sim"))');
   const state = {
-    time: 0, hitstop: 0, shake: 0, cleared: true,
+    time: 0, hitstop: 0, shake: 0, cleared: true, debugHitboxes: false,
     player: makePlayer(), enemies: [], projectiles: [], zones: [],
     wave: 0, waves: 0, // additions: waves spawned so far / waves in the chamber
   };
 
   // the world every internal module works on
   const W = {
-    state, rng, emit, mods: { ...DEFAULT_MODS, effects: [] }, chamber: null, floor: null, obstacles: [], hazards: [],
+    state, rng, emit, mods: { ...DEFAULT_MODS, effects: [] }, weapon: weaponOf('khadga'), chamber: null, floor: null, obstacles: [], hazards: [],
+    multiLeft: 0, multiAt: 0, specMulti: 0, specMultiAt: 0, lastCrit: false,
     nextId: 1, tgSeq: 0, attackers: 0, maxAttackers: PACING.maxAttackers[0], realmIndex: 0,
     buf: createPressBuffer(), comboT: 0, nextCombo: 1, swing: null, strikeHit: false, strikeScale: 1, castFired: false, dashRecharge: 0, dashSpeed: 0,
     sinceDash: 99, specCd: 0, specPhase: null, specT: 0, lungeSpeed: 0, hazAcc: 0, hazT: PACING.hazardTick, hazardTick: PACING.hazardTick,
@@ -162,7 +167,20 @@ export function createSim({ rng, emit = () => {} } = {}) {
     for (const k of ['damageMul', 'strikeSpeedMul', 'moveSpeedMul', 'dashDistMul', 'damageTakenMul', 'gemRegenMul', 'castDamageMul', 'specialDamageMul']) {
       if (!Number.isFinite(next[k])) next[k] = 1;
     }
+    if (!Number.isFinite(next.critChance) || next.critChance < 0) next.critChance = 0;
+    if (!Number.isFinite(next.critMul) || next.critMul < 1) next.critMul = 1.5;
+    W.runWeapon = next.weapon;
+    if (W.weaponOverride) next.weapon = W.weaponOverride;
     W.mods = next;
+    const wpn = weaponOf(next.weapon);
+    if (wpn !== W.weapon && state.player.action === 'strike') {
+      // a weapon change mid-swing (the rack, debug): the swing ends, the combo starts over
+      state.player.action = 'idle';
+      state.player.actionT = 0;
+      state.player.combo = 0;
+    }
+    W.weapon = wpn;
+    state.player.weapon = wpn.id;
   }
 
   function resetTransient() {
@@ -521,6 +539,31 @@ export function createSim({ rng, emit = () => {} } = {}) {
           return true;
         });
       },
+      /**
+       * Play another weapon's moveset (weapons.js: 'khadga'|'gada'|'katar'|'urumi'|'dhanush'|'chakra'); null hands it back to the run's
+       * equipped one. The actors still draw the Khadga's poses for the others (slice 1).
+       */
+      weapon(id = null) {
+        W.weaponOverride = id && WEAPONS[id] ? id : null;
+        setMods({ ...W.mods, weapon: W.runWeapon });
+        return W.weapon.id;
+      },
+      /**
+       * The hurtbox overlay (render/debug-hitboxes.js reads these): on / off / toggled when no argument is given; `hold` = seconds each
+       * blow's shape stays drawn (default 0.3; longer for screenshots).
+       */
+      hitboxes(on, hold = null) {
+        state.debugHitboxes = on === undefined ? !state.debugHitboxes : !!on;
+        state.debugHitboxHold = Number.isFinite(hold) && hold > 0 ? hold : null;
+        return state.debugHitboxes;
+      },
+      /** Every enemy's hurtbox parts in world space (for tests and the overlay): [{ id, kind, parts: [{ x, z, r, name }] }]. */
+      hurtboxes() {
+        return state.enemies.filter((e) => e.alive).map((e) => ({
+          id: e.id, kind: e.kind, x: e.x, z: e.z, fx: e.fx, fz: e.fz, r: e.r,
+          parts: partsOf(e).map((p) => ({ x: e.x + e.fx * p.a + e.fz * p.c, z: e.z + e.fz * p.a - e.fx * p.c, r: p.r, name: p.name })),
+        }));
+      },
       heal() {
         const p = state.player;
         if (!p.alive) {
@@ -536,4 +579,4 @@ export function createSim({ rng, emit = () => {} } = {}) {
   return sim;
 }
 
-export { NEUTRAL as NEUTRAL_ACTIONS };
+export { NEUTRAL as NEUTRAL_ACTIONS, HURTBOX, WEAPONS };

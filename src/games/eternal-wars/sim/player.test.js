@@ -460,10 +460,11 @@ describe('impacts (the hit-stop is presentation now: the sim never freezes)', ()
     expect(h.sim.state.shake).toBeLessThanOrEqual(PLAYER.shake.light);
   });
 
-  it('weights: strike 3 is heavy, only a shield struck is a block, a full-charge slam is very heavy', () => {
+  it('weights: strike 1 light, strike 2 medium, strike 3 heavy; only a shield struck is a block; a full-charge slam is very heavy', () => {
     const h = harness({ chamber: dummyRoom() });
     h.run(1.0, (a) => (a.strike = true));
-    expect(h.of('impact').slice(0, 3).map((d) => d.weight)).toEqual(['light', 'light', 'heavy']);
+    expect(h.of('impact').slice(0, 3).map((d) => d.weight)).toEqual(['light', 'medium', 'heavy']);
+    expect(h.of('impact').slice(0, 3).map((d) => d.stage)).toEqual(['strike1', 'strike2', 'strike3']);
 
     const b = harness();
     b.sim.debug.spawn('brute', 0, -1.6);
