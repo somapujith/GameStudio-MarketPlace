@@ -13,6 +13,11 @@ export const CAM = Object.freeze({
   leanDamping: 0.3, // s: the lean is smoothed on its own (a flicking mouse must not shake the view)
   // m of ground beyond the far (-z) edge of the floor that may show. Large on purpose: at 52 degrees the far wall's height is only on screen
   // when the camera has come up to it (with 9 m a 6.5 m gate and the reward emblem above it are in view while the prince stands at the doors)
+  // keep-in-view: the prince always stays inside this share of the visible ground around the look point (bottom: above the HUD),
+  // whatever the room clamp wants. near = toward the bottom of the screen, far = toward the top, side = left / right.
+  keepNear: 0.36,
+  keepFar: 0.72,
+  keepSide: 0.78,
   marginFar: 9,
   marginNear: 1.5, // m beyond the near (+z) edge: the low broken wall
   marginSide: 2, // m beyond the side edges
@@ -99,6 +104,20 @@ export function lookRange(bounds, ext, m = CAM) {
     minZ: rz0 <= rz1 ? rz0 : cz,
     maxZ: rz0 <= rz1 ? rz1 : cz,
   };
+}
+
+/**
+ * Moves a look point (in place) so the target stays inside the safe share of the visible ground: at most keepNear x ext.near below it
+ * (toward +z, the bottom of the screen, above the HUD), keepFar x ext.far above it and keepSide x ext.half to either side.
+ * The player being visible wins over the room clamp.
+ */
+export function keepInView(target, ext, m, look) {
+  const near = ext.near * m.keepNear;
+  const far = (Number.isFinite(ext.far) ? ext.far : 1e3) * m.keepFar;
+  const side = ext.half * m.keepSide;
+  look.z = clamp(look.z, target.z - near, target.z + far);
+  look.x = clamp(look.x, target.x - side, target.x + side);
+  return look;
 }
 
 /** A look point clamped to a lookRange (or unchanged without one). */
@@ -209,6 +228,10 @@ export function createCameraRig(camera, opts = {}) {
       clampLook(x, z, r, look);
       lean.x = lean.z = leanT.x = leanT.z = 0;
       snapped = true;
+      // a new room: drop any cinematic still easing out, or the camera would keep blending toward a point in the old room
+      cineW = 0;
+      cineSpec = null;
+      cine.last = null;
     },
     cinematic(spec) {
       cineSpec = spec && spec.point ? { ...spec } : null;
@@ -221,6 +244,10 @@ export function createCameraRig(camera, opts = {}) {
         lean.x += (leanT.x - lean.x) * kl;
         lean.z += (leanT.z - lean.z) * kl;
         clampLook(target.x + lean.x, target.z + lean.z, r, tgt);
+        const ext = groundExtents({ dist: distFor(aspect, m), pitch: m.pitch, fov: m.fov, aspect });
+        // the player is always inside the floor; a target outside the room (a scripted look) keeps the plain room clamp
+        const inRoom = !bounds || (target.x >= bounds.minX - 1 && target.x <= bounds.maxX + 1 && target.z >= bounds.minZ - 1 && target.z <= bounds.maxZ + 1);
+        if (inRoom) keepInView(target, ext, m, tgt);
         if (!snapped) {
           look.x = tgt.x;
           look.z = tgt.z;
@@ -229,6 +256,7 @@ export function createCameraRig(camera, opts = {}) {
         const k = dampFactor(dt, m.damping);
         look.x += (tgt.x - look.x) * k;
         look.z += (tgt.z - look.z) * k;
+        if (inRoom) keepInView(target, ext, m, look); // a hard guarantee, even mid-dash while the damping lags behind
       }
       game.x = look.x;
       game.y = 0;
