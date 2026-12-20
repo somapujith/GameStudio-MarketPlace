@@ -54,11 +54,20 @@
   text-align: center;
 }
 .ew-wordmark {
+  position: relative;
   display: grid;
   justify-items: center;
   margin: 0;
   text-transform: uppercase;
   animation: ew-wordmark-in 700ms 150ms var(--ew-ease-out) backwards;
+}
+.ew-wordmark::before {
+  content: '';
+  position: absolute;
+  inset: -1.2em -4em -0.6em;
+  z-index: -1;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(10, 6, 16, 0.62) 0%, rgba(10, 6, 16, 0.4) 50%, transparent 75%);
+  pointer-events: none;
 }
 @keyframes ew-wordmark-in {
   from { opacity: 0; transform: scale(1.08); letter-spacing: 0.3em; }
@@ -72,8 +81,8 @@
 }
 .ew-wordmark-a {
   font: 700 1.8em/1 var(--ew-font-display);
-  letter-spacing: 0.62em;
-  margin-right: -0.62em;
+  letter-spacing: 0.45em;
+  margin-right: -0.45em;
   color: var(--ew-gold-1);
   text-shadow: 0 0.06em 0 var(--ew-ink);
 }
@@ -113,7 +122,7 @@
 .ew-title-settings { animation-delay: 780ms !important; }
 .ew-title-foot {
   position: absolute;
-  right: 2.4em;
+  right: 8.6em;
   bottom: 1.4em;
   font: 700 0.68em/1 var(--ew-font-display);
   letter-spacing: 0.3em;

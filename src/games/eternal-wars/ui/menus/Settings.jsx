@@ -34,8 +34,9 @@ export function bindingParts(text) {
 function Binding({ text, pad = false }) {
   return (
     <span className="ew-bind">
+      {pad && !/^([A-Z]{1,2}|Start)$/.test(bindingParts(text)[0]?.t || '') && <span className="ew-bind-slot" aria-hidden="true" />}
       {bindingParts(text).map((p, i) => {
-        if (pad && p.t.length <= 2) {
+        if (pad && (p.t.length <= 2 || p.t === 'Start')) {
           const c = PAD_CLASS[p.t.toLowerCase()];
           return (
             <span key={i} className={`ew-pad ${c || 'ew-pad-wide'}`}>

@@ -433,6 +433,7 @@ export default function Hud({ game, snap, device, touch, reduced = false }) {
   const hidden = hudHidden(vis, snap);
   return (
     <div className={`ew-hud ${touch ? 'is-touch' : ''} ${hidden ? 'is-hidden' : ''}`} aria-hidden={hidden || undefined}>
+      <div className="ew-lowedge" aria-hidden="true" />
       <div className="ew-hud-tl">
         <RealmPlate snap={snap} />
         <Blessings list={snap.blessings} />

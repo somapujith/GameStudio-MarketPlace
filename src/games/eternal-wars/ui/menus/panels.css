@@ -86,7 +86,7 @@
   display: grid;
   gap: 0.75em;
   margin: 0.9em 0 0;
-  padding: 0 0.2em 0 0;
+  padding: 0 0.3em 0.7em 0;
   list-style: none;
   overflow: hidden auto;
   scrollbar-width: thin;
@@ -115,7 +115,7 @@
 }
 .ew-prow-meta {
   margin-top: 0.1em;
-  font: 600 0.68em/1.2 var(--ew-font-text);
+  font: 600 0.76em/1.2 var(--ew-font-text);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ew-parch-faint);
@@ -125,7 +125,7 @@
 }
 .ew-prow-text {
   margin-top: 0.15em;
-  font: 400 0.88em/1.35 var(--ew-font-text);
+  font: 400 0.92em/1.35 var(--ew-font-text);
   color: var(--ew-parch-dim);
 }
 .ew-pause-none {
@@ -245,6 +245,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4em;
+}
+.ew-bind-slot {
+  display: inline-block;
+  width: 1.46em;
 }
 .ew-bind-text {
   font: 500 0.92em/1.2 var(--ew-font-text);

@@ -206,8 +206,8 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 13em;
-  height: 13em;
+  width: 12em;
+  height: 12em;
   transform: translate(-50%, -50%);
   --orn-mid: color-mix(in srgb, var(--ew-gold-2) 45%, transparent);
   --orn-ink: transparent;
@@ -267,7 +267,7 @@
   }
 }
 .ew-rack-deva {
-  margin-top: 0.9em;
+  margin-top: 1.6em;
   font: 600 0.95em/1.2 var(--ew-font-display);
   color: var(--ew-gold-2);
 }

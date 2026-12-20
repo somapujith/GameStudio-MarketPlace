@@ -32,7 +32,10 @@
   height: 42%;
   margin: -21% 0 0 -21%;
   border-radius: 50%;
-  background: radial-gradient(circle at 45% 38%, var(--ew-gold-0) 0%, var(--ew-gold-1) 40%, var(--ew-gold-3) 100%);
+  background:
+    radial-gradient(circle at 50% 50%, var(--ew-gold-1) 0 16%, var(--ew-gold-4) 17% 20%, transparent 21%),
+    radial-gradient(circle at 50% 50%, transparent 0 52%, var(--ew-gold-4) 53% 56%, transparent 57%),
+    radial-gradient(circle at 42% 34%, var(--ew-gold-0) 0%, var(--ew-gold-2) 45%, var(--ew-gold-4) 100%);
   box-shadow: 0 0 0 2px var(--ew-ink), 0 3px 0 2px rgba(7, 5, 11, 0.7);
   opacity: 0.85;
 }
@@ -119,8 +122,8 @@
 }
 .ew-tpause {
   position: absolute;
-  top: max(8px, 0.8em);
-  right: max(10px, 1em);
+  top: max(14px, 1.2em);
+  right: max(22px, 1.8em);
   display: grid;
   place-items: center;
   width: max(46px, 3.6em);

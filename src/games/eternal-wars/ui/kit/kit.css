@@ -340,7 +340,7 @@
     0 50%
   );
   background:
-    linear-gradient(105deg, transparent 0 35%, rgba(255, 238, 200, 0.16) 35% 45%, transparent 45%) -12em 0 / 200% 100% no-repeat,
+    linear-gradient(105deg, transparent 0 35%, rgba(255, 238, 200, 0.16) 35% 45%, transparent 45%) -12% 0 / 250% 100% no-repeat,
     var(--ew-grain) 0 0 / 16em 16em,
     linear-gradient(180deg, var(--p-face-hi) 0%, var(--p-face-lo) 100%);
   box-shadow:
@@ -392,7 +392,7 @@
 .ew-plate:focus .ew-plate-face {
   --p-face-hi: color-mix(in srgb, var(--p-face-hi-base, var(--ew-maroon-hi)) 80%, var(--ew-gold-2));
   background-position:
-    12em 0,
+    112% 0,
     0 0,
     0 0;
   transition: background-position 520ms var(--ew-ease-out);

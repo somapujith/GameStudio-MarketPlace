@@ -204,12 +204,13 @@
   width: var(--k-h);
   padding: 0;
   border-radius: 50%;
-  color: var(--pad-c);
+  color: var(--ew-gold-0);
   background:
     radial-gradient(circle at 50% 42%, var(--ew-lac-3) 0%, var(--ew-lac-0) 72%) padding-box,
     linear-gradient(160deg, var(--ew-gold-0), var(--ew-gold-2) 45%, var(--ew-gold-4)) border-box;
   border: 0.14em solid transparent;
   box-shadow:
+    inset 0 0 0 0.09em color-mix(in srgb, var(--pad-c) 80%, transparent),
     0 0 0 0.07em var(--ew-ink),
     0 0.14em 0 0.07em var(--ew-ink);
   font-size: 0.86em;

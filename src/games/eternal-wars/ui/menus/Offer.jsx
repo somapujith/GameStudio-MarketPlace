@@ -12,7 +12,7 @@ import { ART, SIDES, giverInfo, paletteVars, rarityInfo } from '../art.js';
 import { blessingElement } from '../format.js';
 import { useMenuInput } from '../useMenuInput.js';
 import { ArtIcon, Divider, IconFrame, Nameplate, Pips, Plate } from '../kit/Kit.jsx';
-import { Corner, Crest, Rays, Rosette, Torana } from '../kit/Ornaments.jsx';
+import { Corner, Crest, Lotus, Rays, Rosette, Torana } from '../kit/Ornaments.jsx';
 import { blessingIconUrl, iconUrl } from '../kit/icons.js';
 import { uiSound } from '../kit/sound.js';
 import { markSeen, seenSet } from '../hud.js';
@@ -97,7 +97,8 @@ export function OfferCard({ card, index, device, onPick, seen, state = null }) {
       <span className="ew-card-bg" aria-hidden="true" />
       <CardCorners rarity={rarity.id} />
       {rarity.id === 'divine' && <Torana className="ew-card-arch" />}
-      {(rarity.id === 'epic' || rarity.id === 'divine') && <Crest className="ew-card-crest" />}
+      {rarity.id === 'epic' && <Crest className="ew-card-crest" />}
+      {rarity.id === 'divine' && <Lotus className="ew-card-finial" />}
       {device === 'kb' && <kbd className="ew-key ew-card-num">{index + 1}</kbd>}
       {m.isNew && <span className="ew-card-new">New</span>}
       <span className="ew-card-art" aria-hidden="true">
@@ -139,12 +140,6 @@ export function OfferCard({ card, index, device, onPick, seen, state = null }) {
         )}
         <span className="ew-card-rarity">{rarity.name}</span>
       </span>
-      {device !== 'touch' && (
-        <span className="ew-card-take" aria-hidden="true">
-          <Glyph action="confirm" device={device} />
-          Take
-        </span>
-      )}
     </button>
   );
 }

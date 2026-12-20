@@ -51,7 +51,7 @@ function BlessingRow({ b, i }) {
 function RunSide({ snap }) {
   const list = Array.isArray(snap.blessings) ? snap.blessings : [];
   const facts = [
-    ['Chambers', fmtNum(snap.chambers ?? Math.max(0, (snap.depth || 1) - 1))],
+    ['Cleared', fmtNum(snap.chambers ?? Math.max(0, (snap.depth || 1) - 1))],
     ['Foes', fmtNum(snap.kills || 0)],
     ['Time', fmtTime(snap.time || 0)],
   ];
