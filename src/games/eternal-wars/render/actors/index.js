@@ -30,7 +30,8 @@ const SIM_TIMED = new Set(['strike1', 'strike2', 'strike3', 'dash', 'cast', 'hur
 // the prince's facing: shown at once for these actions; a run turns at PLAYER_TURN rad/s (180 degrees in 26 ms: one in-between frame)
 const SNAP_ACTIONS = new Set(['strike', 'dash', 'cast', 'special', 'hurt']);
 const PLAYER_TURN = 120;
-const SHADOW_R = { brute: 0.75, yama: 0.42, dummy: 0.4 };
+// contact shadow radii (m): a little wider than the feet so the dark ellipse frames them
+const SHADOW_R = { brute: 1.0, yama: 0.55, dummy: 0.4, prince: 0.7, player: 0.7, spear: 0.62, dancer: 0.6 };
 // cloth chain tuning per family: rest angle, swing gain, parent compensation and which parents carry it
 const CHAIN = {
   hero: { rest: 0.14, gain: 0.12, max: 1.35, comp: [B.hips, B.spine, B.chest] },
@@ -47,9 +48,10 @@ const CHAIN = {
 // texture gain / chroma in toon.js LOOK so the prince pops off the plates and Yama stays dark
 // a model's size over its stand-in's (the models are built at the sheets' heights; Yama fills his giant's throne)
 const GLB_SCALE = { yama: 1.25 };
-// the models' ink hull (metres along the normals): a little bolder than the stand-ins' so a detailed texture still reads as one shape
-const GLB_INK = 0.045;
-// the held weapons' ink hull: thin (a blade is 2 cm thick; a body-width hull would swallow it)
+// the ink outlines, in screen pixels at 1080p (the hull is pushed by the width in metres that the orthographic view's zoom gives those
+// pixels, every frame, so the line holds at every zoom and resolution): the prince boldest, the weapons thin (a blade is 2 cm thick)
+const INK_PX = { hero: 2.6, model: 2.2, standin: 2.0, held: 1.4 };
+const GLB_INK = 0.045; // (metres, until a camera is known)
 const HELD_INK = 0.016;
 
 function createLibrary(materials, toon) {
@@ -125,10 +127,11 @@ function skinned(geometry, material, skeleton) {
 
 export function createActors({ scene, materials, ctx }) {
   const shared = sharedFor(ctx);
-  const toon = createToonKit({ materials });
+  const toon = createToonKit({ materials, anisotropy: 8 });
   const lib = createLibrary(materials, toon);
   const ink = createInk();
   const inkGlb = createInk(undefined, GLB_INK, { smooth: true });
+  const inkHero = createInk(undefined, GLB_INK, { smooth: true });
   const inkHeld = createInk(undefined, HELD_INK);
   const flashLv = createShellLevels('#b8b0a8', 4);
   const emberLv = createInkLevels('#0e0816', 4); // a death floods the body with ink
@@ -251,7 +254,7 @@ export function createActors({ scene, materials, ctx }) {
       riseT: -1, releaseT: -1, local: null, localN: 0, kick: 0, wobble: { x: 0, v: 0 }, wobbleZ: { x: 0, v: 0 },
       flashT: 9, flashDur: 0, flashMat: null, recoilT: 9, recoilX: 0, recoilZ: 0, recoilAmp: 0,
       spawnT: npc || id === 'player' ? 9 : 0, spawnMode: null, lastSpawn: null,
-      talkW: 0, look: 0, ghostT: 0, glb: null, glbState: 'pending', held: [], heldPending: false, lean: createLean(), ghostSkeleton: skeleton, ghostGeo: d.geo.all, anchor: { x: 0, y: 0, z: 0 }, frame: 0,
+      talkW: 0, look: 0, ghostT: 0, glb: null, glbState: 'pending', held: [], heldPending: false, lean: createLean(), postMixer: [], postMixerN: 0, ghostSkeleton: skeleton, ghostGeo: d.geo.all, anchor: { x: 0, y: 0, z: 0 }, frame: 0,
       view: { action: 'idle', combo: 1, speed: 0, alive: true, rising: false, releasing: false, spawning: false, talking: false },
     };
     a.out[R_S] = 1;
@@ -292,7 +295,7 @@ export function createActors({ scene, materials, ctx }) {
       a.body.add(glb.root);
       a.glb = glb;
       a.meshes = glb.skinned;
-      a.inkMesh = twin(src, inkGlb);
+      a.inkMesh = twin(src, a.dk === 'prince' ? inkHero : inkGlb);
       a.shell = twin(src, flashLv[0]);
       a.shell.visible = false;
       a.shell.renderOrder = 3;
@@ -446,7 +449,19 @@ export function createActors({ scene, materials, ctx }) {
       a.phase = (a.phase + runPhaseRate(speed, a.scale) * dt) % TAU;
       if (!Number.isFinite(a.phase)) a.phase = 0;
       a.glb.play(clip, key, FADE[clip] || 0.12);
+      // bones turned after the mixer last frame (lean, look) go back first: a clip that does not key a bone (its channel was
+      // constant and dropped at export) would otherwise let the turns pile up frame after frame
+      for (const [bone, q] of a.postMixer) bone.quaternion.copy(q);
+      a.postMixerN = 0;
       a.glb.update(dt, glbProgress(clip, t, a.phase, e, a.family));
+      for (const n of ['spine', 'chest', 'head']) {
+        const bone = a.glb.bones[n];
+        if (!bone) continue;
+        const slot = a.postMixer[a.postMixerN++] || (a.postMixer[a.postMixerN - 1] = [bone, new THREE.Quaternion()]);
+        slot[0] = bone;
+        slot[1].copy(bone.quaternion);
+      }
+      a.postMixer.length = a.postMixerN;
       if ((a.npc || v.talking) && playerPos.ok && a.id !== 'player') lookAt(a, x, z, dt, true);
       const ln = leanFor(a, e, clip, dt);
       leanBones(a, ln);
@@ -676,7 +691,7 @@ export function createActors({ scene, materials, ctx }) {
         a.ghostT = 0.045;
       }
     }
-    if (a.group.visible) shadows.add(x, z, (SHADOW_R[a.kind] ?? 0.5) * (a.kind === 'brute' ? 1 : a.scale), shadowK);
+    if (a.group.visible) shadows.add(x, z, (SHADOW_R[a.kind] ?? SHADOW_R[a.dk] ?? 0.55) * (a.glb || a.kind === 'brute' ? 1 : a.scale), shadowK);
     const an = a.anchor;
     an.x = x;
     an.z = z;
@@ -728,9 +743,11 @@ export function createActors({ scene, materials, ctx }) {
       /** Tune the characters' look live: look({ gain, sat, lift, rim, ink, mid, outline, heldOutline }) (toon.js; outlines in metres). */
       look(o = {}) {
         toon.tune(o);
-        if (o.outline != null) inkGlb.userData.push.value = o.outline;
-        if (o.heldOutline != null) inkHeld.userData.push.value = o.heldOutline;
-        return { outline: inkGlb.userData.push.value, heldOutline: inkHeld.userData.push.value };
+        if (o.outline != null) {
+          outlineK = o.outline; // a multiplier of the screen-space widths (INK_PX)
+          inkScale = -1;
+        }
+        return { outlineK, hero: inkHero.userData.push.value, model: inkGlb.userData.push.value, held: inkHeld.userData.push.value };
       },
       /** The locomotion lean layer on / off (lean.js), for before / after comparisons: lean(false). */
       lean(on = true) {
@@ -762,6 +779,21 @@ export function createActors({ scene, materials, ctx }) {
   }
   shared.weaponTip = weaponTip;
 
+  // the outlines' widths in metres for this frame's view (see INK_PX)
+  let inkScale = -1;
+  function inkWidths() {
+    const cam = ctx?.view?.camera;
+    if (!cam?.isOrthographicCamera) return;
+    const m = (cam.top - cam.bottom) / (cam.zoom || 1) / 1080; // metres per 1080p pixel
+    if (!(m > 0) || Math.abs(m - inkScale) < 1e-6) return;
+    inkScale = m;
+    inkHero.userData.push.value = INK_PX.hero * m * outlineK;
+    inkGlb.userData.push.value = INK_PX.model * m * outlineK;
+    ink.userData.push.value = INK_PX.standin * m * outlineK;
+    inkHeld.userData.push.value = INK_PX.held * m * outlineK;
+  }
+  let outlineK = 1;
+
   function stats() {
     let calls = 1;
     for (const a of actors.values()) {
@@ -774,6 +806,7 @@ export function createActors({ scene, materials, ctx }) {
 
   return {
     update(state, alpha = 1, dtIn = 1 / 60) {
+      inkWidths();
       // screen time for flashes and recoil; the presentation time-scale (hit-stop, slow motion) for the animation
       const rdt = Math.min(Math.max(dtIn || 0, 0), 0.1);
       const ts = ctx?.feel?.scale ?? 1;
@@ -830,6 +863,7 @@ export function createActors({ scene, materials, ctx }) {
       shadows.dispose();
       ink.dispose();
       inkGlb.dispose();
+      inkHero.dispose();
       inkHeld.dispose();
       toon.dispose();
       if (shared.weaponTip === weaponTip) shared.weaponTip = null;

@@ -72,19 +72,35 @@ export function shellLevel(intensity, levels = 4) {
   return Math.max(0, Math.min(levels - 1, Math.floor((1 - Math.min(1, intensity)) * levels)));
 }
 
-/** Soft dark ellipses under every actor in ONE draw call. begin(); add(x, z, r, k); end(). */
+/**
+ * Crisp dark contact shadows under every actor in ONE draw call: a flat ellipse at ~0.6 opacity with a short, hard falloff at its rim
+ * (the figure stands ON the painted floor instead of floating over it). begin(); add(x, z, r, k); end().
+ */
+export const SHADOW_ALPHA = 0.72;
 export function createShadows(scene, cap = 48) {
-  const geo = new THREE.CircleGeometry(1, 20);
-  geo.rotateX(-Math.PI / 2);
-  const n = geo.attributes.position.count;
-  const col = new Float32Array(n * 4);
-  const p = geo.attributes.position;
-  for (let i = 0; i < n; i++) {
-    const d = Math.hypot(p.getX(i), p.getZ(i));
-    col.set([0.04, 0.02, 0.07, d < 0.01 ? 0.5 : 0], i * 4);
+  // a centre, an inner ring at full darkness and the rim at none: the edge is the last ~14% of the radius
+  const seg = 28;
+  const pos = [0, 0, 0];
+  const col = [0.004, 0.002, 0.008, SHADOW_ALPHA];
+  for (const [r, a] of [[0.86, SHADOW_ALPHA], [1, 0]]) {
+    for (let i = 0; i < seg; i++) {
+      const t = (i / seg) * Math.PI * 2;
+      pos.push(Math.cos(t) * r, 0, Math.sin(t) * r);
+      col.push(0.004, 0.002, 0.008, a);
+    }
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
-  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const idx = [];
+  for (let i = 0; i < seg; i++) {
+    const a = 1 + i;
+    const b = 1 + ((i + 1) % seg);
+    idx.push(0, b, a);
+    idx.push(a, b, b + seg, a, b + seg, a + seg);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  geo.setIndex(idx);
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const mesh = new THREE.InstancedMesh(geo, mat, cap);
   mesh.count = 0;
   mesh.frustumCulled = false;
@@ -100,7 +116,7 @@ export function createShadows(scene, cap = 48) {
     add(x, z, r, k = 1) {
       if (i >= cap || !(k > 0.01)) return;
       const s = r * k;
-      m.makeScale(s, 1, s * 0.85);
+      m.makeScale(s, 1, s); // a circle on the floor: the view draws it as the 2:1 ellipse every floor circle is
       m.setPosition(x, 0.025, z);
       mesh.setMatrixAt(i++, m);
     },
