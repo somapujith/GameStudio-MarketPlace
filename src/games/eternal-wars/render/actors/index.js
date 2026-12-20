@@ -18,6 +18,7 @@ import { createGallery } from './gallery.js';
 import { instantiateModel, modelNow } from './glb.js';
 import { ARMS, attachHeld, disposeHeld, heldShown, heldTip, setHeldModel, weaponNow } from './held.js';
 import { createToonKit } from './toon.js';
+import { createLean, updateLean } from './lean.js';
 import { npcsForChamber, sharedFor } from './shared.js';
 import { createRack } from './rack.js';
 
@@ -250,7 +251,7 @@ export function createActors({ scene, materials, ctx }) {
       riseT: -1, releaseT: -1, local: null, localN: 0, kick: 0, wobble: { x: 0, v: 0 }, wobbleZ: { x: 0, v: 0 },
       flashT: 9, flashDur: 0, flashMat: null, recoilT: 9, recoilX: 0, recoilZ: 0, recoilAmp: 0,
       spawnT: npc || id === 'player' ? 9 : 0, spawnMode: null, lastSpawn: null,
-      talkW: 0, look: 0, ghostT: 0, glb: null, glbState: 'pending', held: [], heldPending: false, ghostSkeleton: skeleton, ghostGeo: d.geo.all, anchor: { x: 0, y: 0, z: 0 }, frame: 0,
+      talkW: 0, look: 0, ghostT: 0, glb: null, glbState: 'pending', held: [], heldPending: false, lean: createLean(), ghostSkeleton: skeleton, ghostGeo: d.geo.all, anchor: { x: 0, y: 0, z: 0 }, frame: 0,
       view: { action: 'idle', combo: 1, speed: 0, alive: true, rising: false, releasing: false, spawning: false, talking: false },
     };
     a.out[R_S] = 1;
@@ -447,8 +448,10 @@ export function createActors({ scene, materials, ctx }) {
       a.glb.play(clip, key, FADE[clip] || 0.12);
       a.glb.update(dt, glbProgress(clip, t, a.phase, e, a.family));
       if ((a.npc || v.talking) && playerPos.ok && a.id !== 'player') lookAt(a, x, z, dt, true);
+      const ln = leanFor(a, e, clip, dt);
+      leanBones(a, ln);
       a.body.position.set(0, 0, 0);
-      a.body.rotation.set(0, 0, 0);
+      a.body.rotation.set(0, 0, ln.bank * 0.5);
       a.body.scale.setScalar(GLB_SCALE[a.dk] || 1);
       finishActor(a, e, x, z, clip, t, tier, dt);
       return;
@@ -482,6 +485,13 @@ export function createActors({ scene, materials, ctx }) {
 
     // bones
     const o = a.out;
+    // the locomotion lean on top of the clip (lean.js): pitch in the spine and chest, the bank half from the feet
+    const ln = leanFor(a, e, clip, dt);
+    o[B.spine * 3] += ln.pitch * 0.55;
+    o[B.chest * 3] += ln.pitch * 0.45;
+    o[B.spine * 3 + 2] += ln.bank * 0.3;
+    o[B.chest * 3 + 2] += ln.bank * 0.2;
+    o[R_ROLL] += ln.bank * 0.5;
     const bones = a.bones;
     for (let i = 1; i < NB; i++) bones[i].rotation.set(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]);
     // cloth: velocity in the actor's local frame
@@ -520,6 +530,44 @@ export function createActors({ scene, materials, ctx }) {
   }
 
   const poseExtras = { charge: 0, telegraphT: null, dur: null, gather: 1 };
+  let leanOn = true;
+  const NO_LEAN = Object.freeze({ pitch: 0, bank: 0 });
+
+  /** This frame's lean of an actor (lean.js): from its smoothed velocity and turn rate (a gallery run: its facing x its speed). */
+  function leanFor(a, e, clip, dt) {
+    if (!leanOn) return NO_LEAN;
+    let vx = a.vx;
+    let vz = a.vz;
+    if ((e.galleryClip === 'run' || e.galleryClip === 'dash') && !e.motionLean) {
+      const sp = e.galleryClip === 'dash' ? 20 : e.speed || 0;
+      vx = Math.sin(a.yaw) * sp;
+      vz = Math.cos(a.yaw) * sp;
+    }
+    return updateLean(a.lean, { vx, vz, yaw: a.yaw, turn: a.turn, dt, family: a.family, clip });
+  }
+
+  // a model's lean: turn the spine and chest about the body's own right axis (pitch) and facing axis (bank), after the mixer
+  const AXIS_X = new THREE.Vector3(1, 0, 0);
+  const AXIS_Z = new THREE.Vector3(0, 0, 1);
+  const _lqb = new THREE.Quaternion();
+  const _lqp = new THREE.Quaternion();
+  const _lqr = new THREE.Quaternion();
+  function leanBones(a, ln) {
+    if (Math.abs(ln.pitch) < 1e-4 && Math.abs(ln.bank) < 1e-4) return;
+    const bones = a.glb.bones;
+    bodyTurn(a, bones.spine, ln.pitch * 0.55, ln.bank * 0.3);
+    bodyTurn(a, bones.chest, ln.pitch * 0.45, ln.bank * 0.2);
+  }
+  // local' = P^-1 . R . P . local, P = the bone's parent in the body frame (the actor's yaw cancels out: no stale-matrix error)
+  function bodyTurn(a, bone, pitch, bank) {
+    if (!bone?.parent) return;
+    a.body.getWorldQuaternion(_lqb).invert();
+    bone.parent.getWorldQuaternion(_lqp).premultiply(_lqb);
+    _lqr.setFromAxisAngle(AXIS_X, pitch);
+    _lqb.setFromAxisAngle(AXIS_Z, bank);
+    _lqr.multiply(_lqb);
+    bone.quaternion.premultiply(_lqp).premultiply(_lqr).premultiply(_lqp.invert());
+  }
   let rdtNow = 0; // this frame's screen seconds (update() sets it)
   const layerOpts = { phase: 0, amount: 0, time: 0, talk: 0, hurt: 0 };
 
@@ -683,6 +731,11 @@ export function createActors({ scene, materials, ctx }) {
         if (o.outline != null) inkGlb.userData.push.value = o.outline;
         if (o.heldOutline != null) inkHeld.userData.push.value = o.heldOutline;
         return { outline: inkGlb.userData.push.value, heldOutline: inkHeld.userData.push.value };
+      },
+      /** The locomotion lean layer on / off (lean.js), for before / after comparisons: lean(false). */
+      lean(on = true) {
+        leanOn = !!on;
+        return leanOn;
       },
       /** The world position of an actor's weapon tip and grip: weaponTip('player') -> { x, y, z, gx, gy, gz } | null. */
       weaponTip: (id = 'player') => weaponTip(id),
