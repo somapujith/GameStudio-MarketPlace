@@ -24,7 +24,7 @@ const SIM_TIMED = new Set(['strike1', 'strike2', 'strike3', 'dash', 'cast', 'hur
 const SHADOW_R = { brute: 0.75, yama: 0.42, dummy: 0.4 };
 // cloth chain tuning per family: rest angle, swing gain, parent compensation and which parents carry it
 const CHAIN = {
-  hero: { rest: 0.14, gain: 0.17, max: 1.5, comp: [B.hips, B.spine, B.chest] },
+  hero: { rest: 0.14, gain: 0.12, max: 1.35, comp: [B.hips, B.spine, B.chest] },
   spear: { rest: 0.12, gain: 0.12, max: 1.2, comp: [B.hips] },
   brute: { rest: 0.12, gain: 0.1, max: 1.0, comp: [B.hips] },
   dancer: { rest: 0.16, gain: 0.18, max: 1.5, comp: [B.hips] },
@@ -240,8 +240,13 @@ export function createActors({ scene, materials, ctx }) {
   }
 
   function animate(a, e, alpha, dt, tier) {
-    const x = e.px != null ? e.px + (e.x - e.px) * alpha : e.x;
-    const z = e.pz != null ? e.pz + (e.z - e.pz) * alpha : e.z;
+    let x = e.px != null ? e.px + (e.x - e.px) * alpha : e.x;
+    let z = e.pz != null ? e.pz + (e.z - e.pz) * alpha : e.z;
+    if (!Number.isFinite(x) || !Number.isFinite(z)) {
+      // never let a bad sim value poison the springs: hold the last good position
+      x = Number.isFinite(a.lx) ? a.lx : 0;
+      z = Number.isFinite(a.lz) ? a.lz : 0;
+    }
     a.time += dt;
     // velocity (for the cloth and the run cycle of entities without a speed field)
     if (Number.isNaN(a.lx) || dt <= 0) {
@@ -256,7 +261,8 @@ export function createActors({ scene, materials, ctx }) {
     a.vz += ((jump ? 0 : ivz) - a.vz) * k;
     a.lx = x;
     a.lz = z;
-    const speed = e.speed != null && !e.galleryClip ? e.speed : e.galleryClip ? e.speed || 0 : Math.hypot(a.vx, a.vz);
+    const rawSpeed = e.speed != null && !e.galleryClip ? e.speed : e.galleryClip ? e.speed || 0 : Math.hypot(a.vx, a.vz);
+    const speed = Number.isFinite(rawSpeed) ? Math.min(rawSpeed, 30) : 0; // a sim may report NaN while idle
 
     // facing (smoothed; the sim may snap it)
     const fx = e.fx ?? 0;
@@ -344,6 +350,7 @@ export function createActors({ scene, materials, ctx }) {
     const moving = clip === 'run' || clip === 'idle' || clip === 'talk' || clip === 'cast';
     const amount = moving ? clamp01(speed / (3.0 * a.scale)) : 0;
     a.phase = (a.phase + runPhaseRate(speed, a.scale) * dt) % TAU;
+    if (!Number.isFinite(a.phase)) a.phase = 0;
     const hurtExtra = Math.max(clip === 'hurt' || clip === 'stagger' ? 0 : a.kick * 0.8, 0);
     layerOpts.phase = a.phase;
     layerOpts.amount = amount;
@@ -492,6 +499,17 @@ export function createActors({ scene, materials, ctx }) {
       /** A close debug camera: camera('close') frames the row, camera('close', 'brute') one kind, camera(null) restores the game camera. */
       camera: (mode = 'close', target = null) => gallery.camera(mode, target),
       list: () => [...actors.keys()],
+      inspect(id = 'player') {
+        const a = actors.get(id);
+        if (!a) return null;
+        const p = a.group.position;
+        const firstNaN = (arr) => Array.prototype.findIndex.call(arr, (v) => !Number.isFinite(v));
+        return {
+          clip: a.clip, t: a.t, riseT: a.riseT, visible: a.group.visible, x: p.x, z: p.z, bodyY: a.body.position.y, scale: a.body.scale.toArray(),
+          glb: a.glbState, meshes: a.meshes.map((m) => m.visible), nanOut: firstNaN(a.out), nanTarget: firstNaN(a.target), nanFrom: firstNaN(a.from),
+          fade: a.fade, vx: a.vx, vz: a.vz, turn: a.turn, phase: a.phase, time: a.time, yaw: a.yaw,
+        };
+      },
       stats: () => stats(),
     };
   }

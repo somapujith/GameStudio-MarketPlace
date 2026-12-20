@@ -60,7 +60,7 @@ export function createGhosts({ scene, materials, count = 6, color = '#ff5367' })
           continue;
         }
         const k = g.life / g.max;
-        g.mat.opacity = 0.55 * k * k * (g.strength ?? 1);
+        g.mat.opacity = 0.4 * k * k * (g.strength ?? 1);
       }
     },
     clear() {

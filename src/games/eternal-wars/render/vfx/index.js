@@ -459,7 +459,7 @@ export function createVfx({ scene, materials, ctx }) {
         if (d.boss) ring(d.x, d.z, '#ffcf7a', 0.5, 10, 0.6);
         break;
       case 'dash':
-        smoke(d.x, d.z, scaleN(4), 0.3, { size: 0.1, rise: 0.3, life: 0.4, fam: dust });
+        smoke(d.x, d.z, scaleN(4), 0.3, { size: 0.07, rise: 0.3, life: 0.4, fam: dust });
         burstSparks(d.x, 0.3, d.z, '#ff5367', 6, 4, { up: 0.5, dirX: -(d.fx || 0), dirZ: -(d.fz || 0), spread: 0.5, life: 0.25 });
         break;
       case 'cast': {
@@ -539,8 +539,12 @@ export function createVfx({ scene, materials, ctx }) {
     sparks.pool.cap = Math.min(sparks.cap, cap);
     const p = sim?.player;
     if (p) {
-      playerPos.x = p.px != null ? p.px + (p.x - p.px) * alpha : p.x;
-      playerPos.z = p.pz != null ? p.pz + (p.z - p.pz) * alpha : p.z;
+      const px = p.px != null ? p.px + (p.x - p.px) * alpha : p.x;
+      const pz = p.pz != null ? p.pz + (p.z - p.pz) * alpha : p.z;
+      if (Number.isFinite(px) && Number.isFinite(pz)) {
+        playerPos.x = px;
+        playerPos.z = pz;
+      }
     }
     // ribbons follow the player through a lunge
     for (const r of ribbons) updateRibbon(r, dt, playerPos.x, playerPos.z);

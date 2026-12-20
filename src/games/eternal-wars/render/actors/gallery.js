@@ -143,7 +143,7 @@ export function createGallery({ ctx, shared, emitFx = null }) {
     let cx = 0;
     let cz = 0;
     let width = 16;
-    const one = cam.target ? list.find((e) => e.kind === cam.target) : null;
+    const one = cam.target === 'player' ? shared.anchors.get('player') || null : cam.target ? list.find((e) => e.kind === cam.target) : null;
     if (one) {
       cx = one.x;
       cz = one.z;
