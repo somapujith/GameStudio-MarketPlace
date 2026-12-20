@@ -16,7 +16,7 @@ const DEAD = 0.18;
 /** Pure: a stick or key vector clamped to the unit disc (diagonals are not faster), with a dead zone. */
 export function normaliseMove(x, z, dead = DEAD) {
   const len = Math.hypot(x, z);
-  if (len < dead) return { x: 0, z: 0 };
+  if (len === 0 || len < dead) return { x: 0, z: 0 };
   const k = len > 1 ? 1 / len : (len - dead) / (1 - dead) / len;
   return { x: x * k, z: z * k };
 }
@@ -179,6 +179,12 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
     press,
     release,
     held: (name) => held.has(name),
+    /** Forget every held key and buffered press (the UI calls it when a menu closes or the run starts). */
+    flush() {
+      held.clear();
+      queued.clear();
+      touchStick.x = touchStick.z = 0;
+    },
     setTouchStick(x, z) {
       touchStick.x = x;
       touchStick.z = z;
