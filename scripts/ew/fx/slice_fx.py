@@ -317,6 +317,30 @@ def prims():
             d = np.minimum(d, np.hypot(x - cx, y - cy) - r)
         return d
     out.append(sdf_sprite('puff', 100, 84, puff, outline=2.6, core=lambda x, y: np.hypot(x - 46, y - 34) - 9))
+    # blot: an ink spatter thrown along +x: a ragged blob, satellite drops strewn ahead of it, two thin streaks
+    rng = np.random.default_rng(31)
+    sats = []
+    for _ in range(9):
+        a = rng.normal(0, 0.55)
+        d = 30 + rng.random() * 30
+        sats.append((44 + np.cos(a) * d, 40 + np.sin(a) * d * 0.8, 1.8 + rng.random() * 4.2))
+    for _ in range(4):
+        a = rng.random() * 6.283
+        d = 22 + rng.random() * 8
+        sats.append((44 + np.cos(a) * d, 40 + np.sin(a) * d, 1.5 + rng.random() * 2.0))
+    def blot(x, y):
+        ang = np.arctan2(y - 40, x - 40)
+        r = 18 * (1 + 0.11 * np.sin(5 * ang + 1.3) + 0.07 * np.sin(9 * ang + 0.4) + 0.08 * np.cos(3 * ang))
+        d = np.hypot(x - 40, (y - 40) * 1.1) - r
+        for cx, cy, rr in sats:
+            d = np.minimum(d, np.hypot(x - cx, y - cy) - rr)
+        for oy, ln in ((-7, 44), (6, 38)):
+            u = np.clip((x - 52) / ln, 0, 1)
+            streak = np.abs(y - 40 - oy * 0.7 - u * oy * 0.5) - 4.2 * (1 - u) ** 1.1
+            streak = np.where((x > 52) & (x < 52 + ln), streak, 99)
+            d = np.minimum(d, streak)
+        return d
+    out.append(sdf_sprite('blot', 112, 80, blot, outline=1.6, core=lambda x, y: np.hypot(x - 36, y - 35) - 4))
     return out
 
 

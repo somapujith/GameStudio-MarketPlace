@@ -11,13 +11,13 @@
 import * as THREE from 'three';
 import { ELEMENTS, packTables } from './catalog.js';
 import { ENV_LIST, envelope, flipFrame } from './envelope.js';
-import { alloc, clearSoA, createSoA, free, oldest } from './soa.js';
+import { alloc, clearSoA, createSoA, free, oldestLasting } from './soa.js';
 
 export const MODE = Object.freeze({ BILL: 0, VEL: 1, FLOOR: 2, FLOORCAM: 3, PLANE: 4 });
 const STRIDE = 28;
 const FIELDS = [
   'x', 'y', 'z', 'vx', 'vy', 'vz', 'grav', 'drag', 'age', 'life', 'w', 'h', 'rot', 'spin', 'mode', 'el', 'frames', 'mirror', 'bias', 'env',
-  'wipe', 'ink', 'stretch', 'mr', 'mg', 'mb', 'rc', 'hr', 'hg', 'hb', 'alpha', 'px', 'py', 'pz', 'qx', 'qy', 'qz', 'die', 'flip',
+  'wipe', 'ink', 'stretch', 'mr', 'mg', 'mb', 'rc', 'hr', 'hg', 'hb', 'alpha', 'px', 'py', 'pz', 'qx', 'qy', 'qz', 'die', 'flip', 'stain',
 ];
 const T = packTables();
 
@@ -135,11 +135,15 @@ export function rampLinear(ramp) {
   return out;
 }
 
+/** Decals start to fade (oldest first, 0.8 s) once the decal pool is within this many slots of its cap: a burst never hard-recycles one. */
+export const DECAL_SLACK = 24;
+
 /**
  * A layer: one instanced mesh, several pools (drawn in the order given), plus an immediate pool refilled every frame (bodies driven by
- * the sim: projectiles, zones). createPaintedLayer({ material, pools: { name: cap }, immediate: cap, renderOrder, name }).
+ * the sim: projectiles, zones). createPaintedLayer({ material, pools: { name: cap }, immediate: cap, renderOrder, name, onLand }).
+ * onLand(x, z, vx, vz, size, el): a falling instance marked `stain` hit the floor (it leaves a mark there).
  */
-export function createPaintedLayer({ material, pools, immediate = 32, renderOrder = 5, name = 'ew-painted' }) {
+export function createPaintedLayer({ material, pools, immediate = 32, renderOrder = 5, name = 'ew-painted', onLand = null }) {
   const P = {};
   const order = [];
   let cap = immediate;
@@ -176,10 +180,10 @@ export function createPaintedLayer({ material, pools, immediate = 32, renderOrde
   /** A new instance in pool `pool`: element id, mode, position, size (m), life (s), envelope index. Returns its slot. */
   function spawn(pool, elId, mode, x, y, z, w, h, life, envId) {
     const p = P[pool];
-    if (p === P.decals && p.n >= p.cap - 2) {
-      // the oldest decal starts to fade before the pool has to recycle it
-      const o = oldest(p);
-      if (o >= 0 && p.life[o] - p.age[o] > 0.8) p.life[o] = p.age[o] + 0.8;
+    if (p === P.decals && p.n >= p.cap - Math.min(DECAL_SLACK, p.cap >> 2)) {
+      // the oldest decal still lying there starts to fade (0.8 s) before the pool has to recycle anything
+      const o = oldestLasting(p, 0.8);
+      if (o >= 0) p.life[o] = p.age[o] + 0.8;
     }
     const i = alloc(p);
     p.el[i] = elId;
@@ -219,6 +223,7 @@ export function createPaintedLayer({ material, pools, immediate = 32, renderOrde
           p.y[i] += p.vy[i] * dt;
           p.z[i] += p.vz[i] * dt;
           if (p.grav[i] > 0 && p.y[i] < 0.04) {
+            if (p.stain[i] && onLand) onLand(p.x[i], p.z[i], p.vx[i], p.vz[i], p.w[i], p.el[i]);
             if (p.die[i]) {
               free(p, i);
               continue;
