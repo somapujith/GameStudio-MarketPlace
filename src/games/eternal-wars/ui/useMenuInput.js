@@ -5,13 +5,23 @@
 //   mouse hover focuses (one highlight for every device). Sounds go out as ui:sound {id} (kit/sound.js): open / close with the menu,
 //   hover when the focus moves, confirm on a button press (a button's data-sound overrides: 'back', 'error', 'none'), back on Esc / B
 // The gamepad is polled in this hook's own requestAnimationFrame; buttons already down when the menu opens are ignored until released.
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
+import { MenuLeaving } from './menuExit.js';
 import { nextFocus } from './layout.js';
 import { setDevice } from './device.js';
 import { uiSound } from './kit/sound.js';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [data-nav]:not([disabled])';
-const KEY_DIRS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
+const KEY_DIRS = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  KeyW: 'up',
+  KeyS: 'down',
+  KeyA: 'left',
+  KeyD: 'right',
+};
 const PAD_DIRS = { 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 
 export function focusables(root) {
@@ -47,7 +57,9 @@ const uiId = (el) => el?.getAttribute?.('data-ui') || el?.getAttribute?.('aria-l
  * handled, nav = true (arrows / d-pad move the focus; the first button is focused on open), onMove?(el) after a keyboard / pad move
  * (focus events do not fire while the window itself is unfocused, so a menu that follows the focus also listens here) }
  */
-export function useMenuInput({ game, menu, rootRef, active = true, onBack, onKey, onPad, onMove, nav = true }) {
+export function useMenuInput({ game, menu, rootRef, active: activeProp = true, onBack, onKey, onPad, onMove, nav = true }) {
+  const leaving = useContext(MenuLeaving);
+  const active = activeProp && !leaving;
   const cb = useRef({});
   cb.current = { onBack, onKey, onPad, onMove };
 

@@ -50,7 +50,7 @@
   display: grid;
   justify-items: center;
   gap: 0.35em;
-  padding: 0 1em 3.2em;
+  padding: 0 1em 2.6em;
   text-align: center;
 }
 .ew-wordmark {
@@ -64,21 +64,21 @@
   from { opacity: 0; transform: scale(1.08); letter-spacing: 0.3em; }
 }
 .ew-wordmark-deva {
-  font: 700 1.35em/1.3 var(--ew-font-display);
+  font: 700 1.15em/1.3 var(--ew-font-display);
   letter-spacing: 0.12em;
   text-transform: none;
   color: var(--ew-gold-2);
   text-shadow: 0 0.06em 0 var(--ew-ink);
 }
 .ew-wordmark-a {
-  font: 700 2.1em/1 var(--ew-font-display);
+  font: 700 1.8em/1 var(--ew-font-display);
   letter-spacing: 0.62em;
   margin-right: -0.62em;
   color: var(--ew-gold-1);
   text-shadow: 0 0.06em 0 var(--ew-ink);
 }
 .ew-wordmark-b {
-  font: 800 7.2em/0.86 var(--ew-font-display);
+  font: 800 6.3em/0.86 var(--ew-font-display);
   letter-spacing: 0.04em;
   background: linear-gradient(180deg, #fff8dc 8%, var(--ew-gold-1) 38%, var(--ew-gold-2) 58%, var(--ew-gold-3) 74%, var(--ew-gold-1) 92%);
   -webkit-background-clip: text;
@@ -100,10 +100,11 @@
   animation: ew-fade-in 400ms 600ms ease-out backwards;
 }
 .ew-title-actions {
-  display: grid;
-  justify-items: center;
-  gap: 0.9em;
-  margin-top: 1.6em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.6em;
+  margin-top: 1.5em;
 }
 .ew-title-actions .ew-plate {
   animation: ew-rise-in 260ms var(--ew-ease-out) backwards;

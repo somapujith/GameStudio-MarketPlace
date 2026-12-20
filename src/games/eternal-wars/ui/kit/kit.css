@@ -130,6 +130,21 @@
 }
 
 /* ------------------------------------------------------------------ a menu layer + the scrim behind it (a lacquer vignette, no blur) */
+.ew-menu-host {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.ew-menu-host.is-leaving {
+  animation: ew-menu-exit 200ms ease-in forwards;
+}
+.ew-menu-host.is-leaving * {
+  pointer-events: none !important;
+}
+@keyframes ew-menu-exit {
+  to { opacity: 0; transform: scale(0.992); }
+}
 .ew-menu {
   position: absolute;
   inset: 0;
