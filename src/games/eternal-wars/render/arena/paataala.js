@@ -113,10 +113,10 @@ export function buildPaataala(ch, { materials, cfg, lights }) {
   }
   for (const p of ends) {
     if (!insideConvex(poly, p.x, p.z) || blocked(ch, p.x, p.z, 1.2)) continue;
-    const fl = { x: p.x, y: 1.2, z: p.z };
-    props.put('r-brazier', { x: p.x, z: p.z, h: 1.15, fit: { w: 1.1, d: 1.1 } }, () => brazier(alt, p.x, p.z, { pal, s: 0.9 }));
-    flames.add(fl.x, fl.y, fl.z, 0.62);
-    lights.add({ x: fl.x, y: fl.y + 0.4, z: fl.z, r: 6.5, color: '#ff9a40', intensity: 1.15, flicker: 0.5 });
+    const fl = { x: p.x, y: 1.6, z: p.z };
+    props.put('r-brazier', { x: p.x, z: p.z, h: 1.55, fit: { w: 1.5, d: 1.5 } }, () => brazier(alt, p.x, p.z, { pal, s: 1.2 }));
+    flames.add(fl.x, fl.y, fl.z, 0.85);
+    lights.add({ x: fl.x, y: fl.y + 0.4, z: fl.z, r: 7.5, color: '#ff9a40', intensity: 1.5, flicker: 0.5 });
   }
 
   // the blessing shrine: the pod's model, or the procedural mandapa; its lamps and light stay either way
