@@ -1,35 +1,41 @@
-// The Eternal Wars camera (WORLD agent): ARCHITECTURE.md "SLICE 1 / Camera".
-// Gameplay: perspective, vertical FOV 32 degrees, pitched 52 degrees down, 24 m from the look point, no yaw (doors at the top of the screen);
-// follows the prince with ~0.15 s damping, leans up to 1.5 m toward the aim, clamped to the room, shakes from sim.state.shake (off with reduced motion).
-// Cinematic: cinematic({ target, zoom, letterbox }) pushes in slowly on a speaker; cinematic(null) returns.
-// The maths is pure (exported, unit-tested in camera.test.js); createCameraRig applies it to a THREE.PerspectiveCamera.
+// The Eternal Wars camera (lead): the fixed isometric view of ARCHITECTURE.md "Camera".
+// ORTHOGRAPHIC, looking down VIEW_PITCH (30 degrees) from the horizontal and turned VIEW_YAW (45 degrees: the camera sits toward +x +z), so a
+// floor circle reads as a 2:1 ellipse and the floor grid as 2:1 diamonds; walls and pillars keep their height on screen. Zoom: zoom 1 shows
+// CAM.baseWidth (23.1 m) of floor across a 16:9 screen; rooms use CAM.zoom 0.85 by default (about 27 m: ~4.2 s of the prince running across).
+// The look point follows the prince (~0.15 s damping, a small lean toward the aim), is clamped to the room in screen space
+// (u = screen right, v = screen up, both on the floor) and always keeps him on screen. Shake: sim.state.shake, linear, level 1 = 9 px at
+// 1080p (off with reduced motion). Zoom punches (rig.punch) and cinematics pan and zoom; the angle never changes.
+// The maths is pure (exported, unit-tested in camera.test.js); createCameraRig writes a THREE.OrthographicCamera.
+import { VIEW_PITCH, VIEW_YAW } from '../game/config.js';
 
 export const CAM = Object.freeze({
-  fov: 32, // vertical, degrees
-  pitch: (52 * Math.PI) / 180, // down from the horizontal
-  dist: 24, // metres from the look point
+  pitch: VIEW_PITCH, // down from the horizontal
+  yaw: VIEW_YAW, // 0 = looking toward -z; positive turns the camera toward +x
+  dist: 60, // m from the look point (orthographic: only clipping and the distance haze depend on it)
+  baseWidth: 23.1, // m of floor across a 16:9 screen at zoom 1
+  zoom: 0.85, // the default room zoom (a chamber may set chamber.zoom)
+  minHalfWidth: 6.5, // m: a narrow (portrait) screen still shows at least 13 m across
   damping: 0.15, // s: follow time constant
-  leanMax: 1.5, // m toward the aim
+  leanMax: 1.2, // m toward the aim
   leanDamping: 0.3, // s: the lean is smoothed on its own (a flicking mouse must not shake the view)
-  // m of ground beyond the far (-z) edge of the floor that may show. Large on purpose: at 52 degrees the far wall's height is only on screen
-  // when the camera has come up to it (with 9 m a 6.5 m gate and the reward emblem above it are in view while the prince stands at the doors)
-  // keep-in-view: the prince always stays inside this share of the visible ground around the look point (bottom: above the HUD),
-  // whatever the room clamp wants. near = toward the bottom of the screen, far = toward the top, side = left / right.
-  keepNear: 0.36,
+  // keep-in-view: the prince always stays inside this share of the visible floor around the look point, whatever the room clamp wants
+  // (near = toward the bottom of the screen, above the HUD; far = toward the top; side = left / right)
+  keepNear: 0.6,
   keepFar: 0.72,
-  keepSide: 0.78,
+  keepSide: 0.8,
+  // m of void beyond the room's screen-space bounds that may show (far: the walls and gates rise above the far edge)
+  marginNear: 2,
   marginFar: 9,
-  marginNear: 1.5, // m beyond the near (+z) edge: the low broken wall
-  marginSide: 2, // m beyond the side edges
-  shakeAmp: 0.32, // m at shake 1
+  marginSide: 3,
+  shakePx: 9, // px of shake at level 1 on a 1080 px tall screen
   cineIn: 1.3, // s to push in
   cineOut: 0.8, // s to return
-  cinePitch: (38 * Math.PI) / 180, // a lower, more dramatic angle while a speaker talks
-  cineLift: 1.5, // m: the look point rises to a speaker's chest
-  minHalfWidth: 6.5, // m: a narrow (portrait) screen pulls the camera back until at least 13 m of width shows
+  cineZoom: 1.35, // a speaker's close-up: this times the room zoom
+  cineLift: 0.9, // m: the look point rises toward a speaker's chest
+  near: 1,
+  far: 220,
 });
 
-const DEG = Math.PI / 180;
 export const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth01 = (t) => {
@@ -37,16 +43,43 @@ export const smooth01 = (t) => {
   return x * x * (3 - 2 * x);
 };
 
-/** The gameplay distance for a screen shape: 24 m, farther on a screen so narrow that less than 2 x minHalfWidth of the room would show. */
-export function distFor(aspect, m = CAM) {
-  const half = Math.tan(((m.fov * Math.PI) / 180) / 2) * Math.max(0.1, aspect);
-  return Math.max(m.dist, m.minHalfWidth / half);
-}
-
 /** Frame-rate independent exponential follow: the share of the remaining distance to cover this frame for a time constant `tau` (s). */
 export const dampFactor = (dt, tau) => (tau <= 0 ? 1 : 1 - Math.exp(-Math.max(0, dt) / tau));
 
-/** The camera position for a pose { x, y, z (the look point), dist, pitch (rad down), yaw (rad, 0 = looking toward -z) }. */
+/** Half extents (m) of the view at zoom 1 for a screen shape: 16:9 shows baseWidth; wider screens see more width, narrower ones a little more height. */
+export function viewHalf(aspect, m = CAM) {
+  const a = Math.max(0.1, aspect || 16 / 9);
+  const A = 16 / 9;
+  let h = m.baseWidth / 2 / A;
+  if (a < A) h *= Math.sqrt(A / a);
+  let w = h * a;
+  if (w < m.minHalfWidth) {
+    w = m.minHalfWidth;
+    h = w / a;
+  }
+  return { w, h };
+}
+
+/** Screen right and screen up as directions on the floor for a yaw. */
+export function basis(yaw = CAM.yaw) {
+  return { rx: Math.cos(yaw), rz: -Math.sin(yaw), fx: -Math.sin(yaw), fz: -Math.cos(yaw) };
+}
+/** World floor (x, z) -> view (u = along screen right, v = along screen up), both in floor metres. */
+export function toView(x, z, yaw = CAM.yaw, out = { u: 0, v: 0 }) {
+  const b = basis(yaw);
+  out.u = x * b.rx + z * b.rz;
+  out.v = x * b.fx + z * b.fz;
+  return out;
+}
+/** View (u, v) -> world floor (x, z). */
+export function fromView(u, v, yaw = CAM.yaw, out = { x: 0, z: 0 }) {
+  const b = basis(yaw);
+  out.x = u * b.rx + v * b.fx;
+  out.z = u * b.rz + v * b.fz;
+  return out;
+}
+
+/** The camera position for a pose { x, y, z (the look point), dist, pitch (rad down), yaw }. */
 export function posePosition(pose, out = { x: 0, y: 0, z: 0 }) {
   const cp = Math.cos(pose.pitch);
   const yaw = pose.yaw || 0;
@@ -57,17 +90,14 @@ export function posePosition(pose, out = { x: 0, y: 0, z: 0 }) {
 }
 
 /**
- * How far the view reaches on the ground (y = 0) around a look point on the ground, for the gameplay pose: { far (m toward -z, the top of
- * the screen), near (m toward +z, the bottom), half (half the width at the look point) }. A far edge at or above the horizon reads as Infinity.
+ * How far the view reaches on the floor around the look point, in view metres: { far (up the screen), near (down), half (each side) }.
+ * Orthographic: a screen height h covers h / sin(pitch) of floor depth, the same above and below the look point.
  */
-export function groundExtents({ dist = CAM.dist, pitch = CAM.pitch, fov = CAM.fov, aspect = 16 / 9 } = {}) {
-  const half = (fov * DEG) / 2;
-  const h = Math.sin(pitch) * dist;
-  const back = Math.cos(pitch) * dist;
-  const top = pitch - half;
-  const far = top > 1e-4 ? h / Math.tan(top) - back : Infinity;
-  const near = back - h / Math.tan(pitch + half);
-  return { far, near, half: dist * Math.tan(half) * aspect };
+export function groundExtents({ aspect = 16 / 9, zoom = CAM.zoom, pitch = CAM.pitch, m = CAM } = {}) {
+  const { w, h } = viewHalf(aspect, m);
+  const z = Math.max(1e-3, zoom);
+  const depth = h / z / Math.sin(pitch);
+  return { far: depth, near: depth, half: w / z };
 }
 
 /** The axis-aligned bounds of a floor polygon [{x, z}] (null for none). */
@@ -86,50 +116,59 @@ export function boundsOf(points) {
   return { minX, maxX, minZ, maxZ };
 }
 
-/**
- * The range the look point may take so the view never shows more than the margins beyond the room's bounds. When the room (plus margins) is
- * narrower than the view on an axis, the range collapses to its centre (the camera holds still on that axis: the whole room is in view).
- */
-export function lookRange(bounds, ext, m = CAM) {
-  if (!bounds) return null;
-  const rx0 = bounds.minX - m.marginSide + ext.half;
-  const rx1 = bounds.maxX + m.marginSide - ext.half;
-  const rz0 = bounds.minZ - m.marginFar + ext.far;
-  const rz1 = bounds.maxZ + m.marginNear - ext.near;
-  const cx = (rx0 + rx1) / 2;
-  const cz = (rz0 + rz1) / 2;
-  return {
-    minX: rx0 <= rx1 ? rx0 : cx,
-    maxX: rx0 <= rx1 ? rx1 : cx,
-    minZ: rz0 <= rz1 ? rz0 : cz,
-    maxZ: rz0 <= rz1 ? rz1 : cz,
-  };
+/** The bounds of a floor polygon in view space { minU, maxU, minV, maxV } (null for none). */
+export function viewBoundsOf(points, yaw = CAM.yaw) {
+  if (!points || !points.length) return null;
+  const t = { u: 0, v: 0 };
+  let minU = Infinity;
+  let maxU = -Infinity;
+  let minV = Infinity;
+  let maxV = -Infinity;
+  for (const p of points) {
+    toView(p.x, p.z, yaw, t);
+    if (t.u < minU) minU = t.u;
+    if (t.u > maxU) maxU = t.u;
+    if (t.v < minV) minV = t.v;
+    if (t.v > maxV) maxV = t.v;
+  }
+  return { minU, maxU, minV, maxV };
 }
 
 /**
- * Moves a look point (in place) so the target stays inside the safe share of the visible ground: at most keepNear x ext.near below it
- * (toward +z, the bottom of the screen, above the HUD), keepFar x ext.far above it and keepSide x ext.half to either side.
- * The player being visible wins over the room clamp.
+ * The range the look point (u, v) may take so the view never shows more than the margins beyond the room's view bounds. When the room
+ * (plus margins) is narrower than the view on an axis, the range collapses to its centre (the camera holds still on that axis).
  */
-export function keepInView(target, ext, m, look) {
-  const near = ext.near * m.keepNear;
-  const far = (Number.isFinite(ext.far) ? ext.far : 1e3) * m.keepFar;
-  const side = ext.half * m.keepSide;
-  look.z = clamp(look.z, target.z - near, target.z + far);
-  look.x = clamp(look.x, target.x - side, target.x + side);
-  return look;
+export function lookRange(vb, ext, m = CAM) {
+  if (!vb) return null;
+  const u0 = vb.minU - m.marginSide + ext.half;
+  const u1 = vb.maxU + m.marginSide - ext.half;
+  const v0 = vb.minV - m.marginNear + ext.near;
+  const v1 = vb.maxV + m.marginFar - ext.far;
+  const cu = (u0 + u1) / 2;
+  const cv = (v0 + v1) / 2;
+  return { minU: u0 <= u1 ? u0 : cu, maxU: u0 <= u1 ? u1 : cu, minV: v0 <= v1 ? v0 : cv, maxV: v0 <= v1 ? v1 : cv };
 }
 
-/** A look point clamped to a lookRange (or unchanged without one). */
-export function clampLook(x, z, range, out = { x: 0, z: 0 }) {
-  out.x = range ? clamp(x, range.minX, range.maxX) : x;
-  out.z = range ? clamp(z, range.minZ, range.maxZ) : z;
+/** A look point (u, v) clamped to a lookRange (or unchanged without one). */
+export function clampLook(u, v, range, out = { u: 0, v: 0 }) {
+  out.u = range ? clamp(u, range.minU, range.maxU) : u;
+  out.v = range ? clamp(v, range.minV, range.maxV) : v;
   return out;
 }
 
 /**
- * The lean toward the aim, in metres (x, z): `leanMax` along the aim when the aim is live (mouse / right stick), half of it along the move direction
- * otherwise, nothing when idle. A zero vector stays zero.
+ * Moves a look point (u, v, in place) so the target (u, v) stays inside the safe share of the visible floor: at most keepNear x ext.near
+ * below the look point (above the HUD), keepFar x ext.far above it and keepSide x ext.half to either side. Being visible wins over the room clamp.
+ */
+export function keepInView(t, ext, m, look) {
+  look.v = clamp(look.v, t.v - ext.far * m.keepFar, t.v + ext.near * m.keepNear);
+  look.u = clamp(look.u, t.u - ext.half * m.keepSide, t.u + ext.half * m.keepSide);
+  return look;
+}
+
+/**
+ * The lean toward the aim, in world metres (x, z): `leanMax` along the aim when the aim is live (mouse / right stick), half of it along the
+ * move direction otherwise, nothing when idle. A zero vector stays zero.
  */
 export function leanFor({ aimX = 0, aimZ = 0, aiming = false, moveX = 0, moveZ = 0 } = {}, leanMax = CAM.leanMax, out = { x: 0, z: 0 }) {
   let x = 0;
@@ -150,9 +189,9 @@ export function leanFor({ aimX = 0, aimZ = 0, aiming = false, moveX = 0, moveZ =
   return out;
 }
 
-/** Shake offset (camera right / up, metres) at time t for a shake level 0..1: squared (small hits barely move it), off with reduced motion. */
-export function shakeOffset(level, t, reducedMotion = false, amp = CAM.shakeAmp, out = { x: 0, y: 0 }) {
-  const a = reducedMotion ? 0 : clamp(level, 0, 1) ** 2 * amp;
+/** Shake offset (screen right / up, metres) at time t for a shake level 0..1: linear, `amp` metres at 1, off with reduced motion. */
+export function shakeOffset(level, t, reducedMotion = false, amp = 0.13, out = { x: 0, y: 0 }) {
+  const a = reducedMotion ? 0 : clamp(level, 0, 1) * amp;
   if (a === 0) {
     out.x = 0;
     out.y = 0;
@@ -171,52 +210,79 @@ export function punchFactor(p) {
   return 1 + (zoom - 1) * e;
 }
 
-/** Linear blend of two poses (the result goes into `out`). */
+/** Blend of two poses (zoom blends geometrically, so a push-in feels even). */
 export function mixPose(a, b, t, out = {}) {
   out.x = lerp(a.x, b.x, t);
   out.y = lerp(a.y, b.y, t);
   out.z = lerp(a.z, b.z, t);
-  out.dist = lerp(a.dist, b.dist, t);
-  out.pitch = lerp(a.pitch, b.pitch, t);
-  out.yaw = lerp(a.yaw || 0, b.yaw || 0, t);
-  out.fov = lerp(a.fov ?? CAM.fov, b.fov ?? CAM.fov, t);
+  out.dist = lerp(a.dist ?? CAM.dist, b.dist ?? CAM.dist, t);
+  out.pitch = lerp(a.pitch ?? CAM.pitch, b.pitch ?? CAM.pitch, t);
+  out.yaw = lerp(a.yaw ?? CAM.yaw, b.yaw ?? CAM.yaw, t);
+  const za = Math.max(1e-3, a.zoom ?? CAM.zoom);
+  const zb = Math.max(1e-3, b.zoom ?? CAM.zoom);
+  out.zoom = za * (zb / za) ** t;
   return out;
 }
 
 /**
- * The camera rig: owns the follow state and writes a THREE.PerspectiveCamera each frame.
- *   rig.update(dt, { target: {x, z}, aim: actions, bounds, shake, time, reducedMotion, aspect, override })   override = { pose, weight } (transitions)
- *   rig.snap(x, z)           jump to a look point (a new chamber)
- *   rig.cinematic(spec)      { point: {x, z}, zoom, letterbox } | null
- *   rig.pose                 the pose written last frame
+ * The camera rig: owns the follow state and writes an orthographic camera each frame.
+ *   rig.update(dt, { target: {x, z}, aim: actions, bounds: viewBoundsOf(floor), shake, time, reducedMotion, aspect, override })
+ *     override = { pose, weight } (transitions)
+ *   rig.snap(x, z, bounds, aspect)  jump to a look point (a new chamber)
+ *   rig.setZoom(zoom)               the room zoom (null = the default)
+ *   rig.cinematic(spec)             { point: {x, z}, zoom (x the room zoom) } | null
+ *   rig.punch(zoom, in, hold, out)  a short zoom accent
+ *   rig.pose                        the pose written last frame { x, y, z, dist, pitch, yaw, zoom }
  */
 export function createCameraRig(camera, opts = {}) {
   const m = { ...CAM, ...opts };
+  const lookV = { u: 0, v: 0 };
   const look = { x: 0, z: 0 };
   const lean = { x: 0, z: 0 };
   const leanT = { x: 0, z: 0 };
-  const tgt = { x: 0, z: 0 };
+  const tv = { u: 0, v: 0 };
+  const tp = { u: 0, v: 0 };
+  const tgtV = { u: 0, v: 0 };
   const sh = { x: 0, y: 0 };
   const pos = { x: 0, y: 0, z: 0 };
-  const game = { x: 0, y: 0, z: 0, dist: m.dist, pitch: m.pitch, yaw: 0, fov: m.fov };
-  const cine = { x: 0, y: 0, z: 0, dist: m.dist, pitch: m.cinePitch, yaw: 0, fov: m.fov };
+  const game = { x: 0, y: 0, z: 0, dist: m.dist, pitch: m.pitch, yaw: m.yaw, zoom: m.zoom };
+  const cine = { x: 0, y: 0, z: 0, dist: m.dist, pitch: m.pitch, yaw: m.yaw, zoom: m.zoom * m.cineZoom };
   const pose = { ...game };
   const tmp = {};
+  const punchS = { zoom: 1, tin: 0, hold: 0, tout: 0, t: Infinity };
+  let roomZoom = m.zoom;
   let cineSpec = null;
+  let cineLast = null;
   let cineW = 0; // 0..1 blend toward the cinematic pose
   let range = null;
   let rangeKey = '';
   let snapped = false;
-  const punchS = { zoom: 1, tin: 0, hold: 0, tout: 0, t: Infinity }; // a short zoom accent (rig.punch)
+  let frame = '';
 
-  function rangeFor(bounds, aspect) {
-    if (!bounds) return null;
-    const key = `${bounds.minX},${bounds.maxX},${bounds.minZ},${bounds.maxZ},${aspect.toFixed(3)}`;
+  function rangeFor(vb, aspect) {
+    if (!vb) return null;
+    const key = `${vb.minU},${vb.maxU},${vb.minV},${vb.maxV},${aspect.toFixed(3)},${roomZoom}`;
     if (key !== rangeKey) {
       rangeKey = key;
-      range = lookRange(bounds, groundExtents({ dist: distFor(aspect, m), pitch: m.pitch, fov: m.fov, aspect }), m);
+      range = lookRange(vb, groundExtents({ aspect, zoom: roomZoom, pitch: m.pitch, m }), m);
     }
     return range;
+  }
+
+  function writeFrustum(aspect, zoom) {
+    if (!camera.isOrthographicCamera && camera.left === undefined) return;
+    const { w, h } = viewHalf(aspect, m);
+    const key = `${w.toFixed(4)},${h.toFixed(4)},${zoom.toFixed(5)}`;
+    if (key === frame) return;
+    frame = key;
+    camera.left = -w;
+    camera.right = w;
+    camera.top = h;
+    camera.bottom = -h;
+    camera.zoom = zoom;
+    camera.near = m.near;
+    camera.far = m.far;
+    camera.updateProjectionMatrix?.();
   }
 
   const rig = {
@@ -224,7 +290,7 @@ export function createCameraRig(camera, opts = {}) {
       return pose;
     },
     get look() {
-      return look;
+      return fromView(lookV.u, lookV.v, m.yaw, look);
     },
     get cinematicWeight() {
       return cineW;
@@ -232,82 +298,95 @@ export function createCameraRig(camera, opts = {}) {
     get cinematicSpec() {
       return cineSpec;
     },
-    snap(x, z, bounds = null, aspect = camera.aspect || 16 / 9) {
+    get zoom() {
+      return roomZoom;
+    },
+    setZoom(z) {
+      roomZoom = Number.isFinite(z) && z > 0 ? z : m.zoom;
+    },
+    snap(x, z, bounds = null, aspect = 16 / 9) {
       const r = rangeFor(bounds, aspect);
-      clampLook(x, z, r, look);
+      toView(x, z, m.yaw, tp);
+      clampLook(tp.u, tp.v, r, lookV);
+      if (bounds) keepInView(tp, groundExtents({ aspect, zoom: roomZoom, pitch: m.pitch, m }), m, lookV);
       lean.x = lean.z = leanT.x = leanT.z = 0;
       snapped = true;
       // a new room: drop any cinematic still easing out, or the camera would keep blending toward a point in the old room
       cineW = 0;
       cineSpec = null;
-      cine.last = null;
+      cineLast = null;
     },
     cinematic(spec) {
       cineSpec = spec && spec.point ? { ...spec } : null;
     },
-    /** A zoom accent: ease to `zoom` (1.03 = 3 % closer, below 1 pulls out) over `tin` s, hold, ease back over `tout` s. */
     punch(zoom = 1.03, tin = 0.045, hold = 0, tout = 0.25) {
       Object.assign(punchS, { zoom, tin: Math.max(0, tin), hold: Math.max(0, hold), tout: Math.max(1e-3, tout), t: 0 });
     },
-    /** The zoom multiplier of the running punch (1 when none). */
     get punchZoom() {
       return punchFactor(punchS);
     },
-    update(dt, { target = null, aim = null, bounds = null, shake = 0, time = 0, reducedMotion = false, aspect = camera.aspect || 16 / 9, override = null } = {}) {
+    update(dt, { target = null, aim = null, bounds = null, shake = 0, time = 0, reducedMotion = false, aspect = 16 / 9, override = null } = {}) {
       const r = rangeFor(bounds, aspect);
+      const ext = groundExtents({ aspect, zoom: roomZoom, pitch: m.pitch, m });
       if (target) {
         leanFor(aim || {}, m.leanMax, leanT);
         const kl = dampFactor(dt, m.leanDamping);
         lean.x += (leanT.x - lean.x) * kl;
         lean.z += (leanT.z - lean.z) * kl;
-        clampLook(target.x + lean.x, target.z + lean.z, r, tgt);
-        const ext = groundExtents({ dist: distFor(aspect, m), pitch: m.pitch, fov: m.fov, aspect });
+        toView(target.x + lean.x, target.z + lean.z, m.yaw, tv);
+        clampLook(tv.u, tv.v, r, tgtV);
+        toView(target.x, target.z, m.yaw, tp);
         // the player is always inside the floor; a target outside the room (a scripted look) keeps the plain room clamp
-        const inRoom = !bounds || (target.x >= bounds.minX - 1 && target.x <= bounds.maxX + 1 && target.z >= bounds.minZ - 1 && target.z <= bounds.maxZ + 1);
-        if (inRoom) keepInView(target, ext, m, tgt);
+        const inRoom = !bounds || (tp.u >= bounds.minU - 1 && tp.u <= bounds.maxU + 1 && tp.v >= bounds.minV - 1 && tp.v <= bounds.maxV + 1);
+        if (inRoom) keepInView(tp, ext, m, tgtV);
         if (!snapped) {
-          look.x = tgt.x;
-          look.z = tgt.z;
+          lookV.u = tgtV.u;
+          lookV.v = tgtV.v;
           snapped = true;
         }
         const k = dampFactor(dt, m.damping);
-        look.x += (tgt.x - look.x) * k;
-        look.z += (tgt.z - look.z) * k;
-        if (inRoom) keepInView(target, ext, m, look); // a hard guarantee, even mid-dash while the damping lags behind
+        lookV.u += (tgtV.u - lookV.u) * k;
+        lookV.v += (tgtV.v - lookV.v) * k;
+        if (inRoom) keepInView(tp, ext, m, lookV); // a hard guarantee, even mid-dash while the damping lags behind
       }
+      fromView(lookV.u, lookV.v, m.yaw, look);
       game.x = look.x;
       game.y = 0;
       game.z = look.z;
-      game.dist = distFor(aspect, m);
-      // the cinematic push-in: eased in and out on its own clock
+      game.zoom = roomZoom;
+      // the cinematic push-in: eased in and out on its own clock (pan + zoom; the angle never changes)
       const want = cineSpec ? 1 : 0;
       const rate = dt / (want ? m.cineIn : m.cineOut);
       if (want > cineW) cineW = Math.min(1, cineW + rate);
       else if (want < cineW) cineW = Math.max(0, cineW - rate);
       let p = game;
       if (cineW > 0) {
-        const s = cineSpec || cine.last || { point: { x: look.x, z: look.z }, zoom: 1.6 };
-        cine.last = s;
+        const s = cineSpec || cineLast || { point: { x: look.x, z: look.z }, zoom: m.cineZoom };
+        cineLast = s;
         cine.x = s.point.x;
         cine.z = s.point.z;
         cine.y = m.cineLift;
-        cine.dist = game.dist / Math.max(1, s.zoom || 1.6);
-        cine.pitch = m.cinePitch;
+        cine.zoom = roomZoom * Math.max(1, s.zoom || m.cineZoom);
         p = mixPose(game, cine, smooth01(cineW), tmp);
       }
       if (override && override.pose && override.weight > 0) p = mixPose(p, override.pose, clamp(override.weight, 0, 1), tmp);
       Object.assign(pose, p);
       punchS.t += Math.max(0, dt);
-      pose.dist /= punchFactor(punchS);
-      // write the camera
+      pose.zoom *= punchFactor(punchS);
+      // write the camera: position on the view ray, shake along the screen's right and up axes
       posePosition(pose, pos);
-      shakeOffset(shake, time, reducedMotion, m.shakeAmp, sh);
-      camera.position.set(pos.x + sh.x, pos.y + sh.y, pos.z);
-      if (camera.fov !== pose.fov) {
-        camera.fov = pose.fov;
-        camera.updateProjectionMatrix();
-      }
-      camera.lookAt(pose.x + sh.x, pose.y + sh.y, pose.z);
+      const { h } = viewHalf(aspect, m);
+      const amp = ((m.shakePx / 1080) * (2 * h)) / Math.max(1e-3, pose.zoom);
+      shakeOffset(shake, time, reducedMotion, amp, sh);
+      const b = basis(pose.yaw);
+      const sp = Math.sin(pose.pitch);
+      const cp = Math.cos(pose.pitch);
+      const ox = b.rx * sh.x + b.fx * sp * sh.y;
+      const oy = cp * sh.y;
+      const oz = b.rz * sh.x + b.fz * sp * sh.y;
+      camera.position.set(pos.x + ox, pos.y + oy, pos.z + oz);
+      camera.lookAt(pose.x + ox, pose.y + oy, pose.z + oz);
+      writeFrustum(aspect, pose.zoom);
       return pose;
     },
   };
