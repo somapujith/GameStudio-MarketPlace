@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { STEP } from '../game/config.js';
 import { TIMESCALE, createTimeScale, durationOf, envelopeAt, simSecondsOf, softened } from './timescale.js';
 import { LAST_KILL_IFRAMES } from './index.js';
-import { emptyRoom, harness } from './testkit.js';
+import { actions, emptyRoom, harness, testChamber } from './testkit.js';
+import { createRng } from '../game/rng.js';
+import { createSim } from './index.js';
+import { createBot } from './bot.js';
 
 /** Run the clock for `seconds` of real 60 Hz steps; returns the sim steps per real step. */
 function drive(clock, seconds, base = 1) {
@@ -164,5 +167,66 @@ describe('the last kill of an encounter (sim)', () => {
     const h = harness({ chamber: emptyRoom({ stations: [{ id: 'dummy', x: 0, z: -1.5, r: 1 }] }) });
     h.run(1.5, (a) => (a.strike = true));
     expect(h.of('last-kill')).toHaveLength(0);
+  });
+});
+
+describe('the Game.js loop with the time-scale (sim outcomes per sim second do not change)', () => {
+  /** Play a chamber with the bot; when `slow`, impacts and the last kill drive the clock as in Game.js. Returns the event log. */
+  function play(slow) {
+    const rng = createRng(77);
+    const log = [];
+    const clock = createTimeScale({ step: STEP });
+    let sim = null;
+    sim = createSim({
+      rng: rng.fork('sim'),
+      emit: (type, d) => {
+        log.push(`${type}@${sim ? sim.state.time.toFixed(4) : 0}`);
+        if (!slow) return;
+        if (type === 'impact') clock.trigger(d.weight);
+        if (type === 'last-kill') clock.trigger('lastKill');
+      },
+    });
+    sim.loadChamber(testChamber(rng.fork('chamber'), 2));
+    const bot = createBot({ rng: rng.fork('bot'), skill: 'average' });
+    sim.spawnNextWave();
+    let pending = -1;
+    let real = 0;
+    while (sim.state.time < 40 && real < 120) {
+      const n = slow ? clock.advance(STEP) : 1;
+      real += STEP;
+      for (let i = 0; i < n; i++) {
+        if (pending > 0 && (pending -= STEP) <= 0) sim.spawnNextWave();
+        if (!sim.state.cleared && sim.state.enemies.every((e) => !e.alive) && pending <= 0) pending = 1.2;
+        sim.step(STEP, bot.update(sim, STEP));
+      }
+    }
+    return { log, real, simTime: sim.state.time };
+  }
+
+  it('the same fight, event for event, at the same sim times; it only takes longer on screen', () => {
+    const plain = play(false);
+    const slowed = play(true);
+    expect(slowed.log).toEqual(plain.log);
+    expect(slowed.log.some((e) => e.startsWith('impact@'))).toBe(true);
+    expect(slowed.real).toBeGreaterThan(plain.real);
+  });
+
+  it('a press on a real step that runs no sim step is kept (sim.hold) and comes out at the next step', () => {
+    const h = harness({ chamber: emptyRoom({ stations: [{ id: 'dummy', x: 0, z: -1.5, r: 1 }] }) });
+    const clock = createTimeScale({ step: STEP });
+    clock.trigger('veryHeavy');
+    let held = 0;
+    for (let i = 0; i < 12; i++) {
+      const a = actions({ strike: i === 3 }); // pressed in the middle of the dip
+      const n = clock.advance(STEP);
+      if (n === 0) {
+        h.sim.hold(a);
+        if (i === 3) held++;
+      }
+      for (let k = 0; k < n; k++) h.sim.step(STEP, a);
+    }
+    expect(held).toBe(1);
+    h.run(0.3);
+    expect(h.of('swing')).toHaveLength(1);
   });
 });
