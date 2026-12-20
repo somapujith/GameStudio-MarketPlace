@@ -22,5 +22,6 @@ export function installDebug(game) {
     die: () => ctx.run?.debug?.die?.(),
     clear: () => ctx.run?.debug?.clear?.(),
   };
+  Object.defineProperty(debug, 'combat', { get: () => ctx.sim?.debug, enumerable: true });
   window.__eternalwars = { ctx, game, debug };
 }

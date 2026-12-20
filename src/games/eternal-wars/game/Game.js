@@ -259,7 +259,7 @@ export function createGame({ canvas, seed = (Date.now() >>> 0) ^ 0x5eed, onSnaps
       gemMax: p ? p.gemMax : 0,
       gemT: p ? p.gemT : 0,
       boss: boss ? { name: boss.name || boss.kind, kind: boss.kind, hp: Math.ceil(boss.hp), maxHp: boss.maxHp, phase: boss.phase || 1 } : null,
-      enemiesLeft: ctx.sim?.state?.enemies?.filter((e) => e.alive).length || 0,
+      enemiesLeft: ctx.sim?.state?.enemies?.filter((e) => e.alive && e.kind !== 'dummy').length || 0,
       realmName: REALMS[ctx.state.chamber?.realm]?.name || '',
     };
     for (const fn of snapshotters) {

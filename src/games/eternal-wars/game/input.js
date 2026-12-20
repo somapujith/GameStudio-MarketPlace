@@ -158,7 +158,7 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
     actions.aimX = al > 1e-4 ? ax / al : 0;
     actions.aimZ = al > 1e-4 ? az / al : 0;
 
-    // buffered presses: the sim consumes a press by calling input.consume(name); unconsumed ones expire
+    // buffered presses: delivered for one step (the sim buffers combat presses itself); held over hitstop until they expire
     const busy = (ctx?.sim?.state?.hitstop || 0) > 0;
     for (const [name, left] of queued) {
       actions[name] = true;
