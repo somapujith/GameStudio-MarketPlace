@@ -9,27 +9,15 @@
   },
   "kinds": {
     "prince": {
-      "src": "final2/r01-hero-3d/prince-s2-rigged.glb",
-      "props": [
-        {
-          "name": "scabbard",
-          "bone": "hips",
-          "line": [
-            [
-              0.16,
-              -0.16,
-              1.18
-            ],
-            [
-              0.29,
-              0.2,
-              0.27
-            ]
-          ],
-          "ra": 0.075,
-          "r": 0.055
-        }
-      ]
+      "src": "final2/prince-hq/prince-s2-rigged4.glb",
+      "painted": true,
+      "tris": 24000,
+      "texture": {
+        "size": 2048,
+        "sharpen": 0.0,
+        "saturation": 1.0,
+        "quality": 88
+      }
     },
     "vishasura": {
       "src": "final2/r02-vishasura/vishasura-s1-rigged.glb",
@@ -111,6 +99,39 @@
     },
     "chitragupta": {
       "src": "final/r04-chitragupta/chitragupta-s1-rigged.glb"
+    },
+    "brute": {
+      "src": "final2/brute-hq/brute-s3-rigged4.glb",
+      "painted": true,
+      "tris": 12000,
+      "texture": {
+        "size": 1024,
+        "sharpen": 0.0,
+        "saturation": 1.0,
+        "quality": 88
+      }
+    },
+    "dancer": {
+      "src": "final2/dancer-hq/dancer-s2-rigged4.glb",
+      "painted": true,
+      "tris": 12000,
+      "texture": {
+        "size": 1024,
+        "sharpen": 0.0,
+        "saturation": 1.0,
+        "quality": 88
+      }
+    },
+    "spear": {
+      "src": "final2/spear-hq/spear-s2-rigged4.glb",
+      "painted": true,
+      "tris": 12000,
+      "texture": {
+        "size": 1024,
+        "sharpen": 0.0,
+        "saturation": 1.0,
+        "quality": 88
+      }
     }
   }
 }

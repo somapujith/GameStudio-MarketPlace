@@ -124,41 +124,147 @@ HERO.rise = [
   [1, HERO_STAND],
 ];
 
-const ASURA_STAND = P({ spine: [0.12, 0, 0], head: [-0.05, 0, 0], uArmL: [-0.05, 0, 0.18], fArmL: [-0.4, 0, 0], uArmR: [-0.3, 0, -0.18], fArmR: [-0.95, 0, 0], _blade: -0.35, thighL: [-0.1, 0, 0.1], shinL: [0.15, 0, 0], thighR: [0.12, 0, -0.1], shinR: [0.15, 0, 0], _y: -0.03 });
+// ---- the Paataala enemies (ACTORS). Every attack reads in four beats, the genre's grammar: a quick COIL away from the blow, a slow
+// DRAW to an extreme held with a tremble (the telegraph: the shape on the floor fills at the same time), a SNAP through the strike
+// (the fastest frames of the clip, eased in like a whip) past the target into an OVERSHOOT, and a SETTLE back to the stance.
+// Hits snap the body back in ~40 ms and let it fall forward again with a little overshoot; deaths fling, buckle, hit the floor with
+// a bounce and lie still (the sink and the ink flood are index.js's). Clip lengths come from the sim (sim/tuning.js ENEMY), clipDur.
+const EASE_SNAP = (t) => 1 - (1 - t) ** 4; // reaches the pose almost at once: a recoil, an impact
+const EASE_WHIP = (t) => t * t * t * t; // slow start, violent finish: the strike's acceleration into the hit
+
+const ASURA_STAND = P({ spine: [0.16, 0, 0], head: [-0.08, 0, 0], uArmL: [-0.15, 0, 0.26], fArmL: [-0.55, 0, 0], uArmR: [-0.25, 0, -0.32], fArmR: [-0.85, 0, 0], _blade: -1.3, thighL: [-0.3, 0, 0.15], shinL: [0.38, 0, 0], thighR: [0.18, 0, -0.15], shinR: [0.32, 0, 0], _y: -0.06 });
+const SPEAR_DRAW = P({ hips: [0, -0.25, 0], spine: [-0.18, -0.6, 0.06], chest: [-0.06, -0.3, 0], head: [0.06, 0.9, -0.04], uArmR: [-2.55, -0.35, -0.5], fArmR: [-0.75, 0, 0], _blade: -0.55, uArmL: [-1.6, 0.35, 0.25], fArmL: [-0.05, 0, 0], thighL: [-0.6, 0, 0.16], shinL: [0.3, 0, 0], thighR: [0.42, 0, -0.16], shinR: [0.6, 0, 0], _y: -0.09, _z: -0.06 });
+const SPEAR_THROWN = P({ hips: [0, 0.3, 0], spine: [0.62, 0.55, -0.06], chest: [0.2, 0.32, 0], head: [0.04, -0.65, 0], uArmR: [-1.05, 0.65, 0.1], fArmR: [-0.1, 0, 0], _blade: 0.85, uArmL: [0.6, -0.2, 0.5], fArmL: [-0.6, 0, 0], thighL: [-0.85, 0, 0.16], shinL: [0.6, 0, 0], thighR: [0.62, 0, -0.12], shinR: [0.22, 0, 0], _y: -0.16, _z: 0.22 });
+const SPEAR_HURT = P({ spine: [-0.42, 0.18, 0.1], chest: [-0.16, 0, 0], head: [-0.45, 0.1, 0.12], uArmL: [0.35, 0, 0.8], fArmL: [-0.4, 0, 0], uArmR: [0.3, 0, -0.75], fArmR: [-0.5, 0, 0], _blade: 1.2, thighL: [-0.15, 0, 0.14], shinL: [0.28, 0, 0], thighR: [0.32, 0, -0.12], shinR: [0.2, 0, 0], _y: -0.04, _z: -0.17, _p: -0.07 });
+const KNEEL = { spine: [0.35, 0, 0], chest: [0.15, 0, 0], head: [0.35, 0, 0], thighL: [-1.4, 0, 0.14], shinL: [2.2, 0, 0], thighR: [-0.3, 0, -0.12], shinR: [1.95, 0, 0], _y: -0.42 };
 export const SPEAR = {
   stand: ASURA_STAND,
-  run: P({ spine: [0.25, 0, 0], uArmR: [-0.4, 0, -0.2], fArmR: [-1.0, 0, 0], _blade: -0.1, fArmL: [-0.6, 0, 0] }, ASURA_STAND),
-  windup: P({ spine: [-0.15, -0.6, 0], chest: [0, -0.25, 0], head: [0, 0.6, 0], uArmR: [-2.65, -0.25, -0.25], fArmR: [-0.55, 0, 0], _blade: -0.15, uArmL: [-1.55, 0.25, 0.2], fArmL: [-0.1, 0, 0], thighL: [-0.4, 0, 0.12], shinL: [0.25, 0, 0], thighR: [0.35, 0, -0.1], shinR: [0.3, 0, 0], _y: -0.06 }),
-  attack: [
+  run: P({ spine: [0.32, 0, 0], head: [-0.2, 0, 0], uArmR: [-0.45, 0, -0.22], fArmR: [-1.05, 0, 0], _blade: -0.15, fArmL: [-0.7, 0, 0], _y: -0.03 }, ASURA_STAND),
+  // the javelin throw: draw back on the back leg with the off hand aimed at the prince, then whip the spear arm through
+  windup: SPEAR_DRAW,
+  windupTrack: [
     [0, null],
-    [0.25, P({ spine: [0.35, 0.45, 0], chest: [0.1, 0.2, 0], head: [0, -0.4, 0], uArmR: [-1.55, 0.25, 0], fArmR: [-0.1, 0, 0], _blade: 0.2, uArmL: [0.3, 0, 0.35], fArmL: [-0.5, 0, 0], thighL: [-0.55, 0, 0.12], shinL: [0.4, 0, 0], thighR: [0.45, 0, -0.1], shinR: [0.35, 0, 0], _y: -0.08, _z: 0.1 }), easeIn],
-    [1, P({ spine: [0.3, 0.35, 0], chest: [0.05, 0.15, 0], head: [0, -0.3, 0], uArmR: [-1.1, 0.25, 0], fArmR: [-0.4, 0, 0], _blade: 0.6, uArmL: [0.2, 0, 0.3], fArmL: [-0.5, 0, 0], thighL: [-0.5, 0, 0.12], shinL: [0.4, 0, 0], thighR: [0.4, 0, -0.1], shinR: [0.35, 0, 0], _y: -0.07, _z: 0.1 }), easeOut],
+    [0.14, P({ spine: [0.3, -0.2, 0], chest: [0.06, -0.1, 0], head: [-0.12, 0.25, 0], uArmR: [-0.6, 0, -0.45], fArmR: [-1.25, 0, 0], _blade: -0.5, thighL: [-0.4, 0, 0.16], shinL: [0.55, 0, 0], thighR: [0.25, 0, -0.16], shinR: [0.5, 0, 0], _y: -0.11 }, ASURA_STAND), EASE_SNAP],
+    [0.62, SPEAR_DRAW],
+    [0.86, P({ spine: [-0.27, -0.72, 0.08], uArmR: [-2.78, -0.42, -0.56], fArmR: [-0.92, 0, 0], _blade: -0.7, _z: -0.11 }, SPEAR_DRAW), easeOut],
+  ],
+  attack: [
+    [0, P({ spine: [-0.27, -0.72, 0.08], uArmR: [-2.78, -0.42, -0.56], fArmR: [-0.92, 0, 0], _blade: -0.7, _z: -0.11 }, SPEAR_DRAW)],
+    [0.4, P({ hips: [0, 0.2, 0], spine: [0.45, 0.45, -0.05], chest: [0.15, 0.28, 0], head: [0, -0.5, 0], uArmR: [-1.7, 0.3, -0.1], fArmR: [-0.05, 0, 0], _blade: 0.05, uArmL: [0.5, -0.2, 0.45], fArmL: [-0.6, 0, 0], thighL: [-0.78, 0, 0.16], shinL: [0.55, 0, 0], thighR: [0.55, 0, -0.12], shinR: [0.2, 0, 0], _y: -0.13, _z: 0.16 }), EASE_WHIP],
+    [1, SPEAR_THROWN, easeOut],
+  ],
+  recover: [
+    [0, SPEAR_THROWN],
+    [0.3, P({ spine: [0.42, 0.3, 0], uArmR: [-0.75, 0.25, -0.15], fArmR: [-0.6, 0, 0], _blade: 0.45, _y: -0.12, _z: 0.14 }, SPEAR_THROWN), easeOut],
+    [0.72, P({ spine: [0.08, -0.06, 0], _y: -0.04 }, ASURA_STAND), smooth],
+    [1, ASURA_STAND, smooth],
+  ],
+  hurtTrack: [
+    [0, null],
+    [0.14, SPEAR_HURT, EASE_SNAP],
+    [0.5, P({ spine: [-0.2, 0.08, 0.04], head: [-0.2, 0, 0.05], _z: -0.12 }, SPEAR_HURT), smooth],
+    [0.82, P({ spine: [0.26, 0, 0], head: [0.02, 0, 0], _z: -0.08 }, ASURA_STAND), smooth],
+    [1, P({ _z: -0.07 }, ASURA_STAND), smooth],
+  ],
+  // struck from the front: flung back, buckles to the knees, topples backward, bounces once
+  dead: [
+    [0, null],
+    [0.08, P({ spine: [-0.5, 0.2, 0.1], head: [-0.55, 0.15, 0], uArmL: [-0.5, 0, 1.3], fArmL: [-0.3, 0, 0], uArmR: [-0.5, 0, -1.3], fArmR: [-0.3, 0, 0], _blade: 1.4, _z: -0.2 }, SPEAR_HURT), EASE_SNAP],
+    [0.26, P({ ...KNEEL, spine: [-0.2, 0.1, 0], head: [-0.3, 0, 0], uArmL: [0.2, 0, 0.6], uArmR: [0.2, 0, -0.6], fArmL: [-0.4, 0, 0], fArmR: [-0.4, 0, 0], _blade: 1.5, _z: -0.25 }), easeIn],
+    [0.42, P({ ...KNEEL, spine: [-0.3, 0.1, 0], head: [-0.35, 0, 0], uArmL: [-0.6, 0, 1.2], uArmR: [-0.6, 0, -1.2], fArmL: [-0.2, 0, 0], fArmR: [-0.2, 0, 0], _blade: 1.5, _p: -1.3, _y: -0.5, _z: -0.3 }), easeIn],
+    [0.48, P({ ...KNEEL, spine: [-0.25, 0.1, 0], head: [-0.25, 0, 0], uArmL: [-0.7, 0, 1.25], uArmR: [-0.7, 0, -1.25], _blade: 1.5, _p: -1.16, _y: -0.45, _z: -0.3 }), easeOut],
+    [0.56, P({ ...KNEEL, spine: [-0.3, 0.1, 0], head: [-0.4, 0.3, 0], uArmL: [-0.6, 0, 1.25], uArmR: [-0.6, 0, -1.25], _blade: 1.5, _p: -1.36, _y: -0.5, _z: -0.3 }), smooth],
   ],
 };
 
-const BRUTE_STAND = P({ spine: [0.12, 0, 0], head: [-0.08, 0, 0], uArmL: [-0.55, -0.3, 0.1], fArmL: [-1.15, 0, 0], _shield: -0.45, uArmR: [-0.1, 0, -0.3], fArmR: [-0.5, 0, 0], _blade: 0.75, thighL: [-0.05, 0, 0.16], shinL: [0.12, 0, 0], thighR: [0.05, 0, -0.16], shinR: [0.12, 0, 0], _y: -0.04 });
+const BRUTE_STAND = P({ spine: [0.16, 0, 0], head: [-0.12, 0, 0], uArmL: [-0.22, -0.15, 0.32], fArmL: [-0.95, 0, 0], _shield: -0.2, uArmR: [-0.15, 0, -0.34], fArmR: [-0.6, 0, 0], _blade: 0.7, thighL: [-0.12, 0, 0.2], shinL: [0.24, 0, 0], thighR: [0.08, 0, -0.2], shinR: [0.22, 0, 0], _y: -0.07 });
+const BRUTE_RAISED = P({ spine: [-0.3, -0.15, 0], chest: [-0.12, 0, 0], head: [0.12, 0.12, 0], uArmR: [-2.95, 0.05, -0.15], fArmR: [-0.8, 0, 0], _blade: -2.6, uArmL: [-0.3, -0.2, 0.42], fArmL: [-1.0, 0, 0], _shield: -0.15, thighL: [-0.3, 0, 0.22], shinL: [0.3, 0, 0], thighR: [0.24, 0, -0.2], shinR: [0.28, 0, 0], _y: -0.02 });
+// the slam's contact: the mace head on the floor at the centre of the slam circle (sim/tuning.js ENEMY.brute.ahead, 0.9 m), tested
+const BRUTE_IMPACT = P({ spine: [0.75, 0.1, 0], chest: [0.2, 0, 0], head: [-0.22, 0, 0], uArmR: [-0.5, 0.12, 0], fArmR: [-0.05, 0, 0], _blade: -0.4, uArmL: [0.22, -0.2, 0.6], fArmL: [-0.85, 0, 0], _shield: -0.6, thighL: [-0.88, 0, 0.24], shinL: [1.05, 0, 0], thighR: [0.26, 0, -0.2], shinR: [0.95, 0, 0], _y: -0.36, _z: 0 });
+const BRUTE_HURT = P({ spine: [-0.24, 0.12, 0.06], chest: [-0.1, 0, 0], head: [-0.32, 0.1, 0.08], uArmL: [-0.2, -0.2, 0.45], fArmL: [-1.0, 0, 0], _shield: -0.3, uArmR: [0.25, 0, -0.55], fArmR: [-0.4, 0, 0], _blade: 1.0, thighL: [-0.1, 0, 0.2], shinL: [0.25, 0, 0], thighR: [0.2, 0, -0.18], shinR: [0.2, 0, 0], _y: -0.06, _z: -0.1, _p: -0.04 });
 export const BRUTE = {
   stand: BRUTE_STAND,
-  run: P({ spine: [0.22, 0, 0], uArmR: [-0.2, 0, -0.35], fArmR: [-0.7, 0, 0], _blade: 0.3 }, BRUTE_STAND),
-  windup: P({ spine: [-0.2, -0.2, 0], chest: [-0.1, 0, 0], head: [0.05, 0.15, 0], uArmR: [-2.95, 0.05, -0.1], fArmR: [-0.55, 0, 0], _blade: -2.8, uArmL: [-0.45, -0.1, 0.35], fArmL: [-1.0, 0, 0], _shield: -0.25, thighL: [-0.25, 0, 0.18], shinL: [0.3, 0, 0], thighR: [0.2, 0, -0.18], shinR: [0.25, 0, 0], _y: -0.05 }),
-  attack: [
+  run: P({ spine: [0.26, 0, 0], head: [-0.18, 0, 0], uArmR: [-0.25, 0, -0.38], fArmR: [-0.75, 0, 0], _blade: 0.3 }, BRUTE_STAND),
+  // the overhead slam: brace behind the shield, heave the mace up and back onto the toes, hold, then bring it down into the floor
+  windup: BRUTE_RAISED,
+  windupTrack: [
     [0, null],
-    [0.3, P({ spine: [0.55, 0.1, 0], chest: [0.15, 0, 0], head: [-0.15, 0, 0], uArmR: [-0.95, 0.15, 0], fArmR: [-0.1, 0, 0], _blade: 1.05, uArmL: [-0.4, -0.2, 0.3], fArmL: [-1.0, 0, 0], _shield: -0.45, thighL: [-0.6, 0, 0.2], shinL: [0.7, 0, 0], thighR: [0.45, 0, -0.18], shinR: [0.5, 0, 0], _y: -0.2 }), easeIn],
-    [1, P({ spine: [0.45, 0.1, 0], chest: [0.12, 0, 0], head: [-0.1, 0, 0], uArmR: [-0.9, 0.15, 0], fArmR: [-0.15, 0, 0], _blade: 1.1, uArmL: [-0.4, -0.2, 0.3], fArmL: [-1.0, 0, 0], _shield: -0.4, thighL: [-0.55, 0, 0.2], shinL: [0.65, 0, 0], thighR: [0.4, 0, -0.18], shinR: [0.45, 0, 0], _y: -0.18 })],
+    [0.16, P({ spine: [0.32, 0, 0], head: [-0.2, 0, 0], uArmL: [-0.9, -0.35, 0.2], fArmL: [-1.15, 0, 0], _shield: -0.3, uArmR: [0.35, 0, -0.4], fArmR: [-0.5, 0, 0], _blade: 1.0, thighL: [-0.4, 0, 0.22], shinL: [0.6, 0, 0], thighR: [0.15, 0, -0.2], shinR: [0.55, 0, 0], _y: -0.16 }, BRUTE_STAND), EASE_SNAP],
+    [0.66, BRUTE_RAISED, smooth],
+    [0.88, P({ spine: [-0.38, -0.18, 0], chest: [-0.16, 0, 0], uArmR: [-3.12, 0.05, -0.1], _blade: -2.9, _y: 0.02 }, BRUTE_RAISED), easeOut],
   ],
-  block: P({ spine: [0.3, 0, 0], chest: [0.05, 0, 0], head: [0.1, 0, 0], uArmL: [-1.25, -0.5, 0], fArmL: [-0.95, 0, 0], _shield: -0.3, uArmR: [0.2, 0, -0.35], fArmR: [-0.6, 0, 0], _blade: 1.3, thighL: [-0.5, 0, 0.18], shinL: [0.7, 0, 0], thighR: [0.3, 0, -0.18], shinR: [0.6, 0, 0], _y: -0.16 }),
+  attack: [
+    [0, P({ spine: [-0.38, -0.18, 0], chest: [-0.16, 0, 0], uArmR: [-3.12, 0.05, -0.1], _blade: -2.9, _y: 0.02 }, BRUTE_RAISED)],
+    [0.45, BRUTE_IMPACT, EASE_WHIP],
+    [0.62, P({ spine: [0.8, 0.1, 0], _blade: -0.36, _y: -0.4 }, BRUTE_IMPACT), EASE_SNAP],
+    [1, P({ spine: [0.73, 0.1, 0], _blade: -0.42, _y: -0.35 }, BRUTE_IMPACT), smooth],
+  ],
+  recover: [
+    [0, P({ spine: [0.73, 0.1, 0], _blade: -0.42, _y: -0.35 }, BRUTE_IMPACT)],
+    [0.42, P({ spine: [0.7, 0.05, 0], head: [-0.3, 0, 0], _blade: -0.45, _y: -0.34 }, BRUTE_IMPACT), smooth],
+    [0.78, P({ spine: [0.3, 0, 0], uArmR: [-0.4, 0, -0.38], fArmR: [-0.95, 0, 0], _blade: 0.15, _y: -0.13 }, BRUTE_STAND), smooth],
+    [1, BRUTE_STAND, smooth],
+  ],
+  block: P({ spine: [0.32, 0, 0], chest: [0.06, 0, 0], head: [0.12, 0, 0], uArmL: [-1.3, -0.5, 0], fArmL: [-0.95, 0, 0], _shield: -0.28, uArmR: [0.2, 0, -0.38], fArmR: [-0.6, 0, 0], _blade: 1.3, thighL: [-0.55, 0, 0.2], shinL: [0.75, 0, 0], thighR: [0.32, 0, -0.2], shinR: [0.65, 0, 0], _y: -0.18 }),
+  hurtTrack: [
+    [0, null],
+    [0.12, BRUTE_HURT, EASE_SNAP],
+    [0.45, P({ spine: [-0.1, 0.06, 0.03], _z: -0.08 }, BRUTE_HURT), smooth],
+    [0.8, P({ spine: [0.24, 0, 0], _z: -0.05 }, BRUTE_STAND), smooth],
+    [1, P({ _z: -0.05 }, BRUTE_STAND), smooth],
+  ],
+  // too heavy to be flung: rocks back, drops to the knees, then falls forward like a felled tree and shakes the floor
+  dead: [
+    [0, null],
+    [0.1, P({ spine: [-0.3, 0.15, 0], head: [-0.45, 0, 0], _z: -0.12 }, BRUTE_HURT), EASE_SNAP],
+    [0.28, P({ ...KNEEL, spine: [0.5, 0, 0], head: [0.3, 0, 0], uArmL: [-0.2, -0.1, 0.4], fArmL: [-0.8, 0, 0], _shield: 0.4, uArmR: [0.1, 0, -0.3], fArmR: [-0.3, 0, 0], _blade: 1.4 }), easeIn],
+    [0.46, P({ ...KNEEL, spine: [0.6, 0, 0], head: [0.4, 0, 0], uArmL: [-1.4, 0, 0.6], fArmL: [-0.3, 0, 0], _shield: 0.6, uArmR: [-1.4, 0, -0.6], fArmR: [-0.3, 0, 0], _blade: 1.2, _p: 1.38, _y: -0.5, _z: 0.32 }), easeIn],
+    [0.52, P({ ...KNEEL, spine: [0.55, 0, 0], head: [0.25, 0, 0], uArmL: [-1.5, 0, 0.7], fArmL: [-0.3, 0, 0], _shield: 0.6, uArmR: [-1.5, 0, -0.7], fArmR: [-0.3, 0, 0], _blade: 1.2, _p: 1.24, _y: -0.46, _z: 0.32 }), easeOut],
+    [0.6, P({ ...KNEEL, spine: [0.6, 0, 0], head: [0.5, 0.3, 0], uArmL: [-1.45, 0, 0.7], fArmL: [-0.3, 0, 0], _shield: 0.6, uArmR: [-1.45, 0, -0.7], fArmR: [-0.3, 0, 0], _blade: 1.2, _p: 1.42, _y: -0.5, _z: 0.32 }), smooth],
+  ],
 };
 
-const DANCER_STAND = P({ spine: [0.25, 0, 0], head: [-0.2, 0, 0], uArmL: [-0.5, 0, 0.75], fArmL: [-0.9, 0, 0], uArmR: [-0.5, 0, -0.75], fArmR: [-0.9, 0, 0], thighL: [-0.45, 0, 0.3], shinL: [0.7, 0, 0], thighR: [-0.1, 0, -0.3], shinR: [0.55, 0, 0], _y: -0.13 });
+const DANCER_STAND = P({ spine: [0.28, 0, 0], head: [-0.24, 0, 0], uArmL: [-0.55, 0, 0.8], fArmL: [-0.95, 0, 0], _shield: 0.55, uArmR: [-0.55, 0, -0.8], fArmR: [-0.95, 0, 0], _blade: 0.55, thighL: [-0.5, 0, 0.32], shinL: [0.78, 0, 0], thighR: [-0.12, 0, -0.32], shinR: [0.62, 0, 0], _y: -0.15 });
+const DANCER_COIL = P({ spine: [0.42, -0.8, 0], chest: [0.12, -0.25, 0], head: [-0.24, 0.85, 0], uArmL: [-1.3, -0.65, 0], fArmL: [-1.05, 0, 0], _shield: -0.4, uArmR: [-1.3, 0.65, 0], fArmR: [-1.05, 0, 0], _blade: -0.4, thighL: [-0.85, 0, 0.36], shinL: [1.25, 0, 0], thighR: [-0.3, 0, -0.36], shinR: [1.05, 0, 0], _y: -0.3 });
+const DANCER_THROUGH = P({ spine: [0.4, 0.62, 0], chest: [0.12, 0.25, 0], head: [-0.2, -0.5, 0], uArmL: [-1.25, 0.95, 1.1], fArmL: [-0.1, 0, 0], _shield: 0.15, uArmR: [-1.6, 0.25, -1.1], fArmR: [-0.08, 0, 0], _blade: 0.15, thighL: [-1.1, 0, 0.2], shinL: [0.6, 0, 0], thighR: [0.7, 0, -0.2], shinR: [0.3, 0, 0], _y: -0.2, _z: 0.42 });
+const DANCER_HURT = P({ spine: [-0.3, 0.35, 0.1], chest: [-0.12, 0.1, 0], head: [-0.4, 0.2, 0.1], uArmL: [0.3, 0, 0.9], fArmL: [-0.5, 0, 0], uArmR: [0.3, 0, -0.9], fArmR: [-0.5, 0, 0], thighL: [-0.3, 0, 0.3], shinL: [0.5, 0, 0], thighR: [0.1, 0, -0.3], shinR: [0.4, 0, 0], _y: -0.08, _z: -0.15 });
 export const DANCER = {
   stand: DANCER_STAND,
-  run: P({ spine: [0.4, 0, 0], uArmL: [0.6, 0, 0.5], uArmR: [0.6, 0, -0.5], fArmL: [-0.4, 0, 0], fArmR: [-0.4, 0, 0], _y: -0.06 }, DANCER_STAND),
-  windup: P({ spine: [0.35, -0.65, 0], chest: [0.1, -0.2, 0], head: [-0.2, 0.7, 0], uArmL: [-1.25, -0.55, 0], fArmL: [-0.9, 0, 0], uArmR: [-1.25, 0.55, 0], fArmR: [-0.9, 0, 0], thighL: [-0.75, 0, 0.35], shinL: [1.1, 0, 0], thighR: [-0.25, 0, -0.35], shinR: [0.9, 0, 0], _y: -0.24 }),
-  attack: [
+  run: P({ spine: [0.48, 0, 0], head: [-0.35, 0, 0], uArmL: [0.75, 0, 0.55], uArmR: [0.75, 0, -0.55], fArmL: [-0.35, 0, 0], fArmR: [-0.35, 0, 0], _y: -0.09 }, DANCER_STAND),
+  // the lunge: coil low with the blades crossed, hold, then explode forward through the prince with both blades sweeping across;
+  // the momentum carries her round in a full whirl before she lands back in her crouch (the recovery is where she is open)
+  windup: DANCER_COIL,
+  windupTrack: [
     [0, null],
-    [0.15, P({ spine: [0.2, 0, 0], uArmL: [-1.5, 0, 1.25], fArmL: [-0.15, 0, 0], uArmR: [-1.5, 0, -1.25], fArmR: [-0.15, 0, 0], thighL: [-0.6, 0, 0.2], shinL: [0.5, 0, 0], thighR: [0.4, 0, -0.2], shinR: [0.4, 0, 0], _y: -0.06, _z: 0.15 }), easeOut],
-    [0.75, P({ spine: [0.2, 0, 0], uArmL: [-1.5, 0, 1.25], fArmL: [-0.15, 0, 0], uArmR: [-1.5, 0, -1.25], fArmR: [-0.15, 0, 0], thighL: [-0.6, 0, 0.2], shinL: [0.5, 0, 0], thighR: [0.4, 0, -0.2], shinR: [0.4, 0, 0], _y: -0.06, _z: 0.4 }), (t) => t],
-    [1, P({ _z: 0.4 }, DANCER_STAND), easeOut],
+    [0.22, P({ spine: [0.42, -0.45, 0], head: [-0.3, 0.45, 0], _y: -0.24 }, DANCER_COIL), EASE_SNAP],
+    [0.7, DANCER_COIL, smooth],
+    [0.88, P({ spine: [0.46, -0.92, 0], chest: [0.14, -0.3, 0], _y: -0.34 }, DANCER_COIL), easeOut],
+  ],
+  attack: [
+    [0, P({ spine: [0.46, -0.92, 0], chest: [0.14, -0.3, 0], _y: -0.34 }, DANCER_COIL)],
+    [0.4, P({ spine: [0.36, 0.1, 0], chest: [0.1, 0, 0], head: [-0.22, 0, 0], uArmL: [-1.55, 0.3, 0.75], fArmL: [-0.1, 0, 0], _shield: 0.1, uArmR: [-1.55, -0.3, -0.75], fArmR: [-0.1, 0, 0], _blade: 0.1, thighL: [-1.05, 0, 0.2], shinL: [0.6, 0, 0], thighR: [0.65, 0, -0.2], shinR: [0.3, 0, 0], _y: -0.18, _z: 0.45 }), EASE_WHIP],
+    [1, DANCER_THROUGH, easeOut],
+  ],
+  recover: [
+    [0, DANCER_THROUGH],
+    [0.42, P({ spine: [0.2, 0, 0], chest: [0.05, 0, 0], head: [-0.15, 0, 0], uArmL: [-0.25, 0, 1.4], fArmL: [-0.1, 0, 0], _shield: 1.2, uArmR: [-0.25, 0, -1.4], fArmR: [-0.1, 0, 0], _blade: 1.2, thighL: [-0.3, 0, 0.25], shinL: [0.4, 0, 0], thighR: [-0.1, 0, -0.25], shinR: [0.35, 0, 0], _y: -0.06, _z: 0.42 }), smooth],
+    [0.66, P({ spine: [0.42, 0, 0], _y: -0.26, _z: 0.42 }, DANCER_STAND), EASE_SNAP],
+    [1, P({ _z: 0.42 }, DANCER_STAND), smooth],
+  ],
+  hurtTrack: [
+    [0, null],
+    [0.16, DANCER_HURT, EASE_SNAP],
+    [0.55, P({ spine: [-0.1, 0.2, 0.05], _z: -0.12 }, DANCER_HURT), smooth],
+    [1, P({ _z: -0.1 }, DANCER_STAND), smooth],
+  ],
+  // spun by the blow, she crumples sideways and lies curled
+  dead: [
+    [0, null],
+    [0.1, P({ spine: [-0.35, 0.7, 0.15], head: [-0.45, 0.4, 0.15], _z: -0.18, _yaw: 0.9 }, DANCER_HURT), EASE_SNAP],
+    [0.3, P({ ...KNEEL, spine: [0.5, 0.4, 0.2], head: [0.4, 0.2, 0], uArmL: [0.1, 0, 0.4], fArmL: [-1.0, 0, 0], uArmR: [0.1, 0, -0.4], fArmR: [-1.0, 0, 0], _yaw: 1.3, _r: 0.25 }), easeIn],
+    [0.46, P({ ...KNEEL, spine: [0.6, 0.4, 0.25], head: [0.5, 0.3, 0], uArmL: [-1.0, 0, 0.9], fArmL: [-0.6, 0, 0], uArmR: [-0.6, 0, -0.6], fArmR: [-1.0, 0, 0], _yaw: 1.45, _p: 1.1, _r: 0.55, _y: -0.5, _z: 0.2 }), easeIn],
+    [0.52, P({ ...KNEEL, spine: [0.55, 0.4, 0.25], head: [0.4, 0.3, 0], uArmL: [-1.1, 0, 1.0], fArmL: [-0.6, 0, 0], uArmR: [-0.7, 0, -0.6], fArmR: [-1.0, 0, 0], _yaw: 1.45, _p: 0.98, _r: 0.5, _y: -0.46, _z: 0.2 }), easeOut],
+    [0.6, P({ ...KNEEL, spine: [0.65, 0.4, 0.25], head: [0.6, 0.4, 0], uArmL: [-1.0, 0, 0.95], fArmL: [-0.6, 0, 0], uArmR: [-0.6, 0, -0.6], fArmR: [-1.0, 0, 0], _yaw: 1.45, _p: 1.14, _r: 0.56, _y: -0.5, _z: 0.2 }), smooth],
   ],
 };
 
@@ -223,6 +329,19 @@ export function familyOf(kind) {
 const SETS = { hero: HERO, spear: SPEAR, brute: BRUTE, dancer: DANCER, vishasura: VISHASURA, yama: YAMA, chitra: CHITRA, dummy: DUMMY };
 
 const STRIKES = ['strike1', 'strike2', 'strike3'];
+
+/** The enemies' own action lengths (s): the sim's (sim/tuning.js ENEMY windup / attackT / recover / flinch; a test keeps them equal),
+ * so a strike's snap, overshoot and settle play whole instead of being cut when the sim moves on. */
+export const ENEMY_DUR = Object.freeze({
+  spear: Object.freeze({ windup: 0.7, attack: 0.15, recover: 0.45, stagger: 0.3, hurt: 0.3 }),
+  brute: Object.freeze({ windup: 0.9, attack: 0.2, recover: 0.9, stagger: 0.6, hurt: 0.6 }),
+  dancer: Object.freeze({ windup: 0.45, attack: 0.14, recover: 0.8, stagger: 0.22, hurt: 0.22 }),
+});
+
+/** A clip's length (s) for a family: the enemy's own when it has one, else DUR. */
+export function clipDur(family, clip) {
+  return ENEMY_DUR[family]?.[clip] ?? DUR[clip] ?? 0.4;
+}
 
 /**
  * Default action lengths (s) when the sim does not say (entity.actionDur wins). The prince's follow sim/tuning.js PLAYER: swings 17 / 24
@@ -294,7 +413,7 @@ const tmpA = new Float32Array(PL);
 export function clipPose(out, family, clip, t, ex = {}) {
   const set = SETS[family] || SPEAR;
   const stand = set.stand;
-  const dur = ex.dur || DUR[clip] || 0.4;
+  const dur = ex.dur || clipDur(family, clip);
   const u = clamp01(t / dur);
   const track = (tr) => {
     // a track whose first or last pose is null starts or ends at the stand pose
@@ -334,21 +453,38 @@ export function clipPose(out, family, clip, t, ex = {}) {
       }
       break;
     case 'windup': {
+      const wu = clamp01(ex.telegraphT != null ? ex.telegraphT : u);
+      if (set.windupTrack) {
+        sampleTrack(out, set.windupTrack.map(([k, p, e], i) => [k, p || stand, e]), wu);
+        // the held extreme trembles (the last beat of the telegraph: it is about to go)
+        const k = clamp01((wu - 0.84) / 0.16) * 0.035;
+        if (k > 0) {
+          const s = Math.sin(wu * Math.PI * 2 * 11);
+          out[B.spine * 3] += s * k;
+          out[B.chest * 3 + 1] -= s * k * 0.8;
+          out[B.uArmR * 3] -= s * k * 1.2;
+          out[R_Y] -= Math.abs(s) * k * 0.3;
+        }
+        return out;
+      }
       const w = set.windup;
-      if (w) return blendPose(out, stand, w, easeOut(clamp01(ex.telegraphT != null ? ex.telegraphT * 1.4 : u * 1.4)));
+      if (w) return blendPose(out, stand, w, easeOut(clamp01(wu * 1.4)));
       break;
     }
     case 'attack':
       if (set.attack) {
         const tr = set.attack;
         const fixed = tr[0][1] ? tr : [[0, set.windup || stand], ...tr.slice(1)];
-        track(fixed);
-        // the twin-blade dancer whirls two whole turns (whole turns: the spin ends facing where it started)
-        if (family === 'dancer') out[R_YAW] += Math.PI * 4 * smooth(clamp01((u - 0.12) / 0.63));
-        return out;
+        return track(fixed);
       }
       break;
     case 'recover':
+      if (set.recover) {
+        track(set.recover);
+        // the twin-blade dancer's lunge carries her round one whole turn (she ends facing where she started)
+        if (family === 'dancer') out[R_YAW] += Math.PI * 2 * easeOut(clamp01(u / 0.62));
+        return out;
+      }
       if (set.attack) {
         const tr = set.attack;
         return blendPose(out, tr[tr.length - 1][1] || stand, stand, smooth(u));
@@ -359,6 +495,7 @@ export function clipPose(out, family, clip, t, ex = {}) {
       break;
     case 'hurt':
     case 'stagger':
+      if (set.hurtTrack) return track(set.hurtTrack);
       return blendPose(out, stand, set.hurt || COMMON.hurt, Math.sin(Math.PI * Math.min(1, u)) * 0.9 + (u < 0.5 ? 0.1 : 0));
     case 'dead':
       if (family === 'dummy') return out.set(stand), out;
@@ -410,6 +547,32 @@ export function addLayers(out, family, clip, { phase = 0, amount = 0, time = 0, 
     const arm = family === 'chitra' ? B.uArmR : B.uArmL;
     out[arm * 3] += Math.sin(time * 2.7) * 0.25 * talk;
     out[(arm + 1) * 3] += Math.sin(time * 3.4 + 1) * 0.2 * talk;
+  }
+  // the enemies' idles are never still: the brute's shoulders heave, the dancer bounces on her toes, the spearman shifts his weight
+  // (periods that divide the 4 s idle loop, so a baked loop has no seam)
+  if (clip === 'idle' && amount <= 0.001) {
+    const w = (Math.PI * 2) / 4;
+    if (family === 'brute') {
+      const h = Math.sin(time * w * 3);
+      out[B.chest * 3] -= h * 0.05;
+      out[B.uArmL * 3 + 2] += h * 0.04;
+      out[B.uArmR * 3 + 2] -= h * 0.04;
+      out[R_Y] += h * 0.012;
+    } else if (family === 'dancer') {
+      const h = Math.abs(Math.sin(time * w * 4));
+      out[R_Y] += h * 0.035 - 0.02;
+      out[B.thighL * 3] -= h * 0.08;
+      out[B.shinL * 3] += h * 0.12;
+      out[B.thighR * 3] -= h * 0.08;
+      out[B.shinR * 3] += h * 0.12;
+      out[B.uArmL * 3 + 1] += Math.sin(time * w * 2) * 0.12;
+      out[B.uArmR * 3 + 1] += Math.sin(time * w * 2) * 0.12;
+    } else if (family === 'spear') {
+      const h = Math.sin(time * w);
+      out[B.hips * 3 + 2] += h * 0.05;
+      out[B.spine * 3 + 2] -= h * 0.04;
+      out[B.head * 3 + 1] += Math.sin(time * w * 2) * 0.1;
+    }
   }
   if (family === 'chitra' && clip !== 'talk') {
     // the stylus scratching at the palm leaves
