@@ -7,7 +7,7 @@ import { EternalWarsCover, EternalWarsIcon } from '@/components/art/hub/index.js
 export default {
   id: 'eternal-wars',
   name: 'Eternal Wars',
-  tagline: 'Fight through the fourteen realms',
+  tagline: 'Fight up through the realms of the afterlife',
   description:
     'Amarendra Baahubali has been murdered. He wakes in the afterlife, where the Devas and the Asuras fight an eternal war across fourteen realms, and he is pulled into it.\n\nFight up from Paataala, chamber by chamber, through the drowned temples of Mahatala to the cloud city of Indra. After every fight choose a blessing from the gods or the Asuras: lightning, fire, water or shadow. Every death returns you to the hall of Yama, stronger for the next run.',
   category: 'arcade',
@@ -27,16 +27,16 @@ export default {
   platforms: ['Phone', 'Tablet', 'Desktop'],
   tags: ['Action', 'Roguelite', 'Mythology', 'Single player', 'Baahubali'],
   highlights: [
-    { icon: 'bolt', title: 'Fast, readable fights', text: 'A three-hit sword combo, a dash you can trust and enemies that warn you before they strike.' },
-    { icon: 'star', title: 'Pick a side, or both', text: 'Devas and Asuras offer blessings after each fight. Mix them to unlock alliance powers.' },
-    { icon: 'compass', title: 'Three realms', text: 'The ruins of Tripura, the drowned serpent temples and the cloud palaces of Indra.' },
-    { icon: 'play', title: 'Death is progress', text: 'Every run earns gems for the hall of Yama: more health, a longer dash, more divine power.' },
+    { icon: 'bolt', title: 'Fast, readable fights', text: 'A three-hit sword combo, a dash you can chain and turn on a coin, and enemies whose every attack is drawn on the floor first.' },
+    { icon: 'star', title: 'Blessings of gods and Asuras', text: 'Indra, Agni, Varuna and Vishasura offer powers after each fight: lightning, fire, water and shadow ride on your strikes.' },
+    { icon: 'compass', title: 'The depths of Paataala', text: 'Fight through the serpent temples of the underworld, chamber by chamber. The realms above are being forged.' },
+    { icon: 'play', title: 'Death is progress', text: 'Every death returns you to the hall of Yama with the Punya you earned, and Mayasura forges new weapons for the next run.' },
   ],
   howToPlay: [
-    { icon: 'play', title: 'Move and fight', text: 'Move with W A S D, strike with the left mouse button or J, dash with Space, cast with the right button or K.' },
-    { icon: 'bolt', title: 'Clear the chamber', text: 'Every enemy attack glows on the floor first: dash out of the red, then strike back.' },
-    { icon: 'star', title: 'Choose a blessing', text: 'Pick one of three powers at each shrine. It stays with you for the rest of the run.' },
-    { icon: 'compass', title: 'Choose a door', text: 'The emblem over each door shows its reward: healing, a blessing, or gems for the hall of Yama.' },
+    { icon: 'play', title: 'Move and fight', text: 'Move with W A S D. Strike with the left mouse button, use your special with the right, cast with Q and dash with Shift or Space.' },
+    { icon: 'bolt', title: 'Read the floor', text: 'Every enemy attack is drawn on the floor before it lands: dash through it, then strike back.' },
+    { icon: 'star', title: 'Choose a blessing', text: 'Pick one of three powers from a god or an Asura. It stays with you for the rest of the run.' },
+    { icon: 'compass', title: 'Choose a door', text: 'The emblem over each door shows what waits behind it: a blessing, healing, gold or Punya for the hall of Yama.' },
   ],
   stats: [
     { key: 'bestScore', label: 'Best run', format: 'number' },
