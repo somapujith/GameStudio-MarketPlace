@@ -110,28 +110,37 @@ def coverage(obj):
 # heat weights on a watertight voxel proxy (generated meshes have open seams and islands the heat solve rejects), then transferred
 proxy = mesh.copy(); proxy.data = mesh.data.copy(); proxy.name = "proxy"; bpy.context.scene.collection.objects.link(proxy)
 proxy.vertex_groups.clear()
+# weld first: some generators export every triangle with its own vertices, which the voxel remesh cannot close
+select_only(proxy); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.mesh.remove_doubles(threshold=0.0008 * k); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT")
 rm = proxy.modifiers.new("rm", "REMESH"); rm.mode = "VOXEL"; rm.voxel_size = 0.018 * k; rm.use_smooth_shade = False
 select_only(proxy); bpy.ops.object.modifier_apply(modifier="rm")
 select_only(proxy, arm, active=arm); bpy.ops.object.parent_set(type="ARMATURE_AUTO")
 cov = coverage(proxy)
 print("PROXY verts", len(proxy.data.vertices), "heat coverage", round(cov, 3))
 mode = "heat"
-if cov > 0.9:
-    dt = mesh.modifiers.new("dt", "DATA_TRANSFER"); dt.object = proxy; dt.use_vert_data = True; dt.data_types_verts = {"VGROUP_WEIGHTS"}
-    dt.vert_mapping = "POLYINTERP_NEAREST"; dt.layers_vgroup_select_src = "ALL"; dt.layers_vgroup_select_dst = "NAME"
-    select_only(mesh); bpy.ops.object.datalayout_transfer(modifier="dt"); bpy.ops.object.modifier_apply(modifier="dt")
-else:
-    # smooth distance weights: the 3 nearest deforming bone segments, w ~ 1 / d^4
-    mode = "distance"
+if cov <= 0.9:
+    # the heat solve failed (it does on some generated meshes): distance weights on the connected proxy (3 nearest deforming bone
+    # segments, w ~ 1 / d^6), smoothed across its surface so joints blend, then transferred like the heat weights
+    mode = "distance+smooth"
+    proxy.vertex_groups.clear()
+    pn = len(proxy.data.vertices); pco = np.empty(pn * 3, np.float32); proxy.data.vertices.foreach_get("co", pco); pco = pco.reshape(-1, 3)
+    pco = (np.array(proxy.matrix_world)[:3, :3] @ pco.T).T + np.array(proxy.matrix_world)[:3, 3]
     segs = [(b.name, np.array(b.head_local), np.array(b.tail_local)) for b in arm_data.bones if b.use_deform]
     dist = []
     for nm, a, b in segs:
-        ab = b - a; t = np.clip(((co - a) @ ab) / max(1e-9, ab @ ab), 0, 1); dist.append(np.linalg.norm(a + t[:, None] * ab - co, axis=1))
-    dist = np.stack(dist, 1); w = 1 / (dist ** 4 + 1e-6)
+        ab = b - a; t = np.clip(((pco - a) @ ab) / max(1e-9, ab @ ab), 0, 1); dist.append(np.linalg.norm(a + t[:, None] * ab - pco, axis=1))
+    dist = np.stack(dist, 1); w = 1 / (dist ** 6 + 1e-9)
     cut = np.sort(w, 1)[:, -3][:, None]; w = np.where(w >= cut, w, 0); w /= w.sum(1, keepdims=True)
     for j, (nm, a, b) in enumerate(segs):
-        vg = mesh.vertex_groups.get(nm) or mesh.vertex_groups.new(name=nm)
+        vg = proxy.vertex_groups.new(name=nm)
         for i in np.nonzero(w[:, j] > 1e-3)[0]: vg.add([int(i)], float(w[i, j]), "REPLACE")
+    select_only(proxy); bpy.ops.object.mode_set(mode="WEIGHT_PAINT")
+    bpy.ops.object.vertex_group_smooth(group_select_mode="ALL", factor=0.5, repeat=12, expand=0.0)
+    bpy.ops.object.mode_set(mode="OBJECT")
+dt = mesh.modifiers.new("dt", "DATA_TRANSFER"); dt.object = proxy; dt.use_vert_data = True; dt.data_types_verts = {"VGROUP_WEIGHTS"}
+dt.vert_mapping = "POLYINTERP_NEAREST"; dt.layers_vgroup_select_src = "ALL"; dt.layers_vgroup_select_dst = "NAME"
+select_only(mesh); bpy.ops.object.datalayout_transfer(modifier="dt"); bpy.ops.object.modifier_apply(modifier="dt")
 bpy.data.objects.remove(proxy, do_unlink=True)
 # anything still empty goes to the nearest deforming bone
 empty = [v.index for v in mesh.data.vertices if sum(g.weight for g in v.groups) < 1e-4]
