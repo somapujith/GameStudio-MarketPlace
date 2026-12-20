@@ -1,24 +1,187 @@
 // Pure HUD logic: visibility, the damage trail, ticks, low health, death defiance, currency gains, the "new" ledger, slots.
 import { describe, expect, it } from 'vitest';
 import {
+  BANNERS,
+  HP_HOLD,
   HUD_SHOWN,
   LASTKILL_MAX_MS,
+  PIP_MAX,
   SLOT_ORDER,
   TRAIL_HOLD,
+  TRAY_SLOTS,
+  bannerPush,
+  bannerTick,
+  bossTitle,
+  chargePips,
   currencyGain,
   defianceOf,
   healthTicks,
   hudHidden,
+  joltOffset,
+  levelPips,
   lowLevel,
   markSeen,
+  promptIcon,
+  promptParts,
   reduceHudVisibility,
   roomKey,
   showKeyHints,
   shownCurrencies,
   seenSet,
   slotBlessing,
+  stepHealth,
   stepTrail,
+  trayChanges,
+  trayLayout,
+  traySig,
 } from './hud.js';
+
+const bl = (id, extra = {}) => ({ id, giver: id.split('-')[0], rarity: 'common', level: 1, ...extra });
+
+describe('the blessing tray', () => {
+  it('always shows the four slots in order, the others in the passive column, "+n" past the cap', () => {
+    const t = trayLayout([bl('agni-dash', { slot: 'dash' }), bl('indra-passive1'), bl('indra-strike', { kind: 'slot' }), bl('varuna-legendary')]);
+    expect(TRAY_SLOTS).toEqual(['strike', 'special', 'cast', 'dash']);
+    expect(t.slots.map((s) => s.b?.id ?? null)).toEqual(['indra-strike', null, null, 'agni-dash']);
+    expect(t.passives.map((b) => b.id)).toEqual(['indra-passive1', 'varuna-legendary']);
+    expect(t.more).toBe(0);
+    const many = trayLayout(Array.from({ length: 7 }, (_, i) => bl(`agni-passive${i}`)), 4);
+    expect(many.passives).toHaveLength(3);
+    expect(many.more).toBe(4);
+    expect(trayLayout(Array.from({ length: 4 }, (_, i) => bl(`agni-passive${i}`)), 4).more).toBe(0);
+    // a second blessing for a held slot (never expected) still shows, as a passive; junk is skipped
+    const dup = trayLayout([bl('agni-cast', { slot: 'cast' }), bl('indra-cast', { slot: 'cast' }), null, {}]);
+    expect(dup.slots[2].b.id).toBe('agni-cast');
+    expect(dup.passives.map((b) => b.id)).toEqual(['indra-cast']);
+    expect(trayLayout(null).slots).toHaveLength(4);
+  });
+  it('marks blessings that arrive and levels gained, never on the first look', () => {
+    const a = [bl('indra-strike'), bl('agni-dash')];
+    const first = trayChanges(null, a);
+    expect(first.fresh).toEqual([]);
+    const b = [bl('indra-strike', { level: 2 }), bl('agni-dash'), bl('varuna-cast')];
+    const ch = trayChanges(first.seen, b);
+    expect(ch.fresh).toEqual(['varuna-cast']);
+    expect(ch.up).toEqual(['indra-strike']);
+    expect(trayChanges(ch.seen, b)).toMatchObject({ fresh: [], up: [] });
+    expect(traySig(a)).not.toBe(traySig(b));
+    expect(traySig(a)).toBe(traySig(a.map((x) => ({ ...x }))));
+    expect(traySig(null)).toBe('');
+  });
+  it('shows a level as pips up to PIP_MAX, then as a number', () => {
+    expect(levelPips(1)).toEqual([]);
+    expect(levelPips(3)).toHaveLength(3);
+    expect(levelPips(PIP_MAX)).toHaveLength(PIP_MAX);
+    expect(levelPips(PIP_MAX + 1)).toBeNull();
+    expect(levelPips(undefined)).toEqual([]);
+  });
+});
+
+describe('the prince bar (damage trail, heal sweep, flash, jolt)', () => {
+  const run = (h, f, s, dt = 1 / 60) => {
+    for (let t = 0; t < s; t += dt) stepHealth(h, f, dt);
+    return h;
+  };
+  it('a blow drops the fill at once; the chunk lingers HP_HOLD s, then drains; the bar flashes and jolts', () => {
+    const h = stepHealth({ shown: -1 }, 1, 0.016);
+    expect(h).toMatchObject({ shown: 1, trail: 1, ghost: 1 });
+    stepHealth(h, 0.6, 0.016);
+    expect(h.shown).toBe(0.6);
+    expect(h.trail).toBe(1);
+    expect(h.flash).toBeGreaterThan(0.9);
+    expect(h.jolt).toBeGreaterThan(0.5);
+    run(h, 0.6, HP_HOLD - 0.05);
+    expect(h.trail).toBe(1);
+    run(h, 0.6, 1.5);
+    expect(h.trail).toBeCloseTo(0.6, 5);
+    expect(h.flash).toBe(0);
+    expect(h.jolt).toBe(0);
+    expect(joltOffset(0, 1)).toBe(0);
+    expect(Math.abs(joltOffset(1, 0.02))).toBeLessThanOrEqual(5);
+  });
+  it('a bigger blow jolts harder and drains faster', () => {
+    const small = stepHealth(stepHealth({ shown: -1 }, 1, 0.016), 0.95, 0.016);
+    const big = stepHealth(stepHealth({ shown: -1 }, 1, 0.016), 0.4, 0.016);
+    expect(big.jolt).toBeGreaterThan(small.jolt);
+    run(small, 0.95, HP_HOLD + 0.1);
+    run(big, 0.4, HP_HOLD + 0.1);
+    expect(1 - big.trail).toBeGreaterThan(1 - small.trail);
+  });
+  it('a heal shows its ghost at once and the fill sweeps up into it', () => {
+    const h = run(stepHealth({ shown: -1 }, 0.3, 0.016), 0.3, 0.1);
+    stepHealth(h, 0.7, 0.016);
+    expect(h.ghost).toBe(0.7);
+    expect(h.healing).toBe(true);
+    expect(h.shown).toBeGreaterThan(0.3);
+    expect(h.shown).toBeLessThan(0.4);
+    run(h, 0.7, 0.2);
+    expect(h.shown).toBeLessThan(0.7);
+    run(h, 0.7, 1);
+    expect(h.shown).toBe(0.7);
+    expect(h.healing).toBe(false);
+    expect(h.trail).toBe(0.7);
+  });
+  it('a blow during a heal cancels the sweep from where the fill was', () => {
+    const h = run(stepHealth({ shown: -1 }, 0.3, 0.016), 0.3, 0.1);
+    run(h, 0.9, 0.1);
+    const was = h.shown;
+    stepHealth(h, 0.5, 0.016);
+    expect(h.healing).toBe(false);
+    expect(h.shown).toBe(0.5);
+    expect(h.trail).toBeCloseTo(was, 5);
+    expect(h.ghost).toBe(0.5);
+  });
+});
+
+describe('charges, the prompt and banners', () => {
+  it('pips: lit, the one refilling with its progress, then empty', () => {
+    expect(chargePips(1, 3, 0.4)).toEqual([
+      { s: 'on', f: 1 },
+      { s: 'fill', f: 0.4 },
+      { s: 'off', f: 0 },
+    ]);
+    expect(chargePips(3, 3, 0.4).every((p) => p.s === 'on')).toBe(true);
+    expect(chargePips(0, 0)).toEqual([]);
+    expect(chargePips(9, 2)).toHaveLength(2);
+    expect(chargePips(0, 1, NaN)).toEqual([{ s: 'fill', f: 0 }]);
+  });
+  it('gives a prompt its verb and its target icon', () => {
+    expect(promptParts("Accept Agni's blessing")).toEqual({ verb: 'Accept', rest: "Agni's blessing" });
+    expect(promptParts('Enter: Gold')).toEqual({ verb: 'Enter', rest: 'Gold' });
+    expect(promptParts('Talk')).toEqual({ verb: 'Talk', rest: '' });
+    expect(promptParts(null)).toEqual({ verb: '', rest: '' });
+    expect(promptIcon("Accept Agni's blessing")).toEqual({ kind: 'givers', id: 'agni' });
+    expect(promptIcon("Enter: Indra's blessing (elite, double reward)")).toEqual({ kind: 'givers', id: 'indra' });
+    expect(promptIcon('Pick the lotus')).toEqual({ kind: 'currency', id: 'lotus' });
+    expect(promptIcon('Enter: Gold')).toEqual({ kind: 'currency', id: 'gold' });
+    expect(promptIcon("Mayasura's forge")).toEqual({ kind: 'weapons', id: 'khadga' });
+    expect(promptIcon('Speak with Yama')).toBeNull();
+  });
+  it('queues banners: a higher one cuts in, others wait, a clear right after a boss is dropped', () => {
+    let s = bannerPush(null, { kind: 'cleared', title: 'Chamber Cleared' }, 0);
+    expect(s.cur.kind).toBe('cleared');
+    s = bannerPush(s, { kind: 'defied', title: 'Death Defied' }, 100); // higher rank: cuts in
+    expect(s.cur.kind).toBe('defied');
+    s = bannerPush(s, { kind: 'cleared', title: 'Chamber Cleared' }, 200); // lower: waits
+    expect(s.cur.kind).toBe('defied');
+    expect(s.queue).toHaveLength(1);
+    expect(bannerTick(s, 300)).toBe(s);
+    s = bannerTick(s, 100 + BANNERS.defied.ms);
+    expect(s.cur.kind).toBe('cleared');
+    s = bannerTick(s, 100 + BANNERS.defied.ms + BANNERS.cleared.ms);
+    expect(s.cur).toBeNull();
+    s = bannerPush(s, { kind: 'boss', title: 'Vanquished' }, 10000);
+    expect(bannerPush(s, { kind: 'cleared' }, 11000)).toBe(s);
+    expect(bannerPush(s, { kind: 'nope' }, 11000)).toBe(s);
+    expect(bannerPush(null, { kind: 'cleared' }, 30000).cur.kind).toBe('cleared');
+  });
+  it('names a fallen boss', () => {
+    expect(bossTitle('Vritra', 'gatekeeper')).toBe('Vritra');
+    expect(bossTitle('', 'nagaQueen')).toBe('The Naga Queen');
+    expect(bossTitle('gatekeeper', 'gatekeeper')).toBe('The Gatekeeper');
+    expect(bossTitle()).toBe('The Foe');
+  });
+});
 
 describe('HUD visibility', () => {
   it('hides during a cinematic and the last-kill moment', () => {

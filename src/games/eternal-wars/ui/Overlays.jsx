@@ -1,8 +1,10 @@
-// Overlays (UI agent): toasts, the "Chamber cleared" banner and the hurt edge.
+// Overlays (UI agent): toasts, the big banners and the hurt edge.
 //   toasts   `toast {text, tone, ms}` (any part) as small lines of text with an ink edge at the top; a currency or lotus toast gets its
 //            painted icon; a new blessing (`run:blessing`), a Soma level (`run:soma`) and a forge ember (`run:ember`) come on the
 //            painted plate with the icon in its rarity diamond, the name and who gave it
-//   banner   `run:cleared {punya, gold}`: "Chamber cleared" over a painted divider in the upper third, with what the chamber paid
+//   banners  `run:cleared {punya, gold}` "Chamber Cleared" with what the chamber paid; `kill {boss: true}` "<Boss> Vanquished";
+//            `death-defiance` / `player-revive` "Death Defied"; `run:victory` "Victory". Between painted gold ends, over a dark band
+//            that opens from the centre, in the upper third; one at a time (hud.js bannerPush)
 //   hurt     `player-hurt {amount, hp}`: a crimson painted edge that fades (no blur, no glow)
 import { useEffect, useRef, useState } from 'react';
 import { Icon, castIcon } from './Icons.jsx';
@@ -11,6 +13,8 @@ import { giverInfo, rarityInfo } from './art.js';
 import { ArtIcon, Divider, IconFrame } from './kit/Kit.jsx';
 import { blessingIconUrl, iconUrl } from './kit/icons.js';
 import { uiSound } from './kit/sound.js';
+import { BANNERS, bannerPush, bannerTick, bossTitle } from './hud.js';
+import { installHudDebug } from './hudDebug.js';
 import './overlays.css';
 
 let toastId = 0;
@@ -59,6 +63,7 @@ function ToastIcon({ t }) {
 
 export function Toasts({ game }) {
   const [list, setList] = useState([]);
+  useEffect(() => installHudDebug(game), [game]); // (the toasts are always mounted: the HUD's debug hooks live here)
   useEffect(() => {
     const ctx = game.ctx;
     const timers = new Set();
@@ -113,34 +118,80 @@ export function clearedLine(d) {
   if (Number(d?.gold) > 0) parts.push(`+${fmtNum(d.gold)} gold`);
   return parts.join('  ·  ');
 }
-export const BANNER_MS = 2100;
+export const BANNER_MS = BANNERS.cleared.ms;
 
+/** The banner a game event calls for, or null. Pure. `bossName` reads the boss's display name (the snapshot's) by kind. */
+export function bannerFor(type, d, bossName = () => '') {
+  switch (type) {
+    case 'run:cleared':
+      return { kind: 'cleared', over: '', title: 'Chamber Cleared', sub: clearedLine(d) };
+    case 'kill':
+      if (!d?.boss) return null;
+      return { kind: 'boss', over: bossTitle(d.name || bossName(d.kind), d.kind), title: 'Vanquished', sub: '' };
+    case 'run:victory': {
+      const realm = d?.summary?.realmName || d?.summary?.realm || d?.realm;
+      const name = realm ? String(realm).charAt(0).toUpperCase() + String(realm).slice(1) : '';
+      return { kind: 'victory', over: 'The realms bow', title: 'Victory', sub: name ? `${name} is won` : '' };
+    }
+    case 'death-defiance':
+    case 'player-revive':
+      return { kind: 'defied', over: '', title: 'Death Defied', sub: '' };
+    default:
+      return null;
+  }
+}
+
+/**
+ * The big moments, one at a time, between painted gold ends (the room title has its own, in the HUD): "Chamber Cleared" with what
+ * it paid, "<Boss> Vanquished" stamped over a seal, "Death Defied", the run's "Victory". A higher moment cuts a lower one short;
+ * others wait their turn (hud.js bannerPush). An opened menu (not dialogue) clears it. Exported under its old name for index.jsx.
+ */
 export function ClearedBanner({ game }) {
-  const [b, setB] = useState(null);
+  const [st, setSt] = useState(null);
   useEffect(() => {
     const ctx = game.ctx;
-    let t = 0;
-    const off = ctx.on('run:cleared', (d) => {
-      clearTimeout(t);
-      setB({ key: Date.now(), line: clearedLine(d) });
-      uiSound(ctx, 'reward', { el: 'chamber-cleared' });
-      t = setTimeout(() => setB(null), BANNER_MS);
-    });
-    const offMenu = ctx.on('menu', (d) => d?.name && setB(null));
+    let s = null;
+    let timer = 0;
+    const apply = (next) => {
+      s = next;
+      setSt(next);
+      clearTimeout(timer);
+      if (next?.cur) timer = setTimeout(() => apply(bannerTick(s, performance.now())), Math.max(0, next.until - performance.now()) + 10);
+    };
+    const bossName = (kind) => {
+      const boss = ctx.sim?.state?.enemies?.find((e) => e.boss && e.kind === kind);
+      return boss?.name || '';
+    };
+    const on = (type) =>
+      ctx.on(type, (d) => {
+        const b = bannerFor(type, d, bossName);
+        if (!b) return;
+        const was = s?.cur;
+        apply(bannerPush(s, b, performance.now()));
+        if (s?.cur && s.cur !== was) uiSound(ctx, 'reward', { el: `banner-${b.kind}` });
+      });
+    const offs = ['run:cleared', 'kill', 'run:victory', 'death-defiance', 'player-revive'].map(on);
+    offs.push(ctx.on('menu', (d) => d?.name && d.name !== 'dialogue' && apply(null)));
     return () => {
-      clearTimeout(t);
-      off?.();
-      offMenu?.();
+      clearTimeout(timer);
+      for (const off of offs) off?.();
     };
   }, [game]);
+  const b = st?.cur;
   if (!b) return null;
+  const ms = BANNERS[b.kind]?.ms || BANNER_MS;
   return (
-    <div className="ew-banner" key={b.key} role="status" style={{ '--banner-ms': `${BANNER_MS}ms` }}>
+    <div className={`ew-banner is-${b.kind}`} key={b.key} role="status" style={{ '--banner-ms': `${ms}ms` }}>
+      <span className="ew-banner-band" aria-hidden="true" />
+      {(b.kind === 'boss' || b.kind === 'victory') && <span className="ew-banner-seal" aria-hidden="true" />}
+      {b.over && <p className="ew-banner-over">{b.over}</p>}
       <div className="ew-banner-row">
-        <p className="ew-banner-title">Chamber cleared</p>
+        <span className="ew-banner-end is-l" aria-hidden="true" />
+        <p className="ew-banner-title">{b.title}</p>
+        <span className="ew-banner-end is-r" aria-hidden="true" />
       </div>
       <Divider size="l" className="ew-banner-div" />
-      {b.line && <p className="ew-banner-sub">{b.line}</p>}
+      {b.sub && <p className="ew-banner-sub">{b.sub}</p>}
     </div>
   );
 }

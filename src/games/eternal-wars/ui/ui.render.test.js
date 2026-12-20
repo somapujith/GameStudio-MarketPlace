@@ -68,7 +68,7 @@ const baseSnap = {
 };
 
 describe('HUD', () => {
-  it('draws health, the cast counter, currencies, the room title and blessings, and no ability buttons', () => {
+  it('draws health, the cast gems, currencies, the room title and the blessing tray, and no ability buttons', () => {
     const h = html(Hud, {
       game: makeGame(),
       snap: { ...baseSnap, ...SAMPLE.hud, prompt: null },
@@ -78,19 +78,28 @@ describe('HUD', () => {
     expect(h).toMatch(/>64<\/b><span class="ew-hpbar-max"> \/ <span>100</);
     expect(h).toContain('aria-label="Health"');
     expect(h).toContain('ew-hpbar-frame');
-    expect(h).toContain('2 of 3 gem charges');
-    expect(h).toContain('<b>2</b><span class="ew-cast-max">/3</span>');
-    expect(h).not.toContain('ew-hpbar-tick');
+    expect(h).toContain('ew-hpbar-trail');
+    expect(h).toContain('ew-hpbar-ghost'); // where a heal is going
+    expect(h).toContain('2 of 3 cast gems');
+    expect(h.match(/class="ew-pip-gem"/g)).toHaveLength(3);
+    expect(h).toContain('data-el="shadow"'); // the gems take the held cast blessing's element (Vishasura)
+    expect(h.match(/class="ew-hpbar-tick"/g)).toHaveLength(3); // a tick every 25 health
     expect(h).toContain('/art/eternal-wars/icons/currency/punya.webp');
     expect(h).toContain('/art/eternal-wars/icons/blessings/indra-strike.webp');
     expect(h).toContain('पाताल'); // the room title, shown on entry
+    expect(h).toContain('ew-roomtitle-end is-l'); // between painted gold ends
     expect(h).toContain('>42<');
     expect(h).toContain('>135<');
     expect(h).toContain('Paataala');
     expect(h).toContain('Chamber 2');
-    expect(h.match(/class="ew-bless /g)).toHaveLength(4);
-    expect(h).toContain('ew-bless is-divine'); // the frame's metal is the rarity
-    expect(h).toContain('>Lv.2<');
+    // the tray: all four slots (special empty), the legendary in the passive column
+    expect(h.match(/class="ew-bd /g)).toHaveLength(5);
+    expect(h.match(/ew-bd is-\w+ is-empty is-slot/g)).toHaveLength(1);
+    expect(h).toContain('/art/eternal-wars/icons/slots/special.webp');
+    expect(h).toContain('ew-bd is-divine is-held g-varuna is-passive'); // the frame's metal is the rarity, the colours the giver's
+    expect(h).toContain('--g-1:#52d8c9');
+    expect(h.match(/class="ew-bd-pips"/g)).toHaveLength(1); // Venom Bolt, level 2
+    expect(h).toContain('Special: no blessing yet');
     expect(h).not.toContain('data-ability'); // no ability buttons after the first chamber
     expect(h).not.toContain('ew-realm'); // no permanent room plate
   });
@@ -107,7 +116,10 @@ describe('HUD', () => {
       ...baseSnap,
       prompt: { id: 'door', text: 'Take the door', key: 'E' },
     };
-    expect(html(Hud, { game: makeGame(), snap, device: 'kb', touch: false })).toMatch(/ew-key[^>]*>E<\/kbd>.*Take the door/);
+    expect(html(Hud, { game: makeGame(), snap, device: 'kb', touch: false })).toMatch(/ew-key[^>]*>E<\/kbd>.*<b>Take<\/b> the door/);
+    const gift = html(Hud, { game: makeGame(), snap: { ...snap, prompt: { id: 'run', text: "Accept Agni's blessing", key: 'E' } }, device: 'kb', touch: false });
+    expect(gift).toContain('<b>Accept</b> Agni&#x27;s blessing');
+    expect(gift).toContain('/art/eternal-wars/icons/givers/agni.webp'); // the target's icon
     expect(html(Hud, { game: makeGame(), snap, device: 'pad', touch: false })).toContain('ew-pad-b');
     expect(
       html(Hud, {
