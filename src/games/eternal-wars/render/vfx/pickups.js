@@ -67,6 +67,18 @@ function prefersReducedMotion() {
   }
 }
 
+/**
+ * The blessing's choice is on screen. A blessing reward is only marked taken when a card is chosen (run.js markTaken), but it is TAKEN
+ * the moment the prince reaches for it and the offer opens: the UI root carries the open menu as data-menu. (Cheap: one attribute read
+ * per frame while a gift waits. Cleaner would be the run state in update(): see the note in the report / index.js owner.)
+ */
+let uiRoot = null;
+function offerOpen() {
+  if (typeof document === 'undefined') return false;
+  if (!uiRoot || !uiRoot.isConnected) uiRoot = document.querySelector('.ew-ui');
+  return uiRoot?.getAttribute('data-menu') === 'offer';
+}
+
 export function createPickups({ scene, materials }) {
   const root = new THREE.Group();
   root.name = 'ew-pickup';
@@ -218,7 +230,7 @@ export function createPickups({ scene, materials }) {
         }
       }
       age += dt;
-      if (current && reward?.taken && gone < 0) {
+      if (current && gone < 0 && (reward?.taken || offerOpen())) {
         gone = 0;
         boon.take();
       }

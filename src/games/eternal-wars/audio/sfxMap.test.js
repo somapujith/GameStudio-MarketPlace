@@ -10,7 +10,7 @@ describe('event -> sound mapping', () => {
       swing: { combo: 1, x: 0, z: 0 }, hit: { target: 'enemy', x: 1, z: 0 }, kill: { x: 0, z: 0 }, dash: {}, cast: { kind: 'fire' },
       special: { charge: 1 }, 'player-hurt': { amount: 5, hp: 50 }, 'player-dead': {}, telegraph: { x: 0, z: 0 }, spawn: { x: 0, z: 0 },
       heal: {}, chain: {}, projectile: { owner: 'enemy', kind: 'spear' }, zone: { kind: 'fire', owner: 'enemy' }, wave: { index: 0 },
-      cleared: {}, 'boss-phase': {}, 'run:begin': {}, 'run:offer': {}, 'run:blessing': { blessing: { giver: 'indra' } }, 'run:reward': {},
+      cleared: {}, 'boss-phase': {}, 'run:begin': {}, 'run:offer': {}, 'run:blessing': { blessing: { giver: 'indra' } }, 'run:reward': {}, 'run:reward-ready': { reward: { type: 'blessing', giver: 'agni', x: 0, z: 0 } },
       'run:doors': {}, 'run:door': {}, 'dialogue:line': { speaker: 'yama' }, transition: { kind: 'descent', phase: 'out', duration: 1.6 },
       'ui:hover': {}, 'ui:click': {}, 'ui:open': {}, impact: { weight: 'heavy', x: 1, z: 0 }, 'last-kill': { x: 0, z: 0 }, 'ui:sound': { id: 'confirm' },
     };
