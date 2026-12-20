@@ -210,7 +210,7 @@ export const Lotus = memo(function Lotus({ className = '' }) {
 
 const SEAL_BEADS = Array.from({ length: 28 }, (_, i) => rot(50, 5.5, (360 / 28) * i, 50, 50));
 
-export const Seal = memo(function Seal({ word = 'यम', className = '' }) {
+export const Seal = memo(function Seal({ word = 'यम', className = '', children = null }) {
   return (
     <svg className={`ew-orn ew-seal ${className}`} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
       <circle className="o-lo" cx="51" cy="51.6" r="47" />
@@ -220,9 +220,11 @@ export const Seal = memo(function Seal({ word = 'यम', className = '' }) {
       ))}
       <circle className="o-void o-line" cx="50" cy="50" r="38" />
       <path className="o-mid o-line o-thin" d={petals(12, 50, 50, 30, 37, 3.4)} />
-      <text className="ew-seal-word" x="50" y="52" textAnchor="middle" dominantBaseline="central">
-        {word}
-      </text>
+      {children || (
+        <text className="ew-seal-word" x="50" y="52" textAnchor="middle" dominantBaseline="central">
+          {word}
+        </text>
+      )}
     </svg>
   );
 });

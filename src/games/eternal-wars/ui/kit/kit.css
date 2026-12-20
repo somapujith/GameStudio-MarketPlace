@@ -102,7 +102,13 @@
   color: var(--hl, var(--ew-gold-1));
 }
 
-/* ------------------------------------------------------------------ the scrim behind menus (a lacquer vignette, no blur) */
+/* ------------------------------------------------------------------ a menu layer + the scrim behind it (a lacquer vignette, no blur) */
+.ew-menu {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: auto;
+}
 .ew-scrim {
   position: absolute;
   inset: 0;
@@ -162,7 +168,7 @@
   transform: translateX(-50%);
   z-index: 3;
 }
-.ew-frame > :not(.ew-frame-bg):not(.ew-frame-corners):not(.ew-frame-crest) {
+.ew-frame > :where(:not(.ew-frame-bg, .ew-frame-corners, .ew-frame-crest)) {
   position: relative;
   z-index: 1;
 }

@@ -24,7 +24,6 @@ import { isCompact, uiScale } from './layout.js';
 import { applySettings, loadSettings } from './settings.js';
 import { installUiDebug } from './debug.js';
 import { flushInput } from './flush.js';
-import './menus/menus.css';
 import Gallery from './kit/Gallery.jsx';
 
 export { flushInput };

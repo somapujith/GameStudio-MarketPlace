@@ -12,14 +12,14 @@ export const ICON_IMG = `${ART}/icon.webp`;
 export const PORTRAITS = new Set(PORTRAIT_IDS);
 
 export const SPEAKERS = Object.freeze({
-  prince: { name: 'Amarendra', side: 'right' },
-  yama: { name: 'Yama', side: 'left' },
-  chitragupta: { name: 'Chitragupta', side: 'left' },
-  vishasura: { name: 'Vishasura', side: 'left' },
-  mayasura: { name: 'Mayasura', side: 'left' },
-  indra: { name: 'Indra', side: 'left' },
-  agni: { name: 'Agni', side: 'left' },
-  varuna: { name: 'Varuna', side: 'left' },
+  prince: { name: 'Amarendra', side: 'right', title: 'Prince of Mahishmati' },
+  yama: { name: 'Yama', side: 'left', title: 'Lord of death' },
+  chitragupta: { name: 'Chitragupta', side: 'left', title: 'Keeper of the ledger' },
+  vishasura: { name: 'Vishasura', side: 'left', title: 'Asura warlord' },
+  mayasura: { name: 'Mayasura', side: 'left', title: 'Architect of the Asuras' },
+  indra: { name: 'Indra', side: 'left', title: 'King of the Devas' },
+  agni: { name: 'Agni', side: 'left', title: 'Lord of fire' },
+  varuna: { name: 'Varuna', side: 'left', title: 'Lord of the waters' },
 });
 
 /** The painted portrait of a speaker: an explicit path from the dialogue record wins, else /art/eternal-wars/portraits/<speaker>.webp. */
@@ -99,6 +99,16 @@ export const SIDES = Object.freeze({
   asura: { id: 'asura', name: 'Asura', color: '#c58cff', tint: '#5a1f7a' },
 });
 
+/** The rack's lore per weapon: the Devanagari name, what the name means, and a 1..5 feel for speed / reach / weight (UI only). */
+const WEAPON_LORE = {
+  khadga: { deva: 'खड्ग', means: 'the straight sword', feel: { speed: 3, reach: 3, weight: 3 } },
+  gada: { deva: 'गदा', means: 'the war mace', feel: { speed: 1, reach: 3, weight: 5 } },
+  dhanush: { deva: 'धनुष', means: 'the bow', feel: { speed: 3, reach: 5, weight: 2 } },
+  chakra: { deva: 'चक्र', means: 'the wheel', feel: { speed: 3, reach: 4, weight: 3 } },
+  urumi: { deva: 'उरुमि', means: 'the coiled blade', feel: { speed: 3, reach: 4, weight: 2 } },
+  katar: { deva: 'कटार', means: 'the punch-dagger', feel: { speed: 5, reach: 1, weight: 3 } },
+};
+
 /** The six weapons (design document, "Weapons"). Prices come from balance.json; the Khadga is free. */
 export const WEAPONS = Object.freeze(
   [
@@ -108,7 +118,7 @@ export const WEAPONS = Object.freeze(
     { id: 'chakra', name: 'Chakra', what: 'A sharp-edged throwing discus', short: 'A ricocheting discus', plays: 'Ricochets between enemies and flies back', moves: 'A throw, and a spinning chakra that orbits the prince' },
     { id: 'urumi', name: 'Urumi', what: 'The coiled sword-whip of Kerala', short: 'A whip-sword', plays: 'Wide whipping arcs at medium range, best against crowds', moves: 'A whip arc and a full coil spin' },
     { id: 'katar', name: 'Katar', what: 'Twin punch-daggers', short: 'Punch daggers', plays: 'Very fast and close: the dash cancels into hits', moves: 'Rapid jabs and a rising uppercut' },
-  ].map((w) => ({ ...w, price: BAL.economy.forge.unlock_weapon[w.id] || 0 })),
+  ].map((w) => ({ ...w, ...WEAPON_LORE[w.id], price: BAL.economy.forge.unlock_weapon[w.id] || 0 })),
 );
 export const weaponInfo = (id) => WEAPONS.find((w) => w.id === id) || null;
 

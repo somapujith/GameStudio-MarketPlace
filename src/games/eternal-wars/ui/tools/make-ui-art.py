@@ -36,9 +36,9 @@ def grain():
     fib_h = tile_noise(rng, S, 1)[:, :1].repeat(S, 1)
     fib_v = tile_noise(rng, S, 1)[:1, :].repeat(S, 0)
     weave = 0.5 * fib_h + 0.5 * fib_v
-    dark = np.clip(0.5 - fine, 0, 1) * 0.42 + np.clip(0.5 - mottle, 0, 1) * 0.35 + np.clip(0.42 - weave, 0, 1) * 0.3
-    light = np.clip(fine - 0.68, 0, 1) * 0.5 + np.clip(mottle - 0.62, 0, 1) * 0.25
-    alpha = np.clip(dark + light, 0, 0.5)
+    dark = np.clip(0.5 - fine, 0, 1) * 0.36 + np.clip(0.5 - mottle, 0, 1) * 0.32 + np.clip(0.42 - weave, 0, 1) * 0.34
+    light = np.clip(fine - 0.74, 0, 1) * 0.22 + np.clip(mottle - 0.64, 0, 1) * 0.12
+    alpha = np.clip(dark + light, 0, 0.42)
     lum = np.where(light > dark, 255, 0)
     img = np.zeros((S, S, 4), np.uint8)
     img[..., 0] = lum

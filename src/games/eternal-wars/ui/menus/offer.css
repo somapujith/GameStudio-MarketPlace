@@ -1,10 +1,4 @@
 /* The blessing offer (UI agent). Portrait left in the giver's colour wash, head + three cards right, hints under them. */
-.ew-menu {
-  position: absolute;
-  inset: 0;
-  pointer-events: auto;
-  z-index: 30;
-}
 .ew-offer {
   --g-1: var(--ew-gold-1);
   --g-deep: var(--ew-lac-2);
