@@ -138,7 +138,9 @@ export function createBackdrop(realm, { materials, cfg }) {
       textures.push(tex);
       const mat = backMaterial(materials, tex, { haze: 0.18 });
       owned.push(mat);
-      painted = new THREE.Mesh(new THREE.PlaneGeometry(96, 54), mat);
+      // keep the painting's own proportions (the backdrops are wide panoramas, not 16:9)
+      const aspect = tex.image?.width && tex.image?.height ? tex.image.width / tex.image.height : 16 / 9;
+      painted = new THREE.Mesh(new THREE.PlaneGeometry(96, 96 / aspect), mat);
       painted.position.set(0, -4, -42);
       painted.rotation.x = -0.45;
       painted.name = 'painted-backdrop';
