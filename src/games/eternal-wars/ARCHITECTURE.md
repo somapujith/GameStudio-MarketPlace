@@ -205,3 +205,53 @@ headless browser run at a few fps: fast-forward with it).
   `[{ "name": "x", "eval": "js run in the page", "step": seconds, "wait": ms }]`. Software GL is slow: fast-forward with `debug.step`.
 - Before you report: your unit tests pass (`npx vitest run src/games/eternal-wars`), `npx vite build` passes, the screenshots look right,
   the browser console shows no errors.
+
+---
+# SLICE 1: the first playable slice (build THIS now; everything above stays the long-term contract)
+
+**Scope, in order:** title screen -> hall of Yama (the prince rises from the pool of rebirth; first time: Yama's intro, skippable;
+Chitragupta at his desk) -> weapon rack (Mayasura's forge: all six weapons shown, the Khadga equipped, the other five LOCKED with their
+Ashtadhatu price) -> the hall gate (portal) -> transition (a camera dive + painted fade) -> Paataala ARRIVAL area (first time: Vishasura's
+intro, skippable; then the first blessing shrine) -> 3 combat chambers (spear thrower, shield brute, twin-blade dancer) with doors and rewards
+-> after the 3rd clear, a sealed gate: Vishasura says the gatekeeper waits beyond, "until next time" -> back to the hall with what was earned.
+Death at any point -> the pool of rebirth. **NO bosses, NO Mahabali stall, NO other realms in slice 1.** Only the Khadga is playable.
+
+## Numbers: `src/games/eternal-wars/data/balance.json`
+A copy of `docs/eternal-wars/balance/balance.json` (the design source, checked by `docs/eternal-wars/balance/simulate.py`, 19/19 targets).
+Import it (`import BAL from '../data/balance.json'`) instead of hard-coding: reward weights, door counts, rarity odds, blessing card weights,
+level formula, enemy points (x `hp_per_point` x realm factor = health), wave sizes, Punya/gold/Ashtadhatu amounts, forge prices.
+Real-time combat numbers that the balance model abstracts (hit damage, telegraph times) live in `sim/tuning.js` and must land near the model:
+an average player loses about `pressure[0]` (0.52) health per second of fighting in Paataala and a chamber lasts 25-55 s.
+
+## Camera (WORLD agent)
+Gameplay: perspective, vertical FOV 32 degrees, pitched 52 degrees down, about 24 m from the look point, no yaw (doors at the top of the screen);
+follows the prince with ~0.15 s damping and leans up to 1.5 m toward the aim; clamped to the room. Shake on heavy hits (off with reduced motion).
+Cinematic: `ctx.view.cinematic({ target: {x, z} | 'npc:<id>', zoom, letterbox: true })` pushes in slowly on a speaker; `ctx.view.cinematic(null)` returns.
+
+## Transitions (lead adds `ctx.transition` to Game.js)
+`await ctx.transition(kind)` with kind 'descent' (hall -> Paataala), 'rebirth' (death -> hall), 'chamber' (door -> next chamber), 'slice-end'.
+It emits `transition {kind, phase: 'out', duration}`, waits, the caller loads the next chamber, then emits `transition {kind, phase: 'in', duration}`.
+WORLD animates the camera for it (the dive through the gate for 'descent'); UI draws the full-screen painted fade / ink wipe.
+
+## Dialogue (RUN agent owns the data + logic, UI draws it)
+`run/dialogue.js`: records `{ id, priority, playOnce, requires: { flagsTrue: [], flagsFalse: [], minRuns, maxRuns, seen: [], notSeen: [] },
+lines: [{ speaker: 'yama'|'vishasura'|'chitragupta'|'prince', text }] }`, chosen like this: the highest priority record whose requirements hold.
+`ctx.dialogue = { play(idOrTopic) -> Promise, next(), skip(), current }`: opens `ctx.openMenu('dialogue')`; snapshot key
+`dialogue { id, speaker, name, portrait, text, index, total }`. Skip ends the whole conversation at once. Events `dialogue:start|line|end`.
+Saved in `ctx.save` ('story': seen ids, flags, runs). Write the slice's lines: Yama's first greeting + 6 short post-run lines, Chitragupta 4,
+Vishasura's first-meeting intro (6-8 lines, explains the war and the blessings) + 4 short repeat lines + the slice-end line. Plain, mythic, short.
+
+## The hall (RUN: logic and prompts; WORLD: the room; ACTORS: Yama, Chitragupta, the weapons on the rack)
+Stations: `pool` (spawn), `throne` (Yama: talk), `desk` (Chitragupta: talk / records), `rack` (opens menu 'rack'), `gate` (portal: 'Descend to
+Paataala'), `wheel` (shown, locked: "The Wheel of Karma awakens soon"). Snapshot `forge { weapons: [{ id, name, unlocked, equipped, price }],
+ashtadhatu }`; `ctx.run.equip(id)`, `ctx.run.unlock(id)` (spends Ashtadhatu from the save). Slice: only the Khadga can be equipped.
+
+## Characters: stand-ins now, real 3D later (ACTORS)
+3D models will arrive as `public/models/eternal-wars/<kind>.glb` (prince, spear, brute, dancer, yama, chitragupta, vishasura) with clips named
+`idle run dash strike1 strike2 strike3 special cast hurt death rise talk`. Until a file exists, draw the procedural stand-in. Load with
+GLTFLoader when present (lazy, cached, one AnimationMixer per actor, clip chosen from the sim fields); fall back silently when absent.
+
+## Art in slice 1
+Concept art to match: `A:\Coding\Projects\GameHub\assets-source\eternal-wars\concepts\` 07 (chamber), 09 (hall), 02 (Paataala), 11.
+Final character designs: `A:\Coding\Projects\GameHub\assets-source\eternal-wars\characters\final\` (sheet-*.png, portrait-*.png).
+Painted backdrops come later from the lead as `public/art/eternal-wars/backdrops/{hall,paataala}.webp`: load them if present, else your own.
