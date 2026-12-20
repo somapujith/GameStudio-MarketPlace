@@ -60,6 +60,10 @@ export function modelNow(kind) {
   return undefined;
 }
 
+// arms that keep the model's own pose in every clip: the generated NPC grips a prop (Vishasura's spear, Yama's mace) with an arm the
+// stand-in animation would swing elsewhere; held at rest the prop stays upright in the hand as sculpted
+export const HOLD = Object.freeze({ vishasura: ['uArmL', 'fArmL', 'handL'], yama: ['uArmR', 'fArmR', 'handR'] });
+
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _v = new THREE.Vector3();
@@ -69,8 +73,16 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 /** Make a loaded glTF easy to drive (see the header). Mutates and returns { gltf, SkeletonUtils, kind, sockets, k }. Pure of the DOM. */
 export function prepareModel(model) {
   const { gltf } = model;
-  // clips: start at 0; drop the constant translation / scale tracks of the non-root bones
+  // clips: start at 0; drop the constant translation / scale tracks of the non-root bones; held arms keep their rest rotation
+  const hold = new Set(HOLD[model.kind] || []);
   for (const clip of gltf.animations || []) {
+    if (hold.size) {
+      clip.tracks = clip.tracks.map((tr) => {
+        const [node, prop] = splitTrack(tr.name);
+        const b = hold.has(node) && prop === 'quaternion' ? gltf.scene.getObjectByName(node) : null;
+        return b ? new THREE.QuaternionKeyframeTrack(tr.name, [tr.times[0], tr.times[tr.times.length - 1]], [...b.quaternion.toArray(), ...b.quaternion.toArray()]) : tr;
+      });
+    }
     let t0 = Infinity;
     for (const tr of clip.tracks) if (tr.times.length) t0 = Math.min(t0, tr.times[0]);
     clip.tracks = clip.tracks.filter((tr) => {

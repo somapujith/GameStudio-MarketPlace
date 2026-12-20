@@ -32,23 +32,23 @@
       ]
     },
     "vishasura": {
-      "src": "final/r02-vishasura/vishasura-s3-rigged.glb",
-      "armClean": true,
+      "src": "final2/r02-vishasura/vishasura-s1-rigged.glb",
       "props": [
         {
           "name": "spear",
-          "bone": "handL",
           "x": 0.39,
-          "y": -0.18,
-          "r": 0.055,
+          "y": -0.2,
+          "r": 0.05,
           "z": [
             0,
             2.2
           ],
-          "headZ": 1.7,
-          "headR": 0.17
+          "headZ": 1.74,
+          "headR": 0.2,
+          "bone": "fArmL"
         }
-      ]
+      ],
+      "stretch": 0
     },
     "yama": {
       "src": "final/r03-yama/yama-s2-rigged.glb",
@@ -106,7 +106,8 @@
             ]
           ]
         }
-      ]
+      ],
+      "stretch": 0
     },
     "chitragupta": {
       "src": "final/r04-chitragupta/chitragupta-s1-rigged.glb"

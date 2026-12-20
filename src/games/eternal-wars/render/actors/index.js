@@ -41,7 +41,8 @@ const CHAIN = {
 // the painted look of a real model: its own texture carries the detail, so no world-space brush (it would swim over a moving body)
 // and a lighter halftone; the stand-ins' rim and grazing ink stay
 const GLB_PAINT = { brush: 0, halftone: 0.25, rim: 2.2, ink: 0.4 };
-const GLB_GAIN = 1.5; // the generated textures are darker than the stand-ins' picked colours: lift them so the hero pops off the floor
+// the generated textures are darker than the stand-ins' picked colours: lift them so the hero pops off the floor (Yama stays dark)
+const GLB_GAIN = { prince: 1.5, yama: 1.15, default: 1.4 };
 // a model's size over its stand-in's (the models are built at the sheets' heights; Yama fills his giant's throne)
 const GLB_SCALE = { yama: 1.25 };
 // the models' ink hull (metres along the normals): a little bolder than the stand-ins' so a detailed texture still reads as one shape
@@ -81,14 +82,14 @@ function createLibrary(materials) {
       return vc;
     },
     /** The painted material for a model's own (PBR) material: the paint shader with its colour texture, one per texture. */
-    glbMaterial(src) {
+    glbMaterial(src, kind) {
       const map = src?.map || null;
       const key = map ? map.uuid : `c:${src?.color?.getHexString?.() || 'fff'}`;
       if (!glbMats.has(key)) {
         let m = null;
         try {
           m = materials.paint({ color: map ? '#ffffff' : `#${src?.color?.getHexString?.() || 'ffffff'}`, map, ...GLB_PAINT });
-          if (m?.color && map) m.color.setScalar(GLB_GAIN);
+          if (m?.color && map) m.color.setScalar(GLB_GAIN[kind] ?? GLB_GAIN.default);
         } catch {
           m = null;
         }
@@ -275,7 +276,7 @@ export function createActors({ scene, materials, ctx }) {
 
   function swapToModel(a, model) {
     try {
-      const glb = instantiateModel(model, { materialFor: (m) => lib.glbMaterial(m) });
+      const glb = instantiateModel(model, { materialFor: (m) => lib.glbMaterial(m, a.dk) });
       const src = glb.skinned[0];
       if (!src) throw new Error('no skinned mesh');
       // the stand-in goes; the model brings its own ink hull and flash shell (twins of its mesh), so hits and deaths read the same
