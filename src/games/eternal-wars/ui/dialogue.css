@@ -51,12 +51,13 @@
 
 .ew-dlg-por {
   position: absolute;
-  bottom: 0;
+  bottom: -0.8em; /* the painted cut (a ragged hem on some figures) hangs just past the bottom edge */
   left: 1.5vw;
   z-index: 1;
   height: min(90vh, 52em);
   width: min(40vw, 34.7em);
   pointer-events: none;
+  transform-origin: 50% 100%;
   animation: ew-dlg-portrait-in 420ms var(--ew-ease-out) both;
 }
 .ew-dlg.is-right .ew-dlg-por {
@@ -104,10 +105,8 @@
   height: 100%;
   object-fit: contain;
   object-position: bottom left;
-  transform-origin: 40% 100%;
-  -webkit-mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%);
-  mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%); /* the waist fades instead of ending in a straight cut */
-  animation: ew-dlg-breathe 4.8s 500ms ease-in-out infinite; /* idle: the figure breathes (stays inside its box: the top never leaves the screen) */
+  transform-origin: 40% 100%; /* the figure rises from the bottom edge of the screen: its waist cut sits on the edge */
+  animation: ew-dlg-breathe 4.8s 500ms ease-in-out infinite; /* idle: the figure breathes about its waist (the cut never leaves the edge) */
 }
 .ew-dlg.is-right .ew-dlg-portrait {
   object-position: bottom right;
@@ -116,10 +115,10 @@
 @keyframes ew-dlg-breathe {
   0%,
   100% {
-    transform: translateY(0) scale(1);
+    transform: scale(1);
   }
   50% {
-    transform: translateY(-0.15em) scale(1.01);
+    transform: scale(1.012, 1.016);
   }
 }
 @keyframes ew-dlg-portrait-in {

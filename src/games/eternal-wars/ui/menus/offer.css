@@ -78,10 +78,11 @@
 .ew-bgreet-por {
   position: absolute;
   left: 1.5vw;
-  bottom: 0;
+  bottom: -0.8em; /* the figure rises from the bottom edge: its painted cut hangs just past it */
   height: min(92vh, 50em);
   width: min(42vw, 34em);
   pointer-events: none;
+  transform-origin: 50% 100%;
   animation: ew-bgreet-por-in 440ms calc(var(--gd, 260ms)) var(--ew-ease-out) both;
 }
 @keyframes ew-bgreet-por-in {
@@ -134,17 +135,16 @@
   object-fit: contain;
   object-position: bottom left;
   transform-origin: 40% 100%;
-  -webkit-mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%);
-  mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%);
   animation: ew-idle-breathe 4.6s 900ms ease-in-out infinite;
 }
+/* idle: a figure breathes about its waist, which stays on the bottom edge of the screen */
 @keyframes ew-idle-breathe {
   0%,
   100% {
-    transform: translateY(0) scale(1);
+    transform: scale(1);
   }
   50% {
-    transform: translateY(-0.18em) scale(1.012);
+    transform: scale(1.012, 1.016);
   }
 }
 .ew-bgreet-box {
@@ -271,9 +271,9 @@
 .ew-bhero {
   position: absolute;
   left: -0.5em;
-  bottom: 0;
+  bottom: -1.6em; /* the prince's hem goes past the bottom edge: he rises from it */
   height: min(96%, 44em);
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 560 / 826;
   max-width: 36%;
   z-index: 1;
   pointer-events: none;
@@ -297,8 +297,6 @@
   position: absolute;
   inset: 0;
   transform-origin: 45% 100%;
-  -webkit-mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%);
-  mask-image: linear-gradient(to bottom, #000 66%, rgba(0, 0, 0, 0.55) 82%, transparent 97%);
 }
 .ew-offer.is-choose .ew-bhero-fig {
   animation: ew-idle-breathe 5s 700ms ease-in-out infinite;
