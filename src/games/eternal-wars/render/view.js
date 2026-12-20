@@ -428,6 +428,7 @@ export function createView({ canvas, ctx }) {
       capture: (on = true) => view.plate.capture(on),
       pose: () => view.plate.pose(),
       off: (v = true) => view.plate.off(v),
+      grade: (g) => plates.setGrade(g),
       get active() {
         return view.plate.active;
       },
