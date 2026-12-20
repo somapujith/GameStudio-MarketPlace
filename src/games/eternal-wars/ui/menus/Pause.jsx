@@ -36,7 +36,7 @@ function BlessingRow({ b, i }) {
           {b.level > 1 && <span className="ew-prow-lv ew-num">Lv.{b.level}</span>}
         </p>
         <p className="ew-prow-meta" style={{ '--rar': rar.color }}>
-          <span className="ew-prow-rar">{rar.name}</span> · {cardTag(b)} · {giver.name} ({(SIDES[b.side] || SIDES[giver.side])?.name})
+          <span className="ew-prow-rar">{rar.name}</span> {cardTag(b).toLowerCase()}, from {giver.name}
         </p>
         {b.text && (
           <p className="ew-prow-text">
@@ -57,7 +57,7 @@ function RunSide({ snap }) {
   ];
   return (
     <Frame className="ew-pause-side ew-anim" corners>
-      <MenuTitle kicker="This life" title="Blessings held" align="left" divider={false} />
+      <MenuTitle title="Blessings held" align="left" divider={false} />
       {list.length ? (
         <ul className="ew-plist">
           {list.slice(0, 8).map((b, i) => (
@@ -94,8 +94,9 @@ export default function Pause({ game, snap, onSettings, onLeave = leaveGame }) {
   return (
     <div className={`ew-menu ew-pause ${run ? 'is-run' : ''}`} ref={root}>
       <div className="ew-scrim" />
+      <div className="ew-pause-row">
       <Frame className="ew-pause-main ew-anim" crest>
-        <MenuTitle kicker={[where.title, where.sub].filter(Boolean).join(' · ')} title="Paused" />
+        <MenuTitle title="Paused" sub={[where.title, where.sub].filter(Boolean).join(', ')} />
         <nav className="ew-pause-list">
           <Plate
             tone="quiet"
@@ -130,6 +131,7 @@ export default function Pause({ game, snap, onSettings, onLeave = leaveGame }) {
         {confirm && <p className="ew-pause-warn">The blessings of this life are lost; what you earned is kept.</p>}
       </Frame>
       {run && <RunSide snap={snap} />}
+      </div>
     </div>
   );
 }

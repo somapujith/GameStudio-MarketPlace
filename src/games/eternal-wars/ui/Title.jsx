@@ -46,6 +46,7 @@ export default function Title({ game, device, active = true, onSettings }) {
         <p className="ew-title-kicker">Fight up through the realms of the afterlife</p>
         <div className="ew-title-actions">
           <Plate
+            tone="quiet"
             size="lg"
             className="ew-title-begin"
             onClick={begin}
@@ -56,7 +57,7 @@ export default function Title({ game, device, active = true, onSettings }) {
           >
             Begin
           </Plate>
-          <Plate tone="quiet" className="ew-title-settings" onClick={onSettings} data-ui="title-settings">
+          <Plate tone="quiet" size="lg" className="ew-title-settings" onClick={onSettings} data-ui="title-settings">
             Settings
           </Plate>
         </div>

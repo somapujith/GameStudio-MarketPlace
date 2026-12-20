@@ -20,8 +20,8 @@ export default function Generic({ game, name, device }) {
   return (
     <div className="ew-menu ew-generic" ref={root}>
       <div className="ew-scrim" />
-      <Frame className="ew-generic-panel ew-anim" crest>
-        <MenuTitle kicker="Not yet" title={TITLES[name] || 'Sealed'} sub="This awakens soon." />
+      <Frame className="ew-generic-panel ew-anim">
+        <MenuTitle title={TITLES[name] || 'Sealed'} sub="This awakens soon." />
         <CloseButton onClick={close} device={device} />
       </Frame>
     </div>

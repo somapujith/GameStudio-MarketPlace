@@ -11,7 +11,7 @@ import { Glyph } from '../Glyph.jsx';
 import { ART, SIDES, giverInfo, paletteVars, rarityInfo } from '../art.js';
 import { blessingElement } from '../format.js';
 import { useMenuInput } from '../useMenuInput.js';
-import { ArtIcon, Divider, Pips, Plate } from '../kit/Kit.jsx';
+import { ArtIcon, Pips, Plate } from '../kit/Kit.jsx';
 import { blessingIconUrl, iconUrl } from '../kit/icons.js';
 import { uiSound } from '../kit/sound.js';
 import { markSeen, seenSet } from '../hud.js';
@@ -73,7 +73,6 @@ export function OfferCard({ card, index, device, onPick, seen, state = null }) {
     >
       <span className="ew-card-bg" aria-hidden="true" />
       {device === 'kb' && <kbd className="ew-key ew-card-num">{index + 1}</kbd>}
-      {m.isNew && <span className="ew-card-new">New</span>}
       <span className="ew-card-icon" aria-hidden="true">
         <ArtIcon url={blessingIconUrl(card)} fallback={<Icon name={castIcon(el)} size="62%" />} />
       </span>
@@ -106,7 +105,10 @@ export function OfferCard({ card, index, device, onPick, seen, state = null }) {
             Replaces <b>{m.replaces}</b>
           </span>
         )}
-        <span className="ew-card-rarity">{rarity.name}</span>
+        <span className="ew-card-rarity">
+          {m.isNew && <span className="ew-card-new">New</span>}
+          {rarity.name}
+        </span>
       </span>
     </button>
   );
@@ -124,26 +126,16 @@ function GiverHead({ giver, kind, offer }) {
       </span>
       <h2 className="ew-offer-name">{t.title}</h2>
       <p className="ew-offer-sub">{t.sub}</p>
-      <Divider size="s" className="ew-offer-div" />
       {line && <p className="ew-offer-line">{line}</p>}
     </header>
   );
 }
 
+// eslint-disable-next-line no-unused-vars
 function Hints({ device, n }) {
   if (device === 'touch') return <p className="ew-offer-hint ew-anim">Tap a blessing to take it</p>;
   return (
     <p className="ew-offer-hint ew-anim">
-      {device === 'kb' && (
-        <span>
-          {Array.from({ length: n }, (_, i) => (
-            <kbd key={i} className="ew-key">
-              {i + 1}
-            </kbd>
-          ))}
-          Choose
-        </span>
-      )}
       <span>
         <Glyph action="confirm" device={device} />
         Take

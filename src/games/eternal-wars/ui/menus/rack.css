@@ -245,8 +245,8 @@
 .ew-rack-feel {
   display: grid;
   grid-template-columns: repeat(3, auto);
-  gap: 1.6em;
-  margin-top: 1.1em;
+  gap: 1.5em;
+  margin-top: 1.5em;
 }
 .ew-rack-left {
   display: grid;
@@ -322,4 +322,12 @@
 .ew-ui.is-compact .ew-rack-panel.ew-frame {
   right: 50%;
   transform: translate(50%, -50%);
+}
+/* "Equipped" is a state of the chosen weapon, not a dead button */
+.ew-rack-act.is-state.ew-plate[disabled] {
+  color: var(--ew-gold-1);
+}
+.ew-rack-act.is-state.ew-plate[disabled] .ew-plate-face {
+  border-image-source: url('/art/eternal-wars/ui/painted/plate-hi.webp');
+  filter: none;
 }

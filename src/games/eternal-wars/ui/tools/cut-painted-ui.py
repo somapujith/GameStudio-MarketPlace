@@ -47,6 +47,23 @@ def lifted(before, after, box):
     return out
 
 
+# the lacquer of the painted panels and plates came out navy; the world is warm plum and umber, so their dark fill is re-tinted
+# (luminance kept, so the brush grain survives; gold, bronze and ink are left alone)
+WARM = np.array([1.30, 0.94, 1.02], np.float32)
+
+
+def warm(img, limit=96):
+    out = img.copy()
+    rgb = out[..., :3].astype(np.float32)
+    dark = rgb.max(axis=2) < limit
+    lum = rgb @ np.array([0.299, 0.587, 0.114], np.float32)
+    w = np.clip((limit - rgb.max(axis=2)) / 24.0, 0.0, 1.0)[..., None]  # soft edge into the gold
+    tinted = np.clip(lum[..., None] * WARM, 0, 255)
+    rgb = np.where(dark[..., None], rgb * (1 - w) + tinted * w, rgb)
+    out[..., :3] = rgb.astype(np.uint8)
+    return out
+
+
 def write(name, img, f=1.0, q=90):
     out = K.scale(img, f) if f != 1.0 else np.ascontiguousarray(img)
     K.save_webp(out, os.path.join(OUT, f'{name}.webp'), q)
@@ -62,7 +79,7 @@ def hud():
     write('hp-fill', K.crop(rgba, fill, 0), 0.5)
     for nm, box in zip(['common', 'rare', 'epic', 'divine'], [d0, d1, d2, d3]):
         write(f'diamond-{nm}', K.crop(rgba, box), 0.45)
-    write('ring', K.crop(rgba, ring), 0.45)
+    write('ring', warm(K.crop(rgba, ring)), 0.45)
     write('pip-lit', K.crop(rgba, p0), 0.5)
     write('pip-dim', K.crop(rgba, p1), 0.5)
     # the button plates: lift the top-centre lotus off (it would stretch) and keep it as its own piece
@@ -74,7 +91,7 @@ def hud():
         if nm == 'plate-hi':
             write('plate-lotus', lifted(before, rgba, (cx - 66, y0 - 2, cx + 66, y0 + 56)), 0.5)
         sub = rgba[box[1] - 4:box[3] + 4, box[0] - 4:box[2] + 4]
-        write(nm, K.crop(sub, K.pieces(sub)[0]), 0.5)
+        write(nm, warm(K.crop(sub, K.pieces(sub)[0])), 0.5)
 
 
 def cards():
@@ -94,7 +111,7 @@ def ornaments():
     write('underline', K.crop(rgba, underline), 0.5)
     for nm, box in (('tl', c_tl), ('tr', c_tr), ('bl', c_bl), ('br', c_br)):
         write(f'corner-{nm}', K.crop(rgba, box), 0.5)
-    write('seal', K.crop(rgba, seal), 0.5)
+    write('seal', warm(K.crop(rgba, seal)), 0.5)
     write('chevron-l', K.crop(rgba, chev_l), 0.5)
     write('chevron-r', K.crop(rgba, chev_r), 0.5)
 
@@ -108,7 +125,7 @@ def panel():
     before = rgba.copy()
     patch(rgba, (cx - 150, 0, cx + 150, y0 + 160), cx - 480)
     write('panel-crest', lifted(before, rgba, (cx - 140, y0 - 2, cx + 140, y0 + 118)), 0.6)
-    write('panel', K.crop(rgba, K.pieces(rgba)[0]), 0.6)
+    write('panel', warm(K.crop(rgba, K.pieces(rgba)[0])), 0.6)
 
 
 def dialogue():

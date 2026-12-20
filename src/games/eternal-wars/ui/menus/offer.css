@@ -141,7 +141,7 @@
   flex-direction: column;
   align-items: center;
   width: calc(351 * var(--ck));
-  min-height: calc(500 * var(--ck));
+  min-height: calc(450 * var(--ck));
   padding: calc(172 * var(--ck)) calc(46 * var(--ck)) calc(54 * var(--ck));
   border: 0;
   background: none;
@@ -215,14 +215,8 @@
   left: calc(54 * var(--ck));
 }
 .ew-card-new {
-  position: absolute;
-  top: calc(128 * var(--ck));
-  right: calc(56 * var(--ck));
-  font: 700 0.6em/1 var(--ew-font-text);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  margin-right: 0.75em;
   color: var(--ew-gold-1);
-  text-shadow: 0 0.08em 0 var(--ew-ink);
 }
 .ew-card-giver {
   font: 600 0.6em/1.2 var(--ew-font-text);
@@ -249,7 +243,7 @@
 }
 .ew-card-text {
   flex: 1;
-  margin-top: 0.75em;
+  margin-top: 0.6em;
   font: 400 0.92em/1.4 var(--ew-font-text);
   color: var(--ew-parch);
   text-wrap: pretty;
@@ -307,8 +301,9 @@
 .ew-card[data-cur] {
   transform: translateY(-0.5em);
 }
-.ew-cards:has([data-cur]) .ew-card:not([data-cur]):not(.is-chosen) {
-  filter: brightness(0.72) saturate(0.85);
+.ew-cards:has([data-cur]) .ew-card:not([data-cur]):not(.is-chosen) .ew-card-bg,
+.ew-cards:has([data-cur]) .ew-card:not([data-cur]):not(.is-chosen) .ew-card-icon {
+  filter: brightness(0.62) saturate(0.8);
 }
 .ew-card:focus .ew-card-icon,
 .ew-card[data-cur] .ew-card-icon {

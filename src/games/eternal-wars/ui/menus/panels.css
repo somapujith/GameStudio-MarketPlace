@@ -11,8 +11,7 @@
 }
 .ew-mtitle-sub {
   max-width: 32em;
-  margin-top: 0.25em;
-  font: 400 1em/1.4 var(--ew-font-text);
+  font: 400 0.9em/1.4 var(--ew-font-text);
   color: var(--ew-parch-dim);
 }
 .ew-mtitle-div {
@@ -20,19 +19,27 @@
 }
 
 /* ------------------------------------------------------------------ pause */
-.ew-pause-main.ew-frame {
+.ew-pause-row {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2em;
+  padding: 3em;
+  pointer-events: none;
+}
+.ew-pause-row > * {
+  pointer-events: auto;
+}
+.ew-pause.is-run .ew-pause-row {
+  align-items: stretch;
+  padding: 14vh 3em;
+}
+.ew-pause-main.ew-frame {
   width: 21em;
   padding: 2.25em 2.25em 2em;
-  transform: translate(-50%, -50%);
-  animation: ew-pause-in 220ms var(--ew-ease-out) backwards;
-}
-.ew-pause.is-run .ew-pause-main.ew-frame {
-  left: max(4em, 9vw);
-  transform: translateY(-50%);
-  animation-name: ew-pause-in-l;
+  animation: ew-fade-in 220ms var(--ew-ease-out) backwards;
 }
 @keyframes ew-pause-in {
   from {
@@ -63,16 +70,11 @@
   text-align: center;
 }
 .ew-pause-side.ew-frame {
-  position: absolute;
-  top: 50%;
-  right: max(3em, 6vw);
-  width: min(34em, calc(100vw - 36em));
-  max-height: calc(100vh - 6em);
-  padding: 2em 2.25em 1.75em;
-  transform: translateY(-50%);
+  width: min(34em, calc(100vw - 30em));
+  padding: 2.25em 2.25em 1.75em;
   display: grid;
   grid-template-rows: auto 1fr auto auto;
-  animation: ew-pause-side-in 260ms 60ms var(--ew-ease-out) backwards;
+  animation: ew-fade-in 260ms 60ms var(--ew-ease-out) backwards;
 }
 @keyframes ew-pause-side-in {
   from {
@@ -82,8 +84,9 @@
 }
 .ew-plist {
   display: grid;
-  gap: 0.75em;
-  margin: 1em 0 0;
+  align-content: start;
+  gap: 0.85em;
+  margin: 1.25em 0 0;
   padding: 0 0.25em 0.5em 0;
   list-style: none;
   overflow: hidden auto;
@@ -112,10 +115,8 @@
   color: var(--ew-parch-dim);
 }
 .ew-prow-meta {
-  margin-top: 0.2em;
-  font: 600 0.6em/1.2 var(--ew-font-text);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  margin-top: 0.15em;
+  font: 400 0.8em/1.2 var(--ew-font-text);
   color: var(--ew-parch-faint);
 }
 .ew-prow-rar {
@@ -191,6 +192,13 @@
 .ew-tabs .ew-seg-btn {
   min-width: 6em;
 }
+.ew-settings-head .ew-close {
+  margin-left: 1.5em;
+}
+.ew-set-list .ew-seg,
+.ew-set-list .ew-toggle {
+  margin-left: -0.75em;
+}
 .ew-set-list {
   display: grid;
   gap: 0.25em;
@@ -262,7 +270,6 @@
 .ew-ui.is-compact .ew-pause-side {
   display: none;
 }
-.ew-ui.is-compact .ew-pause.is-run .ew-pause-main.ew-frame {
-  left: 50%;
-  transform: translate(-50%, -50%);
+.ew-ui.is-compact .ew-pause.is-run .ew-pause-row {
+  align-items: center;
 }

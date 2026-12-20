@@ -166,7 +166,9 @@ function Vitals({ game, snap }) {
             role="img"
             aria-label={`${gems} of ${gemMax} gem charges`}
           >
-            <span className="ew-cast-gem" aria-hidden="true" />
+            <span className="ew-cast-gem" aria-hidden="true">
+              <i />
+            </span>
             <span className="ew-cast-n">
               <b>{gems}</b>
               <span className="ew-cast-max">/{gemMax}</span>
@@ -377,7 +379,7 @@ export function Prompt({ game, prompt, device, raised = false }) {
 
 export default function Hud({ game, snap, device, touch, reduced = false, hints = 'auto' }) {
   const vis = useHudVisibility(game);
-  const hidden = hudHidden(vis, snap);
+  const hidden = hudHidden(vis, snap) || !!(snap.menu && snap.menu !== 'dialogue');
   const keyHints = showKeyHints(snap, hints, touch);
   return (
     <div className={`ew-hud ${touch ? 'is-touch' : ''} ${hidden ? 'is-hidden' : ''}`} aria-hidden={hidden || undefined}>

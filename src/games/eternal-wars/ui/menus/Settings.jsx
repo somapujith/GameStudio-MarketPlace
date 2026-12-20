@@ -80,7 +80,7 @@ export default function Settings({ game, device, settings, onChange, onBack, tou
   return (
     <div className="ew-menu ew-settings" ref={root}>
       <div className="ew-scrim" />
-      <Frame className="ew-settings-panel ew-anim" crest>
+      <Frame className="ew-settings-panel ew-anim">
         <div className="ew-settings-head">
           <MenuTitle title="Settings" align="left" divider={false} />
           <div className="ew-seg ew-tabs" role="tablist">

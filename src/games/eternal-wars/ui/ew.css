@@ -132,14 +132,8 @@
   pointer-events: auto;
   font-family: inherit;
 }
-.ew-ui h1,
-.ew-ui h2,
-.ew-ui h3,
-.ew-ui p,
-.ew-ui dl,
-.ew-ui dd,
-.ew-ui ul,
-.ew-ui ol {
+/* zero specificity, so a component's own margins win */
+.ew-ui :where(h1, h2, h3, p, dl, dd, ul, ol) {
   margin: 0;
 }
 .ew-ui :focus {

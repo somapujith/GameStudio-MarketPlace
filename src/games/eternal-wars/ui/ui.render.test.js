@@ -257,7 +257,7 @@ describe('weapon rack', () => {
     expect(h).toContain('Equipped');
     expect(h).toContain('ew-wtile is-soon');
     expect(h).toContain('>8<'); // the Katar's price
-    expect(h).toContain('<b>2</b> Ashtadhatu');
+    expect(h).toContain('<b>3</b> Ashtadhatu');
     expect(h).toContain('The prince&#x27;s straight sword');
   });
   it('works without a forge in the snapshot', () => {
