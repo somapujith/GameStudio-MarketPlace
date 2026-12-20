@@ -215,6 +215,8 @@ export function familyOf(kind) {
 
 const SETS = { hero: HERO, spear: SPEAR, brute: BRUTE, dancer: DANCER, vishasura: VISHASURA, yama: YAMA, chitra: CHITRA, dummy: DUMMY };
 
+const STRIKES = ['strike1', 'strike2', 'strike3'];
+
 /** Default action lengths (s) when the sim does not say (entity.actionDur wins). */
 export const DUR = { strike1: 0.32, strike2: 0.32, strike3: 0.5, cast: 0.4, dash: 0.2, hurt: 0.3, attack: 0.4, windup: 0.6, recover: 0.4, stagger: 0.4, dead: 0.9, rise: 1.4, release: 0.45, spawn: 0.8 };
 
@@ -230,7 +232,7 @@ export function clipOf(v) {
   if (v.releasing) return 'release';
   switch (v.action) {
     case 'strike':
-      return `strike${Math.min(3, Math.max(1, v.combo || 1))}`;
+      return STRIKES[Math.min(3, Math.max(1, v.combo || 1)) - 1];
     case 'run':
     case 'move':
       return 'run';

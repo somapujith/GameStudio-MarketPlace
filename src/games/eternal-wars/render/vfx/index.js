@@ -14,6 +14,7 @@ import { createPickups, pickupColour } from './pickups.js';
 const ELEMENT = { physical: '#ffd9a0', fire: '#ff7a2e', lightning: '#bfe3ff', water: '#3fe0d0', shadow: '#b070ff', venom: '#9be05a', bolt: '#bfe3ff', wave: '#3fe0d0', quake: '#e0b070' };
 const CAPS = { low: 110, medium: 220, high: 320 };
 const TAU = Math.PI * 2;
+const EMPTY = Object.freeze([]);
 const SEG_FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'age', 'life', 'size', 'r', 'g', 'b', 'born'];
 const TRAIL = { up: 0.6, life: 0.22, size: 0.05, grav: 0 };
 const col = new THREE.Color();
@@ -585,7 +586,7 @@ export function createVfx({ scene, materials, ctx }) {
 
     // projectiles
     for (const s of projs) s.used = false;
-    for (const pr of sim?.projectiles || []) {
+    for (const pr of sim?.projectiles || EMPTY) {
       let slot = null;
       for (const s of projs) if (s.id === pr.id) slot = s;
       if (!slot) for (const s of projs) if (s.id === null) slot = s;
@@ -626,7 +627,7 @@ export function createVfx({ scene, materials, ctx }) {
 
     // zones
     for (const s of zones) s.used = false;
-    for (const zn of sim?.zones || []) {
+    for (const zn of sim?.zones || EMPTY) {
       let slot = null;
       for (const s of zones) if (s.id === zn.id) slot = s;
       if (!slot) for (const s of zones) if (s.id === null) slot = s;

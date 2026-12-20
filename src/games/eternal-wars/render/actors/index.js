@@ -14,10 +14,12 @@ import { createGhosts } from './ghosts.js';
 import { createGallery } from './gallery.js';
 import { instantiateModel, modelNow } from './glb.js';
 import { npcsForChamber, sharedFor } from './shared.js';
+import { createRack } from './rack.js';
 
 const TAU = Math.PI * 2;
 const wrap = (a) => a - TAU * Math.floor((a + Math.PI) / TAU);
 const FADE = { strike1: 0.06, strike2: 0.06, strike3: 0.08, dash: 0.05, hurt: 0.05, stagger: 0.05, attack: 0.05, release: 0.05, dead: 0.1, idle: 0.18, run: 0.14 };
+const CLIP_ID = Object.fromEntries(['idle', 'run', 'strike1', 'strike2', 'strike3', 'dash', 'cast', 'special', 'release', 'hurt', 'stagger', 'dead', 'rise', 'spawn', 'talk', 'windup', 'attack', 'recover', 'block'].map((c, i) => [c, i + 1]));
 const SIM_TIMED = new Set(['strike1', 'strike2', 'strike3', 'dash', 'cast', 'hurt', 'stagger', 'windup', 'attack', 'recover', 'block']);
 const SHADOW_R = { brute: 0.75, yama: 0.42, dummy: 0.4 };
 // cloth chain tuning per family: rest angle, swing gain, parent compensation and which parents carry it
@@ -93,6 +95,8 @@ export function createActors({ scene, materials, ctx }) {
   const ghosts = createGhosts({ scene, materials });
   const gallery = createGallery({ ctx, shared, emitFx: (type, data) => shared.fx?.(type, { ...data, gallery: true }) });
   const actors = new Map();
+  const rack = createRack({ scene, material: lib.vertexMaterial() });
+  let forgeState = null;
   let frame = 0;
   let talkSpeaker = null;
   let npcChamber = undefined;
@@ -178,7 +182,7 @@ export function createActors({ scene, materials, ctx }) {
       id, kind, dk, npc, family, d, group, body, bones, skeleton, meshes, inkMesh, shell,
       scale: d.scale,
       out: new Float32Array(PL), from: new Float32Array(PL), target: new Float32Array(PL),
-      key: '', clip: 'idle', t: 0, fade: 1, fadeDur: 0.15,
+      key: -1, clip: 'idle', t: 0, fade: 1, fadeDur: 0.15,
       phase: 0, time: Math.random() * 10, chain: createChain(),
       yaw: 0, lx: NaN, lz: NaN, vx: 0, vz: 0, turn: 0,
       riseT: -1, releaseT: -1, local: null, localN: 0, kick: 0, wobble: { x: 0, v: 0 }, wobbleZ: { x: 0, v: 0 },
@@ -259,7 +263,7 @@ export function createActors({ scene, materials, ctx }) {
     const fz = e.fz ?? 1;
     const targetYaw = fx || fz ? rotYFor(fx, fz) : a.yaw;
     const prevYaw = a.yaw;
-    if (a.key === '') a.yaw = targetYaw;
+    if (a.key === -1) a.yaw = targetYaw;
     const dy = wrap(targetYaw - a.yaw);
     a.yaw = wrap(a.yaw + dy * (1 - Math.exp(-dt * (e.id === 'player' ? 24 : 11))));
     a.turn += ((dt > 0 ? wrap(a.yaw - prevYaw) / dt : 0) - a.turn) * k;
@@ -300,10 +304,11 @@ export function createActors({ scene, materials, ctx }) {
       clip = local.clip;
       t = local.t;
     }
-    const key = clip.startsWith('strike') ? `${clip}:${e.combo}:${local?.n || 0}` : clip;
+    // a number, so a frame allocates nothing: the clip, and for strikes the combo step and the swing count (a new swing restarts it)
+    const key = (CLIP_ID[clip] || 0) * 1e6 + (clip === 'strike1' || clip === 'strike2' || clip === 'strike3' ? (e.combo || 0) * 1000 + ((local?.n || 0) % 1000) : 0);
     if (key !== a.key) {
       a.from.set(a.out);
-      a.fade = a.key === '' ? 1 : 0;
+      a.fade = a.key === -1 ? 1 : 0;
       a.fadeDur = FADE[clip] || 0.12;
       a.key = key;
       a.clip = clip;
@@ -518,14 +523,20 @@ export function createActors({ scene, materials, ctx }) {
       if (list) for (let i = 0; i < list.length; i++) drive(list[i], list[i].kind, alpha, dt, false, tier);
       syncNpcs();
       for (const n of npcs) drive(n, n.kind, 1, dt, true, tier);
+      if (frame % 30 === 1) {
+        // the forge state for the weapons on the rack: ctx.run.forge or ctx.run.state.forge ({ weapons: [{ id, unlocked, equipped }] })
+        const fg = ctx?.run?.forge;
+        forgeState = (fg && typeof fg === 'object' ? fg : null) ?? ctx?.run?.state?.forge ?? null;
+      }
+      rack.update(ctx?.state?.chamber, forgeState);
       if (shared.galleryOn) {
         gallery.step(dt);
         for (const g of shared.gallery) drive(g, g.kind, 1, dt, g.npc, tier);
       }
-      for (const [id, a] of actors) {
+      for (const a of actors.values()) {
         if (a.frame !== frame) {
           destroy(a);
-          actors.delete(id);
+          actors.delete(a.id);
         }
       }
       shadows.end();
@@ -543,6 +554,7 @@ export function createActors({ scene, materials, ctx }) {
       for (const a of actors.values()) destroy(a);
       actors.clear();
       ghosts.dispose();
+      rack.dispose();
       shadows.dispose();
       ink.dispose();
       for (const m of [...flashLv, ...emberLv, ...spawnLv]) m.dispose();

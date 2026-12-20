@@ -5,6 +5,19 @@ import { DUR, PL, R_S, R_Y, R_YAW, addLayers, blendPose, clipOf, clipPose, compi
 import { chooseClip, CLIP_NAMES } from './clips.js';
 import { npcsForChamber, sharedFor } from './shared.js';
 import { shellLevel } from './shells.js';
+import { WEAPONS, rackState } from './rack.js';
+
+describe('the weapon rack', () => {
+  it('shows all six weapons; without forge data only the Khadga is unlocked and equipped', () => {
+    const s = rackState(null);
+    expect(s.map((w) => w.id)).toEqual(WEAPONS);
+    expect(s.filter((w) => w.unlocked).map((w) => w.id)).toEqual(['khadga']);
+    expect(s.find((w) => w.equipped).id).toBe('khadga');
+    const t = rackState({ weapons: [{ id: 'gada', unlocked: true, equipped: true }, { id: 'khadga', unlocked: true, equipped: false }] });
+    expect(t.find((w) => w.equipped).id).toBe('gada');
+    expect(t.filter((w) => w.unlocked).length).toBe(2);
+  });
+});
 
 describe('rig layout', () => {
   it('accumulates joints from the offsets, and re-parents the cloth chain', () => {
