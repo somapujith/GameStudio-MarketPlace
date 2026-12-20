@@ -1,5 +1,8 @@
 // Pure geometry helpers for the arenas (WORLD agent): no three, unit-tested (geometry.test.js).
-// The floor polygon is convex, points in order, either winding (ARCHITECTURE.md "Chamber data"). +z is toward the camera (the NEAR side).
+// The floor polygon is convex, points in order, either winding (ARCHITECTURE.md "Chamber data"). The camera is the fixed isometric view
+// turned VIEW_YAW (45 degrees): it sits toward +x +z, so the walls facing +x / +z are the NEAR ones (bottom of the screen) and the walls facing
+// -x / -z the FAR ones (top of the screen).
+import { VIEW_YAW } from '../../game/config.js';
 
 /** Centroid of a polygon's vertices. */
 export function centroid(poly) {
@@ -13,8 +16,15 @@ export function centroid(poly) {
   return { x: x / n, z: z / n };
 }
 
-/** The side an outward normal faces: 'far' (-z, the top of the screen, where the doors are), 'near' (+z, toward the camera) or 'side'. */
-export const sideOf = (nx, nz) => (nz < -0.6 ? 'far' : nz > 0.6 ? 'near' : 'side');
+/**
+ * The side an outward normal (nx, nz) faces, by its dot with the direction toward the camera (sin yaw, cos yaw): above 0.6 'near' (toward
+ * the camera, the bottom of the screen: keep it low), below -0.6 'far' (away, the top of the screen, where the doors are), else 'side'.
+ * With the 45-degree view both walls of a corner facing away are far: a rectangle has two far and two near walls.
+ */
+export function sideOf(nx, nz, yaw = VIEW_YAW) {
+  const d = nx * Math.sin(yaw) + nz * Math.cos(yaw);
+  return d > 0.6 ? 'near' : d < -0.6 ? 'far' : 'side';
+}
 
 /**
  * The edges of a polygon as wall runs, with the openings cut out. gaps = [{ x, z, w }] (an exit: a gap of width w where it sits on an edge,
