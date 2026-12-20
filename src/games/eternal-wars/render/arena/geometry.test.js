@@ -12,17 +12,23 @@ const octagon = (w = 24, d = 18, cut = 4) => {
 const len = (r) => Math.hypot(r.x1 - r.x0, r.z1 - r.z0);
 
 describe('wall runs from a floor polygon', () => {
-  it('gives one run per edge with outward normals and sides', () => {
+  it('gives one run per edge with outward normals and sides (the view is turned 45 degrees: -x and -z walls are far)', () => {
     const runs = wallRuns(octagon());
     expect(runs).toHaveLength(8);
     const far = runs.filter((r) => r.side === 'far');
     const near = runs.filter((r) => r.side === 'near');
     const side = runs.filter((r) => r.side === 'side');
-    expect(far.length).toBe(3); // the far edge and the two far diagonals
-    expect(near.length).toBe(3);
-    expect(side.length).toBe(2);
+    expect(far.length).toBe(3); // the -z edge, the -x edge and the diagonal between them (the far corner)
+    expect(near.length).toBe(3); // the +z edge, the +x edge and the near diagonal
+    expect(side.length).toBe(2); // the two diagonals that run up and down the screen
     const top = runs.find((r) => Math.abs(r.z0 + 9) < 1e-9 && Math.abs(r.z1 + 9) < 1e-9);
     expect(top.nz).toBeCloseTo(-1, 9); // outward = away from the centre, toward -z
+    expect(top.side).toBe('far');
+    const left = runs.find((r) => Math.abs(r.x0 + 12) < 1e-9 && Math.abs(r.x1 + 12) < 1e-9);
+    expect(left.side).toBe('far');
+    const right = runs.find((r) => Math.abs(r.x0 - 12) < 1e-9 && Math.abs(r.x1 - 12) < 1e-9);
+    expect(right.side).toBe('near');
+    for (const r of side) expect(Math.abs(r.nx + r.nz)).toBeLessThan(1e-9); // normals (1, -1) or (-1, 1): along the screen's sides
     for (const r of runs) expect(Math.hypot(r.nx, r.nz)).toBeCloseTo(1, 9);
   });
 
@@ -58,10 +64,24 @@ describe('wall runs from a floor polygon', () => {
 });
 
 describe('polygon helpers', () => {
-  it('classifies sides by the outward normal', () => {
+  it('classifies sides by the outward normal against the direction toward the camera (sin yaw, cos yaw)', () => {
+    const r = Math.SQRT1_2;
+    // the 45-degree view: the camera sits toward +x +z
     expect(sideOf(0, -1)).toBe('far');
+    expect(sideOf(-1, 0)).toBe('far');
+    expect(sideOf(-r, -r)).toBe('far');
     expect(sideOf(0, 1)).toBe('near');
-    expect(sideOf(1, 0)).toBe('side');
+    expect(sideOf(1, 0)).toBe('near');
+    expect(sideOf(r, r)).toBe('near');
+    expect(sideOf(r, -r)).toBe('side');
+    expect(sideOf(-r, r)).toBe('side');
+    // the threshold is 0.6 on the dot product
+    const a = Math.PI / 4 + Math.acos(0.59); // a normal whose dot with the camera direction is 0.59
+    expect(sideOf(Math.sin(a), Math.cos(a))).toBe('side');
+    // an unturned view (yaw 0) is the old rule: -z far, +z near, x side
+    expect(sideOf(0, -1, 0)).toBe('far');
+    expect(sideOf(0, 1, 0)).toBe('near');
+    expect(sideOf(1, 0, 0)).toBe('side');
   });
 
   it('offsets a convex polygon outward and inward', () => {

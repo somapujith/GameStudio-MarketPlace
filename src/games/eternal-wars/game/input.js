@@ -1,6 +1,6 @@
 // Input as actions (lead). Keyboard, mouse, gamepad and touch all feed the same action set; gameplay reads only
 // `input.actions`, refreshed once per fixed step by `input.sample(ctx)`. See ARCHITECTURE.md "Input".
-import { INPUT_BUFFER_S, STEP } from './config.js';
+import { INPUT_BUFFER_S, STEP, screenToWorldDir } from './config.js';
 
 export const PRESS_ACTIONS = ['strike', 'dash', 'cast', 'interact', 'pause'];
 
@@ -12,6 +12,8 @@ const KEYMAP = {
 // standard gamepad mapping: 0 A/Cross, 1 B/Circle, 2 X/Square, 3 Y/Triangle, 7 RT, 9 Start
 const PADMAP = { 0: 'dash', 1: 'interact', 2: 'strike', 3: 'special', 7: 'cast', 9: 'pause' };
 const DEAD = 0.18;
+const moveW = { x: 0, z: 0 };
+const aimW = { x: 0, z: 0 };
 
 /** Pure: a stick or key vector clamped to the unit disc (diagonals are not faster), with a dead zone. */
 export function normaliseMove(x, z, dead = DEAD) {
@@ -128,7 +130,9 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
       kx = touchStick.x || pad.x;
       kz = touchStick.z || pad.z;
     }
-    const m = normaliseMove(kx, kz, kx === Math.trunc(kx) && kz === Math.trunc(kz) ? 0 : DEAD);
+    // keys, sticks and the touch stick are screen-relative: up walks toward the top of the screen (the isometric view is turned 45 degrees)
+    const ms = normaliseMove(kx, kz, kx === Math.trunc(kx) && kz === Math.trunc(kz) ? 0 : DEAD);
+    const m = screenToWorldDir(ms.x, ms.z, moveW);
     actions.moveX = m.x;
     actions.moveZ = m.z;
 
@@ -139,8 +143,9 @@ export function createInput({ target = typeof window !== 'undefined' ? window : 
     let ax = 0;
     let az = 0;
     if (padAim) {
-      ax = padAim.x;
-      az = padAim.z;
+      screenToWorldDir(padAim.x, padAim.z, aimW);
+      ax = aimW.x;
+      az = aimW.z;
       actions.aiming = true;
     } else if (mouse.active && mouse.moved > 0 && p && ctx?.view?.screenToGround) {
       const g = ctx.view.screenToGround(mouse.sx, mouse.sy);

@@ -1,14 +1,18 @@
-// The dialogue box (UI agent): snapshot `dialogue { id, speaker, name, portrait, text, index, total }` while menu === 'dialogue'.
-// Letterbox bars slide in, the speaker's painted portrait stands at the side (NPCs left, the prince right; a name plate only when there is
-// no portrait), the line types out. Next: E / Enter / Space / click / gamepad A. Skip: the button, Esc / gamepad Start (the core sends
-// them as menu:back) -> ctx.dialogue.skip(). The typewriter writes the DOM in its own requestAnimationFrame (no React work per letter).
+// The dialogue (UI agent): snapshot `dialogue { id, speaker, name, portrait, text, index, total }` while menu === 'dialogue'.
+// Ink letterbox bars close in, the speaker's painted portrait strides in at the side over a wash of their colours (NPCs left, the
+// prince right; a nameplate only when there is no art), the line types out in a gilded lacquer panel under a speaker-coloured
+// nameplate banner. A press completes the line first, the next press advances (dialogue.js). A temple bell bobs when the line is
+// done; pips count the lines. Next: E / Enter / Space / click / gamepad A. Skip: the plate, Esc / gamepad Start (B is swallowed:
+// it is the world's interact button, a reflex press must not end a conversation).
+// The typewriter writes the DOM in its own requestAnimationFrame (no React work per letter).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { InkPanel, BrushUnderline } from './Brush.jsx';
 import { Icon } from './Icons.jsx';
 import { Glyph } from './Glyph.jsx';
-import { PORTRAITS, SPEAKERS, portraitUrl } from './art.js';
+import { PORTRAITS, SPEAKERS, paletteVars, portraitUrl } from './art.js';
 import { createDialogueControl, NEXT_KEYS } from './dialogue.js';
 import { useMenuInput } from './useMenuInput.js';
+import { Frame, Nameplate, Pips, Plate } from './kit/Kit.jsx';
+import { Bell } from './kit/Ornaments.jsx';
 import './dialogue.css';
 
 /** The portrait to show for a line, or null (no art for that speaker yet: no request, no 404). */
@@ -32,10 +36,14 @@ export default function Dialogue({ game, snap, device, reduced, leaving = false 
   const text = d?.text || '';
   const key = `${d?.id ?? ''}|${d?.index ?? 0}|${text}`;
   const speaker = String(d?.speaker || '').toLowerCase();
-  const name = d?.name || SPEAKERS[speaker]?.name || (speaker ? speaker[0].toUpperCase() + speaker.slice(1) : '');
-  const side = SPEAKERS[speaker]?.side || 'left';
+  const info = SPEAKERS[speaker];
+  const name = d?.name || info?.name || (speaker ? speaker[0].toUpperCase() + speaker.slice(1) : '');
+  const side = info?.side || 'left';
   const src = portraitFor(d);
   const hasPortrait = !!src && broken !== src;
+  const total = Number(d?.total) || 0;
+  const index = Number(d?.index) || 0;
+  const last = total > 0 && index + 1 >= total;
 
   // typewriter
   useEffect(() => {
@@ -95,20 +103,35 @@ export default function Dialogue({ game, snap, device, reduced, leaving = false 
   });
 
   return (
-    <div className={`ew-dlg ${leaving ? 'is-leaving' : ''} is-${side} ${hasPortrait ? '' : 'no-portrait'}`} ref={root} role="dialog" aria-label={`${name} speaks`}>
+    <div
+      className={`ew-dlg ${leaving ? 'is-leaving' : ''} is-${side} ${hasPortrait ? '' : 'no-portrait'}`}
+      ref={root}
+      role="dialog"
+      aria-label={`${name} speaks`}
+      style={paletteVars(speaker)}
+    >
       <div className="ew-letterbox is-top" />
       <div className="ew-letterbox is-bottom" />
-      <button type="button" className="ew-btn is-ghost is-small ew-dlg-skip" onClick={skip} data-ui="dialogue-skip" tabIndex={-1}>
-        <span>Skip</span>
-        {device === 'touch' ? <Icon name="skip" size="1em" /> : <Glyph action="pause" device={device} />}
-      </button>
-      {hasPortrait && <img key={src} className="ew-dlg-portrait" src={src} alt="" draggable="false" onError={() => setBroken(src)} />}
-      <div className="ew-dlg-box ew-panel" onClick={advance} data-nav-skip>
-        <InkPanel variant={1} />
-        <div className="ew-dlg-name">
-          <span>{name}</span>
-          <BrushUnderline />
-        </div>
+      <div className="ew-dlg-wash" key={`w${speaker}`} aria-hidden="true" />
+      <Plate
+        tone="quiet"
+        size="sm"
+        className="ew-dlg-skip"
+        onClick={skip}
+        data-ui="dialogue-skip"
+        data-sound="none"
+        tabIndex={-1}
+        glyph={device === 'touch' ? <Icon name="skip" size="1em" /> : <Glyph action="pause" device={device} />}
+      >
+        Skip
+      </Plate>
+      {hasPortrait && (
+        <img key={src} className="ew-dlg-portrait ew-anim" src={src} alt="" draggable="false" onError={() => setBroken(src)} />
+      )}
+      <Frame className="ew-dlg-box ew-anim" onClick={advance} data-nav-skip>
+        <Nameplate className="ew-dlg-name" sub={info?.title} key={`n${speaker}`}>
+          {name}
+        </Nameplate>
         <p className="ew-dlg-text" aria-live="polite">
           <span ref={shown} key={`s${key}`} className="ew-dlg-shown" />
           <span ref={rest} key={`r${key}`} className="ew-dlg-rest">
@@ -116,26 +139,29 @@ export default function Dialogue({ game, snap, device, reduced, leaving = false 
           </span>
         </p>
         <div className="ew-dlg-foot">
-          {d?.total > 1 && (
-            <span className="ew-dlg-count">
-              {(d.index ?? 0) + 1} / {d.total}
+          {total > 1 && total <= 12 && <Pips n={total} on={index + 1} className="ew-dlg-count" label={`${index + 1} / ${total}`} />}
+          {total > 12 && (
+            <span className="ew-dlg-count ew-num">
+              {index + 1} / {total}
             </span>
           )}
           <button
             type="button"
-            className={`ew-btn is-small ew-dlg-next ${done ? 'is-ready' : ''}`}
+            className={`ew-dlg-next ${done ? 'is-ready' : ''}`}
             onClick={(e) => {
               e.stopPropagation();
               advance();
             }}
             data-ui="dialogue-next"
+            data-sound="none"
             tabIndex={-1}
           >
-            <span>{done && d?.total && (d.index ?? 0) + 1 >= d.total ? 'Close' : 'Next'}</span>
+            <span className="ew-dlg-next-label">{done && last ? 'Close' : 'Next'}</span>
             {device === 'touch' ? <Icon name="next" size="0.9em" /> : <Glyph action="interact" device={device} keyLabel="E" />}
+            <Bell className="ew-dlg-bell ew-anim-loop" />
           </button>
         </div>
-      </div>
+      </Frame>
     </div>
   );
 }

@@ -9,10 +9,10 @@
 .ew-tr-fade {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 45%, #241b44 0%, #110d22 70%, #07050f 100%);
+  background: radial-gradient(ellipse at 50% 45%, #1d1530 0%, #110c1c 70%, #07050b 100%);
 }
 .ew-tr.is-crimson .ew-tr-fade {
-  background: radial-gradient(ellipse at 50% 45%, #3a0f22 0%, #1a0812 70%, #07050f 100%);
+  background: radial-gradient(ellipse at 50% 45%, #34101a 0%, #1a0710 70%, #07050b 100%);
 }
 .ew-tr.is-out .ew-tr-fade {
   animation: ew-tr-fade-out var(--tr-dur) ease-in both;
@@ -75,52 +75,91 @@
   to { transform: translateX(-172vw); }
 }
 
-/* the realm title card */
+/* the realm title card: the painted backdrop full-bleed, carved corners, gilded capitals; it holds, then dissolves */
 .ew-realmcard {
   position: absolute;
-  left: 50%;
-  top: 38%;
+  inset: 0;
   z-index: 61;
-  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--ew-lac-0);
+  animation: ew-card var(--card-ms, 3000ms) linear both;
+}
+.ew-realmcard-bg {
+  position: absolute;
+  inset: -3%;
+  background-size: cover;
+  background-position: 50% 40%;
+  animation: ew-card-pan var(--card-ms, 3000ms) linear both;
+}
+@keyframes ew-card-pan {
+  from { transform: scale(1.06) translateX(1.5%); }
+  to { transform: scale(1.02) translateX(-1.5%); }
+}
+.ew-realmcard-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 42% at 50% 50%, rgba(7, 5, 11, 0.62) 0%, rgba(7, 5, 11, 0.25) 60%, transparent 100%),
+    linear-gradient(180deg, rgba(7, 5, 11, 0.35) 0%, transparent 25%, transparent 70%, rgba(7, 5, 11, 0.7) 100%);
+}
+.ew-realmcard-corners .ew-corner {
+  position: absolute;
+  width: 7em;
+  height: 7em;
+}
+.ew-realmcard-corners .is-tl { top: 1.4em; left: 1.4em; }
+.ew-realmcard-corners .is-tr { top: 1.4em; right: 1.4em; transform: scaleX(-1); }
+.ew-realmcard-corners .is-bl { bottom: 1.4em; left: 1.4em; transform: scaleY(-1); }
+.ew-realmcard-corners .is-br { bottom: 1.4em; right: 1.4em; transform: scale(-1, -1); }
+.ew-realmcard-text {
+  position: relative;
   display: grid;
   justify-items: center;
   text-align: center;
-  pointer-events: none;
-  animation: ew-card 3.2s ease-out both;
+  animation: ew-card-text 900ms 150ms var(--ew-ease-out) backwards;
+}
+@keyframes ew-card-text {
+  from { opacity: 0; transform: translateY(1em); letter-spacing: 0.4em; }
+}
+.ew-realmcard-deva {
+  font: 700 1.9em/1.2 var(--ew-font-display);
+  letter-spacing: 0.1em;
+  color: var(--ew-gold-1);
+  text-shadow: 0 0.06em 0 var(--ew-ink);
 }
 .ew-realmcard-title {
   white-space: nowrap;
-  font: 800 min(4.2em, 7.5vw)/1 var(--ew-head);
-  letter-spacing: 0.22em;
-  margin-right: -0.22em;
+  font: 800 min(5.4em, 8vw)/1 var(--ew-font-display);
+  letter-spacing: 0.2em;
+  margin-right: -0.2em;
   text-transform: uppercase;
-  color: var(--ew-gold);
-  text-shadow: 0 0.06em 0 #2a0d1c, 0 0.12em 0 #0b0817;
+  background: linear-gradient(180deg, #fff8dc 10%, var(--ew-gold-1) 42%, var(--ew-gold-2) 66%, var(--ew-gold-1) 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0.04em 0 var(--ew-ink)) drop-shadow(0 0.02em 0 #3a2410);
 }
 .ew-realmcard-line {
-  width: 18em;
-  height: 1.3em;
-  margin-top: 0.2em;
+  width: 22em;
+  margin-top: 0.5em;
 }
 .ew-realmcard-sub {
-  margin-top: 0.45em;
-  font: 600 italic 1.45em/1.2 var(--ew-head);
-  color: var(--ew-peach);
-  letter-spacing: 0.04em;
-  text-shadow: 0 0.1em 0 #0b0817;
+  margin-top: 0.5em;
+  font: 600 1.4em/1.2 var(--ew-font-display);
+  letter-spacing: 0.08em;
+  color: var(--ew-parch);
+  text-shadow: 0 0.08em 0 var(--ew-ink);
 }
 @keyframes ew-card {
-  0% { opacity: 0; transform: translate(-50%, -40%); }
-  14% { opacity: 1; transform: translate(-50%, -50%); }
-  80% { opacity: 1; }
-  100% { opacity: 0; }
-}
-.ew-realmcard.is-reduced {
-  animation-name: ew-card-still;
-}
-@keyframes ew-card-still {
   0% { opacity: 0; }
-  14% { opacity: 1; }
-  80% { opacity: 1; }
+  10% { opacity: 1; }
+  78% { opacity: 1; }
   100% { opacity: 0; }
+}
+.ew-realmcard.is-reduced .ew-realmcard-bg,
+.ew-realmcard.is-reduced .ew-realmcard-text {
+  animation: none;
 }

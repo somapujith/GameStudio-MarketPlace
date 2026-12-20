@@ -4,6 +4,8 @@
 // controls hide (a menu opens), the window blurs or the component unmounts. Targets are 46 px or more.
 import { useCallback, useEffect, useRef } from 'react';
 import { Icon, castIcon } from './Icons.jsx';
+import { ArtIcon } from './kit/Kit.jsx';
+import { iconUrl } from './kit/icons.js';
 import { castElement } from './format.js';
 import { Prompt } from './Hud.jsx';
 import { buzz } from '@/lib/haptics.js';
@@ -96,7 +98,9 @@ function TouchButton({ input, name, icon, label, className = '', children }) {
       onLostPointerCapture={release}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <Icon name={icon} size="58%" />
+      <span className="ew-tbtn-disc">
+        <ArtIcon url={iconUrl('slots', name)} fallback={<Icon name={icon} size="58%" />} />
+      </span>
       {children}
     </button>
   );
