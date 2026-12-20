@@ -168,7 +168,7 @@ describe('solo registry', () => {
       id: 'autowala', name: 'Autowala', minSeconds: 30, maxSeconds: 7200, maxEarnPerSecond: 25, earnGrace: 1500,
       winEarned: 3000, maxDistancePerSecond: 60, maxQuests: 200,
     });
-    expect(Object.keys(SOLO_GAMES)).toEqual(['autowala']);
+    expect(Object.keys(SOLO_GAMES).sort()).toEqual(['autowala', 'eternal-wars']);
     expect(Object.keys(GAME_ADAPTERS)).toEqual(['hyderabad-tycoon', 'tiffin-centre']);
     expect(getAdapter('autowala')).toBeNull();
     expect(getSoloGame('hyderabad-tycoon')).toBeNull();
