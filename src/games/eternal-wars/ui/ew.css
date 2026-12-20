@@ -252,6 +252,34 @@
   to { opacity: 0; transform: translateY(-0.4em); }
 }
 
+@keyframes ew-fade-in {
+  from { opacity: 0; }
+}
+@keyframes ew-fade-out {
+  to { opacity: 0; }
+}
+
+/* reduced motion (the player's setting or the system's): things fade, nothing slides, scales or drifts */
+.ew-ui.is-reduced .ew-card,
+.ew-ui.is-reduced .ew-dlg-portrait,
+.ew-ui.is-reduced .ew-dlg-box,
+.ew-ui.is-reduced .ew-letterbox,
+.ew-ui.is-reduced .ew-prompt,
+.ew-ui.is-reduced .ew-toast,
+.ew-ui.is-reduced .ew-cur-n {
+  animation-name: ew-fade-in !important;
+}
+.ew-ui.is-reduced .ew-dlg.is-leaving .ew-letterbox,
+.ew-ui.is-reduced .ew-toast.is-leaving {
+  animation-name: ew-fade-out !important;
+}
+.ew-ui.is-reduced .ew-btn:hover,
+.ew-ui.is-reduced .ew-btn:focus-visible,
+.ew-ui.is-reduced .ew-card:hover,
+.ew-ui.is-reduced .ew-card:focus-visible {
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ew-ui *,
   .ew-ui *::before,

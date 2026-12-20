@@ -108,7 +108,16 @@
   color: #ffce9499;
 }
 .ew-ui.is-compact .ew-wordmark-b {
-  font-size: 4.6em;
+  font-size: 4em;
+}
+.ew-ui.is-compact .ew-wordmark-a {
+  font-size: 1.45em;
+}
+.ew-ui.is-compact .ew-wordmark-stroke {
+  width: 17em;
+}
+.ew-ui.is-compact .ew-title-bg {
+  background-position: 50% 22%;
 }
 .ew-ui.is-compact .ew-title-main {
   padding-bottom: 1.6em;

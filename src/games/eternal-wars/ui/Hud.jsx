@@ -53,6 +53,7 @@ function HealthBar({ game, snap }) {
     let hold = 0;
     let txt = '';
     let gemKey = '';
+    let trailW = '';
     const tick = (t) => {
       raf = requestAnimationFrame(tick);
       const dt = Math.min(0.1, (t - last) / 1000);
@@ -70,7 +71,8 @@ function HealthBar({ game, snap }) {
         fill.current?.setAttribute('width', String(w(fr)));
         root.current?.classList.toggle('is-low', fr > 0 && fr < 0.3);
       }
-      trail.current?.setAttribute('width', String(w(tr)));
+      const tw = w(tr).toFixed(1);
+      if (tw !== trailW) trail.current?.setAttribute('width', (trailW = tw));
       const s = `${Math.ceil(Math.max(0, p.hp))} / ${Math.round(p.maxHp || 0)}`;
       if (s !== txt && text.current) text.current.textContent = txt = s;
       const fills = gemFills(p.gems, p.gemMax, p.gemT);

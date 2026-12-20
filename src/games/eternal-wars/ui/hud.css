@@ -6,9 +6,6 @@
   z-index: 10;
   animation: ew-fade-in 0.4s ease-out both;
 }
-@keyframes ew-fade-in {
-  from { opacity: 0; }
-}
 .ew-hud-tl {
   position: absolute;
   top: 1em;
@@ -289,7 +286,7 @@
   left: 1em;
 }
 .ew-hud.is-touch .ew-hud-tl {
-  top: 5.1em;
+  top: 5.7em;
   left: 1.2em;
 }
 .ew-hud.is-touch .ew-hud-tr {
