@@ -45,6 +45,8 @@ SHEETS = [
     ('shadow', 'fx-shadow.png', 0.46, {}),
     ('dust', 'fx-dust.png', 0.46, {}),
     ('decal', 'decal-ground.png', 0.42, {'only': [0, 3, 4]}),
+    # the explosion blob cluster flipbook: the painted sheet when assets-source has it, else blast_proc.py's procedural frames
+    ('blast', 'fx-blast.png', 0.46, {'flipbook': True, 'procedural': 'blast_proc'}),
 ]
 # enclosed white regions to force: (family, cell) -> 'hole' | 'core'
 HOLE_OVERRIDE = {
@@ -363,13 +365,22 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--src', default=DEFAULT_SRC)
     ap.add_argument('--debug', default=None)
-    ap.add_argument('--fit', type=float, default=1.27, help='extra scale on every sheet')
+    ap.add_argument('--fit', type=float, default=1.22, help='extra scale on every sheet (1.22: the blast flipbook fits)')
     args = ap.parse_args()
     if args.debug:
         os.makedirs(args.debug, exist_ok=True)
     els = []
     for family, fname, scale, opts in SHEETS:
         path = os.path.join(args.src, fname)
+        if opts.get('procedural') and not os.path.exists(path):
+            import blast_proc
+            got = []
+            for f, (a, col) in enumerate(blast_proc.frames()):
+                got.append({'family': family, 'cell': f, 'a': a, 'col': col, 'src': (0, 0, blast_proc.S, blast_proc.S),
+                            'scale': 0.62 * args.fit, 'pivot': (0.5, 0.56)})
+            print(f'{family}: {len(got)} procedural frames (no {fname})')
+            els += [finish(e) for e in got]
+            continue
         rgb = np.asarray(Image.open(path).convert('RGB'), np.float32)
         alpha, col = key_sheet(rgb, family, args.debug)
         got = elements_of(alpha, col, family, opts, scale * args.fit)
