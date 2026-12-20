@@ -24,6 +24,8 @@ async function until(js, ms, label) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
     if (await c.ev(`!!(${js})`).catch(() => false)) return true;
+    // a player presses through any line that is up (the sealed gate's farewell, Yama's welcome back)
+    await c.ev(`(() => { const x = __eternalwars.ctx; if (x.state.menu === 'dialogue') x.dialogue?.skip?.(); return 1; })()`).catch(() => {});
     await c.ev('__eternalwars.debug.step(0.25), 1').catch(() => {});
     await new Promise((r) => setTimeout(r, 120));
   }
