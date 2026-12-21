@@ -28,7 +28,7 @@ export default function katar(L) {
   // ---- the guard: low, the left foot and shoulder leading, both fists up before the chin, the blades forward and a little up
   const STAND = K({
     hips: [0, -0.25, 0], spine: [0.2, -0.04, 0], chest: [0.06, -0.1, 0], head: [-0.2, 0.36, 0],
-    uArmL: [-0.88, 0.22, 0.14], fArmL: [-2.0, 0, 0], _kL: -0.42,
+    uArmL: [-0.76, 0.22, 0.14], fArmL: [-2.12, 0, 0], _kL: -0.42,
     uArmR: [-0.62, 0.6, -0.12], fArmR: [-2.3, 0, 0], _kR: -0.46,
     thighL: [-0.5, 0.12, 0.1], thighR: [0.32, -0.12, -0.12], _y: -0.14,
   });
@@ -154,9 +154,9 @@ export default function katar(L) {
       thighL: [-0.85, 0.15, 0.25], thighR: [-0.45, -0.15, -0.3], _y: -0.3,
     }),
     release: K({
-      spine: [0.12, 0, 0], chest: [0.02, 0, 0], head: [-0.12, 0, 0],
-      uArmL: [-HALF_PI - 0.04, 0.82, 0], fArmL: [-0.08, 0, 0], _kL: -0.02, uArmR: [-HALF_PI - 0.04, -0.82, 0], fArmR: [-0.08, 0, 0], _kR: -0.02,
-      thighL: [-0.72, 0.25, 0.3], thighR: [0.25, -0.25, -0.3], _y: -0.26,
+      spine: [0.3, 0, 0], chest: [0.04, 0, 0], head: [-0.3, 0, 0],
+      uArmL: [-HALF_PI - 0.24, 0.82, 0], fArmL: [-0.08, 0, 0], _kL: -0.2, uArmR: [-HALF_PI - 0.24, -0.82, 0], fArmR: [-0.08, 0, 0], _kR: -0.2,
+      thighL: [-0.85, 0.25, 0.3], thighR: [0.3, -0.25, -0.3], _y: -0.32,
     }),
     // a katar in each fist, the blade down the hand (past the knuckles) and the side bars back along the wrist; the left one mirrored
     arms: [
