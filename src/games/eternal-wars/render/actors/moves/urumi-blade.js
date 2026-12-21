@@ -15,9 +15,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 /** The ribbons: rest length (m), width (m), their fan (yaw / pitch offsets, rad), how much more or less the tip lags, the cup offset
  * along the hilt's flat axis (m), and how each lies coiled on the floor (a0: the heading it leaves the hilt with, body frame; curl). */
 export const STRANDS = Object.freeze([
-  Object.freeze({ len: 2.35, w: 0.05, yaw: 0, pitch: 0, lag: 1, off: 0, a0: -2.5, curl: 1.45, phase: 0 }),
-  Object.freeze({ len: 2.12, w: 0.044, yaw: 0.14, pitch: 0.06, lag: 1.18, off: 0.012, a0: -2.05, curl: 2.0, phase: 2.1 }),
-  Object.freeze({ len: 1.9, w: 0.04, yaw: -0.13, pitch: -0.05, lag: 0.86, off: -0.012, a0: -2.95, curl: 1.1, phase: 4.2 }),
+  Object.freeze({ len: 2.35, w: 0.058, yaw: 0, pitch: 0, lag: 1, off: 0, a0: -1.9, curl: -1.45, phase: 0 }),
+  Object.freeze({ len: 2.12, w: 0.051, yaw: 0.14, pitch: 0.06, lag: 1.18, off: 0.012, a0: -1.55, curl: -2.0, phase: 2.1 }),
+  Object.freeze({ len: 1.9, w: 0.046, yaw: -0.13, pitch: -0.05, lag: 0.86, off: -0.012, a0: -2.3, curl: -1.1, phase: 4.2 }),
 ]);
 export const NODES = 12;
 export const ROOT_Z = 0.11; // the ribbons leave the hilt's cup here (socket space, m along +z)
@@ -28,7 +28,7 @@ const FRICTION = 0.32; // horizontal velocity lost per frame while a node lies o
 const BODY_R = 0.24; // the body cylinder the ribbons slide around (m from the body's axis)
 const BODY_Y0 = 0.12;
 const BODY_Y1 = 1.75;
-const WRAP_R = 0.42; // the helix radius when the steel winds round him
+const WRAP_R = 0.55; // the helix radius when the steel winds round him
 const FTL_DAMP = 0.9; // follow-the-leader velocity correction (Müller et al. 2012)
 const TELEPORT = 2.5; // a root jump larger than this (m) in one frame resets the chain
 
@@ -369,29 +369,63 @@ function integrate(b, P, h) {
       pos[i + 1] += (ay - pos[i + 1]) * 0.75;
       pos[i + 2] += (az - pos[i + 2]) * 0.75;
     }
-    // follow the leader: every link back to its length, root to tip, remembering each move for the velocity correction
+    // follow the leader, root to tip: every link back to its length, then the floor (with friction) and the body (a cylinder round his
+    // axis) with the link re-measured after a push, remembering each node's whole move for the velocity correction
     for (let j = 1; j < N; j++) {
       const i = base + j * 3;
       const p = i - 3;
-      let ex = pos[i] - pos[p];
-      let ey = pos[i + 1] - pos[p + 1];
-      let ez = pos[i + 2] - pos[p + 2];
-      let l = Math.hypot(ex, ey, ez);
-      if (l < 1e-6) {
-        ex = 0;
-        ey = -1;
-        ez = 0;
-        l = 1;
+      const x0 = pos[i];
+      const y0 = pos[i + 1];
+      const z0 = pos[i + 2];
+      project(pos, i, p, seg);
+      if (j >= 2) {
+        const y = pos[i + 1] - oy;
+        if (y > BODY_Y0 * sc && y < BODY_Y1 * sc) {
+          const qx = pos[i] - ox;
+          const qz = pos[i + 2] - oz;
+          const r = Math.hypot(qx, qz);
+          if (r < bodyR) {
+            if (r > 1e-4) {
+              pos[i] = ox + (qx * bodyR) / r;
+              pos[i + 2] = oz + (qz * bodyR) / r;
+            } else {
+              pos[i] -= fr[FR.EZX] * bodyR;
+              pos[i + 2] -= fr[FR.EZZ] * bodyR;
+            }
+            project(pos, i, p, seg);
+          }
+        }
       }
-      const nx = pos[p] + (ex / l) * seg;
-      const ny = pos[p + 1] + (ey / l) * seg;
-      const nz = pos[p + 2] + (ez / l) * seg;
-      corr[j * 3] = nx - pos[i];
-      corr[j * 3 + 1] = ny - pos[i + 1];
-      corr[j * 3 + 2] = nz - pos[i + 2];
-      pos[i] = nx;
-      pos[i + 1] = ny;
-      pos[i + 2] = nz;
+      if (pos[i + 1] < floorY) {
+        // on the floor: it slides out level from its leader to keep its length (a link hanging straight down would be cut short)
+        pos[i + 1] = floorY;
+        const hy = pos[p + 1] - floorY;
+        const need = seg * seg - hy * hy;
+        if (need > 0) {
+          let hx = pos[i] - pos[p];
+          let hz = pos[i + 2] - pos[p + 2];
+          let hl = Math.hypot(hx, hz);
+          if (hl < 1e-5) {
+            hx = pos[i] - prev[i];
+            hz = pos[i + 2] - prev[i + 2];
+            hl = Math.hypot(hx, hz);
+            if (hl < 1e-7) {
+              hx = -fr[FR.EZX];
+              hz = -fr[FR.EZZ];
+              hl = 1;
+            }
+          }
+          const kk = Math.sqrt(need) / hl;
+          pos[i] = pos[p] + hx * kk;
+          pos[i + 2] = pos[p + 2] + hz * kk;
+        }
+        if (prev[i + 1] < floorY) prev[i + 1] = floorY;
+        prev[i] += (pos[i] - prev[i]) * FRICTION;
+        prev[i + 2] += (pos[i + 2] - prev[i + 2]) * FRICTION;
+      }
+      corr[j * 3] = pos[i] - x0;
+      corr[j * 3 + 1] = pos[i + 1] - y0;
+      corr[j * 3 + 2] = pos[i + 2] - z0;
     }
     for (let j = 1; j < N - 1; j++) {
       const i = base + j * 3;
@@ -399,34 +433,25 @@ function integrate(b, P, h) {
       prev[i + 1] += FTL_DAMP * corr[(j + 1) * 3 + 1];
       prev[i + 2] += FTL_DAMP * corr[(j + 1) * 3 + 2];
     }
-    // the floor (with friction) and the body (a cylinder round his axis)
-    for (let j = 1; j < N; j++) {
-      const i = base + j * 3;
-      if (pos[i + 1] < floorY) {
-        pos[i + 1] = floorY;
-        if (prev[i + 1] < floorY) prev[i + 1] = floorY;
-        prev[i] += (pos[i] - prev[i]) * FRICTION;
-        prev[i + 2] += (pos[i + 2] - prev[i + 2]) * FRICTION;
-      }
-      if (j < 2) continue;
-      const y = pos[i + 1] - oy;
-      if (y > BODY_Y0 * sc && y < BODY_Y1 * sc) {
-        const qx = pos[i] - ox;
-        const qz = pos[i + 2] - oz;
-        const r = Math.hypot(qx, qz);
-        if (r < bodyR) {
-          const push = r > 1e-4 ? bodyR / r : 0;
-          if (push) {
-            pos[i] = ox + qx * push;
-            pos[i + 2] = oz + qz * push;
-          } else {
-            pos[i] -= fr[FR.EZX] * bodyR;
-            pos[i + 2] -= fr[FR.EZZ] * bodyR;
-          }
-        }
-      }
-    }
   }
+}
+
+/** Put node i at distance len from node p, along the line between them. */
+function project(pos, i, p, len) {
+  let ex = pos[i] - pos[p];
+  let ey = pos[i + 1] - pos[p + 1];
+  let ez = pos[i + 2] - pos[p + 2];
+  let l = Math.hypot(ex, ey, ez);
+  if (l < 1e-6) {
+    ex = 0;
+    ey = -1;
+    ez = 0;
+    l = 1;
+  }
+  const k = len / l;
+  pos[i] = pos[p] + ex * k;
+  pos[i + 1] = pos[p + 1] + ey * k;
+  pos[i + 2] = pos[p + 2] + ez * k;
 }
 
 /** The tip of the longest ribbon (world), into out [x, y, z]. */
@@ -439,9 +464,10 @@ export function bladeTip(b, out) {
 }
 
 // ------------------------------------------------------------------ the mesh
-const STEEL = new THREE.Color('#dde4ee');
-const STEEL_EDGE = new THREE.Color('#f6f8fc');
-const STEEL_ROOT = new THREE.Color('#aeb6c4');
+const STEEL = new THREE.Color('#dfe6f0'); // the face toward +b
+const STEEL_BACK = new THREE.Color('#a4adbf'); // the other face: a ribbon turning over reads light / dark like the drawing
+const STEEL_EDGE = new THREE.Color('#f7f9fc'); // the honed edges
+const STEEL_ROOT = new THREE.Color('#9aa2b2');
 const GOLD = '#e2a632';
 const GOLD_DARK = '#b97a1c';
 const LEATHER = '#6a2c1e';
@@ -510,9 +536,8 @@ export function createBladeGeometry(b) {
       const f = j / (b.N - 1);
       for (let c = 0; c < RING; c++) {
         const v = H + (s * b.N + j) * RING + c;
-        const edge = c === 0 || c === 3;
         const k = j === 0 ? 0 : Math.min(1, f * 4);
-        const tint = edge ? STEEL_EDGE : STEEL;
+        const tint = c === 0 || c === 3 ? STEEL_EDGE : c < 3 ? STEEL : STEEL_BACK;
         col[v * 3] = STEEL_ROOT.r + (tint.r - STEEL_ROOT.r) * k;
         col[v * 3 + 1] = STEEL_ROOT.g + (tint.g - STEEL_ROOT.g) * k;
         col[v * 3 + 2] = STEEL_ROOT.b + (tint.b - STEEL_ROOT.b) * k;

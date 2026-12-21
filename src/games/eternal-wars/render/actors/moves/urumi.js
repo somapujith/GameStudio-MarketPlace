@@ -33,8 +33,8 @@ const STRIKE1 = bladeTrack([
   [0, { yaw: -2.3, lag: 0.5, pitch: -0.5, droop: -0.3, k: 6, fb: 0.5 }],
   [0.13, { yaw: -2.15, lag: 0.15, pitch: 0.2, droop: -0.25, k: 14, fb: 0 }, 'out'],
   [0.25, { yaw: -1.15, lag: 1.05, pitch: 0.06, droop: -0.14, k: 24 }, 'in'],
-  [H1, { yaw: 0.28, lag: 0.3, pitch: -0.04, droop: -0.1, stretch: 1.12, k: 55 }, 'in'],
-  [0.43, { yaw: 1.15, lag: -0.4, pitch: -0.1, droop: -0.2, stretch: 1.04, k: 30 }, 'out'],
+  [H1, { yaw: 0.6, lag: 0.25, pitch: -0.04, droop: -0.1, stretch: 1.12, k: 70 }, 'in'],
+  [0.43, { yaw: 1.3, lag: -0.4, pitch: -0.1, droop: -0.2, stretch: 1.04, k: 30 }, 'out'],
   [0.62, { yaw: 1.85, lag: 0.35, pitch: -0.4, droop: -0.4, stretch: 1, k: 10 }],
   [1, { yaw: 1.7, lag: 0.3, pitch: -0.65, droop: -0.3, k: 5 }],
 ]);
@@ -61,22 +61,24 @@ const STRIKE3 = bladeTrack([
   [0.9, { wrap: 1, k: 10 }],
   [1, { wrap: 0.6, k: 6, fb: 0.4 }],
 ]);
-// the dash-strike rides strike1's clip (shorter: sim 4 of 20 frames): a straight whip-crack along the facing, not a sweep
+// the dash-strike rides strike1's clip (shorter: sim 4 of 20 frames): a straight whip-crack along the facing (the sim's 'rect'), thrown
+// OVER the shoulder from the streamer behind him rather than swept round: pitch runs from behind (PI) over the top to the front
 const CRACK = bladeTrack([
-  [0, { yaw: Math.PI, lag: 0, pitch: 0.05, droop: -0.05, k: 14, fb: 0 }],
-  [0.13, { yaw: -2.6, lag: 0.2, pitch: 0.35, droop: -0.2, k: 18 }, 'out'],
-  [H1, { yaw: 0.0, lag: 0.12, pitch: -0.05, droop: -0.06, stretch: 1.14, k: 60 }, 'in'],
-  [0.45, { yaw: 0.1, lag: -0.3, pitch: -0.12, droop: -0.2, stretch: 1.06, k: 28 }, 'out'],
-  [0.7, { yaw: 0.25, lag: 0.2, pitch: -0.45, droop: -0.35, stretch: 1, k: 9 }],
-  [1, { yaw: 0.4, lag: 0.2, pitch: -0.6, droop: -0.3, k: 5, fb: 0.3 }],
+  [0, { yaw: 0, lag: 0, pitch: Math.PI - 0.15, droop: 0, k: 14, fb: 0 }],
+  [0.13, { pitch: 2.3, droop: 0.45, k: 24 }, 'out'],
+  [0.24, { pitch: 1.1, droop: 0.8, k: 40 }, 'in'],
+  [H1, { pitch: -0.3, droop: 0.05, stretch: 1.16, k: 90 }, 'in'],
+  [0.45, { pitch: -0.12, droop: -0.4, stretch: 1.06, k: 30 }, 'out'],
+  [0.7, { pitch: -0.4, droop: -0.3, stretch: 1, k: 9 }],
+  [1, { pitch: -0.6, droop: -0.3, k: 5, fb: 0.3 }],
 ]);
 // the cobra whirl: overhead, the steel whirls round him in a cone that widens and drops as the charge grows (charge: 0 -> 1)
-const CHARGE0 = bladeTrack([[0, { yaw: 0, whirl: 1, spin: 9, lag: 0.7, pitch: -0.15, droop: -0.25, stretch: 0.78, k: 24, spread: 0.6, fb: 0 }]]);
-const CHARGE1 = bladeTrack([[0, { yaw: 0, whirl: 1, spin: 20, lag: 0.6, pitch: -0.25, droop: -0.3, stretch: 0.95, k: 32, spread: 1.4, fb: 0 }]]);
+const CHARGE0 = bladeTrack([[0, { yaw: 0, whirl: 1, spin: 9, lag: 0.6, pitch: -0.08, droop: -0.22, stretch: 0.92, k: 34, spread: 0.6, fb: 0 }]]);
+const CHARGE1 = bladeTrack([[0, { yaw: 0, whirl: 1, spin: 20, lag: 0.55, pitch: -0.16, droop: -0.26, stretch: 1.04, k: 42, spread: 1.4, fb: 0 }]]);
 // the release (0.45 s; the sim's two hits at 0.08 and 0.22 s): flung wide and low, the full disc, then it winds down and drops
 const RELEASE = bladeTrack([
-  [0, { yaw: 0, whirl: 1, spin: 22, lag: 0.6, pitch: -0.25, droop: -0.3, stretch: 0.95, k: 32, spread: 1.4, fb: 0 }],
-  [0.14, { spin: 34, pitch: -0.42, droop: -0.35, stretch: 1.15, k: 48, spread: 2.6, lag: 0.5 }, 'out'],
+  [0, { yaw: 0, whirl: 1, spin: 22, lag: 0.55, pitch: -0.16, droop: -0.26, stretch: 1.04, k: 42, spread: 1.4, fb: 0 }],
+  [0.14, { spin: 34, pitch: -0.3, droop: -0.3, stretch: 1.25, k: 55, spread: 2.6, lag: 0.5 }, 'out'],
   [0.6, { spin: 30 }],
   [0.82, { spin: 12, k: 14, pitch: -0.6, droop: -0.3, stretch: 1, spread: 0.6 }],
   [1, { spin: 4, k: 6, fb: 0.5, pitch: -0.7 }],
@@ -90,10 +92,10 @@ export default function urumi(L) {
   // the stance: side-on, weight low over a long split stance, the off hand up and open in front (the Kalari guard), the whip hand low
   // and back at the right hip with the hilt hanging, the steel coiled on the floor behind the right heel
   const stand = P({
-    ...legs([-0.5, 0.22, 0.1], 0.82, [0.36, -0.2, -0.12]),
-    hips: [0, -0.3, 0], spine: [0.12, -0.08, 0.02], chest: [0.06, -0.12, 0], head: [-0.12, 0.42, 0],
-    uArmL: [-1.05, 0.35, 0.2], fArmL: [-0.8, 0, 0], handL: [0.25, 0, 0],
-    uArmR: [0.28, 0.1, -0.34], fArmR: [-0.42, 0, 0], _blade: 1.3,
+    ...legs([-0.62, 0.25, 0.12], 0.98, [0.42, -0.2, -0.14]),
+    hips: [0, -0.42, 0], spine: [0.16, -0.12, 0.03], chest: [0.06, -0.14, 0], head: [-0.14, 0.6, 0],
+    uArmL: [-1.3, 0.45, 0.15], fArmL: [-0.55, 0, 0], handL: [0.35, 0, 0],
+    uArmR: [0.3, 0.15, -0.36], fArmR: [-0.42, 0, 0], _blade: 1.3,
   });
 
   // the forehand: cock wide and back (the torso wound to the right), unwind through the blow, the arm thrown across to the left
