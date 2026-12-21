@@ -237,6 +237,14 @@ export function heldUpdate(held, ctx) {
     s.fresh = true; // it comes back straight into the hold of whatever he is doing then
     return;
   }
+  // until the painted ring has loaded the hand holds held.js's procedural one, built at its rim: shown as it is built
+  if (!h.painted) {
+    h.inner.position.set(0, 0, 0);
+    h.inner.rotation.set(0, 0, 0);
+    h.inner.scale.set(1, 1, 1);
+    s.fresh = true;
+    return;
+  }
   // the hold follows the clip's grip
   const f = s.fresh ? 1 : Math.min(1, dt * (GRIP_RATE[clip] || 14));
   s.fresh = false;

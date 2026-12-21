@@ -32,7 +32,7 @@ function slot() {
   const group = new THREE.Group();
   const inner = new THREE.Group();
   group.add(inner);
-  return { id: 'chakra', group, inner, tip: new THREE.Vector3() };
+  return { id: 'chakra', group, inner, tip: new THREE.Vector3(), painted: true };
 }
 const ctx = { clip: 'idle', t: 0, u: 0, dt: 1 / 60, time: 0, speed: 0, charge: 0, combo: 1 };
 /** One frame of the chakra in the hand; returns whether it is shown. */
@@ -122,6 +122,17 @@ describe('the Chakra in the hand', () => {
     expect(held[0].inner.scale.x).toBeGreaterThan(1);
     for (let i = 0; i < 20; i++) frame(held, 'idle', 2 + i / 60, 4);
     expect(held[0].inner.scale.x).toBeCloseTo(1, 3);
+  });
+
+  it("leaves held.js's procedural ring as it is built until the painted one has loaded (still hidden while thrown)", () => {
+    const held = [slot()];
+    held[0].painted = false;
+    frame(held, 'idle', 0.5, 4);
+    expect(held[0].inner.position.length()).toBe(0);
+    expect(held[0].inner.rotation.y).toBe(0);
+    const s = CK.strikes[0];
+    for (let i = 0; i <= 8; i++) frame(held, 'strike1', heroSwingU('strike1', i / 60, s.hitAt, s.dur, CHAKRA_SWING) * s.dur, s.dur);
+    expect(held[0].group.visible).toBe(false);
   });
 
   it('the dash-strike (strike1 on a shorter clock) keeps it in the hand', () => {
