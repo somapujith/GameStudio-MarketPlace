@@ -24,6 +24,9 @@ const STRING_VERTS = RINGS * SIDES;
 const NV = STRING_VERTS + ARROWS * ARROW_VERTS;
 const R_STRING = 0.0035;
 const FAN = 0.17; // rad between the volley's arrows
+const STRING_COLOR = '#f1dfa8'; // the drawing's gilt gut
+const CORE_SHARE = 0.45; // the light core's push, a share of the ink's
+const SNAP = 0.07; // the string's overshoot past rest on the loose, a share of the draw
 
 /** The triangle list (outward winding) of the string + arrows mesh. Pure. */
 export function stringIndex() {
@@ -66,7 +69,8 @@ export function holdsString(hold, clip, u, t) {
  */
 export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8, fallback = null }) {
   let rig = null; // { mesh, pos, nor, handR, fArmR, slot, v: temps }
-  const mid = { x: 0, y: brace, z: 0, vx: 0, vy: 0, vz: 0, held: false };
+  // the string's middle (socket frame) and its velocity; raw = the hand's contact before clamping (debug: heldUpdate.state)
+  const mid = { x: 0, y: brace, z: 0, vx: 0, vy: 0, vz: 0, held: false, rx: 0, ry: 0, rz: 0 };
   const k = { top, bottom, brace };
 
   function build(h) {
@@ -81,11 +85,24 @@ export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8, fallb
     geo.setAttribute('position', pos);
     geo.setAttribute('normal', nor);
     geo.setIndex(stringIndex());
-    const mesh = new src.constructor(geo, src.material);
+    // two draws of the same few triangles: the held ink hull (a dark edge of the weapons' outline weight) and a gut-coloured core
+    // pushed out by a share of the same screen-space width, so the string reads on the dark floors and keeps its weight at every zoom
+    const ink = src.material;
+    const coreMat = new ink.constructor({ color: STRING_COLOR });
+    const push = ink.userData?.push || { value: 0.01 };
+    coreMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uPush = push;
+      sh.vertexShader = `uniform float uPush;\n${sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n\ttransformed += normal * uPush * ${CORE_SHARE.toFixed(2)};`)}`;
+    };
+    coreMat.customProgramCacheKey = () => 'ew-bowstring-core';
+    const mesh = new src.constructor(geo, ink);
+    const core = new src.constructor(geo, coreMat);
     mesh.name = 'ew-bowstring';
-    mesh.frustumCulled = false;
+    core.name = 'ew-bowstring-core';
+    mesh.userData.string = mid; // debug: the string's state, findable in the scene
+    for (const m of [mesh, core]) m.frustumCulled = false;
     const V = src.position.constructor;
-    return { mesh, pos, nor, slot: null, handR: null, fArmR: null, wrist: new V(), elbow: new V() };
+    return { mesh, core, pos, nor, slot: null, handR: null, fArmR: null, wrist: new V(), elbow: new V() };
   }
 
   function findArm(h) {
@@ -154,8 +171,9 @@ export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8, fallb
     ring(pos, nor, 2 * SIDES, 0, k.brace, k.bottom, dx, dy, dz, R_STRING);
   }
 
-  // the arrows from the nock (the string's middle) over the arrow rest above the grip; count 0 hides them (collapsed to the nock)
-  function writeArrows(count) {
+  // the arrows from the nock (the string's middle) over the arrow rest above the grip; count 0 hides them (collapsed to the nock).
+  // The volley's fan turns about the world's vertical (up = it in the socket frame), so it splays across the floor however the bow cants
+  function writeArrows(count, ux, uy, uz) {
     const { pos, nor } = rig;
     let fx = -mid.x;
     let fy = 0.0 - mid.y;
@@ -175,13 +193,14 @@ export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8, fallb
         }
         continue;
       }
-      // the fan: turned about the bow's limb axis (z), so the volley's arrows splay across the shot
+      // Rodrigues: the shot's direction turned by a about up
       const a = count > 1 ? (i - (count - 1) / 2) * FAN : 0;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      const ax = fx * ca - fy * sa;
-      const ay = fx * sa + fy * ca;
-      const az = fz;
+      const dot = (ux * fx + uy * fy + uz * fz) * (1 - ca);
+      const ax = fx * ca + (uy * fz - uz * fy) * sa + ux * dot;
+      const ay = fy * ca + (uz * fx - ux * fz) * sa + uy * dot;
+      const az = fz * ca + (ux * fy - uy * fx) * sa + uz * dot;
       for (let r = 0; r < ARROW_RINGS.length; r++) {
         const [s, rad] = ARROW_RINGS[r];
         ring(pos, nor, o + r * SIDES, mid.x + ax * s, mid.y + ay * s, mid.z + az * s, ax, ay, az, rad);
@@ -196,14 +215,14 @@ export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8, fallb
     }
   }
 
-  return function heldUpdate(held, ctx) {
+  function heldUpdate(held, ctx) {
     const h = held[0];
     if (!h || !h.inkMesh) return;
     if (!rig) rig = build(h);
     if (rig.slot !== h) {
       // (re)attached: the string goes onto this slot's socket; the arm bones of this model
       rig.slot = h;
-      h.group.add(rig.mesh);
+      h.group.add(rig.mesh, rig.core);
       [rig.handR, rig.fArmR] = findArm(h);
       mid.x = 0;
       mid.y = k.brace;
@@ -220,7 +239,7 @@ export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8, fallb
       k.top = spec ? spec.top : top;
       k.bottom = spec ? spec.bottom : bottom;
       k.brace = spec ? spec.brace : brace;
-      rig.mesh.visible = !!h.painted;
+      rig.mesh.visible = rig.core.visible = !!h.painted;
     }
     if (!rig.mesh.visible) return;
     const holding = !!rig.handR && holdsString(hold, ctx.clip, ctx.u, ctx.t);
@@ -235,13 +254,22 @@ export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8, fallb
       wrist.y += (wrist.y - elbow.y) * 0.27;
       wrist.z += (wrist.z - elbow.z) * 0.27;
       h.group.worldToLocal(wrist);
+      mid.rx = wrist.x;
+      mid.ry = wrist.y;
+      mid.rz = wrist.z;
       mid.x = Math.max(-0.1, Math.min(0.1, wrist.x));
       mid.y = Math.max(k.brace, Math.min(k.brace + maxDraw, wrist.y));
       mid.z = Math.max(-0.25, Math.min(0.3, wrist.z));
       mid.vx = mid.vy = mid.vz = 0;
       mid.held = true;
     } else {
-      // let go: an under-damped spring back to rest (~9 Hz, the twang), stepped finely so a slow frame stays stable
+      if (mid.held) {
+        // the loose: the string is back at rest within the frame, just past it toward the bow; what is left rings out below
+        mid.x *= -SNAP;
+        mid.y = k.brace - (mid.y - k.brace) * SNAP;
+        mid.z *= -SNAP;
+      }
+      // an under-damped spring back to rest (~9 Hz, the twang), stepped finely so a slow frame stays stable
       const dt = Math.min(0.05, ctx.dt || 0);
       const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
       const h2 = dt / steps;
@@ -258,8 +286,13 @@ export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8, fallb
       mid.held = false;
     }
     writeString();
-    writeArrows(holding ? (ctx.clip === 'special' || ctx.clip === 'release' ? 3 : 1) : 0);
+    // the world's up in the socket frame (the group's world matrix: its rows' y parts), for the volley's fan
+    const e = h.group.matrixWorld.elements;
+    const un = Math.hypot(e[1], e[5], e[9]) || 1;
+    writeArrows(holding ? (ctx.clip === 'special' || ctx.clip === 'release' ? 3 : 1) : 0, e[1] / un, e[5] / un, e[9] / un);
     rig.pos.needsUpdate = true;
     rig.nor.needsUpdate = true;
-  };
+  }
+  heldUpdate.state = mid;
+  return heldUpdate;
 }

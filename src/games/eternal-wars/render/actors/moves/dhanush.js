@@ -24,8 +24,19 @@ const DEEP_LEGS = { thighL: [-0.55, 0, 0.27], shinL: [0.75, 0, 0], thighR: [0.2,
 // the bow arm out at the target, the bow upright, its string side square to the shot
 const BOW_UP = { uArmL: [-1.92, 1.275, 0], fArmL: [-0.05, 0, 0], handL: [0, 0, 0.17], _shield: -HALF_PI };
 const VOLLEY_LEGS = DEEP_LEGS;
+/** A sparse pose part way from a to b (every channel either names; a channel only one names is kept as it is). */
+export function mix(a, b, t) {
+  const out = { ...a, ...b };
+  for (const key of Object.keys(out)) {
+    const x = a[key];
+    const y = b[key];
+    if (x == null || y == null) continue;
+    out[key] = Array.isArray(x) ? x.map((v, i) => v + (y[i] - v) * t) : x + (y - x) * t;
+  }
+  return out;
+}
 
-export const BODY = {
+const BODY_KEYS = {
   // the idle: the weight low and a little side-on, the bow held low and forward in the left hand, the right hand by the hip (the quiver)
   STAND: {
     hips: [0, -0.25, 0], spine: [0.14, -0.2, 0], chest: [0.04, -0.15, 0], head: [-0.12, 0.5, 0],
@@ -48,36 +59,53 @@ export const BODY = {
   CHARGE: { ...SIDE, spine: [-0.06, -0.45, 0], head: [-0.2, 1.2, 0], uArmL: [-2.02, 1.275, 0], fArmL: [-0.05, 0, 0], handL: [0, -0.5, 0.17], _shield: -2.07, ...VOLLEY_LEGS },
   RELEASE: { ...SIDE, spine: [-0.12, -0.4, 0], head: [-0.24, 1.1, 0], uArmL: [-1.95, 1.55, 0], fArmL: [-0.05, 0, 0], handL: [0, -0.5, 0.17], _shield: -1.9, ...VOLLEY_LEGS },
 };
+const NOCK2 = { ...BODY_KEYS.NOCK, handL: [0, -0.2, 0.17] };
+export const BODY = {
+  ...BODY_KEYS,
+  NOCK2,
+  // half drawn: the bow arm on its way out, the hand travelling back along the shot (keeps the hand on the string's plane)
+  QUICK_HALF: mix(BODY_KEYS.NOCK, BODY_KEYS.QUICK, 0.5),
+  CANT_HALF: mix(NOCK2, BODY_KEYS.CANT, 0.5),
+  FULL_HALF: mix(BODY_KEYS.NOCK, BODY_KEYS.FULL, 0.5),
+};
 
 // where the right hand's string contact goes for each key (the bow's socket frame) and where its elbow should sit (elbowRel: metres from
 // the right shoulder, world axes with the shot along +z: x toward the back, y up); the pose tools solve RA from these, each key seeded
 // from `seed` so neighbouring keys blend cleanly
 export const HAND = {
   NOCK: { hand: [0, BRACE + 0.06, 0.03], elbowRel: [-0.12, -0.16, 0.12] },
+  NOCK2: { hand: [0, BRACE + 0.06, 0.03], elbowRel: [-0.12, -0.16, 0.12], seed: 'NOCK' },
+  QUICK_HALF: { hand: [0, BRACE + 0.34, 0.05], elbowRel: [-0.14, -0.04, 0], seed: 'NOCK' },
+  CANT_HALF: { hand: [0, BRACE + 0.34, 0.05], elbowRel: [-0.14, -0.04, 0], seed: 'NOCK2' },
+  FULL_HALF: { hand: [0, BRACE + 0.4, 0.05], elbowRel: [-0.12, 0, -0.04], seed: 'NOCK' },
   QUICK: { hand: [0, BRACE + 0.66, 0.05], elbowRel: [-0.08, 0.1, -0.15], seed: 'NOCK' },
-  QUICK_LOOSE: { hand: [-0.08, BRACE + 0.76, 0.04], elbowRel: [-0.04, 0.08, -0.24], seed: 'QUICK' },
+  QUICK_LOOSE: { hand: [-0.06, BRACE + 0.8, -0.07], elbowRel: [-0.02, 0, -0.26], seed: 'QUICK' },
   CANT: { hand: [0, BRACE + 0.66, 0.05], elbowRel: [-0.08, 0.1, -0.15], seed: 'QUICK' },
-  CANT_LOOSE: { hand: [-0.08, BRACE + 0.76, 0.04], elbowRel: [-0.04, 0.08, -0.24], seed: 'CANT' },
+  CANT_LOOSE: { hand: [-0.06, BRACE + 0.8, -0.07], elbowRel: [-0.02, 0, -0.26], seed: 'CANT' },
   AIM: { hand: [-0.1, BRACE + 0.5, -0.12], elbowRel: [-0.1, -0.15, -0.05], seed: 'QUICK' },
   FULL: { hand: [0, BRACE + 0.79, 0.05], elbowRel: [0, 0.17, -0.2], seed: 'QUICK' },
-  FULL_LOOSE: { hand: [-0.08, BRACE + 0.9, 0.03], elbowRel: [0, 0.1, -0.28], seed: 'FULL' },
+  FULL_LOOSE: { hand: [-0.06, BRACE + 0.92, -0.1], elbowRel: [0.02, -0.02, -0.28], seed: 'FULL' },
   CHARGE: { hand: [0, BRACE + 0.79, 0.05], elbowRel: [0, 0.17, -0.2], seed: 'FULL' },
-  RELEASE: { hand: [-0.12, BRACE + 0.9, 0.06], elbowRel: [0, 0.12, -0.27], seed: 'CHARGE' },
+  RELEASE: { hand: [-0.1, BRACE + 0.92, -0.06], elbowRel: [0.02, 0.02, -0.28], seed: 'CHARGE' },
 };
 
 // the drawing arm of each key: [uArmR x, y, z, fArmR x], solved by forward kinematics on the stand-in skeleton from HAND (the string
 // contact = the wrist + 0.27 of the forearm on)
 const RA = {
-  NOCK: [-0.767, 2.278, -1.227, -0.623],
+  NOCK: [-0.768, 2.278, -1.226, -0.623],
+  NOCK2: [-0.605, 2.265, -1.279, -0.701],
+  QUICK_HALF: [-0.275, 2.741, -1.711, -0.616],
+  CANT_HALF: [-0.269, 2.415, -1.621, -0.953],
+  FULL_HALF: [0.027, 2.632, -1.852, -0.843],
   QUICK: [-0.124, 1.704, -2.759, -1.755],
-  QUICK_LOOSE: [-0.363, 1.412, -2.85, -1.606],
+  QUICK_LOOSE: [-0.676, 1.298, -2.762, -2.118],
   CANT: [0.022, 1.408, -2.45, -1.78],
-  CANT_LOOSE: [-0.112, 1.155, -2.321, -1.592],
+  CANT_LOOSE: [-0.296, 0.935, -1.949, -2.063],
   AIM: [-0.708, 2.034, -1.196, -1.293],
   FULL: [-0.538, 1.448, -3.135, -2.106],
-  FULL_LOOSE: [-0.517, 1.258, -2.868, -1.555],
+  FULL_LOOSE: [-0.9, 1.062, -2.714, -2.122],
   CHARGE: [0.92, 1.845, -2.014, -1.936],
-  RELEASE: [0.536, 1.274, -1.441, -1.631],
+  RELEASE: [0.293, 1.28, -0.693, -1.543],
 };
 
 /** When the right hand holds the string, per strike clip, in the clip's u (the swing map's u: `hit` is the release). */
@@ -109,6 +137,10 @@ export default function dhanush(L) {
   };
   const stand = pose('STAND');
   const nock = pose('NOCK');
+  const nock2 = pose('NOCK2');
+  const quickHalf = pose('QUICK_HALF');
+  const cantHalf = pose('CANT_HALF');
+  const fullHalf = pose('FULL_HALF');
   const quick = pose('QUICK');
   const quickLoose = pose('QUICK_LOOSE');
   const cant = pose('CANT');
@@ -123,6 +155,7 @@ export default function dhanush(L) {
     strike1: [
       [0, null],
       [0.18, nock, easeOut],
+      [0.26, quickHalf, smooth],
       [0.34, quick, easeOut],
       [0.42, settle(quick), smooth],
       [0.5, quickLoose, easeOut],
@@ -130,7 +163,8 @@ export default function dhanush(L) {
     ],
     strike2: [
       [0, aim],
-      [0.16, P({ handL: [0, -0.2, 0.17] }, nock), easeOut],
+      [0.16, nock2, easeOut],
+      [0.25, cantHalf, smooth],
       [0.34, cant, easeOut],
       [0.42, settle(cant), smooth],
       [0.5, cantLoose, easeOut],
@@ -140,6 +174,7 @@ export default function dhanush(L) {
     strike3: [
       [0, aim],
       [0.1, nock, easeOut],
+      [0.19, fullHalf, smooth],
       [0.3, full, easeOut],
       [0.46, settle(full, 0.025), smooth],
       [0.53, fullLoose, easeOut],
@@ -151,11 +186,13 @@ export default function dhanush(L) {
       strike2: { u0: 0.06, hit: 0.42 },
       strike3: { u0: 0, hit: 0.46 },
     },
+    // the dash: a low slide, the bow already out in front and upright (a shot can leave it: the dash-strike rides strike1), the string
+    // hand back at the quiver
     dash: P({
-      hips: [0, -0.3, 0], spine: [0.6, -0.2, 0], chest: [0.15, -0.1, 0], head: [-0.45, 0.3, 0],
-      uArmL: [-0.9, 0.4, 0.3], fArmL: [-0.3, 0, 0], handL: [0, 0, 0.17], _shield: -0.6,
-      uArmR: [0.7, 0, -0.35], fArmR: [-0.4, 0, 0],
-      thighL: [-1.0, 0, 0.05], shinL: [1.0, 0, 0], thighR: [0.65, 0, -0.05], shinR: [0.6, 0, 0], _s: 1.1, _y: 0.02,
+      hips: [0, -0.4, 0], spine: [0.5, -0.3, 0], chest: [0.12, -0.25, 0], head: [-0.4, 0.8, 0],
+      uArmL: [-1.45, 0.9, 0], fArmL: [-0.3, 0, 0], handL: [0, 0, 0.17], _shield: -1.3,
+      uArmR: [0.6, 0, -0.3], fArmR: [-0.6, 0, 0], handR: [0.2, 0, 0],
+      thighL: [-1.0, 0, 0.1], shinL: [1.1, 0, 0], thighR: [0.7, 0, -0.1], shinR: [0.1, 0, 0], _s: 1.1, _y: -0.22,
     }),
     charge: pose('CHARGE'),
     release: pose('RELEASE'),
