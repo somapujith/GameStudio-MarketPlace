@@ -1,6 +1,7 @@
 // The brush-stroke banner (UI motion, kit/MOTION.md): the room's title card (Hud.jsx RoomTitle) and the big moments ("Chamber Cleared",
 // "<Boss> Vanquished", "Death Defied", "Victory": Overlays.jsx). Drawn, not tweened:
-//   0 ms       wet ink lands on the line (InkBlot 'stroke', 160 ms) and dries away
+//   0 ms       a flat gold flare bursts from the centre (a painted lozenge, stepped frames) and wet ink is flung out from it both
+//              ways (two InkBlot halves, 160 ms), then dries away
 //   50-330 ms  the lacquer band is painted out from the centre both ways (two halves: 'stroke-r' leftwards, 'stroke' rightwards)
 //   150 ms     the title lands from 1.2x in 120 ms (readable by ~270 ms), then creeps ~6 % larger for as long as it stays
 //   230 ms     the painted gold end caps flare in; at 330 ms one hard frame of gold leaf and flecks fly off both ends
@@ -52,12 +53,14 @@ export function InkBanner({ kind = 'cleared', prefix = 'ew-banner', over, title,
   return (
     <div className={`ew-ib ${prefix} is-${kind} ${out ? 'is-out' : ''} ${className}`} role={role} style={{ '--ib-ms': `${ms}ms`, ...style }}>
       <div className="ew-ib-stage">
-        {!out && <InkBlot kind="stroke" ms={BEAT.blotInk} hold={180} className="ew-ib-blot" />}
+        {!out && <InkBlot kind="stroke-r" ms={BEAT.blotInk} hold={180} className="ew-ib-blot is-l" inset="-6% 50% -6% -3%" />}
+        {!out && <InkBlot kind="stroke" ms={BEAT.blotInk} hold={180} className="ew-ib-blot is-r" inset="-6% -3% -6% 50%" />}
         <span className="ew-ib-band" aria-hidden="true">
           {half('l')}
           {half('r')}
           {!out && <Leaf delay={BANNER_LANDED} className="ew-ib-leaf" />}
         </span>
+        {!out && <i className="ew-ib-flare" aria-hidden="true" />}
         {seal && <span className={`ew-ib-seal ${prefix}-seal`} aria-hidden="true" />}
         {deva && (
           <span className={`ew-ib-deva ${prefix}-deva`} lang="sa">
@@ -69,11 +72,11 @@ export function InkBanner({ kind = 'cleared', prefix = 'ew-banner', over, title,
           <span className={`ew-ib-end ${prefix}-end is-l`} aria-hidden="true" />
           <p className={`ew-ib-title ${prefix}-title`}>{title}</p>
           <span className={`ew-ib-end ${prefix}-end is-r`} aria-hidden="true" />
+          {!out && <Flecks n={7} seed={seed} x="0%" y="50%" dir={180} arc={120} spread={3} delay={BANNER_LANDED} />}
+          {!out && <Flecks n={7} seed={seed + 7} x="100%" y="50%" dir={0} arc={120} spread={3} delay={BANNER_LANDED + 20} />}
         </div>
         <span className="ew-ib-rule" aria-hidden="true" />
         {sub && <p className={`ew-ib-sub ${prefix}-sub`}>{sub}</p>}
-        {!out && <Flecks n={7} seed={seed} x="7%" y="52%" dir={180} arc={110} spread={3} delay={BANNER_LANDED} />}
-        {!out && <Flecks n={7} seed={seed + 7} x="93%" y="52%" dir={0} arc={110} spread={3} delay={BANNER_LANDED + 20} />}
       </div>
     </div>
   );

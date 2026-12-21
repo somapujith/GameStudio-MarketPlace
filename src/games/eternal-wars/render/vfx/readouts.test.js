@@ -44,6 +44,32 @@ describe('enemy bars: the guard row', () => {
   });
 });
 
+describe('enemy bars: the recent-damage chunk', () => {
+  it('the fill jumps at once; the pale chunk waits 0.25 s after the LATEST hit, then drains a full bar in 0.39 s', () => {
+    const b = createBar();
+    stepBar(b, 1, 0.016);
+    stepBar(b, 0.8, 0.016);
+    expect(b.hp).toBe(0.8);
+    expect(b.trail).toBe(1);
+    for (let i = 0; i < 12; i++) stepBar(b, 0.8, 0.016); // 0.19 s
+    stepBar(b, 0.6, 0.016); // another hit: the wait starts again, the chunk grows
+    for (let i = 0; i < 13; i++) stepBar(b, 0.6, 0.016);
+    expect(b.trail).toBe(1);
+    for (let i = 0; i < 4; i++) stepBar(b, 0.6, 0.016);
+    expect(b.trail).toBeLessThan(1);
+    const full = createBar();
+    stepBar(full, 1, 0.016);
+    stepBar(full, 0, 0.001);
+    let t = 0;
+    while (full.trail > 0 && t < 2) {
+      stepBar(full, 0, 0.004);
+      t += 0.004;
+    }
+    expect(t - BAR.hold).toBeGreaterThan(0.36);
+    expect(t - BAR.hold).toBeLessThan(0.42);
+  });
+});
+
 describe('enemy bars: status badges', () => {
   it('lists the running statuses in a fixed order', () => {
     expect(STATUS_ORDER).toEqual(['burn', 'shock', 'slow', 'weaken']);

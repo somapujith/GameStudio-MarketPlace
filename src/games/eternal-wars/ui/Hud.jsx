@@ -332,9 +332,9 @@ function Vitals({ game, snap, reduced }) {
               <span className="ew-hpbar-ghost" ref={ghost} />
               <span className="ew-hpbar-fill" ref={fill}>
                 <span className="ew-hpbar-flash" ref={flash} />
+                <span className="ew-hpbar-beat" aria-hidden="true" />
+                <span className="ew-hpbar-wash" ref={wash} aria-hidden="true" />
               </span>
-              <span className="ew-hpbar-beat" aria-hidden="true" />
-              <span className="ew-hpbar-wash" ref={wash} aria-hidden="true" />
               {ticks.map((x) => (
                 <span key={x} className="ew-hpbar-tick" style={{ left: `${x * 100}%` }} />
               ))}

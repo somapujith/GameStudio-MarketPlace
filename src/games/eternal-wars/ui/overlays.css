@@ -93,7 +93,7 @@
 /* the icon slams in: 1.6x -> 1 in 200 ms (start too big, come down; never past) */
 .ew-toast-icon,
 .ew-toast-iframe {
-  animation: ew-toast-slam 200ms var(--ew-ease-land) both;
+  animation: ew-toast-slam 200ms var(--ew-ease-land) 110ms both; /* after the plate is in */
 }
 @keyframes ew-toast-slam {
   from {
@@ -142,7 +142,7 @@
   letter-spacing: 0.05em;
 }
 .ew-banner .ew-ib-sub {
-  font-size: 1em;
+  font-size: 1.12em;
 }
 .ew-banner-reward {
   white-space: pre;
@@ -178,16 +178,16 @@
   letter-spacing: 0.1em;
 }
 
-/* ---- the hurt edge (base in ew.css): painted in hard bands instead of a soft falloff; Overlays.jsx sets --hurt-ms (0.3 s, or 1 s for a
-   major blow) and --hurt-a */
+/* ---- the hurt edge (base in ew.css): three hard painted bands round the screen instead of a soft radial falloff (inset shadows with
+   no blur: flat bands, and far cheaper to paint the first time than a full-screen gradient). Overlays.jsx sets --hurt-ms (0.3 s, or 1 s
+   for a major blow) and --hurt-a */
 .ew-hurt {
-  background: radial-gradient(
-    ellipse 78% 72% at center,
-    transparent 0 62%,
-    rgba(130, 10, 26, 0.3) 62% 76%,
-    rgba(112, 6, 22, 0.52) 76% 89%,
-    rgba(72, 0, 12, 0.78) 89%
-  );
+  background: none;
+  box-shadow:
+    inset 0 0 0 2.2vmin rgba(72, 0, 12, 0.78),
+    inset 0 0 0 5.5vmin rgba(112, 6, 22, 0.5),
+    inset 0 0 0 10vmin rgba(130, 10, 26, 0.26);
+  contain: strict;
 }
 
 .ew-ui.is-reduced .ew-toast.is-leaving {

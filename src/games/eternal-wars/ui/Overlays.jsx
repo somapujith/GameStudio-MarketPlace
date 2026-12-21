@@ -123,10 +123,10 @@ export function Toasts({ game }) {
         >
           <ToastIcon t={t} />
           <span className="ew-toast-text">
-            <Letters text={t.text} start={90} />
+            <Letters text={t.text} start={170} />
             {t.sub && (
               <small>
-                <Letters text={t.sub} start={150 + String(t.text).length * 2} />
+                <Letters text={t.sub} start={230 + String(t.text).length * 2} />
               </small>
             )}
           </span>

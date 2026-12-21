@@ -163,9 +163,6 @@
 .ew-hpbar-fill {
   background: url('/art/eternal-wars/ui/painted/hp-fill.webp') 0 0 / 100% 100% no-repeat;
 }
-.ew-hpbar.is-boss .ew-hpbar-fill {
-  transition: clip-path 90ms linear;
-}
 /* the pale flash of a blow (a hard frame or two, opacity written by the loop) */
 .ew-hpbar-flash {
   position: absolute;
@@ -183,7 +180,6 @@
 }
 .ew-hpbar-beat {
   background: linear-gradient(#ffd2b8 0 40%, #ff8a6a 40%);
-  clip-path: inset(0 calc((1 - var(--f, 1)) * 100%) 0 0);
 }
 .ew-hpbar-wash {
   background: linear-gradient(#fff6d0 0 45%, #ffd36a 45%);
@@ -206,7 +202,6 @@
    the number 1.15x (45 ms up, held 50 ms, 105 ms down). The bar, its light and the number share the period, so they beat together. */
 .ew-vitals[data-low='1'] .ew-hpbar-beat,
 .ew-vitals[data-low='2'] .ew-hpbar-beat {
-  --f: 1;
   animation: ew-beat-light 1650ms linear infinite;
 }
 .ew-vitals[data-low='2'] .ew-hpbar-beat {
@@ -455,13 +450,12 @@
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(
-    ellipse 82% 78% at center,
-    transparent 0 66%,
-    rgba(110, 6, 20, 0.22) 66% 78%,
-    rgba(96, 4, 18, 0.4) 78% 90%,
-    rgba(60, 0, 10, 0.62) 90%
-  );
+  /* hard inset bands, no blur (cheaper to paint the first time than a full-screen gradient) */
+  box-shadow:
+    inset 0 0 0 1.8vmin rgba(60, 0, 10, 0.62),
+    inset 0 0 0 4.5vmin rgba(96, 4, 18, 0.4),
+    inset 0 0 0 8.5vmin rgba(110, 6, 20, 0.22);
+  contain: strict;
   transition: opacity 400ms;
 }
 .ew-hud:has(.ew-vitals[data-low='1']) .ew-lowedge,
@@ -537,6 +531,11 @@
 }
 .ew-hud .ew-bd.is-passive {
   --sz: var(--P);
+}
+/* a blessing just taken lands at full strength (white-hot), not through the tray's fade (the same animation made instant: removing
+   it would restart the fade on the next change) */
+.ew-hud .ew-bd.is-new {
+  animation-duration: 0s;
 }
 .ew-bd-body {
   position: absolute;
@@ -814,7 +813,7 @@
   transform: translateX(-50%);
 }
 .ew-roomtitle .ew-ib-stage {
-  padding: 0.45em 4.2em 0.55em;
+  padding: 0.45em 7.5em 0.55em;
 }
 .ew-roomtitle .ew-ib-title {
   font-size: 2.15em;
@@ -884,13 +883,18 @@
 .ew-hpbar.is-boss {
   width: 100%;
 }
+/* the boss's health pours in from the left as the bar arrives (a transform; the fill itself jumps at once on every hit) */
 .ew-hpbar.is-boss .ew-hpbar-fill {
-  animation: ew-boss-fill 900ms 250ms var(--ew-ease-out) both;
+  transform-origin: 0 50%;
+  animation: ew-boss-fill 700ms 250ms var(--ew-ease-land) both;
 }
 @keyframes ew-boss-fill {
   from {
-    clip-path: inset(0 100% 0 0);
+    transform: scaleX(0);
   }
+}
+.ew-ui.is-reduced .ew-hpbar.is-boss .ew-hpbar-fill {
+  animation: none;
 }
 
 /* ------------------------------------------------------------------ the interaction prompt: on its plate, bottom centre */
