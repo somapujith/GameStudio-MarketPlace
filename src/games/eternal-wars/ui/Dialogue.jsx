@@ -72,6 +72,25 @@ const GONE_MS = 1500; // a leaving box / portrait is dropped after this even if 
 // the ray emitter has been running this long when a divine speaker arrives: about half the shards are already alive (the ring
 // fades in with the portrait), the rest are born one every 200-250 ms after it
 const RAY_PREROLL = 1800;
+const RAYS = { low: 12, medium: 20, high: 20 };
+
+// every painted portrait, fetched and decoded once while the player is still on the title / in the hall, so no speaker's first
+// entrance waits on a decode (the 150 ms slide would play over nothing)
+let warmed = false;
+export function warmPortraits() {
+  if (warmed || typeof Image === 'undefined') return;
+  warmed = true;
+  for (const id of PORTRAITS) {
+    const im = new Image();
+    im.decoding = 'async';
+    im.src = portraitUrl(id);
+    im.decode?.().catch(() => {});
+  }
+}
+if (typeof window !== 'undefined') {
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 2500));
+  idle(() => warmPortraits(), { timeout: 4000 });
+}
 
 export default function Dialogue({ game, snap, device, reduced, leaving = false }) {
   const ctx = game.ctx;
@@ -88,15 +107,19 @@ export default function Dialogue({ game, snap, device, reduced, leaving = false 
     st = nextStage(stage, cur);
     setStage((s) => nextStage(s, cur));
   }
-  const live = st.lines.findLast ? st.lines.findLast((l) => !l.out) : [...st.lines].reverse().find((l) => !l.out);
+  const live = [...st.lines].reverse().find((l) => !l.out);
   const speaker = live?.speaker ?? '';
+  const side = !live ? 'solo' : !live.src || live.src === broken ? 'solo' : live.side;
 
-  // the speaker's particles: the old ones fade with the old speaker, then the new speaker's drift in (one canvas at a time)
-  const [amb, setAmb] = useState({ giver: speaker, out: false });
-  const want = useRef(speaker);
-  want.current = speaker;
-  if (amb.giver !== speaker && !amb.out) setAmb({ giver: amb.giver, out: true });
-  const swapAmb = () => setAmb((a) => (a.out ? { giver: want.current, out: false } : a));
+  // the speaker's particles, on their side of the screen in front of their portrait: the old ones fade with the old speaker, then the
+  // new speaker's drift in (one canvas at a time)
+  const [amb, setAmb] = useState({ giver: speaker, side, out: false });
+  const want = useRef(null);
+  want.current = { giver: speaker, side };
+  if (amb.giver !== speaker && !amb.out) setAmb({ ...amb, out: true });
+  const swapAmb = () => setAmb((a) => (a.out ? { ...want.current, out: false } : a));
+
+  useEffect(() => warmPortraits(), []);
   useEffect(() => {
     if (!amb.out) return undefined;
     const t = setTimeout(swapAmb, 600);
@@ -156,7 +179,7 @@ export default function Dialogue({ game, snap, device, reduced, leaving = false 
     <div className={`ew-dlg ${leaving ? 'is-leaving' : ''}`} ref={root} role="dialog" aria-label={live?.name ? `${live.name} speaks` : 'Dialogue'}>
       <div className="ew-dlg-scrim" aria-hidden="true" />
       <div
-        className={`ew-dlg-amb ${amb.out ? 'is-out' : ''}`}
+        className={`ew-dlg-amb is-${amb.side} ${amb.out ? 'is-out' : ''}`}
         aria-hidden="true"
         onAnimationEnd={(e) => {
           if (e.target === e.currentTarget && amb.out) swapAmb();
@@ -270,6 +293,8 @@ function Line({ l, solo, out, device, reduced, onAdvance, onGone }) {
           <i />
           <i />
           <i />
+          <i />
+          <i />
         </span>
       )}
       {!out && <Flecks n={9} seed={l.id * 3 + 1} x={right ? '0%' : '100%'} y="46%" dir={right ? 180 : 0} arc={130} spread={3.4} delay={b.end - 35} />}
@@ -283,7 +308,7 @@ function Portrait({ p, out, reduced, tier, onGone, onBroken }) {
   const seed = p.id * 131 + hashOf(p.speaker);
   const br = useMemo(() => breathOf(seed), [seed]);
   const divine = p.divine && !reduced;
-  const rays = useMemo(() => (divine ? raySpecs(tier === 'low' ? 10 : 16, seed) : null), [divine, tier, seed]);
+  const rays = useMemo(() => (divine ? raySpecs(RAYS[tier] || RAYS.medium, seed) : null), [divine, tier, seed]);
   const star = useMemo(() => starPolygon(13, seed), [seed]);
   return (
     <span

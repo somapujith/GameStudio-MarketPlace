@@ -18,11 +18,24 @@
   background: rgba(7, 5, 11, 0.46);
   animation: ew-fade-in 200ms ease-out both;
 }
+/* the speaker's particles live on their side of the screen, in front of their portrait and behind the box (Hades's giver particles
+   float around the giver); a speaker without art gets the whole screen */
 .ew-dlg-amb {
   position: absolute;
-  inset: 0;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 64%;
   pointer-events: none;
   animation: ew-fade-in 300ms ease-out both;
+}
+.ew-dlg-amb.is-right {
+  left: auto;
+  right: 0;
+}
+.ew-dlg-amb.is-solo {
+  width: 100%;
 }
 .ew-dlg-amb.is-out {
   animation: ew-fade-out 150ms ease-in forwards;
@@ -69,7 +82,7 @@
   position: absolute;
   top: calc(3.5vh - 0.98em);
   right: 1.5em;
-  z-index: 6;
+  z-index: 7;
   animation: ew-fade-in 200ms 150ms ease-out both;
   transition:
     transform var(--ew-t-hover, 100ms) var(--ew-ease-snap),
@@ -370,7 +383,7 @@
 /* ---- one line: the box (revealed by the stroke kit/ink.css drives), its name tab, the leading-edge streaks, the flecks */
 .ew-dlg-line {
   position: absolute;
-  z-index: 3;
+  z-index: 5;
   bottom: calc(7vh + 1em);
   left: max(25em, 31vw);
   right: 3em;
@@ -388,7 +401,7 @@
   transform: translateX(-50%);
 }
 .ew-dlg-line.is-out {
-  z-index: 2;
+  z-index: 4;
   pointer-events: none;
 }
 .ew-dlg-line > .ew-ink-blot {
@@ -536,6 +549,24 @@
   top: 71%;
   right: 0.9em;
   background: #fff6dc;
+}
+.ew-dlg-edge > i:nth-child(6) {
+  top: 44%;
+  height: 24%;
+  right: 1.5em;
+  width: 0.22em;
+}
+.ew-dlg-edge > i:nth-child(7) {
+  top: 80%;
+  height: 26%;
+  right: -0.2em;
+  width: 0.28em;
+}
+.ew-dlg-line.is-right .ew-dlg-edge > i:nth-child(6) {
+  left: 1.5em;
+}
+.ew-dlg-line.is-right .ew-dlg-edge > i:nth-child(7) {
+  left: -0.2em;
 }
 .ew-dlg-line.is-right .ew-dlg-edge > i {
   right: auto;

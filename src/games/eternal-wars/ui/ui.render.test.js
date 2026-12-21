@@ -183,7 +183,7 @@ describe('dialogue box', () => {
     expect(h).toContain('ew-dlg-edge');
     expect(h).toContain('ew-flecks');
     expect(h).toContain('ew-dlg-por is-left is-divine');
-    expect((h.match(/class="ew-dlg-ray /g) || []).length).toBe(16);
+    expect((h.match(/class="ew-dlg-ray /g) || []).length).toBe(20); // medium tier
     expect(h).toContain('ew-dlg-flare');
     expect(h).toContain('ew-ambient');
     expect(h).toContain('--rev:340ms');
