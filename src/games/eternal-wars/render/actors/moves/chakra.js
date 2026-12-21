@@ -73,8 +73,8 @@ export default function chakra(L) {
   });
 
   // ---- the strikes. Legs: the left foot steps into a right-handed throw (forehand, overhand), the right into the backhand
-  const stepL = { thighL: [-0.62, 0.05, 0.1], thighR: [0.42, -0.05, -0.1], _y: -0.1 };
-  const stepR = { thighR: [-0.62, -0.05, -0.1], thighL: [0.42, 0.05, 0.1], _y: -0.1 };
+  const stepL = { thighL: [-0.74, 0.05, 0.1], thighR: [0.5, -0.05, -0.1], _y: -0.13 };
+  const stepR = { thighR: [-0.74, -0.05, -0.1], thighL: [0.5, 0.05, 0.1], _y: -0.13 };
   const loadR = { thighL: [-0.5, 0.1, 0.12], thighR: [0.15, -0.1, -0.12], _y: -0.14 };
   const loadL = { thighR: [-0.5, -0.1, -0.12], thighL: [0.15, 0.1, 0.12], _y: -0.14 };
 
@@ -82,8 +82,8 @@ export default function chakra(L) {
   // whips flat across the front, letting go straight ahead; it follows through across the body to the left
   const S1_COIL = P({ ...loadR, _y: -0.16, spine: [0.18, -0.65, 0], chest: [0.06, -0.45, 0], head: [-0.15, 0.9, 0], hips: [0, -0.3, 0],
     uArmR: [-1.05, -1.65, 0], fArmR: [-0.35, 0, 0], _blade: -0.2, uArmL: [-1.35, -0.6, 0.1], fArmL: [-0.35, 0, 0] });
-  const S1_REL = P({ ...stepL, spine: [0.22, 0.12, 0], chest: [0.06, 0.18, 0], head: [-0.2, -0.25, 0], hips: [0, 0.15, 0],
-    uArmR: [-1.45, 0, 0], fArmR: [-0.08, 0, 0], _blade: -0.28, uArmL: [0.1, -0.2, 0.45], fArmL: [-0.6, 0, 0] });
+  const S1_REL = P({ ...stepL, spine: [0.3, 0.12, 0], chest: [0.06, 0.18, 0], head: [-0.2, -0.25, 0], hips: [0, 0.15, 0],
+    uArmR: [-1.5, 0, 0], fArmR: [-0.05, 0, 0], _blade: -0.36, uArmL: [0.3, -0.2, 0.5], fArmL: [-0.6, 0, 0] });
   const S1_FOLLOW = P({ ...stepL, spine: [0.28, 0.5, 0], chest: [0.08, 0.38, 0], head: [-0.22, -0.65, 0], hips: [0, 0.32, 0],
     uArmR: [-1.2, 1.15, 0], fArmR: [-0.55, 0, 0], _blade: 0, uArmL: [0.5, 0, 0.5], fArmL: [-0.5, 0, 0] });
   const strike1 = [
@@ -96,10 +96,10 @@ export default function chakra(L) {
 
   // strike2, the backhand: the arm folds across the chest (the disc out past the left shoulder), the body coiled left, then it snaps
   // open and the disc leaves the hand ahead; the arm finishes out to the right, the left arm pulled back
-  const S2_COIL = P({ ...loadL, spine: [0.14, 0.6, 0], chest: [0.04, 0.38, 0], head: [-0.14, -0.85, 0], hips: [0, 0.25, 0],
+  const S2_COIL = P({ ...loadL, _y: -0.16, spine: [0.16, 0.7, 0], chest: [0.05, 0.42, 0], head: [-0.15, -0.95, 0], hips: [0, 0.3, 0],
     uArmR: [-1.2, 1.0, 0], fArmR: [-1.2, 0, 0], _blade: -0.15, uArmL: [0.35, 0, 0.35], fArmL: [-0.8, 0, 0] });
-  const S2_REL = P({ ...stepR, spine: [0.2, -0.1, 0], chest: [0.06, -0.16, 0], head: [-0.2, 0.25, 0], hips: [0, -0.15, 0],
-    uArmR: [-1.45, -0.05, 0], fArmR: [-0.08, 0, 0], _blade: -0.28, uArmL: [0.45, 0, 0.45], fArmL: [-0.7, 0, 0] });
+  const S2_REL = P({ ...stepR, spine: [0.3, -0.1, 0], chest: [0.06, -0.16, 0], head: [-0.2, 0.25, 0], hips: [0, -0.15, 0],
+    uArmR: [-1.5, 0.62, 0], fArmR: [-0.05, 0, 0], _blade: -0.36, uArmL: [0.55, 0, 0.5], fArmL: [-0.7, 0, 0] });
   const S2_FOLLOW = P({ ...stepR, spine: [0.22, -0.4, 0], chest: [0.06, -0.3, 0], head: [-0.22, 0.6, 0], hips: [0, -0.28, 0],
     uArmR: [-1.25, -1.05, 0], fArmR: [-0.2, 0, 0], _blade: 0, uArmL: [0.55, 0, 0.5], fArmL: [-0.8, 0, 0] });
   const strike2 = [
@@ -118,10 +118,10 @@ export default function chakra(L) {
     fArmL: [-0.08, 0, 0] });
   const S3_WHIP = P({ ...stepL, spine: [0.2, -0.05, 0], chest: [0.05, -0.05, 0], head: [-0.15, 0.1, 0], hips: [0, -0.05, 0],
     uArmR: [-2.9, 0.05, -0.1], fArmR: [-0.6, 0, 0], _blade: -1.2, uArmL: [-0.4, -0.3, 0.3], fArmL: [-0.3, 0, 0] });
-  const S3_REL = P({ thighL: [-0.85, 0.05, 0.1], thighR: [0.62, -0.05, -0.1], _y: -0.16,
-    spine: [0.4, 0.2, 0], chest: [0.1, 0.2, 0], head: [-0.32, -0.2, 0], hips: [0, 0.1, 0],
+  const S3_REL = P({ thighL: [-0.95, 0.05, 0.1], thighR: [0.66, -0.05, -0.1], _y: -0.2,
+    spine: [0.46, 0.2, 0], chest: [0.1, 0.2, 0], head: [-0.32, -0.2, 0], hips: [0, 0.1, 0],
     uArmR: [-2.05, -0.3, 0], fArmR: [-0.05, 0, 0], _blade: -0.5, uArmL: [0.75, 0.1, 0.35], fArmL: [-0.2, 0, 0] });
-  const S3_END = P({ thighL: [-0.9, 0.05, 0.1], thighR: [0.62, -0.05, -0.1], _y: -0.18,
+  const S3_END = P({ thighL: [-0.98, 0.05, 0.1], thighR: [0.66, -0.05, -0.1], _y: -0.21,
     spine: [0.48, 0.32, 0], chest: [0.12, 0.25, 0], head: [-0.4, -0.3, 0], hips: [0, 0.1, 0],
     uArmR: [-1.5, 0.35, 0], fArmR: [-0.15, 0, 0], _blade: 0.05, uArmL: [0.85, 0.1, 0.4], fArmL: [-0.25, 0, 0] });
   const strike3 = [
@@ -211,7 +211,7 @@ export function heldUpdate(held, ctx) {
   s.u = ctx.u;
   const dt = ctx.dt > 0 ? Math.min(ctx.dt, 0.1) : 0;
   // the throw leaves the hand on the strike's active frame; the wheel early in the release
-  if (throwing && !s.thrown && ctx.u >= CHAKRA_SWING[clip].hit) {
+  if (throwing && !s.thrown && ctx.u >= CHAKRA_SWING[clip].hit - 1e-4) {
     s.thrown = true;
     s.away = FLIGHT[clip];
   } else if (clip === 'release' && !s.thrown && ctx.u >= WHEEL_U) {
