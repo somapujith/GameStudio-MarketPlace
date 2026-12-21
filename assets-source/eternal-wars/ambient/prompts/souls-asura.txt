@@ -1,0 +1,11 @@
+IMAGE: a game sprite sheet of SIX lost shades drifting in Paataala, the ruined underworld of the asuras (Indian mythology). Draw the six figures in ONE ROW, evenly spaced, all the same scale, each fully separate from its neighbours with clear empty space between them, all seen from the same slightly high three-quarter view (a camera looking down about 30 degrees, as in an isometric game).
+The six shades (simple, readable silhouettes; ghosts, not monsters; mournful, not scary):
+1. a hulking asura warrior shade with two curved horns, a broken crown and heavy shoulders, its body fading below the waist into a ragged wisp tail;
+2. a tall thin asura shade with a tattered cloak and one horn broken off, floating, arms trailing;
+3. a naga shade: a hooded cobra-headed spirit with a human torso and a long coiling serpent tail;
+4. a small hunched imp-like asura shade with pointed ears, hugging itself, floating;
+5. a soft formless wisp: a teardrop-shaped spirit flame with a long curling tail, no face;
+6. a pair of tiny wisps twisting around each other like smoke.
+No faces: where a face would be there is only a dark hollow (two tiny pale eye glints are allowed on 1 to 4).
+STYLE: clean hand-inked line art with a confident brush-pen outline (heavier outer contour, thin inner lines), flat paint with only two or three hard-edged shading bands, a little dry-brush texture. MONOCHROME VALUE STUDY: paint the figures ONLY in pale greys (white, light grey, mid grey) with dark charcoal ink lines, so they can be tinted later. NO colour on the figures, NO glow, NO halo, NO soft airbrush, NO gradients, NO sparkles, NO cast shadows.
+BACKGROUND: a perfectly flat, uniform, pure chroma-key green (#00FF00) everywhere behind the figures, with no texture, no floor, no shadows, no vignette, no gradient. No text, no labels, no numbers, no frames.

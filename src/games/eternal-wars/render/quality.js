@@ -4,6 +4,7 @@
 //   low     direct to the canvas, pixel ratio 1, no MSAA, one brush sample, 4 point lights, fewer lamps / gems, flat backdrop
 //   medium  MSAA x2 through a target, two brush samples (biplanar), 6 point lights, ink hulls off
 //   high    MSAA x4, pixel ratio up to 1.5, 8 point lights, ink hulls on the big set pieces, every lamp and gem, deeper backdrop
+// Ambient life (souls, shades, river flow, floating lamps, mist) scales with the tier too: low keeps a small crowd and the river's flow.
 // The shared frame governor (platform/gfx) picks the tier and the render scale at run time; the player can pin a tier (view.setQuality).
 
 export const TIERS = ['low', 'medium', 'high'];
@@ -23,6 +24,12 @@ export const QUALITY = Object.freeze({
     floorTex: 1024, // the painted floor texture's size (px)
     dust: 0, // floating dust motes (instanced points)
     flames: true,
+    // world ambient life (render/ambient/): one draw call each, all motion on the GPU
+    souls: 18, // the departed in the hall of Yama (instanced painted figures + contact shadows)
+    shades: 8, // lost shades and wisps beyond the Paataala arenas
+    river: 1, // the river Vaitarani's painted flow layer (0 off, 1 one ripple layer, 2 + travelling glints)
+    floatLamps: 0.4, // share of the floating river lamps that bob (the rest are not drawn)
+    mist: 0, // low mist sheets at the near edges and the abyss
   }),
   medium: Object.freeze({
     pixelRatio: 1.25,
@@ -38,6 +45,11 @@ export const QUALITY = Object.freeze({
     floorTex: 1024,
     dust: 40,
     flames: true,
+    souls: 34,
+    shades: 14,
+    river: 2,
+    floatLamps: 0.75,
+    mist: 3,
   }),
   high: Object.freeze({
     pixelRatio: 1.5,
@@ -53,6 +65,11 @@ export const QUALITY = Object.freeze({
     floorTex: 2048,
     dust: 90,
     flames: true,
+    souls: 56,
+    shades: 22,
+    river: 2,
+    floatLamps: 1,
+    mist: 5,
   }),
 });
 

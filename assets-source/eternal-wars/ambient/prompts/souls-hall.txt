@@ -1,0 +1,12 @@
+IMAGE: a game sprite sheet of EIGHT departed souls (pretas) waiting in the hall of Yama, the Hindu lord of death. Draw the eight figures in ONE ROW, evenly spaced, all the same scale, each fully separate from its neighbours with clear empty space between them, all standing on the same invisible baseline, all seen from the same slightly high three-quarter view (a camera looking down about 30 degrees, as in an isometric game).
+The eight souls (all small, simple, readable silhouettes, wrapped in long shrouds with hoods, no visible faces: under each hood is only a dark empty hollow):
+1. standing upright, hands pressed together in prayer (anjali) at the chest, head slightly bowed;
+2. standing, turned a little to the side, shoulders hunched, the shroud trailing behind as if drifting slowly;
+3. kneeling, bent forward, hands joined, the shroud pooling on the ground;
+4. an old bent soul leaning on a thin staff;
+5. a small child soul, half the height of the others, the hood too big for it;
+6. sitting cross-legged in meditation, hands in the lap;
+7. standing, cupping a tiny clay oil lamp (diya) in both hands (the little flame drawn as a flat painted shape);
+8. a floating preta: the body tapers below the waist into a long wavy wisp tail instead of legs, arms hanging loose.
+STYLE: clean hand-inked line art with a confident brush-pen outline (heavier outer contour, thin inner fold lines), flat paint with only two or three hard-edged shading bands, a little dry-brush texture. MONOCHROME VALUE STUDY: paint the figures ONLY in pale greys (white, light grey, mid grey) with dark charcoal ink lines, so they can be tinted later. NO colour on the figures, NO glow, NO halo, NO soft airbrush, NO gradients, NO sparkles, NO cast shadows.
+BACKGROUND: a perfectly flat, uniform, pure chroma-key green (#00FF00) everywhere behind the figures, with no texture, no floor, no shadows, no vignette, no gradient. No text, no labels, no numbers, no frames.
