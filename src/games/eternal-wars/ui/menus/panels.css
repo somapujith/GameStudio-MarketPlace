@@ -1,4 +1,39 @@
-/* Panel menus (UI agent): the shared title, pause, settings, the generic card. Built on kit.css (painted panel, plate, fields). */
+/* Panel menus (UI agent): the shared title, pause, settings, the generic card. Built on kit.css (painted panel, plate, fields).
+   Motion (kit/MOTION.md): a panel arrives with ink (menus/Frame.jsx InkPanel: blot, reveal, leaf, flecks) and leaves with the ink
+   played backwards in 180 ms while the dim fades in 200 ms; control has already returned (menuExit.js). A menu that replaces another
+   (pause <-> settings) keeps the dim as it is (.is-swap). */
+
+/* ---- the shared motion of the ink menus (pause, settings, the generic card, the rack, the end screens) */
+.ew-inkbox {
+  position: relative;
+  display: grid;
+}
+.ew-inkbox > .ew-frame {
+  min-width: 0;
+}
+.ew-menu.is-inkexit.is-swap > .ew-scrim {
+  animation: none;
+}
+/* the living layer of a menu (kit/Ambient.jsx): fades in under the panel, leaves with the dim */
+.ew-menu-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: ew-fade-in 600ms ease-out 150ms both;
+}
+.ew-menu.is-inkexit.is-swap > .ew-menu-ambient {
+  animation: none;
+}
+.ew-menu.is-inkexit.is-leaving > .ew-menu-ambient {
+  animation: ew-fade-out var(--ew-t-exit-fade, 200ms) var(--ew-ease-leave) forwards;
+}
+.ew-menu.is-inkexit.is-leaving > .ew-scrim {
+  animation: ew-fade-out var(--ew-t-exit-fade, 200ms) var(--ew-ease-leave) forwards;
+}
+.ew-menu.is-inkexit.is-leaving .ew-flecks,
+.ew-menu.is-inkexit.is-leaving .ew-ink-blot {
+  display: none;
+}
 .ew-mtitle {
   display: grid;
   justify-items: center;
@@ -39,19 +74,6 @@
 .ew-pause-main.ew-frame {
   width: 21em;
   padding: 2.25em 2.25em 2em;
-  animation: ew-fade-in 220ms var(--ew-ease-out) backwards;
-}
-@keyframes ew-pause-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, calc(-50% + 0.75em));
-  }
-}
-@keyframes ew-pause-in-l {
-  from {
-    opacity: 0;
-    transform: translate(-1em, -50%);
-  }
 }
 .ew-pause-list {
   display: grid;
@@ -61,9 +83,9 @@
 .ew-pause-list .ew-plate {
   min-height: 2.35em;
   font-size: 1em;
-  animation: ew-fade-in 200ms var(--ew-ease-out) backwards;
 }
 .ew-pause-warn {
+  animation: ew-fade-in 160ms ease-out both;
   margin-top: 1em;
   font: 400 0.86em/1.35 var(--ew-font-text);
   color: #f2b2a0;
@@ -74,13 +96,6 @@
   padding: 2.25em 2.25em 1.75em;
   display: grid;
   grid-template-rows: auto 1fr auto auto;
-  animation: ew-fade-in 260ms 60ms var(--ew-ease-out) backwards;
-}
-@keyframes ew-pause-side-in {
-  from {
-    opacity: 0;
-    transform: translate(1em, -50%);
-  }
 }
 .ew-plist {
   display: grid;
@@ -98,7 +113,6 @@
   grid-template-columns: auto 1fr;
   align-items: start;
   gap: 0.75em;
-  animation: ew-fade-in 200ms var(--ew-ease-out) backwards;
 }
 .ew-prow-icon.ew-iframe {
   --sz: 2.5em;
@@ -158,15 +172,16 @@
 }
 
 /* ------------------------------------------------------------------ settings */
-.ew-settings-panel.ew-frame {
+.ew-settings-box {
   position: absolute;
   top: 50%;
   left: 50%;
   width: min(46em, calc(100vw - 4em));
+  transform: translate(-50%, -50%);
+}
+.ew-settings-panel.ew-frame {
   max-height: calc(100vh - 4em);
   padding: 2em 2.25em 2em;
-  transform: translate(-50%, -50%);
-  animation: ew-pause-in 220ms var(--ew-ease-out) backwards;
 }
 .ew-settings-head {
   position: relative;
@@ -203,8 +218,16 @@
   display: grid;
   gap: 0.25em;
 }
-.ew-set-list > * {
-  animation: ew-fade-in 200ms var(--ew-ease-out) backwards;
+/* a tab's rows arrive together under one wash (no stagger) */
+.ew-set-list,
+.ew-controls tbody {
+  animation: ew-set-wash var(--ew-t-wash) var(--ew-ease-out) both;
+}
+@keyframes ew-set-wash {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
 }
 .ew-set-note {
   margin: 0.5em 1.5em 0;
@@ -224,9 +247,6 @@
   text-transform: uppercase;
   color: var(--ew-label-c);
   text-align: left;
-}
-.ew-controls tbody tr {
-  animation: ew-fade-in 200ms var(--ew-ease-out) backwards;
 }
 .ew-controls tbody th,
 .ew-controls tbody td {
@@ -254,20 +274,21 @@
 }
 
 /* ------------------------------------------------------------------ the generic card */
-.ew-generic-panel.ew-frame {
+.ew-generic-box {
   position: absolute;
   top: 50%;
   left: 50%;
+  width: 26em;
+  transform: translate(-50%, -50%);
+}
+.ew-generic-panel.ew-frame {
   display: grid;
   justify-items: center;
   gap: 1.25em;
-  width: 26em;
   padding: 2.25em 2.25em 2em;
-  transform: translate(-50%, -50%);
-  animation: ew-pause-in 220ms var(--ew-ease-out) backwards;
 }
 
-.ew-ui.is-compact .ew-pause-side {
+.ew-ui.is-compact .ew-pause-sidebox {
   display: none;
 }
 .ew-ui.is-compact .ew-pause.is-run .ew-pause-row {

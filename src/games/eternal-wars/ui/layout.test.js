@@ -1,7 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
 import { isCompact, nextFocus, uiScale, wrapIndex } from './layout.js';
 import { applySettings, DEFAULTS, loadSettings, sanitizeSettings } from './settings.js';
-import { createDialogueControl, NEXT_LOCK_MS } from './dialogue.js';
+import {
+  NAME_LEAD_MS,
+  NEXT_LOCK_MS,
+  OPEN_BOX_MS,
+  breathOf,
+  createDialogueControl,
+  dropLine,
+  dropPor,
+  initStage,
+  isDivine,
+  lineBeats,
+  nextStage,
+  raySpecs,
+  starPolygon,
+} from './dialogue.js';
+import { BEAT } from './kit/motion.js';
 import { realmCard, reduceTransition, transitionLook } from './transition.js';
 
 describe('uiScale', () => {
@@ -95,49 +110,138 @@ describe('settings', () => {
 describe('the dialogue controller', () => {
   const make = (withDialogue = true) => {
     const ctx = { emit: vi.fn(), closeMenu: vi.fn(), dialogue: withDialogue ? { next: vi.fn(), skip: vi.fn() } : undefined };
-    return { ctx, ctl: createDialogueControl(ctx, { cps: 10 }) };
+    return { ctx, ctl: createDialogueControl(ctx) };
   };
-  it('types a line out over time', () => {
-    const { ctl } = make();
-    ctl.startLine('a', 'Rise, prince.', 0);
-    expect(ctl.count(0)).toBe(0);
-    expect(ctl.count(500)).toBe(5);
-    expect(ctl.done).toBe(false);
-    expect(ctl.count(5000)).toBe(13);
-    expect(ctl.done).toBe(true);
-  });
-  it('Next first completes the line, then asks for the next one', () => {
+  it('accepts a press BEAT.minAdvance after the box starts to land, never before', () => {
     const { ctx, ctl } = make();
-    ctl.startLine('a', 'Rise, prince.', 0);
-    expect(ctl.advance(100)).toBe('reveal');
-    expect(ctl.count(100)).toBe(13);
+    ctl.startLine('a', 0, { delay: 60 });
+    expect(ctl.readyAt).toBe(60 + BEAT.minAdvance);
+    expect(ctl.advance(100)).toBe('early');
+    expect(ctl.advance(60 + BEAT.minAdvance - 1)).toBe('early');
     expect(ctx.dialogue.next).not.toHaveBeenCalled();
-    expect(ctl.advance(200)).toBe('next');
+    expect(ctl.advance(60 + BEAT.minAdvance)).toBe('next');
     expect(ctx.dialogue.next).toHaveBeenCalledTimes(1);
+    expect(ctx.emit).toHaveBeenCalledWith('ui:sound', { id: 'tick', el: 'dialogue-next' });
   });
   it('ignores a double press while the next line arrives', () => {
     const { ctx, ctl } = make();
-    ctl.startLine('a', 'Hi', 0, true);
+    ctl.startLine('a', 0);
     expect(ctl.advance(1000)).toBe('next');
     expect(ctl.advance(1000 + NEXT_LOCK_MS / 2)).toBe('locked');
     expect(ctx.dialogue.next).toHaveBeenCalledTimes(1);
-    ctl.startLine('b', 'Again', 1100, true); // a new line unlocks at once
-    expect(ctl.advance(1101)).toBe('next');
+    expect(ctl.startLine('b', 1100)).toBe(true); // a new line unlocks the controller, after its own minAdvance
+    expect(ctl.startLine('b', 1150)).toBe(false); // the same line again changes nothing
+    expect(ctl.advance(1101)).toBe('early');
+    expect(ctl.advance(1100 + BEAT.minAdvance)).toBe('next');
     expect(ctx.dialogue.next).toHaveBeenCalledTimes(2);
   });
-  it('Skip ends the conversation', () => {
+  it('Skip ends the conversation, quietly when the caller already played a sound', () => {
     const { ctx, ctl } = make();
-    ctl.startLine('a', 'A long speech', 0);
+    ctl.startLine('a', 0);
     expect(ctl.skip()).toBe('skip');
     expect(ctx.dialogue.skip).toHaveBeenCalledTimes(1);
     expect(ctx.emit).toHaveBeenCalledWith('ui:sound', { id: 'back', el: 'dialogue-skip' });
+    ctx.emit.mockClear();
+    ctl.skip({ sound: false });
+    expect(ctx.dialogue.skip).toHaveBeenCalledTimes(2);
+    expect(ctx.emit).not.toHaveBeenCalled();
   });
   it('closes the menu when the run has no dialogue system yet', () => {
     const { ctx, ctl } = make(false);
-    ctl.startLine('a', '', 0);
-    expect(ctl.advance(0)).toBe('next');
+    ctl.startLine('a', 0);
+    expect(ctl.advance(BEAT.minAdvance)).toBe('next');
     ctl.skip();
     expect(ctx.closeMenu).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the dialogue stage', () => {
+  const line = (speaker, i, src = `/art/eternal-wars/portraits/${speaker}.webp`) => ({
+    key: `c|${i}|${speaker}`,
+    speaker,
+    side: speaker === 'prince' ? 'right' : 'left',
+    src,
+    text: `line ${i}`,
+  });
+  it('opens with the box and the portrait, a divine speaker marked as such', () => {
+    const s = initStage(line('yama', 0));
+    expect(s.lines).toHaveLength(1);
+    expect(s.lines[0]).toMatchObject({ delay: OPEN_BOX_MS, out: false, text: 'line 0' });
+    expect(s.pors).toEqual([expect.objectContaining({ speaker: 'yama', divine: true, delay: 0, out: false })]);
+    expect(initStage(line('prince', 0)).pors[0].divine).toBe(false);
+    expect(isDivine('Indra')).toBe(true);
+    expect(isDivine('chitragupta')).toBe(false);
+  });
+  it('rebuilds the box for each line of the same speaker and keeps the portrait', () => {
+    const a = initStage(line('yama', 0));
+    expect(nextStage(a, line('yama', 0))).toBe(a);
+    const b = nextStage(a, line('yama', 1));
+    expect(b.lines.map((l) => [l.text, l.out])).toEqual([
+      ['line 0', true],
+      ['line 1', false],
+    ]);
+    expect(b.lines[1].delay).toBe(BEAT.bubbleOut);
+    expect(b.pors).toBe(a.pors);
+  });
+  it('swaps the portraits on a new speaker: the old one leaves, the new one and its box arrive speakerGap later', () => {
+    const a = nextStage(initStage(line('yama', 0)), line('yama', 1));
+    const b = nextStage(a, line('prince', 2));
+    expect(b.pors.map((p) => [p.speaker, p.out, p.delay])).toEqual([
+      ['yama', true, 0],
+      ['prince', false, BEAT.speakerGap],
+    ]);
+    expect(b.lines.at(-1).delay).toBe(BEAT.speakerGap);
+    expect(b.lines.filter((l) => l.out)).toHaveLength(2); // at most two leaving boxes
+    const c = dropPor(dropLine(b, b.lines[0].id), b.pors[0].id);
+    expect(c.lines).toHaveLength(2);
+    expect(c.pors.map((p) => p.speaker)).toEqual(['prince']);
+    expect(dropLine(c, c.lines.at(-1).id)).toBe(c); // the live line is never dropped
+  });
+  it('waits for the first line (the run opens the menu a snapshot before it publishes the line): no empty box, then the opening', () => {
+    const empty = initStage(null);
+    expect(empty).toMatchObject({ key: null, lines: [], pors: [] });
+    expect(nextStage(empty, null)).toBe(empty);
+    const s = nextStage(empty, line('vishasura', 0));
+    expect(s.lines).toEqual([expect.objectContaining({ delay: OPEN_BOX_MS, out: false })]);
+    expect(s.pors).toEqual([expect.objectContaining({ speaker: 'vishasura', delay: 0 })]);
+    expect(nextStage(s, null)).toBe(s); // the menu closing: the last line stays on stage while it leaves
+  });
+  it('a speaker without art: the box alone, no portrait', () => {
+    const b = nextStage(initStage(line('yama', 0)), line('gatekeeper', 1, null));
+    expect(b.pors.map((p) => p.out)).toEqual([true]);
+    expect(b.lines.at(-1).delay).toBe(BEAT.speakerGap);
+  });
+  it('lines beats: blot, box, name tab, the end of the reveal', () => {
+    expect(lineBeats(60)).toEqual({ blot: 60 - BEAT.inkLead, box: 60, name: 60 + NAME_LEAD_MS, end: 60 + BEAT.bubbleIn });
+    expect(lineBeats(0).blot).toBe(0);
+  });
+  it('rays: a new shard every 200-250 ms, each living 3-4 s at its own angle', () => {
+    const r = raySpecs(16, 5);
+    expect(r).toHaveLength(16);
+    expect(raySpecs(16, 5)).toEqual(r);
+    for (let i = 1; i < r.length; i++) {
+      const gap = r[i].at - r[i - 1].at;
+      expect(gap).toBeGreaterThanOrEqual(199);
+      expect(gap).toBeLessThanOrEqual(251);
+    }
+    for (const x of r) {
+      expect(x.life).toBeGreaterThanOrEqual(3000);
+      expect(x.life).toBeLessThanOrEqual(4000);
+      expect(x.a).toBeGreaterThanOrEqual(0);
+      expect(x.a).toBeLessThanOrEqual(360);
+    }
+    expect(new Set(r.map((x) => x.a)).size).toBeGreaterThan(12);
+    expect(starPolygon(12, 3)).toMatch(/^polygon\((\d+(\.\d)?% \d+(\.\d)?%, ){23}\d+(\.\d)?% \d+(\.\d)?%\)$/);
+  });
+  it('breathing: 3-5 s, started part-way, so no two portraits breathe together', () => {
+    const a = breathOf(1);
+    const b = breathOf(2);
+    for (const x of [a, b]) {
+      expect(x.ms).toBeGreaterThanOrEqual(3000);
+      expect(x.ms).toBeLessThanOrEqual(5000);
+      expect(x.delay).toBeLessThanOrEqual(0);
+    }
+    expect(a.ms === b.ms && a.delay === b.delay).toBe(false);
   });
 });
 

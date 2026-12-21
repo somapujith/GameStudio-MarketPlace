@@ -281,12 +281,13 @@ export function glyphFor(action, device, key) {
 /** The prompt's key: the prompt's own key on keyboard (it may not be E), the interact button on a gamepad, none on touch. */
 export const promptGlyph = (prompt, device) => glyphFor('interact', device, prompt?.key || 'E');
 
-// ---------------------------------------------------------------------------- typewriter
-export const TYPE_CPS = 48;
+// ---------------------------------------------------------------------------- no typewriter
+// kit/MOTION.md rule 8: spoken text never types out. A line arrives whole, uncovered by its box's brush stroke. These two stay
+// exported for callers written against the old typewriter (menus/Offer.jsx's greeting): every line is complete at once.
+export const TYPE_CPS = Infinity;
 
-/** Characters shown `elapsed` seconds into a line (instant with reduced motion). */
-export function typedCount(text, elapsed, cps = TYPE_CPS, reduced = false) {
-  const len = String(text || '').length;
-  if (reduced) return len;
-  return Math.min(len, Math.max(0, Math.floor(elapsed * cps)));
+/** Characters of a line on screen: always the whole line (the arguments after `text` are ignored, kept for old callers). */
+// eslint-disable-next-line no-unused-vars
+export function typedCount(text, elapsed, cps, reduced) {
+  return String(text ?? '').length;
 }

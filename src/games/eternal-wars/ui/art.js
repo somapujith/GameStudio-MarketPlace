@@ -227,8 +227,8 @@ export const WEAPONS = Object.freeze(
 );
 export const weaponInfo = (id) => WEAPONS.find((w) => w.id === id) || null;
 
-/** Weapons that can actually be used in this build (slice 1: the Khadga only); the others show "Coming soon". */
-export const PLAYABLE_WEAPONS = new Set(['khadga']);
+/** Weapons that can be used in this build (run/forge.js PLAYABLE: all six); anything else shows "Coming soon". */
+export const PLAYABLE_WEAPONS = new Set(['khadga', 'gada', 'katar', 'urumi', 'dhanush', 'chakra']);
 
 /** Realm title cards for the descent transition. */
 export const REALM_CARDS = Object.freeze({

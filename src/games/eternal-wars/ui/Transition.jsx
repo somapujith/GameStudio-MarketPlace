@@ -1,57 +1,112 @@
-// The full-screen transition overlay (UI agent): listens to `transition` / `transition:done` and paints an ink wipe or a fade, out over
-// `duration` (the screen covers) and in over `duration` (it uncovers). On 'descent' the realm's title card covers the arrival: the
-// lead's painted backdrop full-bleed with a slow pan, the Devanagari name, the realm's name, a painted divider and its epithet. It
-// holds, then dissolves into the scene.
-import { memo, useEffect, useReducer, useRef, useState } from 'react';
+// The full-screen transition overlay (UI agent): listens to `transition` / `transition:done` and floods the screen with ink as a phase
+// 'out' ends, then drains it as phase 'in' begins (transition.js: which ink, which colour, when). On 'descent' the realm's banner
+// covers the arrival: two brush strokes sweep out from the middle carrying the lead's painted panorama, gold chevron caps, flecks,
+// the Devanagari name, the realm's name creeping slowly, its epithet, embers and a soul or two drifting inside it; it holds, then the
+// words tint to vermilion and everything fades (the motion study's location card: ~0.33 s in, 2.75 s hold, 0.5 s out).
+import { memo, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { REALM_BACKDROPS, REALM_DEVA } from './art.js';
-import { CARD_HOLD_MS, realmCard, reduceTransition, transitionLook } from './transition.js';
+import { CARD_BEAT, CARD_MS, floodTiming, realmCard, reduceTransition, transitionLook } from './transition.js';
 import { Divider } from './kit/Kit.jsx';
+import Ambient from './kit/Ambient.jsx';
+import { Flecks, inkClass, inkStyle } from './kit/ink.js';
 import { uiSound } from './kit/sound.js';
+import { bandPolygon } from './menus/endBeat.js';
 import './transition.css';
 
-const f = (n) => Math.round(n * 10) / 10;
-function edgePath(seed) {
-  // a 160 x 100 sheet of ink with brush-ragged left and right edges
-  let s = seed;
-  const r = () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-  const pts = [];
-  for (let y = 0; y <= 100; y += 4) pts.push([148 + r() * 10 + (y % 8 ? 2 : 0), y]);
-  for (let y = 100; y >= 0; y -= 4) pts.push([2 + r() * 10 + (y % 8 ? 0 : 2), y]);
-  return `M${pts.map(([x, y]) => `${f(x)} ${y}`).join('L')}Z`;
-}
-const EDGE = edgePath(7);
+/** The longest the drain waits for the new scene to settle (its first frames can stall while it is built), ms. */
+const SETTLE_MAX_MS = 700;
 
-const InkSheet = memo(function InkSheet({ tone }) {
-  const main = tone === 'crimson' ? '#1e0710' : '#0d0915';
-  const band = tone === 'crimson' ? '#9e1f34' : '#d6a54e';
+/**
+ * The flood: the ink, and under it the same drawings in a colour, raised a little, so a thin band of colour rides its front.
+ * The drain (phase 'in') waits under solid ink until the new scene draws smoothly again (two quick frames in a row), so the stall of
+ * building it never eats the drain; onDrain(endsAt) tells the overlay when the ink will be gone.
+ */
+const Flood = memo(function Flood({ kind, phase, duration, tone, edge, onDrain }) {
+  const t = floodTiming(kind, phase, duration);
+  const [go, setGo] = useState(phase !== 'in');
+  const [delay, setDelay] = useState(t.delay);
+  useEffect(() => {
+    if (phase !== 'in') return undefined;
+    let raf = 0;
+    let last = 0;
+    let calm = 0;
+    const t0 = performance.now();
+    const tick = (now) => {
+      calm = last && now - last < 40 ? calm + 1 : 0;
+      last = now;
+      if (calm >= 2 || now - t0 > SETTLE_MAX_MS) {
+        const d = Math.max(0, t.delay - (now - t0)); // the held beat counts the wait
+        setDelay(d);
+        setGo(true);
+        onDrain?.(now + d + t.ms);
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!go) {
+    return <i className={`ew-tr-flood is-${tone} is-solid`} />;
+  }
+  const mode = phase === 'in' ? 'out' : 'in';
   return (
-    <svg className="ew-tr-sheet" viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <path d={EDGE} fill={main} />
-      <path d="M140 0C137 30 143 60 138 100L134 100C138 64 132 30 136 0Z" fill={band} opacity=".92" />
-      <path d="M131 0C129 34 133 70 130 100L129 100C131 70 127 34 130 0Z" fill="#fff3cf" opacity=".55" />
-      <path d="M24 0C27 30 21 66 25 100L21 100C17 66 23 30 20 0Z" fill={band} opacity=".55" />
-    </svg>
+    <>
+      <i className={`ew-tr-flood is-edge is-${edge} ${inkClass('flood', mode)}`} style={inkStyle(t.ms, delay)} />
+      <i className={`ew-tr-flood is-${tone} ${inkClass('flood', mode)}`} style={inkStyle(t.ms, delay)} />
+    </>
   );
 });
 
-export function RealmCard({ card, reduced, ms }) {
+export function RealmCard({ card, reduced, tier = 'medium' }) {
   const bg = REALM_BACKDROPS[card.realm] || REALM_BACKDROPS.paataala;
+  const shapes = useMemo(() => ({ l: bandPolygon(51, 'l', 18), r: bandPolygon(52, 'r', 18) }), []);
+  const done = CARD_BEAT.at + CARD_BEAT.in;
+  const style = {
+    '--card-ms': `${CARD_MS}ms`,
+    '--card-at': `${CARD_BEAT.at}ms`,
+    '--card-done': `${done}ms`,
+    '--card-out': `${done + CARD_BEAT.hold}ms`,
+    '--card-out-ms': `${CARD_BEAT.out}ms`,
+  };
+  const half = (side) => (
+    <span className={`ew-realmcard-half is-${side}`}>
+      <i className={inkClass(side === 'l' ? 'stroke-r' : 'stroke')} style={{ ...inkStyle(CARD_BEAT.in, CARD_BEAT.at), clipPath: shapes[side] }}>
+        <span className="ew-realmcard-art ew-anim-loop" style={{ backgroundImage: `url(${bg})` }} />
+      </i>
+    </span>
+  );
   return (
-    <div className={`ew-realmcard ${reduced ? 'is-reduced' : ''}`} role="status" style={{ '--card-ms': `${ms}ms` }}>
-      <div className="ew-realmcard-bg" style={{ backgroundImage: `url(${bg})` }} />
-      <div className="ew-realmcard-shade" />
-      <div className="ew-realmcard-text">
-        {REALM_DEVA[card.realm] && (
-          <p className="ew-realmcard-deva" lang="sa">
-            {REALM_DEVA[card.realm]}
-          </p>
+    <div className={`ew-realmcard ${reduced ? 'is-reduced' : ''}`} role="status" style={style}>
+      <div className="ew-realmcard-band">
+        {half('l')}
+        {half('r')}
+        {!reduced && (
+          <span className="ew-realmcard-life">
+            <Ambient preset="dialogue" tier={tier} seed={card.key % 97 || 7} />
+          </span>
         )}
-        <h2 className="ew-realmcard-title">{card.title}</h2>
-        <Divider size="l" className="ew-realmcard-line" />
-        <p className="ew-realmcard-sub">{card.sub}</p>
+        <i className="ew-flare" style={{ '--flare-at': `${CARD_BEAT.at}ms` }} aria-hidden="true" />
+        {!reduced && <Flecks n={10} seed={63} x="50%" y="50%" dir={-90} arc={300} spread={3.6} delay={CARD_BEAT.at} />}
+        {['l', 'r'].map((side) => (
+          <span key={side} className={`ew-captrack is-${side}`} style={{ '--track-at': `${CARD_BEAT.at}ms`, '--track-ms': `${CARD_BEAT.in}ms` }} aria-hidden="true">
+            <i className={`ew-realmcard-cap is-${side}`} />
+          </span>
+        ))}
+        <div className="ew-realmcard-text">
+          {REALM_DEVA[card.realm] && (
+            <p className="ew-realmcard-deva" lang="sa">
+              {REALM_DEVA[card.realm]}
+            </p>
+          )}
+          <h2 className="ew-realmcard-title">
+            <span className="ew-realmcard-creep">{card.title}</span>
+          </h2>
+          <Divider size="l" className="ew-realmcard-line" />
+          <p className="ew-realmcard-sub">{card.sub}</p>
+        </div>
+        {!reduced && <Flecks n={10} seed={61} x="3%" y="50%" dir={180} arc={100} spread={4.2} delay={done} />}
+        {!reduced && <Flecks n={10} seed={62} x="97%" y="50%" dir={0} arc={100} spread={4.2} delay={done + 20} />}
       </div>
     </div>
   );
@@ -61,25 +116,45 @@ export default function Transition({ game, reduced }) {
   const [t, dispatch] = useReducer(reduceTransition, null);
   const [card, setCard] = useState(null);
   const timers = useRef([]);
+  const drainEnd = useRef(0); // when the drain's ink will be gone (performance.now ms); 0 = not started
+  const waiting = useRef(false); // 'done' came while the drain still waited for the scene to settle
+  const live = useRef({ reduced });
+  live.current.reduced = reduced;
+  const finish = useRef(null);
 
   useEffect(() => {
     const ctx = game.ctx;
     const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
     const offT = ctx.on('transition', (d) => {
       dispatch({ type: 'transition', ...d });
+      drainEnd.current = 0;
+      waiting.current = false;
       if (d.phase === 'in') {
         const realm = d.realm || ctx.state?.chamber?.realm || ctx.run?.state?.realm || 'paataala';
         const c = realmCard(d.kind, realm);
         if (c) {
-          const ms = (d.duration || 1) * 1000 + CARD_HOLD_MS;
-          setCard({ ...c, realm: REALM_BACKDROPS[realm] ? realm : 'paataala', key: Date.now(), ms });
-          uiSound(ctx, 'reward', { el: 'realm-card' });
-          later(() => setCard(null), ms);
+          setCard({ ...c, realm: REALM_BACKDROPS[realm] ? realm : 'paataala', key: Date.now() });
+          later(() => uiSound(ctx, 'reward', { el: 'realm-card' }), CARD_BEAT.at);
+          later(() => setCard(null), CARD_MS);
         }
         later(() => dispatch({ type: 'clear' }), (d.duration || 1) * 1000 + 1500); // safety: never stay covered
       }
     });
-    const offD = ctx.on('transition:done', () => later(() => dispatch({ type: 'done' }), 60));
+    // the overlay lifts once the ink has drained (the game itself resumes at once: control is back while the last of it clears)
+    const lift = () => later(() => dispatch({ type: 'done' }), Math.max(60, Math.min(1500, drainEnd.current - performance.now() + 30)));
+    finish.current = () => {
+      if (!waiting.current) return;
+      waiting.current = false;
+      lift();
+    };
+    const offD = ctx.on('transition:done', (d) => {
+      if (!drainEnd.current && transitionLook(d?.kind, live.current.reduced).ink) {
+        waiting.current = true; // the drain has not started yet: lift when it ends (finish), or at the safety timeout
+        later(() => dispatch({ type: 'done' }), 1500);
+        return;
+      }
+      lift();
+    });
     return () => {
       offT();
       offD();
@@ -89,25 +164,35 @@ export default function Transition({ game, reduced }) {
   }, [game]);
 
   const look = t ? transitionLook(t.kind, reduced) : null;
+  const tier = game.ctx?.quality?.tier || 'medium';
   return (
     <>
       {t && (
         <div
           key={t.n}
-          className={`ew-tr is-${look.variant} is-${look.dir} is-${look.tone} is-${t.phase}`}
+          className={`ew-tr is-${look.variant} is-${look.dir} is-${look.tone} is-${t.phase} ${look.ink ? 'is-flood' : ''}`}
           style={{ '--tr-dur': `${t.duration}s` }}
           aria-hidden="true"
         >
-          {look.variant === 'wipe' ? (
-            <div className="ew-tr-ink" key={t.phase}>
-              <InkSheet tone={look.tone} />
-            </div>
+          {look.ink ? (
+            <Flood
+              key={t.phase}
+              kind={t.kind}
+              phase={t.phase}
+              duration={t.duration}
+              tone={look.tone}
+              edge={look.edge}
+              onDrain={(at) => {
+                drainEnd.current = at;
+                finish.current?.();
+              }}
+            />
           ) : (
             <div className="ew-tr-fade" key={t.phase} />
           )}
         </div>
       )}
-      {card && <RealmCard key={card.key} card={card} reduced={reduced} ms={card.ms} />}
+      {card && <RealmCard key={card.key} card={card} reduced={reduced} tier={tier} />}
     </>
   );
 }

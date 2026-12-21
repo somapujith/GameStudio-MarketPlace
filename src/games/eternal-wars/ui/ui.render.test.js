@@ -11,7 +11,12 @@ import Rack from './menus/Rack.jsx';
 import Dead, { SliceEnd, backToHall } from './menus/Dead.jsx';
 import Pause, { inRun, returnToHall } from './menus/Pause.jsx';
 import Settings from './menus/Settings.jsx';
-import Title from './Title.jsx';
+import Title, { TITLE_BEAT, smokePath } from './Title.jsx';
+import { RealmCard } from './Transition.jsx';
+import { CARD_MS, floodTiming, transitionLook } from './transition.js';
+import { inputClosed } from './useMenuInput.js';
+import { bandPolygon, endBeats } from './menus/endBeat.js';
+import Generic from './menus/Generic.jsx';
 import TouchControls, { stickVector } from './Touch.jsx';
 import { hurtStrength } from './Overlays.jsx';
 import { DEFAULTS } from './settings.js';
@@ -174,6 +179,32 @@ describe('dialogue box', () => {
     expect(h).toContain('2 / 7');
     expect(h).toContain('ew-letterbox is-top');
   });
+  it('lands the whole line inside a brush stroke, a divine speaker with painted rays and their own particles', () => {
+    const h = html(Dialogue, { game: makeGame(), snap, device: 'kb', reduced: false });
+    expect(h).not.toContain('is-typing'); // no typewriter: the line is all there, uncovered by the stroke
+    expect(h).toMatch(/class="ew-frame is-panel ew-dlg-box ew-ink ew-ink--stroke"/);
+    expect(h).toMatch(/ew-dlg-name ew-ink ew-ink--stroke/);
+    expect(h).toContain('ew-ink-blot ew-ink--stroke');
+    expect(h).toContain('ew-dlg-edge');
+    expect(h).toContain('ew-flecks');
+    expect(h).toContain('ew-dlg-por is-left is-divine');
+    expect((h.match(/class="ew-dlg-ray /g) || []).length).toBe(20); // medium tier
+    expect(h).toContain('ew-dlg-flare');
+    expect(h).toContain('ew-ambient');
+    expect(h).toContain('--rev:340ms');
+    const r = html(Dialogue, { game: makeGame(), snap, device: 'kb', reduced: true });
+    expect(r).toContain('So Yama sends us a prince.');
+    expect(r).not.toContain('ew-dlg-ray');
+    expect(r).not.toContain('ew-ambient');
+    expect(r).not.toContain('ew-dlg-edge');
+  });
+  it('the prince is mortal: no white-hot arrival, no rays; his box strokes in from his side', () => {
+    const h = html(Dialogue, { game: makeGame(), snap: { ...snap, ...SAMPLE['dialogue-prince'] }, device: 'kb' });
+    expect(h).toContain('ew-dlg-por is-right');
+    expect(h).not.toContain('is-divine');
+    expect(h).not.toContain('ew-dlg-ray');
+    expect(h).toContain('ew-ink--stroke-r');
+  });
   it('puts the prince on the right and falls back to a name plate without art', () => {
     expect(
       html(Dialogue, {
@@ -187,7 +218,7 @@ describe('dialogue box', () => {
       snap: { ...snap, ...SAMPLE['dialogue-stranger'] },
       device: 'kb',
     });
-    expect(h).toContain('no-portrait');
+    expect(h).toContain('ew-dlg-line is-solo');
     expect(h).not.toContain('<img');
     expect(h).toContain('The Gatekeeper');
   });
@@ -264,7 +295,7 @@ describe('blessing offer', () => {
 });
 
 describe('weapon rack', () => {
-  it('shows the six weapons, the equipped Khadga, prices and Coming soon', () => {
+  it('shows the six weapons, the equipped Khadga and prices (all six playable: none says Coming soon)', () => {
     const h = html(Rack, {
       game: makeGame(),
       snap: { ...baseSnap, menu: 'rack', ...SAMPLE.rack },
@@ -274,7 +305,7 @@ describe('weapon rack', () => {
     expect(h.match(/class="ew-wtile /g)).toHaveLength(6);
     expect(h).toContain('ew-wtile is-equipped is-sel');
     expect(h).toContain('Equipped');
-    expect(h).toContain('ew-wtile is-soon');
+    expect(h).not.toContain('ew-wtile is-soon');
     expect(h).toContain('>8<'); // the Katar's price
     expect(h).toContain('<b>3</b> Ashtadhatu');
     expect(h).toContain('The prince&#x27;s straight sword');
@@ -417,5 +448,109 @@ describe('title, touch and the root', () => {
     flushInput(g.ctx);
     expect(g.ctx.input.flush).toHaveBeenCalled();
     expect(() => flushInput({})).not.toThrow();
+  });
+});
+
+// ---- motion (UI motion: menus, title, end screens, transitions)
+describe('motion of the menus, the title, the end screens and the transitions', () => {
+  it('panels arrive in ink with a blot, gold leaf and flecks; their rows arrive together', () => {
+    const h = html(Pause, { game: makeGame(), snap: { ...baseSnap, ...SAMPLE.hud } });
+    expect(h).toContain('ew-pause is-inkexit');
+    expect(h).toContain('ew-ink-blot ew-ink--burst-l'); // the menu's own panel comes from the left
+    expect(h).toContain('ew-ink ew-ink--burst-l');
+    expect(h).toContain('ew-ink ew-ink--burst-r'); // the blessings panel from the right, a beat later
+    expect(h).toContain('class="ew-leaf');
+    expect(h).toContain('class="ew-flecks');
+    expect(h).toContain('class="ew-halo'); // the list rows shed flecks when focused
+    expect(h).toContain('<li class="ew-prow">'); // the rows carry no stagger delay
+    expect(h).not.toMatch(/ew-plate is-quiet is-md is-wide ew-anim" style/);
+    const s = html(Settings, { game: makeGame(), device: 'kb', settings: DEFAULTS, onChange: vi.fn(), onBack: vi.fn() });
+    expect(s).toContain('ew-settings-box');
+    expect(s).toContain('data-sound="tick"'); // toggles and segments tick
+    expect(s).toContain('ew-field-val ew-num is-pop'); // slider numbers pop per step
+    expect(html(Generic, { game: makeGame(), name: 'wheel', device: 'kb' })).toContain('ew-ink ew-ink--burst-c');
+  });
+  it('the rack: Mayasura from dark, the panel in ink, a halo on the chosen niche, embers, no stagger', () => {
+    const h = html(Rack, { game: makeGame(), snap: { ...baseSnap, menu: 'rack', ...SAMPLE.rack }, device: 'kb' });
+    expect(h).toContain('ew-rack-smith is-dark');
+    expect(h).toContain('ew-ink ew-ink--burst-l');
+    expect(h.match(/class="ew-halo/g)).toHaveLength(6);
+    expect(h).toContain('ew-rack-float ew-anim-loop');
+    expect(h).toContain('ew-rack-ambient');
+  });
+  it('the title: the art floods in, light lives on it, the wordmark lands in ink with leaf and flecks, plates on a stroke', () => {
+    const h = html(Title, { game: makeGame(), device: 'kb', onSettings: vi.fn() });
+    expect(h).toContain('ew-title-art ew-ink ew-ink--flood');
+    for (const c of ['ew-tl-fire', 'ew-tl-eye', 'ew-tl-bell', 'ew-tl-blade', 'ew-title-smoke', 'ew-title-ambient', 'ew-title-splash']) expect(h).toContain(c);
+    expect(h).toContain('ew-wordmark is-painted ew-ink ew-ink--burst-c');
+    expect(h).toContain('ew-wordmark-leaf');
+    expect(h).toContain('ew-title-actions ew-ink ew-ink--stroke');
+    expect(TITLE_BEAT.logoInk).toBeGreaterThan(TITLE_BEAT.logoBlot);
+    expect(TITLE_BEAT.actions).toBeGreaterThan(TITLE_BEAT.sub);
+    expect(TITLE_BEAT.input).toBeGreaterThan(TITLE_BEAT.actions);
+    // reduced motion: no particles, no light shapes, no smoke
+    const g = makeGame();
+    g.ctx.quality.reducedMotion = true;
+    const r = html(Title, { game: g, device: 'kb', onSettings: vi.fn() });
+    expect(r).not.toContain('ew-tl-fire');
+    expect(r).not.toContain('ew-title-ambient');
+  });
+  it('the smoke strip repeats seamlessly (both ends at the same height)', () => {
+    const d = smokePath(112, 26, 0.4);
+    const first = d.match(/^M0 ([\d.]+)/)[1];
+    const last = d.match(/L1600 ([\d.]+)L1600 200/)[1];
+    expect(first).toBe(last);
+  });
+  it('the death screen: cut, a held beat, the banner at ~1.25 s, then the keeper, the ledger, the way back', () => {
+    const T = endBeats('crimson');
+    expect(T.banner).toBeGreaterThanOrEqual(1200);
+    expect(T.banner).toBeLessThanOrEqual(1700);
+    expect(T.title).toBeGreaterThan(T.banner);
+    expect(T.keeper).toBeGreaterThan(T.title);
+    expect(T.ledger).toBeGreaterThan(T.title);
+    expect(T.rows).toBeGreaterThan(T.ledger);
+    expect(T.button).toBeGreaterThan(T.rows);
+    expect(T.input).toBeGreaterThan(T.button);
+    expect(endBeats('gold').banner).toBeLessThan(T.banner); // the slice end arrives sooner
+    expect(Object.values(endBeats('crimson', true)).every((v) => v === 0)).toBe(true);
+    const h = html(Dead, { game: makeGame(), snap: { ...baseSnap, menu: 'dead', ...SAMPLE.dead } });
+    for (const c of ['ew-end-wash', 'ew-end-pool', 'ew-end-ambient', 'ew-end-band is-l', 'ew-end-band is-r', 'ew-end-cap is-l', 'ew-flare', 'ew-end-keeper is-dark', 'ew-ledgerbox']) expect(h).toContain(c);
+    expect(h).toContain('ew-ink ew-ink--stroke-r'); // the banner sweeps out from the middle both ways
+    expect(h).toContain('ew-ink ew-ink--burst-r'); // the ledger from Chitragupta's side
+    expect(h).toContain(`--t-banner:${T.banner}ms`);
+  });
+  it('banners are hand-brushed bands whose halves meet on the same edge', () => {
+    const l = bandPolygon(7, 'l');
+    const r = bandPolygon(8, 'r');
+    expect(l.startsWith('polygon(')).toBe(true);
+    expect(l).toContain('100.0% 6.0%');
+    expect(l).toContain('100.0% 94.0%');
+    expect(r).toContain('0.0% 6.0%');
+    expect(r).toContain('0.0% 94.0%');
+    expect(bandPolygon(7, 'l')).toBe(l);
+  });
+  it('transitions flood: covering exactly at the end of phase out, draining in phase in, a rebirth at once', () => {
+    expect(transitionLook('chamber')).toMatchObject({ ink: 'flood', edge: 'violet' });
+    expect(transitionLook('descent')).toMatchObject({ ink: 'flood', edge: 'gold' });
+    expect(transitionLook('rebirth', true).ink).toBeNull();
+    expect(floodTiming('chamber', 'out', 0.45)).toEqual({ ms: 450, delay: 0 });
+    expect(floodTiming('descent', 'out', 1.6)).toEqual({ ms: 667, delay: 933 });
+    expect(floodTiming('rebirth', 'out', 1.2)).toEqual({ ms: 667, delay: 0 });
+    expect(floodTiming('chamber', 'in', 0.45)).toEqual({ ms: 450, delay: 0 });
+    const d = floodTiming('descent', 'in', 1.2);
+    expect(d.ms).toBe(667);
+    expect(d.delay + d.ms).toBeLessThanOrEqual(1200); // drained before the phase ends
+  });
+  it('the realm card is a two-stroke banner with the panorama, caps, flecks and a flare', () => {
+    const h = html(RealmCard, { card: { title: 'Paataala', sub: 'the ruins of Tripura', realm: 'paataala', key: 1 }, reduced: false });
+    for (const c of ['ew-realmcard-half is-l', 'ew-realmcard-half is-r', 'ew-realmcard-art', 'ew-realmcard-cap is-r', 'ew-flare', 'ew-realmcard-life', 'ew-realmcard-creep']) expect(h).toContain(c);
+    expect(h).toContain('/art/eternal-wars/backdrops/paataala.webp');
+    expect(h).toContain('Paataala');
+    expect(CARD_MS).toBeGreaterThan(3000);
+  });
+  it('a menu drops presses until its input opens (back always works)', () => {
+    expect(inputClosed(100, 600)).toBe(true);
+    expect(inputClosed(600, 600)).toBe(false);
+    expect(inputClosed(100, 0)).toBe(false);
   });
 });
