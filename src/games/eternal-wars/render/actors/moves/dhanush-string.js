@@ -63,7 +63,8 @@ export function stringIndex() {
  */
 export function holdsString(hold, clip, u, t) {
   const w = hold[clip];
-  if (w) return u >= w[0] && u < w[1];
+  // (let go on the active frame itself, when the sim's arrow appears: a hair before `hit`, so the clock's rounding never holds it a frame)
+  if (w) return u >= w[0] && u < w[1] - 0.004;
   // the charge pose is blended in by the gather (0.1 s) and the charge (pose.js clipPose): the hand is on the string once gathered, and
   // the charge deepens the draw (moves/dhanush.js aims its charge pose so the whole blend keeps the hand within reach of the string)
   if (clip === 'special') return t > 0.1;
