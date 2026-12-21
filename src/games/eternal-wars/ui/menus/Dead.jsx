@@ -47,7 +47,7 @@ function LedgerRow({ row, i, ctx, reduced, start }) {
     <div
       className={`ew-ledger-row ${row.tone ? `is-${row.tone}` : ''}`}
       style={{
-        animationDelay: `${Math.max(0, start - 120 + i * LEDGER_STEP_MS)}ms`,
+        animationDelay: reduced ? '0ms' : `${Math.max(0, start - 120 + i * LEDGER_STEP_MS)}ms`,
       }}
     >
       <dt>{row.label}</dt>
@@ -94,8 +94,11 @@ function Banner({ tone, at, title }) {
       </span>
       <i className="ew-flare" style={{ '--flare-at': `${at}ms`, '--flare-c': tone === 'gold' ? 'var(--ew-gold-0)' : '#ffd2a8' }} aria-hidden="true" />
       <Flecks n={9} seed={tone === 'gold' ? 35 : 34} x="50%" y="50%" dir={-90} arc={300} spread={3.4} delay={at} />
-      <i className="ew-end-cap is-l" aria-hidden="true" />
-      <i className="ew-end-cap is-r" aria-hidden="true" />
+      {['l', 'r'].map((side) => (
+        <span key={side} className={`ew-captrack is-${side}`} style={{ '--track-at': `${at}ms`, '--track-ms': `${BEAT.bannerIn}ms` }} aria-hidden="true">
+          <i className={`ew-end-cap is-${side}`} />
+        </span>
+      ))}
       <h2 className="ew-end-title ew-anim">
         <span className="ew-end-title-creep ew-anim-loop" style={idleStyle(tone === 'gold' ? 5 : 4, 9000, 0.2)}>
           {title}

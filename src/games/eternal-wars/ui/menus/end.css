@@ -216,23 +216,15 @@
   height: calc(66 * var(--pk));
   margin-top: calc(-33 * var(--pk));
   background: center / contain no-repeat;
-  animation: ew-end-cap 120ms var(--ew-ease-snap) var(--t-title, 0ms) both;
+  animation: ew-cap-pop 140ms var(--ew-ease-land) var(--t-title, 0ms) both;
 }
 .ew-end-cap.is-l {
   left: calc(-30 * var(--pk));
   background-image: url('/art/eternal-wars/ui/painted/chevron-l.webp');
-  --cap-from: -0.8em;
 }
 .ew-end-cap.is-r {
   right: calc(-30 * var(--pk));
   background-image: url('/art/eternal-wars/ui/painted/chevron-r.webp');
-  --cap-from: 0.8em;
-}
-@keyframes ew-end-cap {
-  from {
-    opacity: 0;
-    transform: translateX(var(--cap-from)) scale(1.3);
-  }
 }
 /* the title lands on the band (1.2x -> 1 in 120 ms) and then creeps, slowly, out of step with everything else */
 .ew-end-title {

@@ -88,8 +88,11 @@ export function RealmCard({ card, reduced, tier = 'medium' }) {
         )}
         <i className="ew-flare" style={{ '--flare-at': `${CARD_BEAT.at}ms` }} aria-hidden="true" />
         {!reduced && <Flecks n={10} seed={63} x="50%" y="50%" dir={-90} arc={300} spread={3.6} delay={CARD_BEAT.at} />}
-        <i className="ew-realmcard-cap is-l" aria-hidden="true" />
-        <i className="ew-realmcard-cap is-r" aria-hidden="true" />
+        {['l', 'r'].map((side) => (
+          <span key={side} className={`ew-captrack is-${side}`} style={{ '--track-at': `${CARD_BEAT.at}ms`, '--track-ms': `${CARD_BEAT.in}ms` }} aria-hidden="true">
+            <i className={`ew-realmcard-cap is-${side}`} />
+          </span>
+        ))}
         <div className="ew-realmcard-text">
           {REALM_DEVA[card.realm] && (
             <p className="ew-realmcard-deva" lang="sa">

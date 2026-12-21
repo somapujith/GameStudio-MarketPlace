@@ -524,7 +524,7 @@
   clip-path: polygon(0 50%, 46% 0, 54% 0, 100% 50%, 54% 100%, 46% 100%);
   opacity: 0;
   transform: scaleX(0.04);
-  animation: ew-flare 300ms var(--ew-ease-land) var(--flare-at, 0ms) both;
+  animation: ew-flare 300ms var(--ew-ease-land) var(--flare-at, 0ms) forwards; /* not `both`: nothing shows before its delay */
 }
 @keyframes ew-flare {
   0% {
@@ -541,6 +541,44 @@
 }
 .ew-ui.is-reduced .ew-flare {
   display: none;
+}
+
+/* a banner's end caps ride the fronts of its two strokes out from the middle (each cap sits at the outer end of a half-width track
+   that slides out), then pop as the band completes. --track-at / --track-ms: when and how long (the band's sweep). */
+.ew-captrack {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 2;
+  animation: ew-captrack var(--track-ms, 330ms) cubic-bezier(0.25, 0.7, 0.35, 1) var(--track-at, 0ms) both;
+}
+.ew-captrack.is-l {
+  left: 0;
+  right: 50%;
+  --track-from: 100%;
+}
+.ew-captrack.is-r {
+  left: 50%;
+  right: 0;
+  --track-from: -100%;
+}
+@keyframes ew-captrack {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--track-from));
+  }
+  1% {
+    opacity: 1;
+  }
+}
+@keyframes ew-cap-pop {
+  from {
+    transform: scale(1.35);
+  }
+}
+.ew-ui.is-reduced .ew-captrack {
+  animation: ew-fade-in 160ms ease-out both;
 }
 
 /* ------------------------------------------------------------------ Nameplate: the painted name tab */
