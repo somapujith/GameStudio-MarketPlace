@@ -42,9 +42,10 @@ export const PRESETS = Object.freeze({
     ['soul', 3, 'soul'],
   ],
   dialogue: [
-    ['ember', 10, 'fire'],
-    ['mote', 10, 'gold'],
-    ['soul', 2, 'soul'],
+    ['spark', 12, 'tone'], // the speaker's own particles: GIVER_TONE[giver].spark in its tone
+    ['mote', 8, 'tone'],
+    ['ember', 5, 'fire'],
+    ['soul', 3, 'soul'],
   ],
   offer: [
     ['spark', 14, 'tone'],
@@ -77,6 +78,7 @@ export const GIVER_TONE = Object.freeze({
   soma: { tone: 'moon', spark: 'mote' },
   yama: { tone: 'fire', spark: 'ember' },
   chitragupta: { tone: 'gold', spark: 'mote' },
+  prince: { tone: 'fire', spark: 'ember' },
 });
 
 export const TIER_SCALE = Object.freeze({ low: 0.5, medium: 1, high: 1.3 });
