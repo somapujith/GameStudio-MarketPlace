@@ -114,9 +114,29 @@ export default function katar(L) {
     set(B.handR * 3, (kp - out[B.uArmR * 3] - out[B.fArmR * 3]) * 0.55);
   };
 
+  // ---- the guard is never still: a boxer's bounce on the balls of the feet (twice a second, sharp at the floor, round at the top; the
+  // toes stay planted, the shins re-solved), a slow weight shift, the fists bobbing a beat behind. A layer for the idle as carry is for
+  // the run: idle(out, time, a). (pose.js addLayers does not call a weapon's idle yet: until it does the guard is held still.)
+  const idle = (out, time, a = 1) => {
+    if (!(a > 0.001)) return out;
+    const h = Math.abs(Math.sin(TAU * time));
+    const sway = Math.sin(Math.PI * time);
+    const y = out[R_Y] + (0.04 * h - 0.018) * a;
+    out[R_Y] = y;
+    out[R_Z] += 0.055 * (0.33 - h) * a; // the knees' flex would slide the feet: the body moves over them instead
+    out[B.shinL * 3] = shinFor(out[B.thighL * 3], out[B.thighL * 3 + 2], y);
+    out[B.shinR * 3] = shinFor(out[B.thighR * 3], out[B.thighR * 3 + 2], y);
+    out[B.hips * 3 + 2] += 0.03 * sway * a;
+    out[B.spine * 3 + 2] -= 0.025 * sway * a;
+    out[B.uArmL * 3] -= 0.07 * (1 - h) * a;
+    out[B.uArmR * 3] -= 0.05 * (1 - h) * a;
+    return out;
+  };
+
   return {
     stand: STAND,
     carry,
+    idle,
     strike1: jab(COIL_L, S1, past(S1, -1)),
     strike2: jab(COIL_R, S2, past(S2, 1)),
     strike3: jab(COIL_L, S3, past(S3, -1)),
