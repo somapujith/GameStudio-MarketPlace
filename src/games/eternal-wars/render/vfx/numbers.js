@@ -46,7 +46,7 @@ export const NUM_COLOURS = Object.freeze({
  */
 export const PROFILES = Object.freeze({
   enemy: Object.freeze({ hold: 0.25, tail: 0.55, rise: 1.2, riseT: 1, ease: [0.99, 0.1], shrinkAt: 0.1, shrinkDur: 0.1, shrinkTo: 0.75, inkAt: 0.1, inkDur: 0.4, fade: 0.25, peak: 1.35 }),
-  crit: Object.freeze({ hold: 0.25, tail: 0.8, rise: 2.4, riseT: 2, ease: [0.99, 0.1], shrinkAt: 0.1, shrinkDur: 0.075, shrinkTo: 0.5, inkAt: 0.1, inkDur: 0.5, fade: 0.25, peak: 1.22 }),
+  crit: Object.freeze({ hold: 0.25, tail: 0.8, rise: 2.4, riseT: 2, ease: [0.99, 0.1], shrinkAt: 0.1, shrinkDur: 0.075, shrinkTo: 0.5, inkAt: 0.1, inkDur: 0.3, fade: 0.25, peak: 1.22 }),
   heal: Object.freeze({ hold: 0.15, tail: 0.6, rise: 1.3, riseT: 1, ease: [0.99, 0.1], shrinkAt: 0.15, shrinkDur: 0.12, shrinkTo: 0.8, inkAt: 0, inkDur: 0, fade: 0.25, peak: 1.3 }),
   player: Object.freeze({ hold: 0.1, tail: 0.45, rise: 1.5, riseT: 0.5, ease: [0.99, 1], shrinkAt: 0, shrinkDur: 0.045, shrinkTo: 0.55, inkAt: 0, inkDur: 0, fade: 0.06, peak: 1.25 }),
 });
