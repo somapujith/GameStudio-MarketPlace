@@ -1,16 +1,18 @@
 // The Dhanush (moves/index.js describes what a builder may return): the prince as an archer, the bow in his LEFT hand.
 // Every shot reads in the archer's beats: NOCK (the bow comes up in front, the right hand takes the string), DRAW (side-on: the bow arm
 // pushes out at the target while the right hand pulls back, the elbow high behind), RELEASE on the sim's active frame (the swing map
-// below puts it there exactly), FOLLOW-THROUGH (the string hand flies back past the ear and opens, the bow rolls forward in the hand).
+// below puts it there exactly), FOLLOW-THROUGH (the string hand flies back beside the neck, the bow rolls forward in the hand).
 // The two quick shots snap to the chin; the third is the art's pose (w02-weapon-poses.png, figure 3): a deep draw held to the cheek,
 // then loosed with a recoil step. The volley (the special) raises and cants the bow for a wide draw and looses the fan.
 // The bowstring and the nocked arrow live in heldUpdate (dhanush-string.js): the string's middle follows the drawing hand while it holds
-// the string and twangs back to rest when it lets go; the arrow sits on the string from the nock to the release.
+// the string and twangs back to rest when it lets go, the limbs flex with it; the arrow sits on the string from the nock to the release.
+// The divine cast is thrown from the free right hand.
 import { createStringRig } from './dhanush-string.js';
 
 const HALF_PI = Math.PI / 2;
 // the painted bow in the hand's socket frame (held.js; the mesh turned a quarter about its limbs so its string side is +y): the grip at
-// the origin, the upper limb along +z, the string BRACE m from the grip at rest between the notches at STRING_TOP / STRING_BOTTOM (z)
+// the origin, the upper limb along +z, the string BRACE m from the grip at rest between the notches at STRING_TOP / STRING_BOTTOM (z).
+// Measured from the drawing: the string's ends in scripts/ew/models/weapons.d/dhanush.json's crop through weapon_mesh.py's frame.
 export const BRACE = 0.194;
 const STRING_TOP = 0.619;
 const STRING_BOTTOM = -0.631;
@@ -91,8 +93,9 @@ export const HAND = {
   RELEASE: { handRel: [-0.1, 0.06, 0.06], elbowRel: [-0.04, -0.1, -0.22], seed: 'CHARGE' },
 };
 
-// the drawing arm of each key: [uArmR x, y, z, fArmR x], solved by forward kinematics on the stand-in skeleton from HAND (the string
-// contact = the wrist + 0.27 of the forearm on)
+// the drawing arm of each key: [uArmR x, y, z, fArmR x], solved from HAND by forward kinematics on the painted prince's proportions
+// (prince.glb's rest joints: the stand-in skeleton x 0.911, the shoulders at +-0.319 m; the string contact = the wrist + 0.27 of the
+// forearm on, as dhanush-string.js measures it), seeded and deterministic
 const RA = {
   NOCK: [-0.768, 2.278, -1.226, -0.623],
   NOCK2: [-0.605, 2.265, -1.279, -0.701],

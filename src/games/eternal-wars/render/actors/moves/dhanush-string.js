@@ -1,5 +1,6 @@
-// The Dhanush's bowstring and nocked arrows (moves/dhanush.js heldUpdate): one small mesh drawn with the held weapons' ink material,
-// so the string reads as a pen line of the same weight as the bow's own outline at every zoom (the ink pushes its hull out by pixels).
+// The Dhanush's bowstring and nocked arrows (moves/dhanush.js heldUpdate): a few dozen triangles drawn twice, with the held weapons'
+// ink hull and a gilt core pushed by a share of the same screen-space width, so the string reads as an inked gilt line of the bow's own
+// outline weight at every zoom, on dark floors as on light ones.
 // The string runs from the upper limb's notch to the middle (the nock point) to the lower limb's notch; while the right hand holds it
 // the middle sits on the hand's string contact (the wrist + 0.27 of the forearm on), measured live from the model's bones in the bow's
 // socket frame, so it follows whatever the pose does; let go, it twangs back to rest (an under-damped spring). The arrows lie from the
@@ -75,7 +76,7 @@ export function holdsString(hold, clip, u, t) {
  * windows), maxDraw (m) } -> (held, ctx) => void.
  */
 export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8 }) {
-  let rig = null; // { mesh, pos, nor, handR, fArmR, slot, v: temps }
+  let rig = null; // { mesh, core, pos, nor, slot, handR, fArmR, wrist, elbow, painted, still }
   // the string's middle (socket frame) and its velocity; raw = the hand's contact before clamping (debug: heldUpdate.state)
   const mid = { x: 0, y: brace, z: 0, vx: 0, vy: 0, vz: 0, held: false, rx: 0, ry: 0, rz: 0 };
   const k = { top, bottom, brace, tipY: 0, tipZ: 0, flex: 0 };
