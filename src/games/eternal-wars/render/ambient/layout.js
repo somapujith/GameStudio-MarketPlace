@@ -243,7 +243,20 @@ export function hallSouls(ch) {
     add({ group: 'side', x, z, cell, face: faceFor('hall', cell, r() < 0.5 ? 1 : -1, r), ...standParams(r), rank: 0.9 + r() * 1.2 });
   });
 
-  // 7. now and then a soul-wisp rises out of the river and fades (beyond the near sides, between the mooring posts)
+  // 7. walkers crossing the open hall now and then (turn, glide over at a walk, wait ~5 s, turn back): the room's own traffic
+  const walks = [
+    [-9.0, 2.5, -4.6, -2.6], [4.6, 2.2, 9.4, 4.6], [-6.6, 7.6, -3.9, 9.3], [2.8, 9.4, 6.4, 7.6], [-10.2, -6.4, -6.0, -5.0],
+  ];
+  walks.forEach(([ax, az, bx, bz], k) => {
+    if (!insideConvex(poly, ax, az) || !insideConvex(poly, bx, bz)) return;
+    if (['pool', 'throne', 'desk', 'rack', 'gate', 'wheel'].some((id) => near(ax, az, id, 0.8) || near(bx, bz, id, 0.8))) return;
+    const cell = pick(r, [C.drift[0], C.drift[1], C.pray[0], C.old[1], C.diya[0]]);
+    const back = r() < 0.5;
+    const [x0, z0, x1, z1] = back ? [bx, bz, ax, az] : [ax, az, bx, bz];
+    add({ group: 'walk', ax: x0, az: z0, bx: x1, bz: z1, beh: BEH.patrol, cell, p0: 0.6 + r() * 0.35, p1: r() * 30, p2: 4 + r() * 2.5, face: faceFor('hall', cell, screenDir(x0, z0, x1, z1), r), rank: k < 2 ? 0.35 : 0.9 + r() * 0.8 });
+  });
+
+  // 8. now and then a soul-wisp rises out of the river and fades (beyond the near sides, between the mooring posts)
   for (const run of ghat) {
     for (const p of pointsAlong(run, 7, 2)) {
       const o = 3.4 + r() * 2.4;
@@ -280,21 +293,21 @@ export function paataalaSouls(ch, { arrival = false } = {}) {
     const wispy = cell >= 4;
     add({
       group, ax, az, bx, bz, cx: (ax + bx) / 2 + (r() - 0.5) * 1.5, cz: (az + bz) / 2 + (r() - 0.5) * 1.5, y,
-      h: wispy ? 0.9 + r() * 0.3 : 1.25 + r() * 0.35, beh: BEH.drift, cell, p0: 16 + r() * 14, p1: r(), p3: wispy ? 0.5 + r() * 0.5 : 0.25 + r() * 0.3,
+      h: wispy ? 1.3 + r() * 0.4 : 1.45 + r() * 0.4, beh: BEH.drift, cell, p0: 16 + r() * 14, p1: r(), p3: wispy ? 0.5 + r() * 0.5 : 0.25 + r() * 0.3,
       alpha: o.alpha ?? 0.85, shadow: o.shadow ?? false, face: faceFor('paataala', cell, screenDir(ax, az, bx, bz), r), rank,
     });
   };
 
   // 1. behind the far wall: the raised terrace and its ruined colonnade (paataala.js "the far side beyond the wall", top at y 0.4)
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     const z = minZ - 2.4 - r() * 2.2;
     const x0 = minX - 3 + r() * (maxX - minX + 6);
     const len = 4 + r() * 5;
     const dir = r() < 0.5 ? 1 : -1;
-    drift('far', x0, z, x0 + len * dir, z + (r() - 0.5) * 1.2, 0.4, i < 2 ? 0.2 : 1 + r() * 1.5, { cell: i === 5 ? wisp() : undefined });
+    drift('far', x0, z, x0 + len * dir, z + (r() - 0.5) * 1.2, 0.4, i < 2 ? 0.2 : 1 + r() * 1.5, { cell: i % 4 === 3 ? wisp() : undefined });
   }
   // 2. the outer side beyond the -x wall: the outer bank (combat rooms: past the gold river) or the depths (the arrival ledge)
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     const z0 = minZ - 2 + r() * (maxZ - minZ + 4);
     const len = 4 + r() * 4;
     const dir = r() < 0.5 ? 1 : -1;
@@ -307,12 +320,12 @@ export function paataalaSouls(ch, { arrival = false } = {}) {
   for (const run of nearRuns) {
     const tx = (run.x1 - run.x0) / run.len;
     const tz = (run.z1 - run.z0) / run.len;
-    for (const p of pointsAlong(run, 2.7, 1.0)) {
+    for (const p of pointsAlong(run, 2.3, 1.0)) {
       const o = 1.9 + r() * 1.6;
       const x = p.x + run.nx * o;
       const z = p.z + run.nz * o;
       if (r() < 0.55) {
-        add({ group: 'abyss', ax: x, az: z, bx: x + tx * (r() - 0.5) * 2, bz: z + tz * (r() - 0.5) * 2, y: -4.2, h: 0.95 + r() * 0.3, beh: BEH.rise, cell: wisp(), p0: 9 + r() * 8, p1: r(), p2: 2.8 + r() * 1.0, p3: 0.6, alpha: 0.8, shadow: false, face: r() < 0.5 ? 1 : -1, rank: 0.3 + r() * 1.6 });
+        add({ group: 'abyss', ax: x, az: z, bx: x + tx * (r() - 0.5) * 2, bz: z + tz * (r() - 0.5) * 2, y: -4.2, h: 1.3 + r() * 0.35, beh: BEH.rise, cell: wisp(), p0: 9 + r() * 8, p1: r(), p2: 2.8 + r() * 1.0, p3: 0.6, alpha: 0.8, shadow: false, face: r() < 0.5 ? 1 : -1, rank: 0.3 + r() * 1.6 });
       } else {
         const len = 3 + r() * 3;
         const dir = r() < 0.5 ? 1 : -1;

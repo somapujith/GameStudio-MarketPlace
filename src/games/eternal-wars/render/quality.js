@@ -26,7 +26,7 @@ export const QUALITY = Object.freeze({
     flames: true,
     // world ambient life (render/ambient/): one draw call each, all motion on the GPU
     souls: 18, // the departed in the hall of Yama (instanced painted figures + contact shadows)
-    shades: 8, // lost shades and wisps beyond the Paataala arenas
+    shades: 10, // lost shades and wisps beyond the Paataala arenas
     river: 1, // the river Vaitarani's painted flow layer (0 off, 1 one ripple layer, 2 + travelling glints)
     floatLamps: 0.4, // share of the floating river lamps that bob (the rest are not drawn)
     mist: 0, // low mist sheets at the near edges and the abyss
@@ -46,10 +46,10 @@ export const QUALITY = Object.freeze({
     dust: 40,
     flames: true,
     souls: 34,
-    shades: 14,
+    shades: 18,
     river: 2,
     floatLamps: 0.75,
-    mist: 4,
+    mist: 3,
   }),
   high: Object.freeze({
     pixelRatio: 1.5,
@@ -66,7 +66,7 @@ export const QUALITY = Object.freeze({
     dust: 90,
     flames: true,
     souls: 56,
-    shades: 22,
+    shades: 28,
     river: 2,
     floatLamps: 1,
     mist: 7,

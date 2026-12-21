@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lampBob, riverLine } from './river.js';
 import { mistSheets } from './mist.js';
+import { noiseTile } from './noise.js';
 import { hallChamber, combatChamber, arrivalChamber } from '../../run/chambers.js';
 import { insideConvex } from '../arena/geometry.js';
 import { QUALITY } from '../quality.js';
@@ -50,5 +51,22 @@ describe('the low mist', () => {
       expect(mistSheets(ch, 2, { realm, arrival }).length).toBeLessThanOrEqual(2);
       expect(mistSheets(ch, 3, { realm, arrival })).toEqual(mistSheets(ch, 3, { realm, arrival }));
     }
+  });
+});
+
+describe('the ambient noise tile', () => {
+  it('stays in range, varies, and wraps seamlessly (a repeat-wrapped texture shows no seam)', () => {
+    const n = 64;
+    const t = noiseTile(n, 8, 3);
+    let lo = 255;
+    let hi = 0;
+    for (const v of t) {
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    }
+    expect(hi - lo).toBeGreaterThan(120);
+    for (let y = 0; y < n; y++) expect(Math.abs(t[y * n] - t[y * n + n - 1])).toBeLessThan(24); // the last column runs into the first
+    for (let x = 0; x < n; x++) expect(Math.abs(t[x] - t[(n - 1) * n + x])).toBeLessThan(24);
+    expect(noiseTile(n, 8, 3)).toEqual(t);
   });
 });

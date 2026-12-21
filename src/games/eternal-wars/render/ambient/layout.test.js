@@ -22,7 +22,7 @@ describe('ambient soul layout', () => {
   it('fills the hall with a queue, mourners, ghat souls, a background crowd and river wisps', () => {
     const all = hallSouls(hall);
     const groups = new Set(all.map((s) => s.group));
-    for (const g of ['queue', 'throne', 'pool', 'ghat', 'far', 'river']) expect(groups.has(g), g).toBe(true);
+    for (const g of ['queue', 'throne', 'pool', 'ghat', 'far', 'walk', 'river']) expect(groups.has(g), g).toBe(true);
     expect(all.length).toBeGreaterThanOrEqual(QUALITY.high.souls);
     const queue = all.filter((s) => s.group === 'queue');
     expect(queue.every((s) => s.beh === BEH.queue && s.p2 === queue.length)).toBe(true);
@@ -31,7 +31,7 @@ describe('ambient soul layout', () => {
 
   it('keeps the hall souls that stand on the floor inside it, clear of the stations they would stand in', () => {
     const all = hallSouls(hall);
-    const onFloor = all.filter((s) => ['queue', 'throne', 'pool', 'side'].includes(s.group));
+    const onFloor = all.filter((s) => ['queue', 'throne', 'pool', 'side', 'walk'].includes(s.group));
     for (const s of onFloor) {
       expect(insideConvex(hall.floor, s.ax, s.az), `${s.group} ${s.ax},${s.az}`).toBe(true);
       expect(insideConvex(hall.floor, s.bx, s.bz)).toBe(true);

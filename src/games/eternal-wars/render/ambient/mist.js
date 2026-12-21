@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { pointsAlong, wallRuns } from '../arena/geometry.js';
 import { rngOf } from './layout.js';
+import { noiseTexture } from './noise.js';
 
 const STRIDE = 12;
 
@@ -70,28 +71,22 @@ uniform float uExposure;
 uniform vec3 uFogColor;
 uniform vec4 uFog;
 uniform vec3 uCol[2];
+uniform sampler2D uNoise; // ambient/noise.js: R 8 cells a tile, G 16, B 4
 varying vec2 vUv;
 varying vec4 vI;
 varying vec3 vWorld;
 varying vec2 vP;
-float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float vn(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(h12(i), h12(i + vec2(1.0, 0.0)), u.x), mix(h12(i + vec2(0.0, 1.0)), h12(i + vec2(1.0, 1.0)), u.x), u.y);
-}
 void main() {
   float t = mod(uTime, 2000.0);
   float seed = vI.x;
   // the sheet's outline: an ellipse eaten by slow noise
   vec2 e = (vUv - 0.5) * 2.0;
-  float rim = vn(vP * 0.45 + vec2(seed * 31.0, t * 0.05));
+  float rim = texture2D(uNoise, (vP * 0.45 + vec2(seed * 31.0, t * 0.05)) / 8.0).r;
   float r = length(e) + (rim - 0.5) * 0.55;
   // drifting density, breathing on its loop (a slow swell and ebb)
   float breathe = 0.5 + 0.5 * sin(vI.z * 6.2832);
   vec2 dp = vP * 0.32 + vec2(t * 0.07 + seed * 17.0, seed * 9.0);
-  float n = vn(dp) * 0.6 + vn(dp * 2.3 - vec2(t * 0.05, 0.0)) * 0.4;
+  float n = texture2D(uNoise, dp / 8.0).r * 0.6 + texture2D(uNoise, (dp * 2.3 - vec2(t * 0.05, 0.0)) / 16.0).g * 0.4;
   n += (breathe - 0.5) * 0.12 - smoothstep(0.55, 1.0, r) * 0.45;
   float fw = max(fwidth(n), 1e-3);
   float b1 = smoothstep(0.42 - fw, 0.42 + fw, n);
@@ -131,6 +126,7 @@ export function buildMist(ch, { shared = null, count = 0, realm = 'hall', arriva
       uFogColor: shared?.uFogColor || { value: new THREE.Color('#000000') },
       uFog: shared?.uFog || { value: new THREE.Vector4(0, 1, 1e4, 2e4) },
       uCol: { value: cols },
+      uNoise: { value: noiseTexture() },
     },
     vertexShader: VERT,
     fragmentShader: FRAG,

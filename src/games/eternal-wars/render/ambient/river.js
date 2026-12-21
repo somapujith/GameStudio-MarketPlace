@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { offsetPolygon, wallRuns } from '../arena/geometry.js';
 import { lampGeometry, ribbon, smoothPath } from '../arena/common.js';
 import { FLAME_KIND, FLAME_TONE, createFlameLayer, flameSeed } from '../vfx/flames.js';
+import { noiseTexture } from './noise.js';
 
 /** The water level of the hall's river (render/arena/hall.js 'vaitarani'). */
 export const RIVER_Y = -1.12;
@@ -74,22 +75,17 @@ uniform float uDetail; // 1 strokes, 2 + glints and the lap line
 uniform vec3 uMid;
 uniform vec3 uPale;
 uniform vec3 uGlint;
+uniform sampler2D uNoise; // ambient/noise.js: R 8 cells a tile, G 16
 varying vec2 vUv;
 varying vec3 vWorld;
 float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float vn(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(h12(i), h12(i + vec2(1.0, 0.0)), u.x), mix(h12(i + vec2(0.0, 1.0)), h12(i + vec2(1.0, 1.0)), u.x), u.y);
-}
 void main() {
   float t = mod(uTime, 2000.0);
   float across = vUv.x * uWidth; // m from the inner bank
   float along = vUv.y; // m along the current
   // long ripple strokes: noise stretched along the current, drifting with it, cut into two hard bands
   vec2 sp = vec2(across * 1.25, along * 0.16 - t * 0.055);
-  float n = vn(sp) * 0.65 + vn(sp * vec2(2.1, 2.6) + vec2(3.7, -t * 0.04)) * 0.35;
+  float n = texture2D(uNoise, sp / 8.0).r * 0.65 + texture2D(uNoise, (sp * vec2(2.1, 2.6) + vec2(3.7, -t * 0.04)) / 16.0).g * 0.35;
   float wob = sin(along * 0.9 + across * 0.7 - t * 0.6) * 0.02;
   float fw = max(fwidth(n), 1e-3);
   float s1 = smoothstep(0.6 - fw, 0.6 + fw, n + wob) - smoothstep(0.67 - fw, 0.67 + fw, n + wob);
@@ -114,7 +110,7 @@ void main() {
     vec2 gi = floor(gc);
     vec2 gf = fract(gc);
     float r = h12(gi);
-    vec2 at = vec2(0.2 + 0.6 * h12(gi + 7.1), 0.2 + 0.6 * h12(gi + 3.3));
+    vec2 at = vec2(0.2 + 0.6 * fract(r * 7.13), 0.2 + 0.6 * fract(r * 3.37));
     vec2 dd = (gf - at) * vec2(1.0 / 0.55, 1.0 / 0.22); // back to metres
     float on = step(0.55, r) * step(0.35, sin(t * (0.9 + r * 1.7) + r * 40.0));
     float dash = step(abs(dd.x), 0.035) * step(abs(dd.y), 0.18 + 0.2 * r);
@@ -159,6 +155,7 @@ export function buildRiver(ch, { materials, cfg = {}, lamps = [] } = {}) {
           uMid: { value: new THREE.Color('#5c4f94') },
           uPale: { value: new THREE.Color('#a9a2dc') },
           uGlint: { value: new THREE.Color('#f2ecff') },
+          uNoise: { value: noiseTexture() },
         },
         vertexShader: FLOW_VERT,
         fragmentShader: FLOW_FRAG,
