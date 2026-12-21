@@ -169,8 +169,8 @@ export default function chakra(L) {
 // are solved for their pose (the ring flat, or as noted) with forward kinematics; the throws hold it at the rim, out along +z.
 const G = (x, y, z, rx, rz) => Object.freeze({ x, y, z, rx, rz });
 const GRIPS = Object.freeze({
-  finger: G(-0.052, 0.028, 0.058, -0.11, 0.584), // the stance: flat over the fist (the fist in its hole), tipped a little out and forward
-  carry: G(-0.05, 0.054, 0.013, -0.543, 0.262), // the sprint: flat at the hip
+  finger: G(-0.072, 0.089, 0.015, -0.086, 0.584), // the stance: flat on the fingertip over the fist, tipped a little out and forward
+  carry: G(-0.057, 0.087, -0.029, -0.493, 0.277), // the sprint: flat on the fingertip at the hip
   rim: G(0, 0, 0.17, 0, 0), // strike1 / 2: flat, held at the rim (a frisbee)
   raised: G(0.011, -0.046, 0.14, 1.856, -0.278), // strike3: raised flat over the hand behind the head (solved at the wind-up)
   dash: G(-0.017, -0.132, 0.145, 0.296, 0.612), // the dash: flat, out past the hand at arm's length
