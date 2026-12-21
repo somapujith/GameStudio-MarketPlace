@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { rotYFor } from '../../game/config.js';
 import { B, NB, makeSkeleton } from './rig.js';
 import { DESIGNS, designKindFor } from './designs.js';
-import { DUR, HERO_SPECIAL_WINDUP, HERO_SWING, PL, R_P, R_ROLL, R_S, R_Y, R_YAW, R_Z, addLayers, blendPose, clipDur, clipOf, clipPose, clamp01, createChain, familyOf, heroSet, heroSwingU, runPhaseRate, smooth, updateChain } from './pose.js';
+import { DUR, HERO_SPECIAL_WINDUP, HERO_SWING, PL, R_P, R_ROLL, R_S, R_Y, R_YAW, R_Z, addLayers, blendPose, clipDur, clipOf, clipPose, clamp01, createChain, familyOf, heroSet, heroSwingU, runPhaseRate, smooth, swingOf, updateChain } from './pose.js';
 import { createFlash, createInk, createInkLevels, createShadows, createShellLevels, recoilAt, shellLevel } from './shells.js';
 import { createGhosts } from './ghosts.js';
 import { createGallery } from './gallery.js';
@@ -466,7 +466,9 @@ export function createActors({ scene, materials, ctx }) {
       else t = a.t;
     }
     // the prince's swings: the blade crosses the front on the sim's active frame (HERO_SWING), for the stand-in and the 3D model alike
-    if (a.id === 'player' && !e.galleryClip && HERO_SWING[clip] && e.hitAt > 0 && e.actionDur > 0) t = heroSwingU(clip, t, e.hitAt, e.actionDur) * e.actionDur;
+    // (each weapon's own map: moves/<id>.js `swing` puts its track's blow on the sim's active frame; without one its track runs on the sim clock)
+    const swing = a.id === 'player' ? swingOf(e.weapon) : null;
+    if (swing && !e.galleryClip && swing[clip] && e.hitAt > 0 && e.actionDur > 0) t = heroSwingU(clip, t, e.hitAt, e.actionDur, swing) * e.actionDur;
 
     // GLB: the model's own clips (the stand-in's animation, baked). One-shots are placed on the sim's clock (the same t the stand-in
     // poses from), the run on its stride phase (no skating at any speed); idle / talk / holds loop on their own. Only the sink and

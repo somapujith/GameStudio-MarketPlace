@@ -383,8 +383,13 @@ export const HERO_SWING = Object.freeze({
   strike2: Object.freeze({ u0: 0.2, hit: 0.444 }),
   strike3: Object.freeze({ u0: 0.15, hit: 0.54 }),
 });
-export function heroSwingU(clip, t, hitAt, dur) {
-  const k = HERO_SWING[clip];
+/** The swing map of a weapon's strikes (the Khadga's HERO_SWING, or moves/<id>.js `swing`; null = its tracks run on the sim's clock). */
+export function swingOf(weapon) {
+  if (!weapon || weapon === 'khadga') return HERO_SWING;
+  return heroSet(weapon).swing || null;
+}
+export function heroSwingU(clip, t, hitAt, dur, map = HERO_SWING) {
+  const k = map?.[clip];
   if (!k || !(hitAt > 0) || !(dur > hitAt)) return clamp01(t / (dur || DUR[clip] || 0.4));
   if (t <= hitAt) return k.u0 + (k.hit - k.u0) * clamp01(t / hitAt);
   return k.hit + (1 - k.hit) * clamp01((t - hitAt) / (dur - hitAt));

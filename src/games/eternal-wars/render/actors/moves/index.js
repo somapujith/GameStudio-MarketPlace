@@ -8,6 +8,9 @@
 //                    the left foot's contact; set the channels with out[i] += (v - out[i]) * a)
 //   strike1..strike5 keyframed tracks [[u, pose|null, ease?], ...] over the stage's sim duration (sim/weapons.js: the active frame hitAt
 //                    / dur is the u where the blow must land; null = the stance)
+//   swing            { strike1: { u0, hit }, ... }: where each strike track's BLOW sits (hit, 0..1) and where it starts when the press lands
+//                    (u0: the anticipation before it is skipped for responsiveness); the actors remap the sim's clock so the track reaches
+//                    `hit` exactly on the stage's active frame (sim/weapons.js hitAt). Without it a track runs on the sim clock (u = t/dur).
 //   dash             the dash's pose (one pose, held), dashStrike rides the strike clips
 //   charge, release  the special: charge = the held wind-up (blended in by the gather and the charge), release = the blow
 //   cast             the divine cast track
