@@ -11,13 +11,13 @@ import * as THREE from 'three';
 import { rotYFor } from '../../game/config.js';
 import { B, NB, makeSkeleton } from './rig.js';
 import { DESIGNS, designKindFor } from './designs.js';
-import { DUR, HERO_SPECIAL_WINDUP, HERO_SWING, PL, R_P, R_ROLL, R_S, R_Y, R_YAW, R_Z, addLayers, blendPose, clipDur, clipOf, clipPose, clamp01, createChain, familyOf, heroSwingU, runPhaseRate, smooth, updateChain } from './pose.js';
+import { DUR, HERO_SPECIAL_WINDUP, HERO_SWING, PL, R_P, R_ROLL, R_S, R_Y, R_YAW, R_Z, addLayers, blendPose, clipDur, clipOf, clipPose, clamp01, createChain, familyOf, heroSet, heroSwingU, runPhaseRate, smooth, updateChain } from './pose.js';
 import { createFlash, createInk, createInkLevels, createShadows, createShellLevels, recoilAt, shellLevel } from './shells.js';
 import { createGhosts } from './ghosts.js';
 import { createGallery } from './gallery.js';
 import { HOLD, instantiateModel, modelNow, preloadModels } from './glb.js';
 import { createLivePose } from './livepose.js';
-import { ARMS, attachHeld, disposeHeld, heldShown, heldTip, loadWeapon, setHeldModel, weaponNow } from './held.js';
+import { ARMS, HERO_ARMS, attachHeld, detachHeld, disposeHeld, heldShown, heldSpecs, heldTip, loadWeapon, setHeldModel, weaponNow } from './held.js';
 import { createToonKit } from './toon.js';
 import { createLean, updateLean } from './lean.js';
 import { npcsForChamber, sharedFor } from './shared.js';
@@ -25,9 +25,9 @@ import { createRack } from './rack.js';
 
 const TAU = Math.PI * 2;
 const wrap = (a) => a - TAU * Math.floor((a + Math.PI) / TAU);
-const FADE = { strike1: 0.035, strike2: 0.035, strike3: 0.05, dash: 0.05, hurt: 0.05, stagger: 0.05, attack: 0.05, release: 0.05, dead: 0.1, idle: 0.18, run: 0.14 };
-const CLIP_ID = Object.fromEntries(['idle', 'run', 'strike1', 'strike2', 'strike3', 'dash', 'cast', 'special', 'release', 'hurt', 'stagger', 'dead', 'rise', 'spawn', 'talk', 'windup', 'attack', 'recover', 'block'].map((c, i) => [c, i + 1]));
-const SIM_TIMED = new Set(['strike1', 'strike2', 'strike3', 'dash', 'cast', 'hurt', 'stagger', 'windup', 'attack', 'recover', 'block']);
+const FADE = { strike1: 0.035, strike2: 0.035, strike3: 0.05, strike4: 0.035, strike5: 0.05, dash: 0.05, hurt: 0.05, stagger: 0.05, attack: 0.05, release: 0.05, dead: 0.1, idle: 0.18, run: 0.14 };
+const CLIP_ID = Object.fromEntries(['idle', 'run', 'strike1', 'strike2', 'strike3', 'strike4', 'strike5', 'dash', 'cast', 'special', 'release', 'hurt', 'stagger', 'dead', 'rise', 'spawn', 'talk', 'windup', 'attack', 'recover', 'block'].map((c, i) => [c, i + 1]));
+const SIM_TIMED = new Set(['strike1', 'strike2', 'strike3', 'strike4', 'strike5', 'dash', 'cast', 'hurt', 'stagger', 'windup', 'attack', 'recover', 'block']);
 // the prince's facing: shown at once for these actions; a run turns at PLAYER_TURN rad/s (180 degrees in 26 ms: one in-between frame)
 const SNAP_ACTIONS = new Set(['strike', 'dash', 'cast', 'special', 'hurt']);
 const PLAYER_TURN = 120;
@@ -135,7 +135,7 @@ export function createActors({ scene, materials, ctx }) {
   // every character and weapon model starts loading now (a kind's first entrance is its model, never its stand-in); in a browser only
   if (typeof window !== 'undefined' && typeof fetch === 'function') {
     preloadModels(['prince', 'spear', 'brute', 'dancer', 'vishasura', 'yama', 'chitragupta']);
-    for (const list of Object.values(ARMS)) for (const w of list) loadWeapon(w.id);
+    for (const list of [...Object.values(ARMS), ...Object.values(HERO_ARMS)]) for (const w of list) loadWeapon(w.id);
   }
   const lib = createLibrary(materials, toon);
   const ink = createInk();
@@ -295,6 +295,19 @@ export function createActors({ scene, materials, ctx }) {
     return m;
   }
 
+  /** Put a kind's held weapons in its model's hands (the prince: those of `weapon`), replacing any it held. */
+  function attachWeapons(a, weapon) {
+    for (const h of a.held) detachHeld(h);
+    a.held.length = 0;
+    for (const spec of heldSpecs(a.dk, weapon)) {
+      loadWeapon(spec.id);
+      const h = attachHeld(a.glb.bones[`hand${spec.hand}`], a.glb.sockets[`hand${spec.hand}`], spec, lib.heldMaterial, inkHeld);
+      if (h) a.held.push(h);
+    }
+    a.heldWeapon = weapon;
+    a.heldPending = a.held.some((h) => !h.painted);
+  }
+
   function swapToModel(a, model) {
     try {
       const glb = instantiateModel(model, { materialFor: (m) => lib.glbMaterial(m, a.dk) });
@@ -313,12 +326,8 @@ export function createActors({ scene, materials, ctx }) {
       a.shell.renderOrder = 3;
       a.ghostSkeleton = src.skeleton;
       a.ghostGeo = src.geometry;
-      // the weapons in the hands (the models are made without them): ARMS in held.js
-      for (const spec of ARMS[a.dk] || []) {
-        const h = attachHeld(glb.bones[`hand${spec.hand}`], glb.sockets[`hand${spec.hand}`], spec, lib.heldMaterial, inkHeld);
-        if (h) a.held.push(h);
-      }
-      a.heldPending = a.held.some((h) => !h.painted);
+      // the weapons in the hands (the models are made without them): heldSpecs in held.js (the prince: his equipped weapon's)
+      attachWeapons(a, a.heldWeapon || 'khadga');
       a.glbState = 'glb';
     } catch (err) {
       console.warn('[eternal-wars] model swap failed, keeping the stand-in', err);
@@ -418,6 +427,8 @@ export function createActors({ scene, materials, ctx }) {
     v.talking = talking || e.galleryClip === 'talk';
     a.talkW += ((v.talking ? 1 : 0) - a.talkW) * (1 - Math.exp(-dt * 6));
 
+    // the prince's weapon changed (the rack, debug): its own weapons go into his hands
+    if (a.glb && a.dk === 'prince' && (e.weapon || 'khadga') !== a.heldWeapon) attachWeapons(a, e.weapon || 'khadga');
     let clip = e.galleryClip || clipOf(v);
     let t;
     // the stand-in sims do not always set strike/cast actions: play them from the swing / cast events
@@ -433,7 +444,7 @@ export function createActors({ scene, materials, ctx }) {
     if (simT && e.actionT < (a.lastActionT ?? 0)) a.swingN = (a.swingN || 0) + 1;
     a.lastActionT = simT ? e.actionT : 0;
     const serial = simT ? a.swingN || 0 : local?.n || 0;
-    const key = (CLIP_ID[clip] || 0) * 1e6 + (clip === 'strike1' || clip === 'strike2' || clip === 'strike3' ? (e.combo || 0) * 1000 + (serial % 1000) : 0);
+    const key = (CLIP_ID[clip] || 0) * 1e6 + (clip.startsWith('strike') ? (e.combo || 0) * 1000 + (serial % 1000) : 0);
     if (key !== a.key) {
       // the prince stopping from a run plants and settles (pose.js addLayers `stop`) instead of snapping to his stance
       if (a.family === 'hero' && a.clip === 'run' && clip === 'idle') a.stopT = 1;
@@ -492,6 +503,7 @@ export function createActors({ scene, materials, ctx }) {
     ex.telegraphT = e.telegraph ? e.telegraph.t : null;
     ex.dur = e.actionDur || null;
     ex.gather = clip === 'special' && a.id === 'player' ? clamp01(t / HERO_SPECIAL_WINDUP) : 1;
+    ex.weapon = a.family === 'hero' ? e.weapon || null : null; // the equipped weapon's own stance, carry and strikes (moves/)
     clipPose(a.target, a.family, clip, t, ex);
     a.target[R_YAW] = wrap(a.target[R_YAW]);
     const moving = clip === 'run' || clip === 'idle' || clip === 'talk' || clip === 'cast';
@@ -506,6 +518,7 @@ export function createActors({ scene, materials, ctx }) {
     layerOpts.hurt = hurtExtra;
     a.stopT = Math.max(0, (a.stopT || 0) - dt / 0.3);
     layerOpts.stop = a.stopT;
+    layerOpts.weapon = ex.weapon;
     addLayers(a.target, a.family, clip, layerOpts);
 
     // NPCs (and the prince while he talks) turn their heads toward whoever is near
@@ -584,7 +597,8 @@ export function createActors({ scene, materials, ctx }) {
     finishActor(a, e, x, z, clip, t, tier, dt);
   }
 
-  const poseExtras = { charge: 0, telegraphT: null, dur: null, gather: 1 };
+  const poseExtras = { charge: 0, telegraphT: null, dur: null, gather: 1, weapon: null };
+  const heldCtx = { clip: 'idle', t: 0, u: 0, dt: 0, time: 0, speed: 0, charge: 0, combo: 0 };
   let leanOn = true;
   const NO_LEAN = Object.freeze({ pitch: 0, bank: 0 });
 
@@ -624,7 +638,7 @@ export function createActors({ scene, materials, ctx }) {
     bone.quaternion.premultiply(_lqp).premultiply(_lqr).premultiply(_lqp.invert());
   }
   let rdtNow = 0; // this frame's screen seconds (update() sets it)
-  const layerOpts = { phase: 0, amount: 0, time: 0, talk: 0, hurt: 0, stop: 0 };
+  const layerOpts = { phase: 0, amount: 0, time: 0, talk: 0, hurt: 0, stop: 0, weapon: null };
 
   /** The 0..1 progress of a driven model clip (null: let it loop on the mixer). The stand-in's own u = t / dur, so both match. */
   function glbProgress(clip, t, phase, e, family) {
@@ -721,6 +735,27 @@ export function createActors({ scene, materials, ctx }) {
     for (const h of a.held) {
       h.group.visible = shown;
       if (h.inkMesh) h.inkMesh.visible = a.inkMesh.visible;
+    }
+    // a weapon that moves in the hand (the urumi's flexible blade, the bow's string, the chakra's spin): moves/<id>.js heldUpdate
+    if (a.dk === 'prince' && a.held.length && a.heldWeapon) {
+      const hu = heroSet(a.heldWeapon).heldUpdate;
+      if (hu) {
+        const cd = (SIM_TIMED.has(clip) && e.actionDur) || clipDur(a.family, clip);
+        heldCtx.clip = clip;
+        heldCtx.t = t || 0;
+        heldCtx.u = clamp01((t || 0) / cd);
+        heldCtx.dt = dt;
+        heldCtx.time = a.time;
+        heldCtx.speed = Math.hypot(a.vx, a.vz);
+        heldCtx.charge = e.charge || 0;
+        heldCtx.combo = e.combo || 0;
+        try {
+          hu(a.held, heldCtx);
+        } catch (err) {
+          console.warn(`[eternal-wars] the ${a.heldWeapon}'s held update failed`, err);
+          a.heldWeapon = null; // re-attached cleanly next frame
+        }
+      }
     }
     // the dash after-images (player only)
     if (a.id === 'player' || e.galleryClip === 'dash') {

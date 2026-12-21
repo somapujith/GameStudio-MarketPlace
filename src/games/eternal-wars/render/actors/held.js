@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { parseGlb } from '../../../../platform/gfx/gltf-blob-images.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { xform } from './rig.js';
+import { heroSet } from './pose.js';
 
 const STEEL = '#dfe5ee';
 const GOLD = '#e2a632';
@@ -28,7 +29,56 @@ export const ARMS = Object.freeze({
   dancer: [{ hand: 'R', id: 'crescent' }, { hand: 'L', id: 'crescent', mirror: true }],
 });
 
+// what the prince holds, by the weapon equipped (the first entry is the main weapon: its tip is the one exposed)
+export const HERO_ARMS = Object.freeze({
+  khadga: [{ hand: 'R', id: 'khadga' }],
+  gada: [{ hand: 'R', id: 'gada' }],
+  dhanush: [{ hand: 'L', id: 'dhanush' }],
+  chakra: [{ hand: 'R', id: 'chakra' }],
+  urumi: [{ hand: 'R', id: 'urumi' }],
+  katar: [{ hand: 'R', id: 'katar' }, { hand: 'L', id: 'katar', mirror: true }],
+});
+/** The held specs of a kind (the prince: of his weapon). */
+export function heldSpecs(kind, weapon = null) {
+  // a weapon's moves file may say how it is held (moves/index.js `arms`)
+  if (kind === 'prince') return (weapon && heroSet(weapon).arms) || HERO_ARMS[weapon] || HERO_ARMS.khadga;
+  return ARMS[kind] || [];
+}
+
+const WOOD = '#7a2a1a';
 const PARTS = {
+  // the fallbacks of the rack's other weapons (socket space: the grip at the origin, the weapon along +z), until their painted models load
+  gada: () => [
+    [xform(new THREE.CylinderGeometry(0.03, 0.035, 0.95, 8), [0, 0, 0.36], [Math.PI / 2, 0, 0]), WOOD],
+    [xform(new THREE.SphereGeometry(0.15, 10, 8), [0, 0, 0.92]), GOLD],
+    [xform(new THREE.SphereGeometry(0.045, 6, 5), [0, 0, -0.14]), GOLD],
+  ],
+  dhanush: () => {
+    // a recurved bow held at its middle, its limbs up and down the hand's +z / -z, bellied away from the archer (+y)
+    const curve = new THREE.CatmullRomCurve3([[0, 0.16, -0.72], [0, 0.03, -0.42], [0, 0, 0], [0, 0.03, 0.42], [0, 0.16, 0.72]].map((v) => new THREE.Vector3(...v)));
+    return [
+      [new THREE.TubeGeometry(curve, 24, 0.022, 5, false), WOOD],
+      [xform(new THREE.BoxGeometry(0.006, 0.006, 1.43), [0, 0.16, 0]), '#e8dcc0'],
+      [xform(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 6), [0, 0, 0], [Math.PI / 2, 0, 0]), GOLD],
+    ];
+  },
+  chakra: () => [
+    // the war discus held at its rim: the ring in the hand's y-z plane, its centre ahead of the grip
+    [xform(new THREE.TorusGeometry(0.2, 0.028, 5, 24), [0, 0, 0.2], [0, Math.PI / 2, 0]), STEEL],
+    [xform(new THREE.TorusGeometry(0.15, 0.02, 4, 24), [0, 0, 0.2], [0, Math.PI / 2, 0]), GOLD],
+  ],
+  urumi: () => [
+    [xform(new THREE.CylinderGeometry(0.024, 0.024, 0.16, 6), [0, 0, 0], [Math.PI / 2, 0, 0]), LEATHER],
+    [xform(new THREE.TorusGeometry(0.06, 0.012, 4, 12, Math.PI), [0, 0.02, 0.06], [0, Math.PI / 2, 0]), GOLD],
+    [xform(new THREE.BoxGeometry(0.03, 0.004, 1.5), [0, 0, 0.84]), STEEL],
+  ],
+  katar: () => [
+    // the punch dagger: two side bars along the forearm, the grip across the fist, the blade straight ahead of the knuckles
+    [xform(new THREE.BoxGeometry(0.012, 0.03, 0.2), [0.05, 0, -0.02]), GOLD],
+    [xform(new THREE.BoxGeometry(0.012, 0.03, 0.2), [-0.05, 0, -0.02]), GOLD],
+    [xform(new THREE.CylinderGeometry(0.016, 0.016, 0.1, 6), [0, 0, 0], [0, 0, Math.PI / 2]), LEATHER],
+    [xform(new THREE.ConeGeometry(0.045, 0.36, 4), [0, 0, 0.27], [Math.PI / 2, Math.PI / 4, 0], [1, 1, 0.25]), STEEL],
+  ],
   // the stand-in prince's Khadga (designs.js), a touch longer and broader so it reads at gameplay scale: the fallback until the
   // painted model has loaded
   khadga: () => [
@@ -183,6 +233,12 @@ export function setHeldModel(h, weapon, materialFor, ink) {
   if (weapon) h.tip.copy(weapon.tip);
   else h.tip.set(0, 0, geo.boundingBox ? geo.boundingBox.max.z : 1);
   return true;
+}
+
+/** Take a held weapon off its bone (the prince's weapon changed). */
+export function detachHeld(h) {
+  if (!h) return;
+  h.group.parent?.remove(h.group);
 }
 
 /** The spearman's javelin leaves his hand as he throws (the effects fly it) and he draws the next one from his quiver. */

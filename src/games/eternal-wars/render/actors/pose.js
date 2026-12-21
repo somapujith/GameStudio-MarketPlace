@@ -4,6 +4,7 @@
 // positive x; a positive y turns toward the model's left. `_blade` sets the right hand so the weapon along the hand's +z points at that
 // pitch in chest space (0 forward, PI/2 down, -PI/2 up); `_shield` does the same for the left hand (0 = facing forward).
 import { B, NB } from './rig.js';
+import { MOVE_BUILDERS } from './moves/index.js';
 
 export const R_Y = NB * 3; // root offset up (m)
 export const R_Z = R_Y + 1; // root offset forward (m)
@@ -332,7 +333,24 @@ export function familyOf(kind) {
 
 const SETS = { hero: HERO, spear: SPEAR, brute: BRUTE, dancer: DANCER, vishasura: VISHASURA, yama: YAMA, chitra: CHITRA, dummy: DUMMY };
 
-const STRIKES = ['strike1', 'strike2', 'strike3'];
+// the prince's set for a weapon (moves/<id>.js over the Khadga's HERO), built once on first use; an unknown weapon is the Khadga
+const heroSets = new Map();
+const LIB = Object.freeze({ P, HERO, HERO_STAND, B, R_Y, R_Z, R_S, R_P, R_YAW, R_ROLL, HALF_PI, easeIn, easeOut, smooth, lunge, lungeR });
+export function heroSet(weapon) {
+  if (!heroSets.has(weapon)) {
+    const build = MOVE_BUILDERS[weapon];
+    let own = {};
+    try {
+      own = build ? build(LIB) || {} : {};
+    } catch (err) {
+      console.warn(`[eternal-wars] the ${weapon}'s moves failed to build, the Khadga's are used`, err);
+    }
+    heroSets.set(weapon, Object.freeze({ ...HERO, ...own, id: weapon }));
+  }
+  return heroSets.get(weapon);
+}
+
+const STRIKES = ['strike1', 'strike2', 'strike3', 'strike4', 'strike5'];
 
 /** The enemies' own action lengths (s): the sim's (sim/tuning.js ENEMY windup / attackT / recover / flinch; a test keeps them equal),
  * so a strike's snap, overshoot and settle play whole instead of being cut when the sim moves on. */
@@ -387,7 +405,7 @@ export function clipOf(v) {
   if (v.releasing) return 'release';
   switch (v.action) {
     case 'strike':
-      return STRIKES[Math.min(3, Math.max(1, v.combo || 1)) - 1];
+      return STRIKES[Math.min(5, Math.max(1, v.combo || 1)) - 1];
     case 'run':
     case 'move':
       return 'run';
@@ -415,7 +433,7 @@ const tmpA = new Float32Array(PL);
  * ex: { speed, charge, telegraphT, dur } extra inputs.
  */
 export function clipPose(out, family, clip, t, ex = {}) {
-  const set = SETS[family] || SPEAR;
+  const set = family === 'hero' && ex.weapon ? heroSet(ex.weapon) : SETS[family] || SPEAR;
   const stand = set.stand;
   const dur = ex.dur || clipDur(family, clip);
   const u = clamp01(t / dur);
@@ -434,6 +452,8 @@ export function clipPose(out, family, clip, t, ex = {}) {
     case 'strike1':
     case 'strike2':
     case 'strike3':
+    case 'strike4':
+    case 'strike5':
       if (set[clip]) return track(set[clip]);
       if (set.attack) return track(set.attack);
       break;
@@ -522,9 +542,9 @@ export function clipPose(out, family, clip, t, ex = {}) {
  * Procedural layers on top of a pose (pure): the run cycle (phase in radians, amount 0..1), breathing, talking gestures.
  * time: s since the actor appeared (for breathing / gestures).
  */
-export function addLayers(out, family, clip, { phase = 0, amount = 0, time = 0, talk = 0, hurt = 0, stop = 0 } = {}) {
+export function addLayers(out, family, clip, { phase = 0, amount = 0, time = 0, talk = 0, hurt = 0, stop = 0, weapon = null } = {}) {
   if (family === 'hero' && (clip === 'run' || clip === 'idle')) {
-    if (clip === 'run') heroRun(out, phase, amount);
+    if (clip === 'run') heroRun(out, phase, amount, weapon);
     // the stop: the lead foot plants, the body rocks back over it and the blade swings through to guard (stop 1 -> 0 over the settle)
     if (stop > 0.001) {
       const k = Math.sin(stop * Math.PI) * 0.6 + stop * 0.4;
@@ -616,7 +636,7 @@ export function runPhaseRate(speed, scale = 1, family = null) {
  * while the shoulders turn against it; the free (left) arm pumps against the left leg; the blade arm rides back with a small sway.
  * phase 0 = the left foot's contact.
  */
-export function heroRun(out, phase, a) {
+export function heroRun(out, phase, a, weapon = null) {
   if (!(a > 0.001)) return out;
   const set = (i, v) => (out[i] += (v - out[i]) * a);
   const leg = (thigh, shin, p) => {
@@ -643,6 +663,9 @@ export function heroRun(out, phase, a) {
   set(B.fArmR * 3, -0.3 - 0.06 * c);
   // the blade trails back and DOWN, close to the leg (the sprint's forward lean adds ~0.5 rad, so 1.7 in the chest is ~2.2 in the world)
   out[B.handR * 3] = 1.7 + 0.05 * Math.sin(phase) - out[B.uArmR * 3] - out[B.fArmR * 3];
+  // another weapon carries itself its own way (the gada on the shoulder, the bow low in the left hand, ...)
+  const carry = weapon && weapon !== 'khadga' ? heroSet(weapon).carry : null;
+  if (carry) carry(out, phase, a);
   return out;
 }
 

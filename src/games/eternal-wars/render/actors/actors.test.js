@@ -72,7 +72,8 @@ describe('poses', () => {
   });
   it('picks the clip from the sim fields', () => {
     expect(clipOf({ action: 'strike', combo: 3 })).toBe('strike3');
-    expect(clipOf({ action: 'strike', combo: 9 })).toBe('strike3');
+    expect(clipOf({ action: 'strike', combo: 5 })).toBe('strike5'); // the katar's five-jab chain
+    expect(clipOf({ action: 'strike', combo: 9 })).toBe('strike5');
     expect(clipOf({ action: 'move', speed: 2 })).toBe('run');
     expect(clipOf({ action: 'idle', speed: 3 })).toBe('run');
     expect(clipOf({ action: 'idle', speed: 0 })).toBe('idle');
