@@ -4,7 +4,8 @@ import { useContext, useRef } from 'react';
 import { useMenuInput } from '../useMenuInput.js';
 import { MenuLeaving } from '../menuExit.js';
 import { BEAT } from '../kit/motion.js';
-import { CloseButton, InkPanel, MenuTitle, useMenuSwap } from './Frame.jsx';
+import Ambient from '../kit/Ambient.jsx';
+import { CloseButton, InkPanel, MenuTitle, motionEnv, useMenuSwap } from './Frame.jsx';
 
 const TITLES = {
   wheel: 'The Wheel of Karma',
@@ -17,6 +18,7 @@ export default function Generic({ game, name, device }) {
   const root = useRef(null);
   const leaving = useContext(MenuLeaving);
   const swap = useMenuSwap();
+  const { reduced, tier } = motionEnv(game.ctx);
   const close = () => {
     if (game.ctx.state?.menu === name) game.ctx.closeMenu();
   };
@@ -24,6 +26,11 @@ export default function Generic({ game, name, device }) {
   return (
     <div className={`ew-menu ew-generic is-inkexit ${leaving ? 'is-leaving' : ''} ${swap ? 'is-swap' : ''}`} ref={root}>
       <div className="ew-scrim" />
+      {!reduced && (
+        <div className="ew-menu-ambient">
+          <Ambient preset="menu" tier={tier} seed={29} />
+        </div>
+      )}
       <InkPanel kind="burst-c" boxClass="ew-generic-box" className="ew-generic-panel">
         <MenuTitle title={TITLES[name] || 'Sealed'} sub="This awakens soon." />
         <CloseButton onClick={close} device={device} />

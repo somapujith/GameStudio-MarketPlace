@@ -13,7 +13,8 @@ import { BEAT } from '../kit/motion.js';
 import { uiSound } from '../kit/sound.js';
 import { cardTag } from './offer.js';
 import { RichText } from './Offer.jsx';
-import { InkPanel, MenuTitle, leaveGame, useMenuSwap } from './Frame.jsx';
+import Ambient from '../kit/Ambient.jsx';
+import { InkPanel, MenuTitle, leaveGame, motionEnv, useMenuSwap } from './Frame.jsx';
 
 export const inRun = (snap) => !!snap && !['title', 'hall'].includes(snap.phase) && !!snap.realm && snap.realm !== 'hall';
 
@@ -96,6 +97,7 @@ export default function Pause({ game, snap, onSettings, onLeave = leaveGame }) {
   const [confirm, setConfirm] = useState(false);
   const leaving = useContext(MenuLeaving);
   const swap = useMenuSwap();
+  const { reduced, tier } = motionEnv(ctx);
   const resume = () => {
     if (ctx.state?.menu === 'pause') ctx.closeMenu();
   };
@@ -112,6 +114,12 @@ export default function Pause({ game, snap, onSettings, onLeave = leaveGame }) {
   return (
     <div className={`ew-menu ew-pause is-inkexit ${run ? 'is-run' : ''} ${leaving ? 'is-leaving' : ''} ${swap ? 'is-swap' : ''}`} ref={root}>
       <div className="ew-scrim" />
+      {/* the world is held still under the pause: dust and a few embers keep the screen breathing (one canvas) */}
+      {!reduced && (
+        <div className="ew-menu-ambient">
+          <Ambient preset="menu" tier={tier} seed={19} />
+        </div>
+      )}
       <div className="ew-pause-row">
         <InkPanel kind="burst-l" boxClass="ew-pause-mainbox" className="ew-pause-main" crest flecks={MAIN_FLECKS}>
           <MenuTitle title="Paused" sub={[where.title, where.sub].filter(Boolean).join(', ')} />

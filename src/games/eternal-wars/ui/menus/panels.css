@@ -14,6 +14,19 @@
 .ew-menu.is-inkexit.is-swap > .ew-scrim {
   animation: none;
 }
+/* the living layer of a menu (kit/Ambient.jsx): fades in under the panel, leaves with the dim */
+.ew-menu-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: ew-fade-in 600ms ease-out 150ms both;
+}
+.ew-menu.is-inkexit.is-swap > .ew-menu-ambient {
+  animation: none;
+}
+.ew-menu.is-inkexit.is-leaving > .ew-menu-ambient {
+  animation: ew-fade-out var(--ew-t-exit-fade, 200ms) var(--ew-ease-leave) forwards;
+}
 .ew-menu.is-inkexit.is-leaving > .ew-scrim {
   animation: ew-fade-out var(--ew-t-exit-fade, 200ms) var(--ew-ease-leave) forwards;
 }
