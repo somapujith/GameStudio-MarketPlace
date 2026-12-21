@@ -15,7 +15,7 @@ import { ART, paletteVars } from '../art.js';
 import { forgeView, fmtNum, weaponAction } from '../format.js';
 import { useMenuInput } from '../useMenuInput.js';
 import { MenuLeaving } from '../menuExit.js';
-import { ArtIcon, Divider, Halo, Pips, Plate, idleStyle, refuse } from '../kit/Kit.jsx';
+import { ArtIcon, Divider, Halo, Pips, Plate, Success, idleStyle, refuse } from '../kit/Kit.jsx';
 import Ambient from '../kit/Ambient.jsx';
 import { Flecks, Leaf } from '../kit/ink.js';
 import { BEAT, useCountUp } from '../kit/motion.js';
@@ -140,7 +140,12 @@ export default function Rack({ game, snap, device }) {
     if (ok === false) refuse(actRow.current);
     else setStamp({ id: w.id, key: performance.now(), word: 'Forged' });
   };
-  const short = () => refuse(actRow.current); // the plate itself sounds 'error' (data-sound)
+  const bankBox = useRef(null);
+  // cannot afford it: the row shakes red and so does the bank it is short of (the plate itself sounds 'error', data-sound)
+  const short = () => {
+    refuse(actRow.current);
+    refuse(bankBox.current);
+  };
   const pickTile = (w, el) => {
     // a second press on a weapon you cannot take yet refuses (the action plate below says why)
     if (w.id === selId && !w.unlocked && !w.equipped) {
@@ -172,7 +177,7 @@ export default function Rack({ game, snap, device }) {
           <div className="ew-rack-titles">
             <h2 className="ew-h2 ew-gilded">The weapon rack</h2>
           </div>
-          <div className="ew-rack-bank" title="Ashtadhatu, the sacred eight-metal alloy">
+          <div className="ew-rack-bank" ref={bankBox} title="Ashtadhatu, the sacred eight-metal alloy">
             <span className="ew-rack-bank-icon">
               <ArtIcon url={iconUrl('currency', 'ashtadhatu')} fallback={<Icon name="ashtadhatu" size="100%" />} />
             </span>
@@ -221,8 +226,16 @@ export default function Rack({ game, snap, device }) {
                           <Icon name="lock" size="100%" />
                         </span>
                       )}
+                      {/* just forged: the lock breaks off and falls away */}
+                      {!locked && stamp?.id === w.id && stamp.word === 'Forged' && (
+                        <span className="ew-wtile-lock is-breaking" key={`l${stamp.key}`} aria-hidden="true">
+                          <Icon name="lock" size="100%" />
+                        </span>
+                      )}
                     </span>
                     <Halo n={8} seed={i + 5} />
+                    {/* the niche itself takes the moment too: one leaf frame, flecks off its top */}
+                    {stamp?.id === w.id && <Success key={stamp.key} n={8} seed={i + 40} x="50%" y="8%" dir={-90} arc={150} spread={3} />}
                     <span className="ew-wtile-name">{w.name}</span>
                     <span className="ew-wtile-state">{w.unlocked || w.equipped ? STATE_LABEL[a] : <Price value={w.price} />}</span>
                   </button>
@@ -247,7 +260,7 @@ export default function Rack({ game, snap, device }) {
                 </span>
               </span>
               {stamped && (
-                <span className="ew-rack-stamp" key={stamped.key}>
+                <span className="ew-rack-stamp" key={`s${stamped.key}`}>
                   <span>{stamped.word}</span>
                 </span>
               )}

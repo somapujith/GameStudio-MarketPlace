@@ -67,7 +67,8 @@
 .ew-tr-flood.is-edge.is-vermilion {
   --flood-c: #a52c1d;
 }
-/* the drain ends on nothing (ew-ink-out fades its last drawing); the cover holds its solid last drawing until the phase swaps */
+/* the drain ends on nothing (ew-ink-out fades its last drawing); the cover holds its solid last drawing until the phase swaps, and
+   the drain's first moments are plain solid ink (.is-solid) while the new scene settles */
 
 /* ---- the realm banner: a band of two brush strokes over the arriving scene, the panorama inside it */
 .ew-realmcard {

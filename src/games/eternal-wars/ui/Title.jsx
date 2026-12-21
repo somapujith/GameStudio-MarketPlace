@@ -118,7 +118,7 @@ export default function Title({ game, device, active = true, onSettings }) {
           {/* wet lacquer splashes behind the wordmark and dries (its own short splash: the kit blot ends as a block) */}
           <i className="ew-title-splash" aria-hidden="true" />
           <Wordmark className={inkClass('burst-c')} style={inkStyle(TITLE_BEAT.logoMs, TITLE_BEAT.logoInk)}>
-            <Leaf delay={LANDED} className="ew-wordmark-leaf" />
+            <Leaf delay={LANDED} color="var(--ew-gold-1)" className="ew-wordmark-leaf" />
           </Wordmark>
           <Flecks n={10} seed={5} x="10%" y="62%" dir={-150} arc={110} spread={4} delay={LANDED} />
           <Flecks n={10} seed={8} x="90%" y="48%" dir={-30} arc={110} spread={4} delay={LANDED + 30} />

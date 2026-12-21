@@ -92,6 +92,8 @@ function Banner({ tone, at, title }) {
       <span className="ew-end-band is-r">
         <i className={inkClass('stroke')} style={{ ...inkStyle(BEAT.bannerIn, at), clipPath: shapes.r }} />
       </span>
+      <i className="ew-flare" style={{ '--flare-at': `${at}ms`, '--flare-c': tone === 'gold' ? 'var(--ew-gold-0)' : '#ffd2a8' }} aria-hidden="true" />
+      <Flecks n={9} seed={tone === 'gold' ? 35 : 34} x="50%" y="50%" dir={-90} arc={300} spread={3.4} delay={at} />
       <i className="ew-end-cap is-l" aria-hidden="true" />
       <i className="ew-end-cap is-r" aria-hidden="true" />
       <h2 className="ew-end-title ew-anim">

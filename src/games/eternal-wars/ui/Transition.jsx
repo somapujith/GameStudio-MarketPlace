@@ -13,14 +13,47 @@ import { uiSound } from './kit/sound.js';
 import { bandPolygon } from './menus/endBeat.js';
 import './transition.css';
 
-/** The flood: the ink, and under it the same drawings in a colour, raised a little, so a thin band of colour rides its front. */
-const Flood = memo(function Flood({ kind, phase, duration, tone, edge }) {
+/** The longest the drain waits for the new scene to settle (its first frames can stall while it is built), ms. */
+const SETTLE_MAX_MS = 700;
+
+/**
+ * The flood: the ink, and under it the same drawings in a colour, raised a little, so a thin band of colour rides its front.
+ * The drain (phase 'in') waits under solid ink until the new scene draws smoothly again (two quick frames in a row), so the stall of
+ * building it never eats the drain; onDrain(endsAt) tells the overlay when the ink will be gone.
+ */
+const Flood = memo(function Flood({ kind, phase, duration, tone, edge, onDrain }) {
   const t = floodTiming(kind, phase, duration);
+  const [go, setGo] = useState(phase !== 'in');
+  const [delay, setDelay] = useState(t.delay);
+  useEffect(() => {
+    if (phase !== 'in') return undefined;
+    let raf = 0;
+    let last = 0;
+    let calm = 0;
+    const t0 = performance.now();
+    const tick = (now) => {
+      calm = last && now - last < 40 ? calm + 1 : 0;
+      last = now;
+      if (calm >= 2 || now - t0 > SETTLE_MAX_MS) {
+        const d = Math.max(0, t.delay - (now - t0)); // the held beat counts the wait
+        setDelay(d);
+        setGo(true);
+        onDrain?.(now + d + t.ms);
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!go) {
+    return <i className={`ew-tr-flood is-${tone} is-solid`} />;
+  }
   const mode = phase === 'in' ? 'out' : 'in';
   return (
     <>
-      <i className={`ew-tr-flood is-edge is-${edge} ${inkClass('flood', mode)}`} style={inkStyle(t.ms, t.delay)} />
-      <i className={`ew-tr-flood is-${tone} ${inkClass('flood', mode)}`} style={inkStyle(t.ms, t.delay)} />
+      <i className={`ew-tr-flood is-edge is-${edge} ${inkClass('flood', mode)}`} style={inkStyle(t.ms, delay)} />
+      <i className={`ew-tr-flood is-${tone} ${inkClass('flood', mode)}`} style={inkStyle(t.ms, delay)} />
     </>
   );
 });
@@ -53,6 +86,8 @@ export function RealmCard({ card, reduced, tier = 'medium' }) {
             <Ambient preset="dialogue" tier={tier} seed={card.key % 97 || 7} />
           </span>
         )}
+        <i className="ew-flare" style={{ '--flare-at': `${CARD_BEAT.at}ms` }} aria-hidden="true" />
+        {!reduced && <Flecks n={10} seed={63} x="50%" y="50%" dir={-90} arc={300} spread={3.6} delay={CARD_BEAT.at} />}
         <i className="ew-realmcard-cap is-l" aria-hidden="true" />
         <i className="ew-realmcard-cap is-r" aria-hidden="true" />
         <div className="ew-realmcard-text">
@@ -78,12 +113,19 @@ export default function Transition({ game, reduced }) {
   const [t, dispatch] = useReducer(reduceTransition, null);
   const [card, setCard] = useState(null);
   const timers = useRef([]);
+  const drainEnd = useRef(0); // when the drain's ink will be gone (performance.now ms); 0 = not started
+  const waiting = useRef(false); // 'done' came while the drain still waited for the scene to settle
+  const live = useRef({ reduced });
+  live.current.reduced = reduced;
+  const finish = useRef(null);
 
   useEffect(() => {
     const ctx = game.ctx;
     const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
     const offT = ctx.on('transition', (d) => {
       dispatch({ type: 'transition', ...d });
+      drainEnd.current = 0;
+      waiting.current = false;
       if (d.phase === 'in') {
         const realm = d.realm || ctx.state?.chamber?.realm || ctx.run?.state?.realm || 'paataala';
         const c = realmCard(d.kind, realm);
@@ -95,7 +137,21 @@ export default function Transition({ game, reduced }) {
         later(() => dispatch({ type: 'clear' }), (d.duration || 1) * 1000 + 1500); // safety: never stay covered
       }
     });
-    const offD = ctx.on('transition:done', () => later(() => dispatch({ type: 'done' }), 60));
+    // the overlay lifts once the ink has drained (the game itself resumes at once: control is back while the last of it clears)
+    const lift = () => later(() => dispatch({ type: 'done' }), Math.max(60, Math.min(1500, drainEnd.current - performance.now() + 30)));
+    finish.current = () => {
+      if (!waiting.current) return;
+      waiting.current = false;
+      lift();
+    };
+    const offD = ctx.on('transition:done', (d) => {
+      if (!drainEnd.current && transitionLook(d?.kind, live.current.reduced).ink) {
+        waiting.current = true; // the drain has not started yet: lift when it ends (finish), or at the safety timeout
+        later(() => dispatch({ type: 'done' }), 1500);
+        return;
+      }
+      lift();
+    });
     return () => {
       offT();
       offD();
@@ -116,7 +172,18 @@ export default function Transition({ game, reduced }) {
           aria-hidden="true"
         >
           {look.ink ? (
-            <Flood key={t.phase} kind={t.kind} phase={t.phase} duration={t.duration} tone={look.tone} edge={look.edge} />
+            <Flood
+              key={t.phase}
+              kind={t.kind}
+              phase={t.phase}
+              duration={t.duration}
+              tone={look.tone}
+              edge={look.edge}
+              onDrain={(at) => {
+                drainEnd.current = at;
+                finish.current?.();
+              }}
+            />
           ) : (
             <div className="ew-tr-fade" key={t.phase} />
           )}

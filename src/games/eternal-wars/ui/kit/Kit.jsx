@@ -139,7 +139,12 @@ export function Pips({ n, on = 0, next = 0, kind = 'diamond', className = '', la
     >
       {Array.from({ length: count }, (_, i) => {
         const state = i < on ? 'is-on' : i < next ? 'is-next' : 'is-off';
-        return <span key={i} className={cx('ew-pip', state)} />;
+        // a bud still to come pulses on its own period, out of step with its neighbours
+        return state === 'is-next' ? (
+          <span key={i} className={cx('ew-pip', state, 'ew-anim-loop')} style={idleStyle(i + 1, 1100)} />
+        ) : (
+          <span key={i} className={cx('ew-pip', state)} />
+        );
       })}
     </span>
   );
