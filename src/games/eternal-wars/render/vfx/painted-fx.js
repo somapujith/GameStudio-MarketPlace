@@ -234,6 +234,7 @@ export function createPaintedFx({ root, ctx }) {
   function strike(d) {
     const wpn = d.weapon || 'khadga';
     if (d.shape === 'proj') return;
+    if (wpn === 'urumi' && d.shape === 'arc') return; // the urumi's own steel ribbons ARE its lash (moves/urumi-blade.js); a crescent hid them
     if (wpn !== 'khadga' && d.shape === 'rect' && !d.dash) return jab(d);
     if (wpn !== 'khadga' && d.shape === 'circle') return ringBlow(d, wpn);
     return blade(d);
