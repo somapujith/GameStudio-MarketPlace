@@ -1,0 +1,321 @@
+/* Ink, gold leaf and flecks: the motion signature of the Eternal Wars UI (UI motion; kit/ink.js, docs in kit/MOTION.md).
+   Things do not fade in: INK lands (a hand-painted splash or brush stroke, played in hard frames like drawn animation), the panel is
+   revealed inside it, ONE hard frame of gold leaf flashes over it, gold flecks fly off its edge, the stray ink dries away.
+   The mask sheets come from ui/tools/make-ink-masks.py (public/art/eternal-wars/ui/ink): N frames side by side, the last one solid.
+   Classes:
+     .ew-ink.ew-ink--<kind>      reveals the element itself through the sequence (kinds below); vars --ink-ms, --ink-delay
+     .ew-ink-blot.ew-ink--<kind> a block of wet ink (place it absolutely behind a panel): lands, then dries away (--blot-hold)
+     .ew-ink-out.ew-ink--<kind>  the reverse: the element is eaten away by the ink sequence played backwards (exits)
+     .ew-leaf                    one hard gold-leaf frame over a panel (absolute, inset 0); --leaf-delay
+     .ew-flecks > i              gold flecks thrown from a point (kit/ink.js <Flecks/> sets --dx --dy --r --d per fleck)
+   No glow: the ink is flat --ew-ink, the leaf a flat light gold, the flecks hard-edged painted diamonds. */
+
+.ew-ink,
+.ew-ink-blot,
+.ew-ink-out {
+  --ink-ms: 260ms;
+  --ink-delay: 0ms;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0 0;
+  mask-position: 0 0;
+  animation-timing-function: step-end;
+  animation-fill-mode: both;
+  animation-delay: var(--ink-delay);
+}
+
+/* ---- kinds: sheet + frame count (make-ink-masks.py KINDS) */
+.ew-ink--burst-c {
+  --ink-url: url('/art/eternal-wars/ui/ink/burst-c.webp');
+  --ink-n: 9;
+}
+.ew-ink--burst-l {
+  --ink-url: url('/art/eternal-wars/ui/ink/burst-l.webp');
+  --ink-n: 9;
+}
+.ew-ink--burst-tl {
+  --ink-url: url('/art/eternal-wars/ui/ink/burst-tl.webp');
+  --ink-n: 9;
+}
+.ew-ink--stroke {
+  --ink-url: url('/art/eternal-wars/ui/ink/stroke.webp');
+  --ink-n: 8;
+}
+.ew-ink--stroke-v {
+  --ink-url: url('/art/eternal-wars/ui/ink/stroke-v.webp');
+  --ink-n: 8;
+}
+.ew-ink--flood {
+  --ink-url: url('/art/eternal-wars/ui/ink/flood.webp');
+  --ink-n: 10;
+}
+.ew-ink--burst-r {
+  --ink-url: url('/art/eternal-wars/ui/ink/burst-r.webp');
+  --ink-n: 9;
+}
+.ew-ink--stroke-r {
+  --ink-url: url('/art/eternal-wars/ui/ink/stroke-r.webp');
+  --ink-n: 8;
+}
+
+.ew-ink,
+.ew-ink-blot,
+.ew-ink-out {
+  -webkit-mask-image: var(--ink-url);
+  mask-image: var(--ink-url);
+  -webkit-mask-size: calc(var(--ink-n) * 100%) 100%;
+  mask-size: calc(var(--ink-n) * 100%) 100%;
+}
+.ew-ink {
+  animation-name: ew-ink-9;
+  animation-duration: var(--ink-ms);
+}
+.ew-ink.ew-ink--stroke,
+.ew-ink.ew-ink--stroke-v,
+.ew-ink.ew-ink--stroke-r {
+  animation-name: ew-ink-8;
+}
+.ew-ink.ew-ink--flood {
+  animation-name: ew-ink-10;
+}
+/* the reveal ends on a solid frame, then drops the mask (no lasting mask layer on a panel) */
+@keyframes ew-ink-8 {
+  0% { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+  12.5% { -webkit-mask-position: 14.2857% 0; mask-position: 14.2857% 0; }
+  25% { -webkit-mask-position: 28.5714% 0; mask-position: 28.5714% 0; }
+  37.5% { -webkit-mask-position: 42.8571% 0; mask-position: 42.8571% 0; }
+  50% { -webkit-mask-position: 57.1429% 0; mask-position: 57.1429% 0; }
+  62.5% { -webkit-mask-position: 71.4286% 0; mask-position: 71.4286% 0; }
+  75% { -webkit-mask-position: 85.7143% 0; mask-position: 85.7143% 0; }
+  87.5% { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  100% { -webkit-mask-position: 100% 0; mask-position: 100% 0; -webkit-mask-image: none; mask-image: none; }
+}
+@keyframes ew-ink-9 {
+  0% { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+  11.11% { -webkit-mask-position: 12.5% 0; mask-position: 12.5% 0; }
+  22.22% { -webkit-mask-position: 25% 0; mask-position: 25% 0; }
+  33.33% { -webkit-mask-position: 37.5% 0; mask-position: 37.5% 0; }
+  44.44% { -webkit-mask-position: 50% 0; mask-position: 50% 0; }
+  55.56% { -webkit-mask-position: 62.5% 0; mask-position: 62.5% 0; }
+  66.67% { -webkit-mask-position: 75% 0; mask-position: 75% 0; }
+  77.78% { -webkit-mask-position: 87.5% 0; mask-position: 87.5% 0; }
+  88.89% { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  100% { -webkit-mask-position: 100% 0; mask-position: 100% 0; -webkit-mask-image: none; mask-image: none; }
+}
+@keyframes ew-ink-10 {
+  0% { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+  10% { -webkit-mask-position: 11.1111% 0; mask-position: 11.1111% 0; }
+  20% { -webkit-mask-position: 22.2222% 0; mask-position: 22.2222% 0; }
+  30% { -webkit-mask-position: 33.3333% 0; mask-position: 33.3333% 0; }
+  40% { -webkit-mask-position: 44.4444% 0; mask-position: 44.4444% 0; }
+  50% { -webkit-mask-position: 55.5556% 0; mask-position: 55.5556% 0; }
+  60% { -webkit-mask-position: 66.6667% 0; mask-position: 66.6667% 0; }
+  70% { -webkit-mask-position: 77.7778% 0; mask-position: 77.7778% 0; }
+  80% { -webkit-mask-position: 88.8889% 0; mask-position: 88.8889% 0; }
+  90% { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  100% { -webkit-mask-position: 100% 0; mask-position: 100% 0; -webkit-mask-image: none; mask-image: none; }
+}
+
+/* ---- exits: the same frames backwards (the element is eaten away), ending invisible */
+.ew-ink-out {
+  animation-duration: var(--ink-ms, 200ms);
+  animation-name: ew-ink-out-9;
+}
+.ew-ink-out.ew-ink--stroke,
+.ew-ink-out.ew-ink--stroke-v,
+.ew-ink-out.ew-ink--stroke-r {
+  animation-name: ew-ink-out-8;
+}
+.ew-ink-out.ew-ink--flood {
+  animation-name: ew-ink-out-10;
+}
+@keyframes ew-ink-out-8 {
+  0% { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  14% { -webkit-mask-position: 85.7143% 0; mask-position: 85.7143% 0; }
+  28% { -webkit-mask-position: 71.4286% 0; mask-position: 71.4286% 0; }
+  42% { -webkit-mask-position: 57.1429% 0; mask-position: 57.1429% 0; }
+  56% { -webkit-mask-position: 42.8571% 0; mask-position: 42.8571% 0; }
+  70% { -webkit-mask-position: 28.5714% 0; mask-position: 28.5714% 0; }
+  84% { -webkit-mask-position: 14.2857% 0; mask-position: 14.2857% 0; }
+  100% { -webkit-mask-position: 0% 0; mask-position: 0% 0; opacity: 0; }
+}
+@keyframes ew-ink-out-9 {
+  0% { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  12.5% { -webkit-mask-position: 87.5% 0; mask-position: 87.5% 0; }
+  25% { -webkit-mask-position: 75% 0; mask-position: 75% 0; }
+  37.5% { -webkit-mask-position: 62.5% 0; mask-position: 62.5% 0; }
+  50% { -webkit-mask-position: 50% 0; mask-position: 50% 0; }
+  62.5% { -webkit-mask-position: 37.5% 0; mask-position: 37.5% 0; }
+  75% { -webkit-mask-position: 25% 0; mask-position: 25% 0; }
+  87.5% { -webkit-mask-position: 12.5% 0; mask-position: 12.5% 0; }
+  100% { -webkit-mask-position: 0% 0; mask-position: 0% 0; opacity: 0; }
+}
+@keyframes ew-ink-out-10 {
+  0% { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  11% { -webkit-mask-position: 88.8889% 0; mask-position: 88.8889% 0; }
+  22% { -webkit-mask-position: 77.7778% 0; mask-position: 77.7778% 0; }
+  33% { -webkit-mask-position: 66.6667% 0; mask-position: 66.6667% 0; }
+  44% { -webkit-mask-position: 55.5556% 0; mask-position: 55.5556% 0; }
+  55% { -webkit-mask-position: 44.4444% 0; mask-position: 44.4444% 0; }
+  66% { -webkit-mask-position: 33.3333% 0; mask-position: 33.3333% 0; }
+  77% { -webkit-mask-position: 22.2222% 0; mask-position: 22.2222% 0; }
+  88% { -webkit-mask-position: 11.1111% 0; mask-position: 11.1111% 0; }
+  100% { -webkit-mask-position: 0% 0; mask-position: 0% 0; opacity: 0; }
+}
+
+/* ---- the wet ink block: lands with the sequence, holds, then dries (fades in two hard steps) and is gone */
+.ew-ink-blot {
+  --blot-hold: 120ms;
+  --blot-c: var(--ew-ink);
+  position: absolute;
+  inset: -5% -4%;
+  pointer-events: none;
+  background:
+    var(--ew-grain) center / 18em auto,
+    var(--blot-c);
+  background-blend-mode: multiply;
+  animation:
+    ew-blot-land-9 var(--ink-ms) step-end var(--ink-delay) both,
+    ew-blot-dry 180ms steps(3, end) calc(var(--ink-delay) + var(--ink-ms) + var(--blot-hold)) forwards;
+}
+.ew-ink-blot.ew-ink--stroke,
+.ew-ink-blot.ew-ink--stroke-v,
+.ew-ink-blot.ew-ink--stroke-r {
+  animation-name: ew-blot-land-8, ew-blot-dry;
+}
+.ew-ink-blot.ew-ink--flood {
+  animation-name: ew-blot-land-10, ew-blot-dry;
+}
+/* the blot keeps its mask (its last frame is solid, it then dries out) */
+@keyframes ew-blot-land-8 {
+  0% { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+  12.5% { -webkit-mask-position: 14.2857% 0; mask-position: 14.2857% 0; }
+  25% { -webkit-mask-position: 28.5714% 0; mask-position: 28.5714% 0; }
+  37.5% { -webkit-mask-position: 42.8571% 0; mask-position: 42.8571% 0; }
+  50% { -webkit-mask-position: 57.1429% 0; mask-position: 57.1429% 0; }
+  62.5% { -webkit-mask-position: 71.4286% 0; mask-position: 71.4286% 0; }
+  75% { -webkit-mask-position: 85.7143% 0; mask-position: 85.7143% 0; }
+  87.5%, 100% { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+}
+@keyframes ew-blot-land-9 {
+  0% { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+  11.11% { -webkit-mask-position: 12.5% 0; mask-position: 12.5% 0; }
+  22.22% { -webkit-mask-position: 25% 0; mask-position: 25% 0; }
+  33.33% { -webkit-mask-position: 37.5% 0; mask-position: 37.5% 0; }
+  44.44% { -webkit-mask-position: 50% 0; mask-position: 50% 0; }
+  55.56% { -webkit-mask-position: 62.5% 0; mask-position: 62.5% 0; }
+  66.67% { -webkit-mask-position: 75% 0; mask-position: 75% 0; }
+  77.78% { -webkit-mask-position: 87.5% 0; mask-position: 87.5% 0; }
+  88.89%, 100% { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+}
+@keyframes ew-blot-land-10 {
+  0% { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+  10% { -webkit-mask-position: 11.1111% 0; mask-position: 11.1111% 0; }
+  20% { -webkit-mask-position: 22.2222% 0; mask-position: 22.2222% 0; }
+  30% { -webkit-mask-position: 33.3333% 0; mask-position: 33.3333% 0; }
+  40% { -webkit-mask-position: 44.4444% 0; mask-position: 44.4444% 0; }
+  50% { -webkit-mask-position: 55.5556% 0; mask-position: 55.5556% 0; }
+  60% { -webkit-mask-position: 66.6667% 0; mask-position: 66.6667% 0; }
+  70% { -webkit-mask-position: 77.7778% 0; mask-position: 77.7778% 0; }
+  80% { -webkit-mask-position: 88.8889% 0; mask-position: 88.8889% 0; }
+  90%, 100% { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+}
+@keyframes ew-blot-dry {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* ---- one hard frame of gold leaf over a panel the moment it lands (1 bright frame, 2 fading, gone: ~110 ms) */
+.ew-leaf {
+  --leaf-delay: 0ms;
+  --leaf-c: var(--ew-gold-0);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--leaf-c);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: ew-leaf 110ms step-end var(--leaf-delay) forwards; /* ~1 bright frame, 2 fading, gone */
+}
+@keyframes ew-leaf {
+  0% { opacity: 0.78; }
+  30% { opacity: 0.34; }
+  60% { opacity: 0.1; }
+  90%, 100% { opacity: 0; visibility: hidden; }
+}
+
+/* ---- gold flecks: hard little painted diamonds flung out, tumbling, falling, winking out */
+.ew-flecks {
+  position: absolute;
+  left: var(--fx, 50%);
+  top: var(--fy, 50%);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.ew-flecks > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--s, 1) * 0.55em);
+  height: calc(var(--s, 1) * 0.55em);
+  margin: calc(var(--s, 1) * -0.275em);
+  background: linear-gradient(135deg, var(--ew-gold-0) 0 38%, var(--ew-gold-1) 38% 62%, var(--ew-gold-3) 62%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  opacity: 0;
+  animation: ew-fleck var(--fl-ms, 520ms) cubic-bezier(0.15, 0.7, 0.3, 1) var(--d, 0ms) forwards; /* not `both`: no static fleck before its delay */
+}
+.ew-flecks > i:nth-child(3n) {
+  background: var(--ew-gold-0);
+}
+.ew-flecks > i:nth-child(4n + 1) {
+  background: linear-gradient(135deg, var(--ew-gold-1) 0 50%, var(--ew-gold-3) 50%);
+}
+@keyframes ew-fleck {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1.15);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), calc(var(--dy) + 1.4em)) rotate(var(--r)) scale(0.3);
+  }
+}
+
+/* ---- reduced motion: no ink, no leaf, no flecks; the element simply appears (fade in ew.css) */
+.ew-ui.is-reduced .ew-ink,
+.ew-ui.is-reduced .ew-ink-out {
+  -webkit-mask: none !important;
+  mask: none !important;
+  animation: ew-fade-in 160ms ease-out both !important;
+}
+.ew-ui.is-reduced .ew-ink-out {
+  animation: ew-fade-out 160ms ease-out both !important;
+}
+.ew-ui.is-reduced .ew-ink-blot,
+.ew-ui.is-reduced .ew-leaf,
+.ew-ui.is-reduced .ew-flecks {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-ui .ew-ink-blot,
+  .ew-ui .ew-leaf,
+  .ew-ui .ew-flecks {
+    display: none !important;
+  }
+}
+
+/* ---- the ambient canvas (kit/Ambient.jsx): fills its positioned parent, under the panels, never takes input */
+.ew-ambient {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

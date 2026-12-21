@@ -1,0 +1,67 @@
+/* The motion lab (debug only, kit/MotionLab.jsx). */
+.ew-mlab {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+}
+.ew-mlab-panel {
+  position: absolute;
+  left: 8%;
+  top: 14%;
+  width: 34em;
+}
+.ew-mlab-panel > .ew-frame {
+  position: relative;
+  padding: 1.6em 2em 1.8em;
+}
+.ew-mlab-copy {
+  margin: 0.8em 0 1.2em;
+  color: var(--ew-parch-dim);
+}
+.ew-mlab-row {
+  display: flex;
+  gap: 1em;
+}
+.ew-mlab-banner {
+  position: absolute;
+  right: 8%;
+  top: 18%;
+  width: 26em;
+  height: 4.2em;
+}
+.ew-mlab-bannertext {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 600 1.9em/1 var(--ew-font-display);
+  color: var(--ew-title-c);
+  background: linear-gradient(var(--ew-maroon), var(--ew-oxblood));
+  border-block: 0.12em solid var(--ew-gold-2);
+}
+.ew-mlab-strip {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 8%;
+  display: flex;
+  gap: 1.2em;
+}
+.ew-mlab-cell {
+  flex: 1;
+  height: 7em;
+  position: relative;
+  border: 1px dashed var(--ew-gold-3);
+}
+.ew-mlab-cell > i {
+  position: absolute;
+  inset: 0;
+  background: var(--ew-gold-1);
+}
+.ew-mlab-cell > span {
+  position: absolute;
+  left: 0.4em;
+  bottom: -1.5em;
+  font-size: 0.8em;
+  color: var(--ew-parch-dim);
+}

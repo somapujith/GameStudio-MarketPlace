@@ -1,7 +1,9 @@
 // Pure parts of the UI kit: painted icon map + probe, motion maths, ui sounds, ornament geometry.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blessingIconUrl, iconKnown, iconUrl, onIconKnown, primeIcons, probeIcon, resetIconCache } from './icons.js';
-import { countAt, countDuration, easeOutBack, easeOutCubic, stagger } from './motion.js';
+import { BEAT, countAt, countDuration, easeOutBack, easeOutCubic, stagger } from './motion.js';
+import { INK_KINDS, fleckSpecs, inkClass, inkStyle, rand32 } from './ink.js';
+import { GIVER_TONE, KINDS, PRESETS, createField, fadeOf, groupsFor, spawn, stepField } from './ambient.js';
 import { UI_SOUNDS, resetUiSound, uiSound } from './sound.js';
 import { petal, rot } from './Ornaments.jsx';
 
@@ -115,5 +117,83 @@ describe('ornament geometry', () => {
     expect(d.startsWith('M32 26C')).toBe(true);
     expect(d.endsWith('Z')).toBe(true);
     expect(d).toContain('32 2');
+  });
+});
+
+// ---- motion kit (UI motion): ink flecks, the ambient field
+
+describe('ink kit', () => {
+  it('names every sheet the generator makes, with its frame count', () => {
+    expect(INK_KINDS).toMatchObject({ 'burst-c': 9, stroke: 8, flood: 10 });
+    expect(inkClass('stroke')).toBe('ew-ink ew-ink--stroke');
+    expect(inkClass('nope')).toBe('ew-ink ew-ink--burst-c');
+    expect(inkClass('flood', 'out')).toBe('ew-ink-out ew-ink--flood');
+    expect(inkStyle(280.4, 50)).toEqual({ '--ink-ms': '280ms', '--ink-delay': '50ms' });
+  });
+  it('throws flecks deterministically, in the asked direction', () => {
+    const a = fleckSpecs(12, 3, { dir: -90, arc: 60, spread: 3 });
+    expect(a).toEqual(fleckSpecs(12, 3, { dir: -90, arc: 60, spread: 3 }));
+    expect(a).toHaveLength(12);
+    for (const f of a) {
+      expect(f.dy).toBeLessThan(0); // up
+      expect(Math.hypot(f.dx, f.dy)).toBeLessThanOrEqual(3 * 1.4 + 0.01);
+    }
+    expect(fleckSpecs(4, 4)).not.toEqual(fleckSpecs(4, 5));
+  });
+  it('rand32 stays in [0, 1)', () => {
+    const r = rand32(9);
+    for (let i = 0; i < 200; i++) {
+      const v = r();
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(1);
+    }
+  });
+  it('keeps the beat hierarchy (hover < portrait < bubble < panel < banner hold)', () => {
+    expect(BEAT.hover).toBeLessThan(BEAT.portraitIn);
+    expect(BEAT.portraitIn).toBeLessThan(BEAT.bubbleIn);
+    expect(BEAT.bubbleIn).toBeLessThanOrEqual(BEAT.inkLead + BEAT.panelInk);
+    expect(BEAT.exitInk).toBeLessThan(BEAT.panelInk);
+    expect(BEAT.inputOpen).toBeGreaterThan(BEAT.inkLead + BEAT.panelInk);
+  });
+});
+
+describe('ambient field', () => {
+  it('scales counts with the tier, keeps at least one of each kind, and shows nothing on reduced motion', () => {
+    const med = groupsFor('title', { tier: 'medium' });
+    const low = groupsFor('title', { tier: 'low' });
+    expect(med.map((g) => g.n)).toEqual(PRESETS.title.map(([, n]) => n));
+    low.forEach((g, i) => {
+      expect(g.n).toBeGreaterThanOrEqual(1);
+      expect(g.n).toBeLessThanOrEqual(med[i].n);
+    });
+    expect(groupsFor('title', { reduced: true })).toEqual([]);
+  });
+  it('tints the offer with the giver and swaps in its own spark kind', () => {
+    const g = groupsFor('offer', { giver: 'varuna' });
+    expect(g[0]).toMatchObject({ kind: GIVER_TONE.varuna.spark, tone: 'water' });
+    expect(g[1].tone).toBe('water');
+    expect(groupsFor('offer', {})[0]).toMatchObject({ kind: 'spark', tone: 'gold' });
+  });
+  it('steps a field forever without losing or leaking particles', () => {
+    const f = createField(groupsFor('dead'), 1280, 720, 3);
+    const n = f.parts.length;
+    for (let i = 0; i < 2000; i++) stepField(f, 1 / 30);
+    expect(f.parts).toHaveLength(n);
+    for (const p of f.parts) {
+      expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true);
+      expect(fadeOf(p)).toBeLessThanOrEqual(1);
+    }
+  });
+  it('births souls at a side and embers below, every kind with a sane life', () => {
+    const r = rand32(1);
+    const soul = spawn('soul', 'soul', 1000, 600, r);
+    expect(soul.x < 0 || soul.x > 1000).toBe(true);
+    const ember = spawn('ember', 'fire', 1000, 600, r);
+    expect(ember.y).toBeGreaterThan(600);
+    for (const [k, K] of Object.entries(KINDS)) {
+      const p = spawn(k, 'gold', 800, 600, r, true);
+      expect(p.life).toBeGreaterThanOrEqual(K.life[0]);
+      expect(p.age).toBeLessThanOrEqual(p.life);
+    }
   });
 });

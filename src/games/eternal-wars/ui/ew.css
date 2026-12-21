@@ -81,10 +81,26 @@
   /* type */
   --ew-font-display: 'EW Eczar', 'Eczar', Georgia, serif;
   --ew-font-text: 'EW Mukta', 'Mukta', 'Segoe UI', system-ui, sans-serif;
-  /* motion */
+  /* motion (kit/MOTION.md; kit/motion.js BEAT mirrors the times) */
   --ew-ease-out: cubic-bezier(0.2, 0.8, 0.25, 1);
   --ew-ease-back: cubic-bezier(0.3, 1.45, 0.45, 1);
+  --ew-ease-land: cubic-bezier(0.05, 0.9, 0.2, 1); /* fast start, soft landing: slides, settles */
+  --ew-ease-snap: cubic-bezier(0.1, 1, 0.3, 1); /* hover / press response */
+  --ew-ease-leave: cubic-bezier(0.55, 0, 0.8, 0.3); /* exits accelerate away */
+  --ew-ease-drift: cubic-bezier(0.99, 0, 0.1, 1); /* jump, hang, glide (numbers, deltas) */
   --ew-enter: 240ms;
+  --ew-t-hover: 100ms;
+  --ew-t-press: 90ms;
+  --ew-t-blot: 160ms;
+  --ew-t-ink: 280ms;
+  --ew-t-exit: 180ms;
+  --ew-t-wash: 300ms;
+  --ew-t-portrait: 150ms;
+  --ew-t-cool: 300ms;
+  --ew-t-bubble: 280ms;
+  --ew-t-banner: 330ms;
+  --ew-t-hud: 500ms;
+  --ew-lift: calc(var(--ew-s) * 2px); /* the hover lift: 3 px at 1080p */
   /* textures */
   --ew-grain: url('/art/eternal-wars/ui/grain.webp');
   /* legacy aliases (touch.css) */

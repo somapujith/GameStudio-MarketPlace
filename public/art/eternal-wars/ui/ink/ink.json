@@ -1,0 +1,42 @@
+{
+ "burst-c": {
+  "frames": 9,
+  "w": 384,
+  "h": 384
+ },
+ "burst-l": {
+  "frames": 9,
+  "w": 512,
+  "h": 288
+ },
+ "burst-tl": {
+  "frames": 9,
+  "w": 448,
+  "h": 448
+ },
+ "burst-r": {
+  "frames": 9,
+  "w": 512,
+  "h": 288
+ },
+ "stroke": {
+  "frames": 8,
+  "w": 768,
+  "h": 176
+ },
+ "stroke-r": {
+  "frames": 8,
+  "w": 768,
+  "h": 176
+ },
+ "stroke-v": {
+  "frames": 8,
+  "w": 176,
+  "h": 640
+ },
+ "flood": {
+  "frames": 10,
+  "w": 640,
+  "h": 360
+ }
+}

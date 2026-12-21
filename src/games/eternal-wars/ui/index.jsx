@@ -28,6 +28,8 @@ import { flushInput } from './flush.js';
 import { setKeyBindings } from './format.js';
 import * as INPUT from '../game/input.js';
 import Gallery from './kit/Gallery.jsx';
+import MotionLab from './kit/MotionLab.jsx';
+import { preloadInk } from './kit/ink.js';
 
 export { flushInput };
 
@@ -62,6 +64,7 @@ export default function UiRoot({ game, snap: liveSnap }) {
   const lastDialogue = useRef(null);
 
   useEffect(() => watchDevice(), []);
+  useEffect(() => preloadInk(), []); // the ink masks (an unloaded mask would hide its panel until the reveal ends)
   useEffect(() => {
     applySettings(ctx, loadSettings(ctx), { save: false }); // the saved quality / motion / volumes, once, for everyone listening
   }, [ctx]);
@@ -174,6 +177,7 @@ export default function UiRoot({ game, snap: liveSnap }) {
         </MenuLeaving.Provider>
       )}
       {snap.__kit && <Gallery />}
+      {snap.__motion && <MotionLab key={snap.__motion} giver={snap.__motionGiver} />}
       {!title && <ClearedBanner game={game} />}
       <Toasts game={game} />
       <Transition game={game} reduced={reduced} />

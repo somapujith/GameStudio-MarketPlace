@@ -1,7 +1,7 @@
 // UI debug hooks (UI agent): window.__eternalwars.debug.ui (dev and ?debug only). Shows any screen with sample data, for screenshots
 // before the RUN / COMBAT parts publish the real keys:  __eternalwars.debug.ui.demo('offer')   ... .demo(null) clears.
 // device('touch' | 'pad' | 'kb') switches the glyphs and the touch controls.
-// demo names: kit (every kit piece), cleared, realm-card, hud, dialogue, dialogue-prince, dialogue-chitragupta, offer, rack, dead, slice-end, pause, settings, descent, rebirth, toast, hurt
+// demo names: kit (every kit piece), motion / motion:<giver> (the motion lab, kit/MotionLab.jsx), cleared, realm-card, hud, dialogue, dialogue-prince, dialogue-chitragupta, offer, rack, dead, slice-end, pause, settings, descent, rebirth, toast, hurt
 import { setDevice } from './device.js';
 
 export const SAMPLE = {
@@ -340,6 +340,7 @@ export function installUiDebug(game, setPatch) {
       if (name === 'cleared') return ctx.emit('run:cleared', { depth: 2, chambers: 2, punya: 12, gold: 30 });
       if (name === 'hurt') return ctx.emit('player-hurt', { amount: 18, hp: 60 });
       if (name === 'kit') return setPatch({ ...SAMPLE.hud, __kit: true });
+      if (name === 'motion' || name.startsWith('motion:')) return setPatch({ ...SAMPLE.hud, __motion: Date.now(), __motionGiver: name.split(':')[1] || 'agni' }); // the motion lab, replayed on every call
       const menu = name.startsWith('dialogue') ? 'dialogue' : name.startsWith('offer') ? 'offer' : name === 'hud' ? null : name;
       setPatch({ ...SAMPLE.hud, ...(SAMPLE[name] || {}) });
       if (menu) ctx.openMenu(menu);

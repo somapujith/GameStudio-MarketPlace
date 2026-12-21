@@ -5,6 +5,47 @@ import { useLayoutEffect, useRef } from 'react';
 export const STAGGER_MS = 45;
 export const ENTER_MS = 240;
 
+/**
+ * The beats of the motion language (kit/MOTION.md), in ms unless named otherwise. The CSS mirrors them as --ew-t-* (ew.css).
+ * Hierarchy through duration: hover 100 < bubble 280 < panel ~330 < banner ~330 in + 2750 hold < death sequence.
+ */
+export const BEAT = Object.freeze({
+  // feedback
+  hover: 100, // focus / hover: scale 1.05, lift 3 px at 1080p, a sound
+  press: 90,
+  // panels (menus, boon screen): wet ink lands, the panel is revealed inside it, gold leaf, flecks
+  blotInk: 160, // the blot's 9 frames
+  inkLead: 50, // the panel's ink starts this long after the blot
+  panelInk: 280, // the panel's 9 frames (~32 drawings / s)
+  inputOpen: 600, // input is ignored this long after a panel opens (a held button must not pick)
+  exitInk: 180, // exits run at ~0.6x the entrance; control returns at the START of an exit
+  exitFade: 200,
+  rowWash: 300, // choice rows arrive together under a giver-tinted wash that clears in 300 ms (no stagger)
+  // dialogue
+  portraitIn: 150, // fade from dark + a 20 px slide toward the box
+  portraitOut: 150,
+  speakerGap: 300, // old portrait out, then the new one
+  giverCool: 300, // a giver arrives white-hot and cools
+  bubbleIn: 280, // the box is a brush stroke; the text is revealed by it (no typewriter)
+  bubbleOut: 120,
+  minAdvance: 210, // a press is accepted this long after a line appears
+  arrowBob: 1000, // the continue mark bobs 6 px once a second
+  // banners and cards
+  bannerIn: 330,
+  bannerHold: 2750,
+  bannerOut: 500,
+  roomWipe: 667,
+  // HUD
+  hudSlide: 500,
+  hpFlash: 200, // the HP number snaps red, back to parchment
+  hpPulse: 150, // 1.25x instant, back in 150 ms
+  heartbeat: 1650, // low health: two beats 150 ms apart, every 1650 ms
+  coinSettleDelay: 750, // the count snaps to 1.8x, waits, settles over coinSettle
+  coinSettle: 1000,
+  deltaMerge: 2200, // "+N" labels merge gains this long after the last one, then fade
+  deltaFade: 400,
+});
+
 export const clamp01 = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t);
 export const easeOutCubic = (t) => 1 - (1 - clamp01(t)) ** 3;
 export const easeOutBack = (t, s = 1.6) => {
