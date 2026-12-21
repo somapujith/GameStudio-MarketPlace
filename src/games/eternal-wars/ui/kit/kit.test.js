@@ -174,6 +174,16 @@ describe('ambient field', () => {
     expect(g[1].tone).toBe('water');
     expect(groupsFor('offer', {})[0]).toMatchObject({ kind: 'spark', tone: 'gold' });
   });
+  it('gives each dialogue speaker their own particles', () => {
+    expect(groupsFor('dialogue', { giver: 'indra' })[0]).toMatchObject({ kind: 'spark', tone: 'lightning' });
+    expect(groupsFor('dialogue', { giver: 'prince' })[0]).toMatchObject({ kind: 'ember', tone: 'fire' });
+    expect(groupsFor('dialogue', { giver: 'vishasura' })[1].tone).toBe('venom');
+    expect(groupsFor('dialogue', { giver: 'indra' })[1].scale).toBe(2.2);
+    expect(groupsFor('title')[0].scale).toBe(1);
+    const big = createField(groupsFor('dialogue', { giver: 'indra' }), 800, 600, 2);
+    for (let i = 0; i < 600; i++) stepField(big, 1 / 30);
+    expect(big.parts.filter((q) => q.kind === 'mote').every((q) => q.scale === 2.2 && q.size >= 2.2)).toBe(true);
+  });
   it('steps a field forever without losing or leaking particles', () => {
     const f = createField(groupsFor('dead'), 1280, 720, 3);
     const n = f.parts.length;

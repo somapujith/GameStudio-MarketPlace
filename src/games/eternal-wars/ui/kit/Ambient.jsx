@@ -108,7 +108,7 @@ function drawParticle(g, p) {
       return;
     }
     case 'curl': {
-      g.globalAlpha = 0.07 * a;
+      g.globalAlpha = Math.min(0.2, 0.07 * (p.scale || 1) ** 1.6) * a; // bigger curls read as smoke, still flat
       g.fillStyle = pal[2];
       const s = p.size * (0.7 + u * 0.8);
       for (let k = 0; k < 3; k++) {

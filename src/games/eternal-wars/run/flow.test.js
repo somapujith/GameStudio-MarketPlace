@@ -203,8 +203,8 @@ describe('run flow (fake sim, fake transition)', () => {
     await pressAt(ctx, rack.x + rack.r + 0.4, rack.z);
     expect(ctx.state.menu).toBe('rack');
     expect(snap(ctx).forge.weapons).toHaveLength(6);
-    expect(ctx.run.unlock('gada')).toEqual({ ok: false, reason: 'soon' });
-    expect(ctx.toast).toHaveBeenLastCalledWith('Coming soon', expect.anything());
+    expect(ctx.run.unlock('gada').ok).toBe(false); // a new run has no Ashtadhatu: forging the gada is refused for its cost
+    expect(ctx.run.unlock('gada').reason).toBe('cost');
     expect(ctx.run.equip('khadga').ok).toBe(true);
     ctx.emit('menu:back', { name: 'rack' });
     expect(ctx.state.menu).toBeNull();

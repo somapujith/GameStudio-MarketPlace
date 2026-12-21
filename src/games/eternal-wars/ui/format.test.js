@@ -138,8 +138,9 @@ describe('forgeView / weaponAction', () => {
     expect(f.weapons.find((w) => w.id === 'katar')).toMatchObject({
       price: 8,
       unlocked: false,
-      playable: false,
+      playable: true, // all six weapons are in the build (run/forge.js PLAYABLE)
     });
+    expect(forgeView({ forge: { weapons: [{ id: 'katar', playable: false }] } }).weapons.find((w) => w.id === 'katar').playable).toBe(false); // the run can still hold one back
     expect(f.ashtadhatu).toBe(0);
   });
   it('takes the snapshot values', () => {
@@ -159,7 +160,7 @@ describe('forgeView / weaponAction', () => {
   it('decides the button', () => {
     const [khadga, gada] = forgeView({}).weapons;
     expect(weaponAction(khadga, 0)).toBe('equipped');
-    expect(weaponAction(gada, 10)).toBe('soon'); // slice 1: not playable yet
+    expect(weaponAction(gada, 0)).toBe('short'); // every weapon is playable now: locked and not affordable
     expect(weaponAction({ ...gada, playable: true }, 10)).toBe('unlock');
     expect(weaponAction({ ...gada, playable: true }, 1)).toBe('short');
     expect(weaponAction({ ...gada, playable: true, unlocked: true }, 0)).toBe('equip');

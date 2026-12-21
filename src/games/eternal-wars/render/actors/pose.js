@@ -4,6 +4,7 @@
 // positive x; a positive y turns toward the model's left. `_blade` sets the right hand so the weapon along the hand's +z points at that
 // pitch in chest space (0 forward, PI/2 down, -PI/2 up); `_shield` does the same for the left hand (0 = facing forward).
 import { B, NB } from './rig.js';
+import { MOVE_BUILDERS } from './moves/index.js';
 
 export const R_Y = NB * 3; // root offset up (m)
 export const R_Z = R_Y + 1; // root offset forward (m)
@@ -62,13 +63,17 @@ export function sampleTrack(out, track, u) {
 
 const P = (d, base) => compilePose(d, base);
 
+// the fighting stance (the reference's idle is never upright): knees bent, weight low and split (left foot forward), the blade held out
+// in front a little low, the off hand up on guard; the feet stay on the floor (each leg's drop matches the hips' _y)
 const HERO_STAND = P({
-  spine: [0.05, 0, 0], head: [-0.03, 0, 0],
-  uArmL: [-0.1, 0, 0.2], fArmL: [-0.35, 0, 0],
-  uArmR: [-0.25, 0, -0.22], fArmR: [-0.7, 0, 0], _blade: 0.45,
-  thighL: [-0.12, 0, 0.06], shinL: [0.15, 0, 0], thighR: [0.1, 0, -0.06], shinR: [0.1, 0, 0], _y: -0.02,
+  spine: [0.16, 0.1, 0], chest: [0.04, -0.16, 0], head: [-0.14, 0.12, 0],
+  uArmL: [-0.4, 0, 0.3], fArmL: [-1.05, 0, 0],
+  uArmR: [-0.5, 0, -0.26], fArmR: [-0.5, 0, 0], _blade: 0.3,
+  hips: [0, -0.12, 0],
+  thighL: [-0.62, 0.12, 0.12], shinL: [1.0, 0, 0], thighR: [0.4, -0.12, -0.12], shinR: [0.2, 0, 0], _y: -0.12,
 });
-const HERO_RUN = P({ spine: [0.22, 0, 0], head: [-0.15, 0, 0], uArmR: [-0.35, 0, -0.25], fArmR: [-1.0, 0, 0], _blade: 1.25, uArmL: [0, 0, 0.15], fArmL: [-0.6, 0, 0] });
+// the sprint's base (heroRun in addLayers moves the limbs on top): driven forward from the hips, head up, the blade trailing back and low
+const HERO_RUN = P({ spine: [0.34, 0, 0], chest: [0.06, 0, 0], head: [-0.3, 0, 0], uArmR: [0.45, 0, -0.2], fArmR: [-0.3, 0, 0], _blade: 1.7, uArmL: [0, 0, 0.18], fArmL: [-1.25, 0, 0], _y: -0.03 });
 const lunge = { thighL: [-0.5, 0, 0.08], shinL: [0.4, 0, 0], thighR: [0.4, 0, -0.08], shinR: [0.35, 0, 0], _y: -0.08 };
 const lungeR = { thighR: [-0.5, 0, -0.08], shinR: [0.4, 0, 0], thighL: [0.4, 0, 0.08], shinL: [0.35, 0, 0], _y: -0.08 };
 const HALF_PI = Math.PI / 2;
@@ -102,6 +107,14 @@ export const HERO = {
     [1, P({ _y: -0.2, spine: [0.48, 0, 0] }, S3_END)],
   ],
   dash: P({ spine: [0.55, 0, 0], chest: [0.1, 0, 0], head: [-0.35, 0, 0], uArmR: [0.75, 0, -0.35], fArmR: [-0.25, 0, 0], _blade: 2.4, uArmL: [0.8, 0, 0.35], fArmL: [-0.3, 0, 0], thighL: [-1.0, 0, 0.05], shinL: [1.0, 0, 0], thighR: [0.65, 0, -0.05], shinR: [0.6, 0, 0], _s: 1.14, _y: 0.04 }),
+  // the dash in three beats over its 0.2 s: a coiled push off the back foot (the body drops and drives forward), the long low glide
+  // (stretched along the facing, arms and blade swept back), the legs coming back under him to land running
+  dashTrack: [
+    [0, P({ spine: [0.62, 0, 0], chest: [0.12, 0, 0], head: [-0.42, 0, 0], uArmR: [0.55, 0, -0.3], fArmR: [-0.4, 0, 0], _blade: 2.0, uArmL: [0.4, 0, 0.3], fArmL: [-0.9, 0, 0], thighL: [-0.85, 0, 0.06], shinL: [1.3, 0, 0], thighR: [0.75, 0, -0.06], shinR: [0.45, 0, 0], _y: -0.14 })],
+    [0.22, P({ spine: [0.72, 0, 0], chest: [0.12, 0, 0], head: [-0.5, 0, 0], uArmR: [0.95, 0, -0.32], fArmR: [-0.15, 0, 0], _blade: 2.55, uArmL: [0.95, 0, 0.35], fArmL: [-0.25, 0, 0], thighL: [-1.05, 0, 0.05], shinL: [1.1, 0, 0], thighR: [0.85, 0, -0.05], shinR: [0.75, 0, 0], _s: 1.18, _y: -0.04 }), easeOut],
+    [0.75, P({ spine: [0.66, 0, 0], chest: [0.1, 0, 0], head: [-0.45, 0, 0], uArmR: [0.85, 0, -0.32], fArmR: [-0.2, 0, 0], _blade: 2.45, uArmL: [0.85, 0, 0.35], fArmL: [-0.3, 0, 0], thighL: [-0.95, 0, 0.05], shinL: [1.0, 0, 0], thighR: [0.7, 0, -0.05], shinR: [0.65, 0, 0], _s: 1.12, _y: -0.02 })],
+    [1, P({ spine: [0.38, 0, 0], chest: [0.06, 0, 0], head: [-0.3, 0, 0], uArmR: [0.45, 0, -0.2], fArmR: [-0.3, 0, 0], _blade: 1.8, uArmL: [0.3, 0, 0.18], fArmL: [-1.2, 0, 0], thighL: [-0.45, 0, 0.04], shinL: [0.55, 0, 0], thighR: [0.35, 0, -0.04], shinR: [0.4, 0, 0], _y: -0.06 }), smooth],
+  ],
   cast: [
     [0, HERO_STAND],
     [0.35, P({ spine: [0.05, -0.3, 0], chest: [0, -0.15, 0], head: [-0.15, 0.25, 0], uArmL: [-2.05, 0.2, 0.1], fArmL: [-0.1, 0, 0], handL: [0.4, 0, 0], uArmR: [0.15, 0, -0.3], fArmR: [-0.4, 0, 0], _blade: 1.0, ...lunge }), easeOut],
@@ -328,7 +341,24 @@ export function familyOf(kind) {
 
 const SETS = { hero: HERO, spear: SPEAR, brute: BRUTE, dancer: DANCER, vishasura: VISHASURA, yama: YAMA, chitra: CHITRA, dummy: DUMMY };
 
-const STRIKES = ['strike1', 'strike2', 'strike3'];
+// the prince's set for a weapon (moves/<id>.js over the Khadga's HERO), built once on first use; an unknown weapon is the Khadga
+const heroSets = new Map();
+const LIB = Object.freeze({ P, HERO, HERO_STAND, B, R_Y, R_Z, R_S, R_P, R_YAW, R_ROLL, HALF_PI, easeIn, easeOut, smooth, lunge, lungeR });
+export function heroSet(weapon) {
+  if (!heroSets.has(weapon)) {
+    const build = MOVE_BUILDERS[weapon];
+    let own = {};
+    try {
+      own = build ? build(LIB) || {} : {};
+    } catch (err) {
+      console.warn(`[eternal-wars] the ${weapon}'s moves failed to build, the Khadga's are used`, err);
+    }
+    heroSets.set(weapon, Object.freeze({ ...HERO, ...own, id: weapon }));
+  }
+  return heroSets.get(weapon);
+}
+
+const STRIKES = ['strike1', 'strike2', 'strike3', 'strike4', 'strike5'];
 
 /** The enemies' own action lengths (s): the sim's (sim/tuning.js ENEMY windup / attackT / recover / flinch; a test keeps them equal),
  * so a strike's snap, overshoot and settle play whole instead of being cut when the sim moves on. */
@@ -361,8 +391,13 @@ export const HERO_SWING = Object.freeze({
   strike2: Object.freeze({ u0: 0.2, hit: 0.444 }),
   strike3: Object.freeze({ u0: 0.15, hit: 0.54 }),
 });
-export function heroSwingU(clip, t, hitAt, dur) {
-  const k = HERO_SWING[clip];
+/** The swing map of a weapon's strikes (the Khadga's HERO_SWING, or moves/<id>.js `swing`; null = its tracks run on the sim's clock). */
+export function swingOf(weapon) {
+  if (!weapon || weapon === 'khadga') return HERO_SWING;
+  return heroSet(weapon).swing || null;
+}
+export function heroSwingU(clip, t, hitAt, dur, map = HERO_SWING) {
+  const k = map?.[clip];
   if (!k || !(hitAt > 0) || !(dur > hitAt)) return clamp01(t / (dur || DUR[clip] || 0.4));
   if (t <= hitAt) return k.u0 + (k.hit - k.u0) * clamp01(t / hitAt);
   return k.hit + (1 - k.hit) * clamp01((t - hitAt) / (dur - hitAt));
@@ -383,7 +418,7 @@ export function clipOf(v) {
   if (v.releasing) return 'release';
   switch (v.action) {
     case 'strike':
-      return STRIKES[Math.min(3, Math.max(1, v.combo || 1)) - 1];
+      return STRIKES[Math.min(5, Math.max(1, v.combo || 1)) - 1];
     case 'run':
     case 'move':
       return 'run';
@@ -411,7 +446,7 @@ const tmpA = new Float32Array(PL);
  * ex: { speed, charge, telegraphT, dur } extra inputs.
  */
 export function clipPose(out, family, clip, t, ex = {}) {
-  const set = SETS[family] || SPEAR;
+  const set = family === 'hero' && ex.weapon ? heroSet(ex.weapon) : SETS[family] || SPEAR;
   const stand = set.stand;
   const dur = ex.dur || clipDur(family, clip);
   const u = clamp01(t / dur);
@@ -430,10 +465,14 @@ export function clipPose(out, family, clip, t, ex = {}) {
     case 'strike1':
     case 'strike2':
     case 'strike3':
+    case 'strike4':
+    case 'strike5':
       if (set[clip]) return track(set[clip]);
       if (set.attack) return track(set.attack);
       break;
     case 'dash':
+      // a dash track (launch, glide, recovery) when the set has one, else its one dash pose
+      if (set.dashTrack) return track(set.dashTrack);
       out.set(set.dash || set.run || stand);
       return out;
     case 'cast':
@@ -518,8 +557,21 @@ export function clipPose(out, family, clip, t, ex = {}) {
  * Procedural layers on top of a pose (pure): the run cycle (phase in radians, amount 0..1), breathing, talking gestures.
  * time: s since the actor appeared (for breathing / gestures).
  */
-export function addLayers(out, family, clip, { phase = 0, amount = 0, time = 0, talk = 0, hurt = 0 } = {}) {
-  if (amount > 0.001) {
+export function addLayers(out, family, clip, { phase = 0, amount = 0, time = 0, talk = 0, hurt = 0, stop = 0, weapon = null } = {}) {
+  if (family === 'hero' && (clip === 'run' || clip === 'idle')) {
+    if (clip === 'run') heroRun(out, phase, amount, weapon);
+    // the stop: the lead foot plants, the body rocks back over it and the blade swings through to guard (stop 1 -> 0 over the settle)
+    if (stop > 0.001) {
+      const k = Math.sin(stop * Math.PI) * 0.6 + stop * 0.4;
+      out[B.thighL * 3] -= 0.32 * k;
+      out[B.shinL * 3] += 0.22 * k;
+      out[B.thighR * 3] += 0.25 * k;
+      out[B.spine * 3] -= 0.2 * k;
+      out[R_Y] -= 0.035 * k;
+      out[B.uArmR * 3] -= 0.25 * k;
+      out[B.handR * 3] += 0.35 * k;
+    }
+  } else if (amount > 0.001) {
     const s = Math.sin(phase);
     const c = Math.cos(phase);
     const a = amount;
@@ -587,9 +639,49 @@ export function addLayers(out, family, clip, { phase = 0, amount = 0, time = 0, 
   return out;
 }
 
-/** Run-cycle phase speed (rad/s) for a ground speed (m/s): a ~1.7 m stride, so feet do not skate. */
-export function runPhaseRate(speed, scale = 1) {
-  return (speed / (1.7 * scale)) * Math.PI * 2;
+/** Run-cycle phase speed (rad/s) for a ground speed (m/s): one cycle (two steps) covers STRIDE m, so feet do not skate. */
+export const STRIDE = Object.freeze({ hero: 2.6, default: 1.7 });
+export function runPhaseRate(speed, scale = 1, family = null) {
+  return (speed / ((STRIDE[family] || STRIDE.default) * scale)) * Math.PI * 2;
+}
+
+/**
+ * The prince's sprint (pure; amount 0..1 blends it in): each leg sweeps -0.75..0.75 rad (forward = negative), straight-ish under the body
+ * through its stance and tucked high (heel to the seat) through its swing; the pelvis sinks at mid-stance and turns with the forward leg
+ * while the shoulders turn against it; the free (left) arm pumps against the left leg; the blade arm rides back with a small sway.
+ * phase 0 = the left foot's contact.
+ */
+export function heroRun(out, phase, a, weapon = null) {
+  if (!(a > 0.001)) return out;
+  const set = (i, v) => (out[i] += (v - out[i]) * a);
+  const leg = (thigh, shin, p) => {
+    const c = Math.cos(p);
+    const sw = Math.sin(p);
+    set(thigh * 3, -0.75 * c + 0.06);
+    // stance (p in 0..pi): a soft knee, deepest at mid-stance; swing (pi..2 pi): the high tuck
+    set(shin * 3, sw >= 0 ? 0.22 + 0.38 * sw : 0.22 + 1.6 * Math.pow(-sw, 1.3));
+  };
+  leg(B.thighL, B.shinL, phase);
+  leg(B.thighR, B.shinR, phase + Math.PI);
+  const c = Math.cos(phase);
+  const c2 = Math.cos(phase * 2);
+  set(R_Y, -0.03 + 0.032 * c2); // lowest at mid-stance, highest around the contacts
+  set(B.hips * 3 + 1, -0.17 * c); // the pelvis turns with the forward leg
+  set(B.hips * 3 + 2, 0.04 * Math.sin(phase * 2));
+  set(B.chest * 3 + 1, 0.26 * c); // the shoulders against it
+  set(B.spine * 3, 0.34 + 0.035 * c2);
+  set(B.head * 3 + 1, -0.08 * c); // the head steadies against the shoulders
+  set(B.uArmL * 3, 0.78 * c); // the free arm pumps against the left leg (back while it is forward)
+  set(B.fArmL * 3, -1.25 - 0.25 * c);
+  set(B.uArmR * 3, 0.45 - 0.12 * c);
+  set(B.uArmR * 3 + 2, -0.2);
+  set(B.fArmR * 3, -0.3 - 0.06 * c);
+  // the blade trails back and DOWN, close to the leg (the sprint's forward lean adds ~0.5 rad, so 1.7 in the chest is ~2.2 in the world)
+  out[B.handR * 3] = 1.7 + 0.05 * Math.sin(phase) - out[B.uArmR * 3] - out[B.fArmR * 3];
+  // another weapon carries itself its own way (the gada on the shoulder, the bow low in the left hand, ...)
+  const carry = weapon && weapon !== 'khadga' ? heroSet(weapon).carry : null;
+  if (carry) carry(out, phase, a);
+  return out;
 }
 
 /**

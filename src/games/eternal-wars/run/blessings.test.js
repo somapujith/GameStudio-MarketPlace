@@ -243,12 +243,18 @@ describe("Mayasura's forge", () => {
     expect(f.equipped).toBe('khadga');
   });
 
-  it('slice 1: the others are "coming soon" and never take Ashtadhatu', () => {
+  it('the other weapons are forged with Ashtadhatu (refused when short), then carried', () => {
     const meta = defaultMeta();
-    meta.ashtadhatu = 50;
-    expect(unlockWeapon(meta, 'gada')).toEqual({ ok: false, reason: 'soon' });
-    expect(meta.ashtadhatu).toBe(50);
-    expect(equipWeapon(meta, 'gada')).toEqual({ ok: false, reason: 'soon' });
+    const gada = WEAPONS.find((w) => w.id === 'gada');
+    meta.ashtadhatu = gada.price - 1;
+    expect(equipWeapon(meta, 'gada')).toEqual({ ok: false, reason: 'locked' });
+    expect(unlockWeapon(meta, 'gada')).toEqual({ ok: false, reason: 'cost' });
+    expect(meta.ashtadhatu).toBe(gada.price - 1);
+    meta.ashtadhatu = gada.price + 5;
+    expect(unlockWeapon(meta, 'gada')).toEqual({ ok: true });
+    expect(meta.ashtadhatu).toBe(5);
+    expect(equipWeapon(meta, 'gada')).toEqual({ ok: true });
+    expect(meta.forge.equipped).toBe('gada');
     expect(equipWeapon(meta, 'khadga')).toEqual({ ok: true });
     expect(unlockWeapon(meta, 'khadga')).toEqual({ ok: false, reason: 'owned' });
     expect(unlockWeapon(meta, 'nope').ok).toBe(false);

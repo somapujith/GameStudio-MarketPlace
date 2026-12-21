@@ -264,7 +264,7 @@ describe('blessing offer', () => {
 });
 
 describe('weapon rack', () => {
-  it('shows the six weapons, the equipped Khadga, prices and Coming soon', () => {
+  it('shows the six weapons, the equipped Khadga and prices (all six playable: none says Coming soon)', () => {
     const h = html(Rack, {
       game: makeGame(),
       snap: { ...baseSnap, menu: 'rack', ...SAMPLE.rack },
@@ -274,7 +274,7 @@ describe('weapon rack', () => {
     expect(h.match(/class="ew-wtile /g)).toHaveLength(6);
     expect(h).toContain('ew-wtile is-equipped is-sel');
     expect(h).toContain('Equipped');
-    expect(h).toContain('ew-wtile is-soon');
+    expect(h).not.toContain('ew-wtile is-soon');
     expect(h).toContain('>8<'); // the Katar's price
     expect(h).toContain('<b>3</b> Ashtadhatu');
     expect(h).toContain('The prince&#x27;s straight sword');
