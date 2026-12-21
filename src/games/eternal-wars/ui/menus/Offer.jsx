@@ -376,7 +376,6 @@ function Hero() {
     <div className="ew-bhero" aria-hidden="true" style={{ '--hero': `url('${src}')`, ...breath, ...rim }}>
       <span className="ew-bhero-fig">
         <img className="ew-bhero-img" src={src} alt="" draggable="false" />
-        <span className="ew-bhero-wash" />
         <span className="ew-bhero-rim" />
         <span className="ew-bhero-dark" />
       </span>
@@ -421,7 +420,7 @@ function Greeting({ giver, line, device, leaving, onAdvance, reduced }) {
           <span className="ew-bgreet-breath" style={breath}>
             <img className="ew-bgreet-img" src={por} alt="" draggable="false" />
             <span className="ew-bgreet-hot" aria-hidden="true" />
-            <span className="ew-bgreet-dark" aria-hidden="true" />
+            {leaving && <span className="ew-bgreet-dark" aria-hidden="true" />}
           </span>
         </span>
       </div>
@@ -498,6 +497,12 @@ function OfferScreen({ game, snap, device, reduced = false, offer, offerKey }) {
   }, [leaving, offerKey, phase]);
   useEffect(() => {
     openedAt.current = now();
+  }, []);
+  // while the giver speaks, decode the choice's pictures off the main thread (its first frame then only composites them)
+  useEffect(() => {
+    if (leaving || phase !== 'greet') return;
+    for (const im of root.current?.querySelectorAll('.ew-bstage img') || []) im.decode?.().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const timers = useRef([]);

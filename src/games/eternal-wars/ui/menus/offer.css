@@ -141,7 +141,7 @@
 }
 .ew-bgreet-hot {
   background: color-mix(in srgb, #fff 80%, var(--light));
-  animation: ew-bcool var(--ew-t-cool) var(--gd) cubic-bezier(0.3, 0, 0.6, 1) both;
+  animation: ew-bcool var(--ew-t-cool) var(--gd) cubic-bezier(0.25, 0.5, 0.45, 1) both;
 }
 @keyframes ew-bcool {
   from {
@@ -161,25 +161,26 @@
   position: absolute;
   left: 44%;
   top: 30%;
-  width: 34em;
-  height: 34em;
-  margin: -17em 0 0 -17em;
+  width: 28em;
+  height: 28em;
+  margin: -14em 0 0 -14em;
   clip-path: polygon(50% 0%, 54.6% 38.9%, 75.5% 24.5%, 61.1% 45.4%, 98% 50%, 61.1% 54.6%, 76.9% 76.9%, 54.6% 61.1%, 50% 100%, 45.4% 61.1%, 25.3% 74.7%, 38.9% 54.6%, 3% 50%, 38.9% 45.4%, 23.8% 23.8%, 45.4% 38.9%);
   background: radial-gradient(circle, #fff 0 9%, var(--ray-b) 9% 20%, var(--ray-a) 20%);
   opacity: 0;
-  animation: ew-bflare 900ms var(--gd) cubic-bezier(0.1, 0.8, 0.3, 1) both;
+  animation: ew-bflare 800ms var(--gd) cubic-bezier(0.1, 0.8, 0.3, 1) both;
 }
+/* drawn at its largest size and only ever scaled down (raster once at 1x: a cheap layer on an integrated GPU) */
 @keyframes ew-bflare {
   0% {
     opacity: 1;
-    transform: scale(0.3) rotate(0deg);
+    transform: scale(0.22);
   }
   35% {
     opacity: 0.85;
   }
   100% {
     opacity: 0;
-    transform: scale(1.45) rotate(16deg);
+    transform: scale(1);
     visibility: hidden;
   }
 }
@@ -364,9 +365,8 @@
   object-position: bottom left;
   filter: brightness(0.86) contrast(1.08) saturate(0.95);
 }
-/* the figure's own shape: the gift's light on the side facing the orb (hard bands), a hard rim along its upper-left edges (the shape
-   minus itself shifted down-right), and the ink-dark it arrives from */
-.ew-bhero-wash,
+/* the figure's own shape: a hard rim of the gift's light along its upper-left edges, the ones facing the orb (the shape minus itself
+   shifted down-right, in hard bands), and the ink-dark it arrives from */
 .ew-bhero-rim,
 .ew-bhero-dark {
   position: absolute;
@@ -374,25 +374,22 @@
   -webkit-mask: var(--hero) left bottom / contain no-repeat;
   mask: var(--hero) left bottom / contain no-repeat;
 }
-.ew-bhero-wash {
+.ew-bhero-rim {
   background: linear-gradient(
     150deg,
-    color-mix(in srgb, var(--light) 40%, transparent) 0 14%,
-    color-mix(in srgb, var(--light) 20%, transparent) 14% 30%,
-    transparent 30%
+    #fff 0 9%,
+    var(--light) 9% 26%,
+    color-mix(in srgb, var(--light) 55%, transparent) 26% 48%,
+    transparent 48%
   );
-  mix-blend-mode: screen;
-}
-.ew-bhero-rim {
-  background: linear-gradient(160deg, #fff 0 16%, var(--light) 16% 52%, color-mix(in srgb, var(--light) 60%, transparent) 52%);
   -webkit-mask-image: var(--hero), var(--hero);
   mask-image: var(--hero), var(--hero);
   -webkit-mask-position:
     left bottom,
-    left 0.42em bottom -0.3em;
+    left 0.3em bottom -0.22em;
   mask-position:
     left bottom,
-    left 0.42em bottom -0.3em;
+    left 0.3em bottom -0.22em;
   -webkit-mask-composite: source-out;
   mask-composite: subtract;
 }
@@ -1351,11 +1348,11 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 0.66em;
-  height: 0.66em;
-  margin: -0.33em;
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-  background: linear-gradient(135deg, var(--ew-gold-0) 0 40%, var(--ew-gold-1) 40% 64%, var(--ew-gold-3) 64%);
+  width: 1.35em;
+  height: 1.35em;
+  margin: -0.675em;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); /* a four-point glint */
+  background: linear-gradient(135deg, var(--ew-gold-0) 0 40%, var(--ew-gold-1) 40% 64%, var(--ew-gold-2) 64%);
   opacity: 0;
 }
 .ew-halo > i[data-t='pale'] {

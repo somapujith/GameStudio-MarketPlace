@@ -35,7 +35,7 @@ export function rayKeyframes({ a, s, peak, drift }) {
 }
 
 /** The focused card's halo: a fleck every 100-200 ms somewhere on its edge, living 1-2 s, drifting out 10-20 px/s and spinning. */
-export const HALO = Object.freeze({ every: [100, 200], life: [1000, 2000], drift: [10, 20], spin: 360, size: [0.2, 1] });
+export const HALO = Object.freeze({ every: [100, 200], life: [1000, 2000], drift: [10, 20], spin: 360, size: [0.35, 1] });
 
 /**
  * One fleck on the edge of a w x h box (px; edges weighted by their length): start (x, y), drift (dx, dy) outward, spin and start
@@ -78,7 +78,7 @@ export function haloSpec(r, w, h, k = 1) {
     spin: Math.round(spin),
     s: r2(lerp(HALO.size, r())),
     life,
-    tone: t < 0.16 ? 'giver' : t < 0.5 ? 'pale' : 'gold',
+    tone: t < 0.14 ? 'giver' : t < 0.32 ? 'pale' : 'gold',
   };
 }
 
