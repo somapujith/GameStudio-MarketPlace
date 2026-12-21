@@ -107,6 +107,14 @@ export const HERO = {
     [1, P({ _y: -0.2, spine: [0.48, 0, 0] }, S3_END)],
   ],
   dash: P({ spine: [0.55, 0, 0], chest: [0.1, 0, 0], head: [-0.35, 0, 0], uArmR: [0.75, 0, -0.35], fArmR: [-0.25, 0, 0], _blade: 2.4, uArmL: [0.8, 0, 0.35], fArmL: [-0.3, 0, 0], thighL: [-1.0, 0, 0.05], shinL: [1.0, 0, 0], thighR: [0.65, 0, -0.05], shinR: [0.6, 0, 0], _s: 1.14, _y: 0.04 }),
+  // the dash in three beats over its 0.2 s: a coiled push off the back foot (the body drops and drives forward), the long low glide
+  // (stretched along the facing, arms and blade swept back), the legs coming back under him to land running
+  dashTrack: [
+    [0, P({ spine: [0.62, 0, 0], chest: [0.12, 0, 0], head: [-0.42, 0, 0], uArmR: [0.55, 0, -0.3], fArmR: [-0.4, 0, 0], _blade: 2.0, uArmL: [0.4, 0, 0.3], fArmL: [-0.9, 0, 0], thighL: [-0.85, 0, 0.06], shinL: [1.3, 0, 0], thighR: [0.75, 0, -0.06], shinR: [0.45, 0, 0], _y: -0.14 })],
+    [0.22, P({ spine: [0.72, 0, 0], chest: [0.12, 0, 0], head: [-0.5, 0, 0], uArmR: [0.95, 0, -0.32], fArmR: [-0.15, 0, 0], _blade: 2.55, uArmL: [0.95, 0, 0.35], fArmL: [-0.25, 0, 0], thighL: [-1.05, 0, 0.05], shinL: [1.1, 0, 0], thighR: [0.85, 0, -0.05], shinR: [0.75, 0, 0], _s: 1.18, _y: -0.04 }), easeOut],
+    [0.75, P({ spine: [0.66, 0, 0], chest: [0.1, 0, 0], head: [-0.45, 0, 0], uArmR: [0.85, 0, -0.32], fArmR: [-0.2, 0, 0], _blade: 2.45, uArmL: [0.85, 0, 0.35], fArmL: [-0.3, 0, 0], thighL: [-0.95, 0, 0.05], shinL: [1.0, 0, 0], thighR: [0.7, 0, -0.05], shinR: [0.65, 0, 0], _s: 1.12, _y: -0.02 })],
+    [1, P({ spine: [0.38, 0, 0], chest: [0.06, 0, 0], head: [-0.3, 0, 0], uArmR: [0.45, 0, -0.2], fArmR: [-0.3, 0, 0], _blade: 1.8, uArmL: [0.3, 0, 0.18], fArmL: [-1.2, 0, 0], thighL: [-0.45, 0, 0.04], shinL: [0.55, 0, 0], thighR: [0.35, 0, -0.04], shinR: [0.4, 0, 0], _y: -0.06 }), smooth],
+  ],
   cast: [
     [0, HERO_STAND],
     [0.35, P({ spine: [0.05, -0.3, 0], chest: [0, -0.15, 0], head: [-0.15, 0.25, 0], uArmL: [-2.05, 0.2, 0.1], fArmL: [-0.1, 0, 0], handL: [0.4, 0, 0], uArmR: [0.15, 0, -0.3], fArmR: [-0.4, 0, 0], _blade: 1.0, ...lunge }), easeOut],
@@ -463,6 +471,8 @@ export function clipPose(out, family, clip, t, ex = {}) {
       if (set.attack) return track(set.attack);
       break;
     case 'dash':
+      // a dash track (launch, glide, recovery) when the set has one, else its one dash pose
+      if (set.dashTrack) return track(set.dashTrack);
       out.set(set.dash || set.run || stand);
       return out;
     case 'cast':
