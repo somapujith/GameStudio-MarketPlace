@@ -1,6 +1,6 @@
 // Mayasura's forge (RUN agent): the weapon rack in the hall (six weapons, Ashtadhatu prices from balance.json economy.forge)
 // and the forge embers a run can find behind a door (each changes how the Khadga works). PURE.
-// Slice 1: only the Khadga is playable; the other five are shown with their price and "Coming soon".
+// Every weapon of the rack is playable: each is forged once with Ashtadhatu, then equipped (its moveset: sim/weapons.js; its animation: render/actors/moves/).
 import BAL from '../data/balance.json';
 import { buildParts } from './blessings.js';
 
@@ -16,7 +16,8 @@ export const WEAPONS = Object.freeze([
 ].map((w) => Object.freeze(w)));
 export const WEAPON_IDS = Object.freeze(WEAPONS.map((w) => w.id));
 /** Weapons with animations and combat in this build. */
-export const PLAYABLE = Object.freeze(['khadga']);
+// every weapon of the rack can be forged and carried: each has its moveset (sim/weapons.js) and its animation (render/actors/moves/)
+export const PLAYABLE = Object.freeze(['khadga', 'gada', 'katar', 'urumi', 'dhanush', 'chakra']);
 
 /** The rack snapshot: { weapons: [{ id, name, text, price, unlocked, equipped, playable, soon }], ashtadhatu, equipped }. */
 export function forgeSnapshot(meta) {

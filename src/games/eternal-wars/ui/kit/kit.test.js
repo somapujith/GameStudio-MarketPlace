@@ -174,6 +174,16 @@ describe('ambient field', () => {
     expect(g[1].tone).toBe('water');
     expect(groupsFor('offer', {})[0]).toMatchObject({ kind: 'spark', tone: 'gold' });
   });
+  it('gives each dialogue speaker their own particles', () => {
+    expect(groupsFor('dialogue', { giver: 'indra' })[0]).toMatchObject({ kind: 'spark', tone: 'lightning' });
+    expect(groupsFor('dialogue', { giver: 'prince' })[0]).toMatchObject({ kind: 'ember', tone: 'fire' });
+    expect(groupsFor('dialogue', { giver: 'vishasura' })[1].tone).toBe('venom');
+    expect(groupsFor('dialogue', { giver: 'indra' })[1].scale).toBe(2.2);
+    expect(groupsFor('title')[0].scale).toBe(1);
+    const big = createField(groupsFor('dialogue', { giver: 'indra' }), 800, 600, 2);
+    for (let i = 0; i < 600; i++) stepField(big, 1 / 30);
+    expect(big.parts.filter((q) => q.kind === 'mote').every((q) => q.scale === 2.2 && q.size >= 2.2)).toBe(true);
+  });
   it('steps a field forever without losing or leaking particles', () => {
     const f = createField(groupsFor('dead'), 1280, 720, 3);
     const n = f.parts.length;
@@ -195,5 +205,45 @@ describe('ambient field', () => {
       expect(p.life).toBeGreaterThanOrEqual(K.life[0]);
       expect(p.age).toBeLessThanOrEqual(p.life);
     }
+  });
+});
+
+// ---- the controls' motion helpers (Kit.jsx): desynchronised loops, the focus halo, the refusal
+describe('control motion helpers', () => {
+  it('desynchronises loops: a seeded duration within +-spread and a negative delay inside it', async () => {
+    const { idleStyle } = await import('./Kit.jsx');
+    const a = idleStyle(3, 4000);
+    expect(a).toEqual(idleStyle(3, 4000));
+    const dur = parseInt(a.animationDuration, 10);
+    expect(dur).toBeGreaterThanOrEqual(2800);
+    expect(dur).toBeLessThanOrEqual(5200);
+    const delay = parseInt(a.animationDelay, 10);
+    expect(delay).toBeLessThanOrEqual(0);
+    expect(-delay).toBeLessThanOrEqual(dur);
+    const durs = new Set([1, 2, 3, 4, 5, 6].map((s) => idleStyle(s, 4000).animationDuration));
+    expect(durs.size).toBeGreaterThan(3); // copies do not pulse together
+  });
+  it('spreads the halo flecks over all four edges, each living 1-2 s', async () => {
+    const { haloSpecs } = await import('./Kit.jsx');
+    const h = haloSpecs(8, 2);
+    expect(h).toHaveLength(8);
+    expect(h.some((f) => f.y === 0) && h.some((f) => f.x === 100) && h.some((f) => f.y === 100) && h.some((f) => f.x === 0)).toBe(true);
+    for (const f of h) {
+      expect(f.dur).toBeGreaterThanOrEqual(1000);
+      expect(f.dur).toBeLessThanOrEqual(2000);
+      expect(f.delay).toBeLessThanOrEqual(0);
+    }
+  });
+  it('refuse() restarts the shake class and ignores a missing element', async () => {
+    const { refuse } = await import('./Kit.jsx');
+    expect(() => refuse(null)).not.toThrow();
+    const cls = new Set();
+    const el = { classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c) }, offsetWidth: 1 };
+    vi.useFakeTimers();
+    refuse(el);
+    expect(cls.has('ew-refuse')).toBe(true);
+    vi.advanceTimersByTime(400);
+    expect(cls.has('ew-refuse')).toBe(false);
+    vi.useRealTimers();
   });
 });

@@ -34,7 +34,7 @@ export const TONES = Object.freeze({
   soul: ['#eef0ff', '#c9cdf4', '#9aa3e0', '#6a6fb0', '#3b3a6e'],
 });
 
-/** Screen presets: [kind, count, tone]. Giver tones replace `tone` (the offer / dialogue of a giver). */
+/** Screen presets: [kind, count, tone, size scale = 1]. Giver tones replace `tone` (the offer / dialogue of a giver). */
 export const PRESETS = Object.freeze({
   title: [
     ['ember', 30, 'fire'],
@@ -42,9 +42,10 @@ export const PRESETS = Object.freeze({
     ['soul', 3, 'soul'],
   ],
   dialogue: [
-    ['ember', 10, 'fire'],
-    ['mote', 10, 'gold'],
-    ['soul', 2, 'soul'],
+    ['spark', 12, 'tone', 1.8], // the speaker's own particles: GIVER_TONE[giver].spark in its tone, big enough to read by the portrait
+    ['mote', 8, 'tone', 2.2],
+    ['ember', 5, 'fire'],
+    ['soul', 3, 'soul'],
   ],
   offer: [
     ['spark', 14, 'tone'],
@@ -77,28 +78,29 @@ export const GIVER_TONE = Object.freeze({
   soma: { tone: 'moon', spark: 'mote' },
   yama: { tone: 'fire', spark: 'ember' },
   chitragupta: { tone: 'gold', spark: 'mote' },
+  prince: { tone: 'fire', spark: 'ember' },
 });
 
 export const TIER_SCALE = Object.freeze({ low: 0.5, medium: 1, high: 1.3 });
 
-/** The particle groups of a screen: [{ kind, n, tone }], scaled by tier (at least 1 of a kind that has any). */
+/** The particle groups of a screen: [{ kind, n, tone, scale }], counts scaled by tier (at least 1 of a kind that has any). */
 export function groupsFor(preset, { tier = 'medium', giver = null, reduced = false } = {}) {
   if (reduced) return [];
   const list = PRESETS[preset] || PRESETS.menu;
   const g = giver ? GIVER_TONE[giver] : null;
   const scale = TIER_SCALE[tier] ?? 1;
-  return list.map(([kind, n, tone]) => {
+  return list.map(([kind, n, tone, size]) => {
     const t = tone === 'tone' ? g?.tone || 'gold' : tone;
     const k = kind === 'spark' && g ? g.spark : kind;
-    return { kind: k, n: n > 0 ? Math.max(1, Math.round(n * (kind === 'soul' ? Math.min(1, scale) : scale))) : 0, tone: t };
+    return { kind: k, n: n > 0 ? Math.max(1, Math.round(n * (kind === 'soul' ? Math.min(1, scale) : scale))) : 0, tone: t, scale: size ?? 1 };
   });
 }
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const pick = (r, [a, b]) => lerp(a, b, r());
 
-/** A new particle of `kind` in a w x h field; `fresh` starts it part-way through its life (so the screen opens already alive). */
-export function spawn(kind, tone, w, h, r, fresh = false) {
+/** A new particle of `kind` in a w x h field; `fresh` starts it part-way through its life (so the screen opens already alive); `scale` sizes it. */
+export function spawn(kind, tone, w, h, r, fresh = false, scale = 1) {
   const K = KINDS[kind] || KINDS.mote;
   const life = pick(r, K.life);
   const p = {
@@ -106,7 +108,8 @@ export function spawn(kind, tone, w, h, r, fresh = false) {
     tone,
     life,
     age: fresh ? r() * life : 0,
-    size: pick(r, K.size),
+    size: pick(r, K.size) * scale,
+    scale,
     vx: pick(r, K.vx),
     vy: pick(r, K.vy),
     sway: pick(r, K.sway),
@@ -154,7 +157,7 @@ export function fadeOf(p) {
 export function createField(groups, w, h, seed = 7) {
   const r = rand32(seed);
   const parts = [];
-  for (const g of groups) for (let i = 0; i < g.n; i++) parts.push(spawn(g.kind, g.tone, w, h, r, true));
+  for (const g of groups) for (let i = 0; i < g.n; i++) parts.push(spawn(g.kind, g.tone, w, h, r, true, g.scale ?? 1));
   return { parts, r, w, h };
 }
 
@@ -162,6 +165,6 @@ export function stepField(f, dt) {
   const { parts, r, w, h } = f;
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i];
-    if (!step(p, dt, w, h)) parts[i] = spawn(p.kind, p.tone, w, h, r, false);
+    if (!step(p, dt, w, h)) parts[i] = spawn(p.kind, p.tone, w, h, r, false, p.scale);
   }
 }

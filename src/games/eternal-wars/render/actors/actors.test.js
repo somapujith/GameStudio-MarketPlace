@@ -72,7 +72,8 @@ describe('poses', () => {
   });
   it('picks the clip from the sim fields', () => {
     expect(clipOf({ action: 'strike', combo: 3 })).toBe('strike3');
-    expect(clipOf({ action: 'strike', combo: 9 })).toBe('strike3');
+    expect(clipOf({ action: 'strike', combo: 5 })).toBe('strike5'); // the katar's five-jab chain
+    expect(clipOf({ action: 'strike', combo: 9 })).toBe('strike5');
     expect(clipOf({ action: 'move', speed: 2 })).toBe('run');
     expect(clipOf({ action: 'idle', speed: 3 })).toBe('run');
     expect(clipOf({ action: 'idle', speed: 0 })).toBe('idle');
@@ -134,8 +135,10 @@ describe('poses', () => {
   });
   it('layers the run cycle with opposite legs and keeps feet planted to speed', () => {
     const out = compilePose({});
-    addLayers(out, 'hero', 'run', { phase: Math.PI / 2, amount: 1 });
-    expect(Math.sign(out[B.thighL * 3])).toBe(-Math.sign(out[B.thighR * 3]));
+    addLayers(out, 'hero', 'run', { phase: 0, amount: 1 }); // the left foot's contact: left leg forward, right leg back
+    expect(out[B.thighL * 3]).toBeLessThan(0);
+    expect(out[B.thighR * 3]).toBeGreaterThan(0);
+    expect(runPhaseRate(6.5, 1, 'hero')).toBeCloseTo((6.5 / 2.6) * Math.PI * 2); // the sprint's 2.6 m stride
     expect(runPhaseRate(6.8)).toBeCloseTo((6.8 / 1.7) * Math.PI * 2);
   });
 });

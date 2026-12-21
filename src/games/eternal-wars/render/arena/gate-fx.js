@@ -490,7 +490,9 @@ function lightMaterial(frag, shared, color, additive) {
     vertexShader: VVERT,
     fragmentShader: frag,
     transparent: true,
-    depthWrite: false,
+    // the doorway's light is a surface: it writes depth so nothing BEHIND it (the hall's far lamp rows, a flame in the next room) paints
+    // over it; the additive ramp does not, it is light in the air
+    depthWrite: !additive,
     side: THREE.DoubleSide,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
   });

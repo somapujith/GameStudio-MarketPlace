@@ -23,13 +23,18 @@ const blender = opt('blender', 'C:/Program Files/Blender Foundation/Blender 5.3/
 const preview = opt('preview', null);
 const cfgPath = path.join(here, 'weapons.json');
 const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+// a weapon may also have its own file, weapons.d/<id>.json = { "<id>": { ... } } (parallel work never edits one shared file)
+const dDir = path.join(here, 'weapons.d');
+if (fs.existsSync(dDir)) for (const f of fs.readdirSync(dDir).filter((x) => x.endsWith('.json'))) Object.assign(cfg.weapons, JSON.parse(fs.readFileSync(path.join(dDir, f), 'utf8')));
 const ids = args.length ? args : Object.keys(cfg.weapons);
 const outDir = path.join(root, 'public/models/eternal-wars/weapons');
 fs.mkdirSync(outDir, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ew-weapons-'));
+const mergedCfg = path.join(tmp, 'weapons.json');
+fs.writeFileSync(mergedCfg, JSON.stringify(cfg));
 for (const id of ids) {
-  if (!cfg.weapons[id]) throw new Error(`no ${id} in weapons.json`);
-  console.log(execFileSync('python', [path.join(here, 'weapon_mesh.py'), cfgPath, id, src, tmp], { encoding: 'utf8' }).trim().split('\n').pop());
+  if (!cfg.weapons[id]) throw new Error(`no ${id} in weapons.json or weapons.d/`);
+  console.log(execFileSync('python', [path.join(here, 'weapon_mesh.py'), mergedCfg, id, src, tmp], { encoding: 'utf8' }).trim().split('\n').pop());
   const mid = path.join(tmp, `${id}.glb`);
   const pv = preview ? [path.join(preview, `${id}-pv.png`)] : [];
   const log = execFileSync(blender, ['-b', '-P', path.join(here, 'bl_weapon.py'), '--', tmp, id, mid, String(cfg.weapons[id].tris || cfg.tris), ...pv], { encoding: 'utf8', maxBuffer: 64 << 20 });
