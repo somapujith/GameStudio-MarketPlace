@@ -24,6 +24,8 @@ const CT = Math.cos(TILT);
 const ST = Math.sin(TILT);
 const FLOOR = 0.04; // the ankle's height when the foot is flat (the bind pose)
 const POLE_HINT = 0.6; // how much a key's elbow hint weighs against the haft's own pull (reach)
+const POLE_R = [-1, -0.7, -0.15]; // the elbows' default hints (chest frame): out and down
+const POLE_L = [1, -0.7, -0.15];
 const STEP_U = 0.01; // the baked tracks' sample spacing (the fastest blow covers ~0.05 of a track per frame)
 const lin = (t) => t;
 
@@ -117,8 +119,8 @@ export default function gada(L) {
     const F = frameOf(out, 'chest');
     const G = w.gripC ? vec(w.gripC) : vec(w.grip).sub(F.pos).applyQuaternion(F.inv);
     const D = w.dirC ? vec(w.dirC).normalize() : haftDir(w.haft).applyQuaternion(F.inv);
-    const missR = reach(out, 'R', G, D, w.poleR || [-1, -0.7, -0.15]);
-    const missL = w.one ? 0 : reach(out, 'L', G.clone().addScaledVector(D, DL), D, w.poleL || [1, -0.7, -0.15]);
+    const missR = reach(out, 'R', G, D, w.poleR || POLE_R);
+    const missL = w.one ? 0 : reach(out, 'L', G.clone().addScaledVector(D, DL), D, w.poleL || POLE_L);
     if (name && (missR > 0.005 || missL > 0.005)) report.push({ name, missR: +missR.toFixed(3), missL: +missL.toFixed(3) });
     return out;
   }
@@ -202,13 +204,11 @@ export default function gada(L) {
       const mix = (x, y) => x.map((v, j) => v + ((y[j] ?? 0) - v) * f);
       plant(out, 'L', mix([...a.k.feet.L, 0].slice(0, 3), [...b.k.feet.L, 0].slice(0, 3)));
       plant(out, 'R', mix([...a.k.feet.R, 0].slice(0, 3), [...b.k.feet.R, 0].slice(0, 3)));
-      const def = { poleR: [-1, -0.7, -0.15], poleL: [1, -0.7, -0.15] };
       wield(out, {
         gripC: a.gripC.clone().lerp(b.gripC, f).toArray(),
-        dirC: null,
         haft: mix(a.k.haft, b.k.haft),
-        poleR: mix(a.k.poleR || def.poleR, b.k.poleR || def.poleR),
-        poleL: mix(a.k.poleL || def.poleL, b.k.poleL || def.poleL),
+        poleR: mix(a.k.poleR || POLE_R, b.k.poleR || POLE_R),
+        poleL: mix(a.k.poleL || POLE_L, b.k.poleL || POLE_L),
       }, f === 0 || f === 1 ? (f === 0 ? a : b).k.name : `${a.k.name}>${b.k.name}`);
       if (track.length) unwrapArms(out, track[track.length - 1][1]);
       track.push([u, out, lin]);
@@ -228,8 +228,8 @@ export default function gada(L) {
 
   // ---------------------------------------------------------------- strike 1: the side swing (right to left), the blow lands at 9 of 30
   const K1 = {
-    coil: key('s1 coil', { hips: [0, -0.62, 0], spine: [0.2, -0.34, 0.04], chest: [0.04, -0.24, 0], head: [-0.1, 0.9, 0], _y: -0.18 },
-      { L: [0.2, 0.28], R: [-0.24, -0.22] }, [-0.32, 1.22, 0.02], [-2.5, 0.9], { poleR: [-0.5, -0.8, -0.2], poleL: [0.3, -1, 0.2] }),
+    coil: key('s1 coil', { hips: [0, -0.72, 0], spine: [0.18, -0.38, 0.06], chest: [0.02, -0.26, 0], head: [-0.1, 1.05, 0], _y: -0.2 },
+      { L: [0.2, 0.28], R: [-0.24, -0.22] }, [-0.3, 1.27, -0.02], [-2.45, 1.05], { poleR: [-0.5, -0.8, -0.2], poleL: [0.3, -1, 0.2] }),
     mid: key('s1 mid', { hips: [0, -0.1, 0], spine: [0.24, -0.2, 0], chest: [0.05, -0.15, 0], head: [-0.15, 0.4, 0], _y: -0.19 },
       { L: [0.22, 0.36, 0.06], R: [-0.24, -0.27] }, [-0.15, 1.1, 0.45], [-1.6, 0.15]),
     hit: key('s1 hit', { hips: [0, 0.35, 0], spine: [0.28, -0.03, -0.04], chest: [0.06, -0.02, 0], head: [-0.2, -0.3, 0], _y: -0.21 },
