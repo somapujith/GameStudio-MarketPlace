@@ -35,6 +35,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
   const hull = cfg.hull ? createBuilder(prng(99)) : null; // (its own random: the stone layout must not change with the tier)
   const flames = createFlames(materials);
   const lamps = createLamps(materials, flames);
+  const riverLamps = []; // the floating lamps on the river: render/ambient/river.js makes them bob (same random draws as before)
   const poly = ch.floor;
   const c = centroid(poly);
   const xs = poly.map((p) => p.x);
@@ -105,7 +106,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
       brass.add(S.kalasha, { x: p.x + run.nx * d, y: 0.6, z: p.z + run.nz * d, s: 0.34, color: '#6a5030', ao: false });
       for (let i = 0; i < 2; i++) {
         const t = rnd() * 2 - 1;
-        lamps.add(p.x + run.nx * (2.9 + rnd() * 2.2) + (dx / len) * t * 1.4, p.z + run.nz * (2.9 + rnd() * 2.2) + (dz / len) * t * 1.4, 0.7, -1.18);
+        riverLamps.push([p.x + run.nx * (2.9 + rnd() * 2.2) + (dx / len) * t * 1.4, -1.18, p.z + run.nz * (2.9 + rnd() * 2.2) + (dz / len) * t * 1.4, 0.7]);
       }
     }
   }
@@ -245,6 +246,7 @@ export function buildHall(ch, { materials, cfg, lights }) {
     group,
     floor,
     stations: st,
+    riverLamps,
     waitsFor: [...props.waitsFor],
     update(dt, time) {
       if (portal) portal.material.uniforms.uOpen.value = 0.85 + Math.sin(time * 1.3) * 0.08;

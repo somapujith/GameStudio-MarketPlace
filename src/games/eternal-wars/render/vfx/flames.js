@@ -17,6 +17,9 @@
 //   smoke   a translucent curl rising above a brazier, a thin wavy thread above some lamps;
 //   pool    a faint warm glow on the floor under a brazier.
 // Low tier: one noise octave, fewer embers, no sparks, smoke, coals or pools (each instance carries the lowest tier that draws it).
+// Ambient life (MOTION-SPEC 8.1-8.2): a room's flames are DRAWN like a flipbook: each flame redraws at its own 28-42 drawings a second
+// (lamps 30-40), so the silhouette steps instead of sliding; a brazier carries a tall translucent heat column; its floor light breathes on
+// its own clock, out of step with the flame; embers are sparse and each may drop up to two after-sparks that hang, sink and shrink.
 import * as THREE from 'three';
 
 export const FLAME_TYPE = Object.freeze({ flame: 0, pool: 1, ember: 2, spark: 3, smoke: 4, halo: 5, coals: 6 });
@@ -32,7 +35,8 @@ export const FLAME_H = Object.freeze({ lamp: 1.9, brazier: 2.05, agni: 2.0 });
 export const BRAZIER_PARTS = Object.freeze({
   embers: Object.freeze([0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2]),
   sparks: Object.freeze([1, 1, 2, 2]),
-  smoke: Object.freeze([1, 2]),
+  smoke: Object.freeze([1, 2]), // the first is the heat column (a broad translucent shimmer), the second a curl of smoke
+  after: Object.freeze([1, 1, 2, 2]), // after-sparks dropped by the first embers (ember k drops after-spark k: 1 or 2 per ember)
 });
 
 /** A stable 0..1 seed for a flame at (x, z) (the light rig uses the same, so a flame and its light breathe together). Pure. */
@@ -107,6 +111,11 @@ void main() {
   vec3 camU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   vec2 q = position.xy; // -0.5 .. 0.5
   float w = mod(uTime, ${FLAME_WRAP.toFixed(1)});
+  // a room's flame and smoke are DRAWN: each holds a drawing for 1 / fps s, its own fps (lamps 30-40, braziers 28-42), never in step
+  if ((type < 0.5 || (type > 3.5 && type < 4.5)) && kind < 1.5) {
+    float fps = kind < 0.5 ? mix(30.0, 40.0, h11(seed * 91.7)) : mix(28.0, 42.0, h11(seed * 91.7));
+    w = (floor(w * fps + seed * 13.0) - seed * 13.0) / fps;
+  }
   float tt = w * speed + seed * 61.0;
   float H = size * (kind < 0.5 ? ${FLAME_H.lamp.toFixed(3)} : kind < 1.5 ? ${FLAME_H.brazier.toFixed(3)} : ${FLAME_H.agni.toFixed(3)});
   float br = breathOf(w, seed);
@@ -132,17 +141,28 @@ void main() {
     float R = size * 3.6;
     p = base + vec3(q.x * 2.0 * R, 0.0, q.y * 2.0 * R);
     vQ = q * 2.0;
+    // the floor light breathes on its own clock (0.5 .. 1, ~0.4-0.8 s swings), out of step with the flame drawing
+    phase = 0.5 + 0.5 * smoothstep(0.15, 0.85, n1(w * 1.6 + seed * 91.0));
   } else if (type < 3.5) {
-    // EMBER / SPARK: one looping life; each life is shown or skipped at random, so they come irregularly
+    // EMBER / SPARK: one looping life; each life is shown or skipped at random, so they come irregularly. An ember instance with
+    // f2.y = k > 0 is ember k's AFTER-SPARK: dropped where the ember was at a random moment of its life, it hangs, sinks and shrinks.
     bool spark = type > 2.5;
+    float after = spark ? 0.0 : f2.y;
     float k = seed * 37.0;
     float P = spark ? mix(0.45, 0.8, h11(k + 3.0)) : mix(1.3, 2.4, h11(k + 1.0));
     float u = w * speed / P + h11(k + 5.0);
     float life = floor(u);
     phase = u - life;
-    alive *= step(h11(life * 13.7 + k), spark ? 0.32 : (kind < 0.5 ? 0.4 : 0.75));
+    alive *= step(h11(life * 13.7 + k), spark ? 0.32 : (kind < 0.5 ? 0.4 : 0.55));
     float r1 = h11(life * 3.1 + k + 7.0);
     float r2 = h11(life * 5.3 + k + 11.0);
+    float drop = 0.0;
+    float ph = phase;
+    if (after > 0.5) {
+      drop = 0.18 + 0.32 * h11(life * 7.7 + k + after * 3.0) + (after - 1.0) * 0.25;
+      alive *= step(drop, phase) * step(h11(life * 2.9 + k + after), 0.7);
+      ph = drop; // where the ember was when it let this one go
+    }
     vec3 o;
     vec3 v;
     if (spark) {
@@ -154,14 +174,21 @@ void main() {
       v = d + vec3(0.0, -5.6 * H * tl, 0.0);
     } else {
       // an ember: a slowing rise, spiralling round the column, drifting off with the draught
-      float rise = 1.0 - pow(1.0 - phase, 1.7);
-      float a = r1 * 6.2832 + phase * (2.0 + r2 * 3.0) * (r2 > 0.5 ? 1.0 : -1.0);
-      float rad = H * (0.06 + 0.26 * phase) * (0.6 + 0.8 * r2);
-      o = vec3(cos(a) * rad + phase * H * 0.18 * (r1 - 0.35), H * (0.25 + 1.6 * rise * (0.75 + 0.5 * r1)), sin(a) * rad);
+      float rise = 1.0 - pow(1.0 - ph, 1.7);
+      float a = r1 * 6.2832 + ph * (2.0 + r2 * 3.0) * (r2 > 0.5 ? 1.0 : -1.0);
+      float rad = H * (0.06 + 0.26 * ph) * (0.6 + 0.8 * r2);
+      o = vec3(cos(a) * rad + ph * H * 0.18 * (r1 - 0.35), H * (0.25 + 1.6 * rise * (0.75 + 0.5 * r1)), sin(a) * rad);
       v = vec3(-sin(a) * 0.6, 1.0, cos(a) * 0.6);
+      if (after > 0.5) {
+        // hanging: drifts a hand's width, sinks a little, shrinks to nothing
+        float ha = (phase - drop) / max(0.05, 1.0 - drop);
+        o += vec3((r2 - 0.5) * 0.12, -0.12 * ha, (r1 - 0.5) * 0.12) * H * ha;
+        v = vec3(0.0, 1.0, 0.0);
+        phase = mix(0.45, 1.0, ha); // cools as it hangs
+      }
     }
     // a screen-facing mote (an ember) or a streak along its screen velocity (a spark)
-    float es = max(kind < 0.5 ? 0.02 : 0.034, size * 0.045) * (1.0 - 0.5 * phase) * (0.75 + 0.5 * r2);
+    float es = max(kind < 0.5 ? 0.02 : 0.034, size * 0.045) * (1.0 - 0.5 * phase) * (0.75 + 0.5 * r2) * (after > 0.5 ? 0.6 : 1.0);
     vec2 sv = vec2(dot(v, camR), dot(v, camU));
     vec2 dir = length(sv) > 1e-4 ? normalize(sv) : vec2(0.0, 1.0);
     vec2 side = vec2(-dir.y, dir.x);
@@ -172,12 +199,14 @@ void main() {
     vQ = q * 2.0;
     bias = H * 0.4;
   } else if (type < 4.5) {
-    // SMOKE: a tall quad above the flame (a lamp's thread is narrow)
-    float Wd = H * (kind < 0.5 ? 0.5 : 0.7);
-    float Hs = H * (kind < 0.5 ? 2.6 : 2.2);
-    vec2 l = vec2(q.x * Wd, (q.y + 0.5) * Hs + H * (kind < 0.5 ? 0.85 : 0.6));
+    // SMOKE: a tall quad above the flame (a lamp's thread is narrow); f2.y = 1 makes a brazier's broad HEAT COLUMN
+    float column = step(0.5, f2.y);
+    float Wd = H * (kind < 0.5 ? 0.5 : mix(0.7, 1.15, column));
+    float Hs = H * (kind < 0.5 ? 2.6 : mix(2.2, 3.1, column));
+    vec2 l = vec2(q.x * Wd, (q.y + 0.5) * Hs + H * (kind < 0.5 ? 0.85 : mix(0.6, 0.42, column)));
     p = base + camR * l.x + camU * l.y;
     vQ = vec2(q.x * Wd / Hs, q.y + 0.5);
+    phase = column;
     bias = -H * 0.05;
   } else if (type < 5.5) {
     // HALO: a big soft glow shape round the flame's heart
@@ -246,7 +275,7 @@ void main() {
     float calm = kind < 0.5 ? 1.0 : 0.0;
     float hot = kind > 1.5 ? 1.0 : 0.0;
     float gust = vJ.z;
-    float rise = mix(1.75 + hot * 0.5, 1.0, calm);
+    float rise = mix(2.3 + hot * 0.3, 1.25, calm);
     // the big licks (faceted, tall narrow cells: vertical tongues), and a finer, faster noise that flickers the tips
     vec2 np = vec2(p.x * mix(5.2, 2.6, calm), p.y * mix(1.9, 1.5, calm) - t * rise);
     float n1 = vl(np + seed * 19.0);
@@ -255,7 +284,7 @@ void main() {
     float up = smoothstep(0.05, 0.85, y);
     float n = mix(n1, n2, 0.2 + 0.32 * up);
     // the column bends: a slow sway from the base, the big lick near the top
-    float sway = (vn(vec2(t * 0.45, seed * 13.0)) - 0.5) * mix(0.34, 0.1, calm);
+    float sway = (vn(vec2(t * 0.55, seed * 13.0)) - 0.5) * mix(0.38, 0.16, calm);
     float x = p.x - sway * y * y - (n1 - 0.5) * mix(0.14, 0.05, calm) * y;
     // the body: an egg, round below its heart, drawn up into a point
     float heart = mix(0.2, 0.2, calm);
@@ -264,11 +293,11 @@ void main() {
     float e = length(vec2(x / wy, (y - heart) / ry));
     float g = 1.0 - e;
     // the tongues: 2-3 licks across the top that wander, merge and split (their phase drifts with the noise)
-    float tph = (vn(vec2(t * 0.6, seed * 3.0)) - 0.5) * 5.0 + n1 * 2.4;
+    float tph = (vn(vec2(t * 0.95, seed * 3.0)) - 0.5) * 6.0 + n1 * 2.6;
     float tongue = 0.5 + 0.5 * cos(x * 24.0 + tph);
     g -= up * up * (1.0 - tongue) * 0.72 * (1.0 - calm);
     // licks: the rising noise eats and extends the outline, most near the top -> tongues that split, morph and break off
-    g += (n - 0.5) * mix(0.95 + hot * 0.15, 0.32, calm) * (0.25 + 1.1 * up);
+    g += (n - 0.5) * mix(1.12 + hot * 0.1, 0.46, calm) * (0.25 + 1.15 * up);
     g -= up * mix(0.04, 0.0, calm);
     float fw = max(fwidth(g), 1e-4);
     float low = 1.0 - up;
@@ -304,7 +333,7 @@ void main() {
   } else if (type < 1.5) {
     // ------------------------------------------------ the warm pool on the floor
     float r = length(vQ);
-    float glow = pow(max(0.0, 1.0 - r), 2.0) * (0.11 + 0.09 * br);
+    float glow = pow(max(0.0, 1.0 - r), 2.0) * 0.22 * vJ.z;
     col = pal(tone, 2) * glow;
     a = glow;
     add = 1.0;
@@ -334,17 +363,30 @@ void main() {
     float body = 1.0 - smoothstep(wd - fw, wd + fw, dd + (0.42 - bk) * mix(0.05, 0.012, thin));
     a = body * smoothstep(0.0, 0.1, p.y) * (1.0 - smoothstep(0.45, 1.0, p.y)) * mix(0.26, 0.5, thin);
     col = mix(mix(pal(tone, 2), vec3(0.32, 0.27, 0.33), 0.72), vec3(0.92, 0.9, 0.95), thin);
+    if (vJ.z > 0.5) {
+      // the HEAT COLUMN: a broad translucent shimmer of hot air and soot standing over a brazier, wavering, in two flat bands
+      float hx = sin(p.y * 4.2 - t * 1.1 + s1) * 0.035 * p.y + (vn(vec2(t * 0.2, s1)) - 0.5) * 0.08 * p.y;
+      float hw = 0.07 + 0.09 * p.y + (vn(vec2(p.y * 3.0 - t * 0.9, s1 * 1.3)) - 0.5) * 0.05;
+      float hd = abs(p.x - hx);
+      float hf = max(fwidth(hd), 1e-4);
+      float outer = 1.0 - smoothstep(hw - hf, hw + hf, hd);
+      float inner = 1.0 - smoothstep(hw * 0.5 - hf, hw * 0.5 + hf, hd + (0.5 - bk) * 0.03);
+      a = (outer * 0.13 + inner * 0.08) * smoothstep(0.0, 0.12, p.y) * (1.0 - smoothstep(0.55, 1.0, p.y));
+      col = mix(pal(tone, 0) * 0.75, mix(pal(tone, 0), pal(tone, 1), 0.4), inner);
+    }
   } else if (type < 5.5) {
     // ------------------------------------------------ the halo: a broad soft glow shape (slightly faceted), breathing with the flame
     // painted in BANDS (three flat soft-edged rings, faceted like the flame), all breathing with it: the rings swell and brighten together
     float r = length(vQ) / (0.9 + 0.12 * br);
     float ang = atan(vQ.y, vQ.x);
     float rp = r * (1.0 + 0.045 * cos(6.0 * ang + seed * 6.28) + 0.03 * cos(9.0 * ang - seed * 3.1));
-    float b1 = 1.0 - smoothstep(0.82, 0.98, rp);
-    float b2 = 1.0 - smoothstep(0.52, 0.64, rp);
-    float b3 = 1.0 - smoothstep(0.26, 0.36, rp);
-    float glow = (b1 * 0.05 + b2 * 0.06 + b3 * 0.09) * (0.55 + 0.6 * br) * (kind < 0.5 ? 0.9 : 1.0);
-    col = mix(pal(tone, 2), pal(tone, 3), b3) * glow;
+    float hf = max(fwidth(rp), 1e-3) * 1.2;
+    float b1 = 1.0 - smoothstep(0.9 - hf, 0.9 + hf, rp);
+    float b2 = 1.0 - smoothstep(0.58 - hf, 0.58 + hf, rp);
+    float b3 = 1.0 - smoothstep(0.3 - hf, 0.3 + hf, rp);
+    float glow = (b1 * 0.045 + b2 * 0.06 + b3 * 0.1) * (0.45 + 0.75 * br) * (kind < 0.5 ? 0.85 : 1.0);
+    // warm painted rings in the flame's body hue (added yellow turns olive over the violet stone), the inner ring a little lighter
+    col = mix(pal(tone, 1), pal(tone, 2), b3 * 0.55) * glow;
     a = glow;
     add = 1.0;
   } else {
@@ -463,16 +505,27 @@ export function flameInstances(list) {
     const kind = kindOf(f);
     const lamp = kind === FLAME_KIND.lamp;
     push(FLAME_TYPE.flame, f, seed, kind, 0, (lamp ? 0.85 : 1) * (0.88 + seed * 0.3));
+    const rot = (n) => (rows[rows.length - 1][11] = n);
     push(FLAME_TYPE.halo, f, seed, kind, lamp ? 1 : 0);
     if (!lamp) {
       if (f.floor != null) push(FLAME_TYPE.pool, f, seed, kind, 1);
       if (f.coals !== false) push(FLAME_TYPE.coals, f, seed, kind, 1);
-      if (f.s >= 0.55) BRAZIER_PARTS.smoke.forEach((tier, k) => push(FLAME_TYPE.smoke, f, seed + k * 0.37, kind, tier, 0.8 + k * 0.25));
-    } else if (seed < 0.34) push(FLAME_TYPE.smoke, f, seed * 3.1, kind, 2, 0.9);
+      if (f.s >= 0.45) {
+        BRAZIER_PARTS.smoke.forEach((tier, k) => {
+          push(FLAME_TYPE.smoke, f, seed + k * 0.37, kind, tier, 0.8 + k * 0.25);
+          if (k === 0) rot(1); // the heat column
+        });
+      }
+    } else if (seed < 0.34) push(FLAME_TYPE.smoke, f, seed * 3.1, kind, 1, 0.9); // a thin wavy thread over a third of the lamps (medium up)
     if (f.embers === false) continue;
     if (lamp) push(FLAME_TYPE.ember, f, seed * 7.31, kind, 2);
     else {
       BRAZIER_PARTS.embers.forEach((tier, k) => push(FLAME_TYPE.ember, f, seed * 13.7 + k * 0.0731, kind, tier));
+      // the after-sparks share their ember's seed (so its path), f2.y = 1 or 2 picks which drop
+      BRAZIER_PARTS.after.forEach((tier, k) => {
+        push(FLAME_TYPE.ember, f, seed * 13.7 + (k >> 1) * 0.0731, kind, tier);
+        rot(1 + (k & 1));
+      });
       BRAZIER_PARTS.sparks.forEach((tier, k) => push(FLAME_TYPE.spark, f, seed * 3.3 + k * 0.211, kind, tier));
     }
   }

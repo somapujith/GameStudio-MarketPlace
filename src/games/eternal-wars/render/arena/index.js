@@ -10,6 +10,7 @@ import { buildPaataala } from './paataala.js';
 import { disposeGroup } from './common.js';
 import { preloadSurfaces } from './surfaces.js';
 import { preloadProps, propPending, propsEnabled, propsVersion, setPropsEnabled } from './props.js';
+import { createAmbient } from '../ambient/index.js';
 
 // dev / ?debug: window.__ewSurf.props(true) turns the pod's models on (rooms built after it; the current one rebuilds as they land)
 if (typeof window !== 'undefined' && (import.meta.env?.DEV || /[?&]debug\b/.test(window.location?.search || ''))) {
@@ -54,8 +55,12 @@ export function buildArena(ch, deps) {
     inner = null;
   };
   build();
+  // the room's ambient life (souls, the river's flow, mist: render/ambient/), built once per room, kept across prop rebuilds
+  const ambient = createAmbient(ch, { ...deps, riverLamps: inner?.riverLamps });
+  container.add(ambient.group);
   return {
     group: container,
+    ambient,
     get floor() {
       return inner?.floor;
     },
@@ -71,6 +76,7 @@ export function buildArena(ch, deps) {
     },
     update(dt, time, run, player) {
       inner?.update?.(dt, time, run, player);
+      ambient.update(dt, time, player);
       // a prop this room stood in for has landed: rebuild (checked twice a second, only while the room still waits for one)
       if (inner?.waitsFor?.length && (check += dt) > 0.5) {
         check = 0;
@@ -86,6 +92,7 @@ export function buildArena(ch, deps) {
     },
     dispose() {
       teardown();
+      ambient.dispose();
     },
   };
 }
