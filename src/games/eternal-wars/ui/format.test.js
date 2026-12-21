@@ -198,7 +198,7 @@ describe('summaryStats', () => {
   });
 });
 
-describe('glyphs and the typewriter', () => {
+describe('glyphs and whole lines', () => {
   it('shows the key, the pad button or nothing on touch', () => {
     expect(glyphFor('strike', 'kb')).toBe('J');
     expect(glyphFor('interact', 'pad')).toBe('B');
@@ -206,11 +206,12 @@ describe('glyphs and the typewriter', () => {
     expect(promptGlyph({ key: 'F' }, 'kb')).toBe('F');
     expect(promptGlyph({ key: 'F' }, 'pad')).toBe('B');
   });
-  it('types at a steady rate and is instant with reduced motion', () => {
-    expect(typedCount('hello world', 0, 48)).toBe(0);
-    expect(typedCount('hello world', 0.1, 48)).toBe(4);
-    expect(typedCount('hello world', 10, 48)).toBe(11);
+  it('never types a line out: the whole line is there from the first frame', () => {
+    expect(typedCount('hello world', 0, 48)).toBe(11);
+    expect(typedCount('hello world', 0.1)).toBe(11);
     expect(typedCount('hello world', 0, 48, true)).toBe(11);
+    expect(typedCount('', 0)).toBe(0);
+    expect(typedCount(null, 0)).toBe(0);
   });
 });
 
