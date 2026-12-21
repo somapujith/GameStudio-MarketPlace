@@ -138,8 +138,9 @@ describe('forgeView / weaponAction', () => {
     expect(f.weapons.find((w) => w.id === 'katar')).toMatchObject({
       price: 8,
       unlocked: false,
-      playable: false,
+      playable: true, // all six weapons are in the build (run/forge.js PLAYABLE)
     });
+    expect(forgeView({ forge: { weapons: [{ id: 'katar', playable: false }] } }).weapons.find((w) => w.id === 'katar').playable).toBe(false); // the run can still hold one back
     expect(f.ashtadhatu).toBe(0);
   });
   it('takes the snapshot values', () => {
