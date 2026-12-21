@@ -152,7 +152,12 @@ export function buildHall(ch, { materials, cfg, lights }) {
     const y = 0.2 + k * 0.45;
     stone.add(S.box, { x: c.x, y: y / 2 - 0.1, z: z - 0.65, sx: maxX - minX + 16, sy: y + 0.2, sz: 1.3, color: k % 2 ? PAL.b : PAL.a, ao: false });
     brass.add(S.box, { x: c.x, y: y + 0.01, z: z + 0.02, sx: maxX - minX + 16, sy: 0.04, sz: 0.06, color: PAL.trim, ao: false });
-    for (let x = minX - 7; x <= maxX + 7; x += 1.25) lamps.add(x + (k % 2) * 0.6, z - 0.3, 1.2, y);
+    for (let x = minX - 7; x <= maxX + 7; x += 1.25) {
+      const lx = x + (k % 2) * 0.6;
+      // none right behind the great gate: seen through the open portal it read as a flame burning inside the doorway
+      if (st.gate && Math.abs(lx - st.gate.x) < 3.2) continue;
+      lamps.add(lx, z - 0.3, 1.2, y);
+    }
   }
 
   // ---- the stations

@@ -268,10 +268,12 @@ export function createPaintedFx({ root, ctx }) {
     const cb = Math.abs(Math.cos(e.dir));
     const lat = e.w * sb + e.h * cb;
     const dep = e.w * cb + e.h * sb;
-    const sx = (reach * (heavy ? 2.75 : 2.45) * sizeK()) / Math.max(lat, dep * 0.8);
+    // (the reference's crescent: about 1.5-2x the hero's height, bold ~130 ms then thinned out by ~190 ms; it was 2.45-2.75x the reach and
+    // hid the prince behind it)
+    const sx = (reach * (heavy ? 1.95 : 1.65) * sizeK()) / Math.max(lat, dep * 0.8);
     const sy = sx;
-    const life = (heavy ? 0.3 : 0.22) * lifeK();
-    const ahead = reach * (heavy ? 1.35 : 1.25) - (dep * sx) / 2;
+    const life = (heavy ? 0.23 : 0.17) * lifeK();
+    const ahead = reach * (heavy ? 1.15 : 1.05) - (dep * sx) / 2;
     const cx = d.x + fx * ahead;
     const cz = d.z + fz * ahead;
     const i = air.spawn('air', id, MODE.PLANE, cx, heavy ? 0.8 : 0.95, cz, e.w * sx, e.h * sy, life, E.slash);
