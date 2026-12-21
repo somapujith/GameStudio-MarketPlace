@@ -1,6 +1,38 @@
 // Pure logic of the blessing offer (UI agent), unit-tested in offer.test.js: whose shrine it is, what they say, the card's tags and
-// markers, and descriptions with their numbers and status words picked out.
+// markers, descriptions with their numbers and status words picked out, and the screen's beats.
 import { SLOTS, giverInfo } from '../art.js';
+import { BEAT } from '../kit/motion.js';
+
+/**
+ * The beats of the offer screen, ms (kit/MOTION.md; the shared numbers come from BEAT). The greeting counts from the menu opening,
+ * the choice from the moment it starts, the pick from the press (the run already has the blessing then: control is back at once,
+ * the exit plays on the leaving copy of the screen that UiRoot keeps mounted for EXIT_MS_BY_MENU.offer).
+ */
+export const OFFER_T = Object.freeze({
+  // 1. the giver speaks
+  greetDelay: 260, // the gift collapses into light in the world first (render/vfx/boon.js pops at 0.3 s); then the giver arrives
+  portraitIn: BEAT.portraitIn, // 150: 20 px toward the box, from nothing
+  giverCool: BEAT.giverCool, // 300: the portrait arrives white-hot and cools
+  boxAt: 300, // the box's wet ink lands (BEAT.blotInk)
+  lineAt: 300 + BEAT.inkLead, // 350: the box's brush stroke uncovers the whole line (BEAT.bubbleIn)
+  nameAt: 420, // the name tab's stroke
+  greetAccept: 300 + BEAT.inkLead + BEAT.minAdvance, // 560: a press before this is ignored
+  nextAt: 950, // the continue mark shows (it never invites a skip before the line has been seen)
+  greetOut: 170, // the box (BEAT.bubbleOut) and the giver (BEAT.portraitOut) leave, then the choice
+  // 2. the choice
+  panelAt: BEAT.inkLead, // 50: the panel's ink, from the orb's corner, after its blot (0)
+  landed: BEAT.inkLead + BEAT.panelInk, // 330: gold leaf, flecks, corner and seal pops
+  heroAt: 60, // the prince: 150 ms, from dark to lit
+  orbAt: 90, // the hero of the entrance: starburst (4 drawn frames), a streak along the banner, inked rings
+  ringsEnd: 530, // the rings have settled; the orb's light starts breathing
+  washAt: 120, // the three cards, together, under one giver-tinted wash that clears over BEAT.rowWash
+  focusAt: 250, // the first card takes the highlight (and its halo)
+  inputOpen: BEAT.inputOpen, // 600: presses before this are ignored; keyword panels and the hint show
+  // 3. the pick (t = 0 at the press)
+  white: 40, // the chosen card reads pale gold for one frame, then the giver's brush streaks
+  exitInk: 220, // the panel, the banner and the other cards: their ink played backwards
+  gone: 420, // everything has left (the host fades out by then too)
+});
 
 /** What each giver says over their shrine (ours; plain and mythic). Several per giver, picked by the offer so it never flickers. */
 export const GIVER_LINES = Object.freeze({

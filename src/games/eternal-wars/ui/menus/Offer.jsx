@@ -1,30 +1,44 @@
-// The blessing offer (UI agent), menu 'offer' with snapshot `offer: [{ id, giver, side, kind, slot, pair, name, text, rarity, level,
-// replaces, levelTo?, soma?, stats? }]` and `offerKind` ('blessing' | 'soma' | 'forge'). Two beats, animation everywhere:
+// The blessing offer (UI agent + UI motion), menu 'offer' with snapshot `offer: [{ id, giver, side, kind, slot, pair, name, text, rarity,
+// level, replaces, levelTo?, soma?, stats? }]` and `offerKind` ('blessing' | 'soma' | 'forge'). It moves by kit/MOTION.md; the beats
+// are OFFER_T (offer.js), the look is offer.css. Hard paint everywhere: the gift's light is flat shards, rings and bands, never a glow.
 //
-//  1. THE GIVER SPEAKS (blessing / forge): while the gift collapses into light in the world (render/vfx/boon.js) the screen dims, the
-//     giver's painted portrait slides in lit from behind in their colour, the name tab (with who they are) wipes in, the box draws
-//     in and their line types out. E / Enter / Space / click / A: the first press finishes the line, the next goes on; Esc / B goes on.
-//  2. THE CHOICE: the world blurs and darkens; the prince's portrait slides in at the left with a rim of the giver's light; the gift's
-//     orb blazes top-left, its rays turning and flickering, light streaking across the banner; the banner unrolls and its letter-spaced
-//     title ("BLESSINGS OF INDRA") drops in letter by letter over the giver's epithet; the frame's gold line traces itself round and
-//     its corners pop; "Choose one:" and the three cards stagger in, each icon in a rarity-tinted gold diamond with a slow shimmer,
-//     the name and its rarity, the description with bold keywords, a stat line (old -> new in green). Focus (mouse, keys, pad, touch)
-//     lifts and lights a card and opens the little keyword panels beside the frame. Choosing flashes the card, the others fall away,
-//     then the whole screen leaves (banner rolls up, the orb flares out) and ctx.run.choose(id).
-// Pick: click / tap, 1 2 3, arrows + Enter, d-pad + A. Reduced motion: everything fades (ew.css), loops stop.
-import { useEffect, useMemo, useRef, useState } from 'react';
+//  1. THE GIVER SPEAKS (blessing / forge). While the gift collapses into light in the world (render/vfx/boon.js) the scrim comes up; at
+//     260 ms the giver's portrait arrives white-hot and cools over 300 ms while it slides 20 px toward the box in 150 ms, a painted
+//     flare and a light column shoot from it, and behind it shards of their light turn slowly, a new one every 200-250 ms (offer/
+//     Rays.jsx). The box's wet ink lands, its brush stroke uncovers the WHOLE line (no typewriter), the name tab strokes in after it.
+//     A press is taken from 560 ms (E / Enter / Space / click / A; Esc / B at once); the box's ink pulls back, the giver leaves the way
+//     it came, still moving, and 170 ms later the choice starts. The giver's particles (<Ambient preset="offer">) drift throughout.
+//  2. THE CHOICE. The dim drops at once. Ink bursts from the orb's corner and the panel is revealed inside it (0-330 ms), one frame of
+//     gold leaf, flecks fly off its corners. The three cards land TOGETHER under one giver-tinted wash that clears in 300 ms. The orb
+//     is the hero: a white starburst in 4 drawn frames, a light streak along the banner, inked rings settling by 530 ms, then its light
+//     breathes at random 0.5-1.5 s half-cycles while its shards turn. The banner strokes in, its title lands from 1.2x and creeps.
+//     The first card takes the highlight at 250 ms; input opens at 600 ms (earlier presses are ignored) with the keyword panels.
+//     Focus (mouse, keys, pad): a 100 ms highlight frame, a hover sound, a halo of gold flecks along the card's edges (offer/Halo.jsx).
+//  3. THE PICK. ctx.run.choose at once (chooseBlessing: control is back immediately). The chosen card reads pale gold for one frame,
+//     then the giver's brush streaks sweep off it; the other cards, the panel and the banner leave as their ink played backwards; the
+//     whole screen is gone by 420 ms. UiRoot remounts a frozen copy of the closed menu inside <MenuLeaving value>; that copy reads the
+//     pick back (noteOffer) and plays the exit from where the live screen left it (--xt).
+// Pick: click / tap, 1 2 3, arrows + Enter, d-pad + A. Reduced motion: plain fades, no particles, no loops (offer.css).
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, castIcon } from '../Icons.jsx';
 import { Glyph } from '../Glyph.jsx';
 import { ART, SIDES, SPEAKERS, giverInfo, paletteVars, rarityInfo } from '../art.js';
-import { blessingElement, typedCount, TYPE_CPS } from '../format.js';
+import { blessingElement } from '../format.js';
 import { focusInitial, useMenuInput } from '../useMenuInput.js';
 import { NEXT_KEYS } from '../dialogue.js';
+import { MenuLeaving } from '../menuExit.js';
 import { ArtIcon, Nameplate, Pips, Plate } from '../kit/Kit.jsx';
+import Ambient from '../kit/Ambient.jsx';
+import { Flecks, InkBlot, Leaf, inkClass, inkStyle } from '../kit/ink.js';
+import { BEAT } from '../kit/motion.js';
 import { blessingIconUrl, iconUrl } from '../kit/icons.js';
 import { uiSound } from '../kit/sound.js';
 import { markSeen, seenSet } from '../hud.js';
-import { KEYWORDS, cardKeywords, cardMarkers, cardTag, giverLine, offerBanner, offerGiver, richText } from './offer.js';
+import { KEYWORDS, OFFER_T, cardKeywords, cardMarkers, cardTag, giverLine, offerBanner, offerGiver, richText } from './offer.js';
 import { cardStats } from './boonStats.js';
+import { breathe, prefersReduced, streakSpecs } from './offer/fx.js';
+import Rays from './offer/Rays.jsx';
+import Halo from './offer/Halo.jsx';
 import './offer.css';
 
 const DIGITS = {
@@ -35,10 +49,12 @@ const DIGITS = {
   Numpad2: 1,
   Numpad3: 2,
 };
-/** From the pick to ctx.run.choose: the chosen card flashes, the others fall, the screen leaves. */
-export const CHOOSE_MS = 640;
+/** From the pick to ctx.run.choose: none. The run takes the blessing at once and the player moves again (kit/MOTION.md rule 2). */
+export const CHOOSE_MS = 0;
+/** How long the pick's exit plays (on the leaving copy; menuExit.js keeps it mounted EXIT_MS_BY_MENU.offer). */
+export const PICK_EXIT_MS = OFFER_T.gone;
 /** The world's collapse into light plays first (render/vfx/boon.js: the pop is at 0.3 s), then the giver appears. */
-export const GREET_DELAY_MS = 260;
+export const GREET_DELAY_MS = OFFER_T.greetDelay;
 /** The giver's colour of light (the same as the world's beam and orb: render/vfx/pickups.js GIVER_COLOURS). */
 export const GIVER_LIGHT = Object.freeze({
   indra: '#d6ecff',
@@ -56,6 +72,33 @@ export function chooseBlessing(ctx, card) {
   ctx.run?.choose?.(card.id);
   if (ctx.state?.menu === 'offer') ctx.closeMenu?.();
   return true;
+}
+
+// What the live screen last showed: { key, phase, pick, pickAt }. The leaving copy UiRoot mounts once the menu has closed is a NEW
+// instance (its state starts fresh), so it reads this to play the right exit from the right moment.
+let shown = null;
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+/** Record what the live offer shows (exported for tests). */
+export function noteOffer(rec) {
+  shown = rec ? { ...rec } : null;
+}
+/** What the leaving copy of offer `key` plays: { phase, pick, xt (ms already spent in the pick's exit) }. */
+export function leavingView(key, at = now()) {
+  if (!shown || shown.key !== key) return { phase: 'choose', pick: null, xt: 0 };
+  const xt = shown.pickAt != null ? Math.max(0, Math.min(PICK_EXIT_MS, at - shown.pickAt)) : 0;
+  return { phase: shown.phase || 'choose', pick: shown.pick || null, xt: Math.round(xt) };
+}
+
+/** An exit's ink timing, shifted back by the time the exit has already run (--xt, set on the screen). */
+const exitInk = (ms, delay = 0) => ({ '--ink-ms': `${ms}ms`, '--ink-delay': `calc(${delay}ms + var(--xt, 0ms))` });
+
+/** A random, out-of-phase idle loop for one mount: { '--<name>-d', '--<name>-delay' } (MOTION.md rule 11). */
+function useLoop(name, min, max) {
+  const [v] = useState(() => {
+    const d = Math.round(min + Math.random() * (max - min));
+    return { [`--${name}-d`]: `${d}ms`, [`--${name}-delay`]: `${-Math.round(Math.random() * d)}ms` };
+  });
+  return v;
 }
 
 /** A description with its numbers, status words and keywords picked out. */
@@ -89,10 +132,10 @@ function Bud({ x, y, r }) {
     </g>
   );
 }
-export function GemFrame({ url, fallback, rarity = 'common' }) {
+export function GemFrame({ url, fallback, rarity = 'common', style }) {
   return (
-    <span className={`ew-gem is-${rarity}`} aria-hidden="true">
-      <span className="ew-gem-glow" />
+    <span className={`ew-gem is-${rarity}`} aria-hidden="true" style={style}>
+      <span className="ew-gem-plate" />
       <span className="ew-gem-art">
         <ArtIcon url={url} fallback={fallback} />
         <span className="ew-gem-shine ew-anim-loop" />
@@ -132,7 +175,23 @@ function StatLine({ s }) {
   );
 }
 
-export function OfferCard({ card, index, device, onPick, onFocusCard, seen, state = null }) {
+/** The giver's brush streaks sweeping off the chosen card (one-shot; the exit's --xt keeps them in step on the leaving copy). */
+function PickStreaks({ seed }) {
+  const specs = useMemo(() => streakSpecs(9, seed), [seed]);
+  return (
+    <span className="ew-bstreaks" aria-hidden="true">
+      {specs.map((s, i) => (
+        <i
+          key={i}
+          className={s.dir < 0 ? 'is-l' : undefined}
+          style={{ '--y': `${s.y}%`, '--x0': `${s.x}%`, '--len': `${s.len}em`, '--th': `${s.th}em`, '--dx': `${s.dx}em`, '--d': `${s.d}ms`, '--ms': `${s.ms}ms` }}
+        />
+      ))}
+    </span>
+  );
+}
+
+export function OfferCard({ card, index, device, onPick, onFocusCard, seen, state = null, focused = false, reduced = false, inkOut = true }) {
   const giver = giverInfo(card.giver);
   const side = SIDES[card.side] || SIDES[giver.side] || { id: card.side || 'forge', name: 'Forge' };
   const rarity = rarityInfo(card.rarity);
@@ -141,6 +200,8 @@ export function OfferCard({ card, index, device, onPick, onFocusCard, seen, stat
   const who = m.pair ? `${m.pair[0]} + ${m.pair[1]}` : card.side === 'forge' ? 'Mayasura' : giver.name;
   const stat = cardStats(card, 1)[0];
   const statText = stat ? ` ${stat.label} ${stat.from != null ? `${stat.from} to ` : ''}${stat.to}${stat.unit ? ` ${stat.unit}` : ''}.` : '';
+  const shine = useLoop('gs', 3800, 6200);
+  const out = state === 'dismissed' && inkOut;
   return (
     <button
       type="button"
@@ -157,11 +218,11 @@ export function OfferCard({ card, index, device, onPick, onFocusCard, seen, stat
       data-sound="none"
       aria-label={`${card.name}. ${rarity.name} ${cardTag(card)}. ${card.text || ''}${statText}`}
     >
-      <span className="ew-card-in ew-anim">
+      <span className={`ew-card-in ${out ? inkClass('burst-l', 'out') : ''}`} style={out ? exitInk(200, 0) : undefined}>
         <span className="ew-card-bg" aria-hidden="true" />
-        <span className="ew-card-sheen" aria-hidden="true" />
+        <span className="ew-card-hl" aria-hidden="true" />
         <span className="ew-card-pointer" aria-hidden="true" />
-        <GemFrame url={blessingIconUrl(card)} fallback={<Icon name={castIcon(el)} size="62%" />} rarity={rarity.id} />
+        <GemFrame url={blessingIconUrl(card)} fallback={<Icon name={castIcon(el)} size="62%" />} rarity={rarity.id} style={shine} />
         <span className="ew-card-body">
           <span className="ew-card-head">
             <span className="ew-card-name">{card.name || 'A blessing'}</span>
@@ -197,41 +258,87 @@ export function OfferCard({ card, index, device, onPick, onFocusCard, seen, stat
           </span>
         </span>
         {device === 'kb' && <kbd className="ew-key ew-card-num">{index + 1}</kbd>}
+        <span className="ew-card-wash" aria-hidden="true" />
+        <span className="ew-card-shade" aria-hidden="true" />
+        {!state && <Halo active={focused} reduced={reduced} />}
         <span className="ew-card-flash" aria-hidden="true" />
+        {state === 'chosen' && !reduced && <PickStreaks seed={index + 1} />}
       </span>
     </button>
   );
 }
 
-// ------------------------------------------------------------------ the orb top-left
-function BoonOrb({ giver }) {
+// ------------------------------------------------------------------ the orb top-left: the hero of the choice's entrance
+const BEAMS = [-9, 5, 19, 33, 126];
+// painted stars as crossed flat bars inside ONE layer (no clip-path: a clipped, animated layer is costly to raster on an integrated GPU)
+const BURST = [1, 0.62, 0.86, 0.55, 1, 0.66, 0.8, 0.58]; // 16 points, every other one short
+const FLARE = [1, 0.74, 1, 0.74]; // 8 points
+function BoonOrb({ giver, live, reduced }) {
   const sigil =
     giver === 'soma' ? iconUrl('currency', 'soma') : giver === 'mayasura' ? iconUrl('weapons', 'khadga') : iconUrl('givers', giver);
+  const pool = useRef(null);
+  const beams = useRef([]);
+  useEffect(() => {
+    if (!live || reduced || prefersReduced()) return undefined;
+    // the orb's light breathes at random 0.5-1.5 s half-cycles (never on a beat); each long beam flickers on its own
+    const stops = [breathe(pool.current, { from: 1, to: 0.62, min: 500, max: 1500, delay: OFFER_T.ringsEnd })];
+    beams.current.forEach((b, i) => stops.push(breathe(b, { from: 1, to: 0.3 + (i % 3) * 0.12, min: 400, max: 900, delay: OFFER_T.ringsEnd + i * 37 })));
+    return () => stops.forEach((s) => s());
+  }, [live, reduced]);
   return (
     <div className="ew-borb" aria-hidden="true">
+      <span className="ew-borb-pool">
+        <i ref={pool} />
+      </span>
+      {live && <Rays n={10} className="ew-borb-rays" life={[2400, 3400]} scale={[0.7, 1.15]} live={3} start={OFFER_T.orbAt + 180} reduced={reduced} />}
       <span className="ew-borb-beams">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <i key={i} style={{ '--b': i }} />
+        {BEAMS.map((a, i) => (
+          <i key={i} style={{ '--a': `${a}deg`, '--b': i }}>
+            <b ref={(n) => (beams.current[i] = n)} />
+          </i>
         ))}
       </span>
-      <span className="ew-borb-rays is-a" />
-      <span className="ew-borb-rays is-b" />
-      <span className="ew-borb-halo" />
-      <span className="ew-borb-core">
-        <ArtIcon url={sigil} fallback={<Icon name={castIcon(giverInfo(giver).element)} size="60%" />} />
+      <span className="ew-borb-burst">
+        {BURST.map((len, k) => (
+          <i key={k} style={{ '--k': k, '--len': len }} />
+        ))}
       </span>
-      <span className="ew-borb-ring" />
-      <span className="ew-borb-flare" />
+      <span className="ew-borb-streak" />
+      <span className="ew-borb-rings">
+        {[0, 1, 2].map((k) => (
+          <i key={k} style={{ '--k': k }} />
+        ))}
+      </span>
+      <span className="ew-borb-disc">
+        <span className="ew-borb-face">
+          <ArtIcon url={sigil} fallback={<Icon name={castIcon(giverInfo(giver).element)} size="60%" />} />
+        </span>
+        <span className="ew-borb-hot" />
+      </span>
     </div>
   );
 }
 
-function Banner({ giver, kind }) {
+/**
+ * Decodes the exit's ink sheets at their exit sizes while the player chooses (an almost invisible ink block under the panel): an
+ * ink sheet used for the first time is not ready for a frame or two, and a masked element hides until it is (kit/ink.js).
+ */
+function ExitWarm() {
+  return (
+    <span className="ew-bwarm" aria-hidden="true">
+      <i className="is-tl" />
+      <i className="is-l" />
+      <i className="is-stroke" />
+    </span>
+  );
+}
+
+function Banner({ giver, kind, ink }) {
   const { title, epithet } = offerBanner(giver, kind);
   const words = title.split(' ');
-  let n = 0;
+  const glint = useLoop('gl', 4600, 7000);
   return (
-    <header className="ew-bbanner">
+    <header className={`ew-bbanner ${ink.className}`} style={{ ...ink.style, ...glint }}>
       <span className="ew-bbanner-plate" aria-hidden="true" />
       <span className="ew-bbanner-end is-l" aria-hidden="true" />
       <span className="ew-bbanner-end is-r" aria-hidden="true" />
@@ -239,7 +346,7 @@ function Banner({ giver, kind }) {
         {words.map((w, wi) => (
           <span key={wi} className="ew-bbanner-word" aria-hidden="true">
             {[...w].map((ch, ci) => (
-              <span key={ci} className="ew-bbanner-ch" style={{ '--i': n++ }}>
+              <span key={ci} className="ew-bbanner-ch">
                 {ch}
               </span>
             ))}
@@ -253,11 +360,10 @@ function Banner({ giver, kind }) {
 }
 
 function FrameLines() {
-  // the gold line that traces itself round the choice frame (pathLength 100: the CSS draws it with the dash offset)
   return (
     <svg className="ew-bframe-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <rect className="ew-bframe-trace is-out" x="0.3" y="0.3" width="99.4" height="99.4" pathLength="100" />
-      <rect className="ew-bframe-trace is-in" x="1.3" y="1.1" width="97.4" height="97.8" pathLength="100" />
+      <rect className="ew-bframe-trace is-out" x="0.3" y="0.3" width="99.4" height="99.4" />
+      <rect className="ew-bframe-trace is-in" x="1.3" y="1.1" width="97.4" height="97.8" />
     </svg>
   );
 }
@@ -285,91 +391,85 @@ function KeywordPanel({ card, device, top }) {
 
 function Hero() {
   const src = `${ART}/portraits/prince.webp`;
+  const breath = useLoop('br', 1600, 2500);
+  const rim = useLoop('rim', 2200, 3600);
   return (
-    <div className="ew-bhero" aria-hidden="true" style={{ '--hero': `url('${src}')` }}>
-      <span className="ew-bhero-back" />
+    <div className="ew-bhero" aria-hidden="true" style={{ '--hero': `url('${src}')`, ...breath, ...rim }}>
       <span className="ew-bhero-fig">
-        <img className="ew-bhero-img" src={src} alt="" draggable="false" />
-        <span className="ew-bhero-wash" />
+        <img className="ew-bhero-img" src={src} alt="" draggable="false" decoding="sync" />
         <span className="ew-bhero-rim" />
+        <span className="ew-bhero-dark" />
       </span>
     </div>
   );
 }
 
-// ------------------------------------------------------------------ beat 1: the giver speaks
-function useTypewriter(key, text, reduced, delayMs) {
-  const shown = useRef(null);
-  const rest = useRef(null);
-  const st = useRef({ start: 0, done: false });
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    st.current = { start: performance.now() + delayMs, done: reduced || !text };
-    setDone(st.current.done);
-    let raf = 0;
-    let last = -1;
-    const write = (n) => {
-      if (n === last) return;
-      last = n;
-      if (shown.current) shown.current.textContent = text.slice(0, n);
-      if (rest.current) rest.current.textContent = text.slice(n);
-    };
-    const tick = () => {
-      const n = st.current.done ? text.length : typedCount(text, Math.max(0, performance.now() - st.current.start) / 1000, TYPE_CPS, reduced);
-      write(n);
-      if (n >= text.length) {
-        st.current.done = true;
-        setDone(true);
-        return;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    tick();
-    return () => cancelAnimationFrame(raf);
-  }, [key, text, reduced, delayMs]);
-  const reveal = () => {
-    if (st.current.done) return false;
-    st.current.done = true;
-    if (shown.current) shown.current.textContent = text;
-    if (rest.current) rest.current.textContent = '';
-    setDone(true);
-    return true;
-  };
-  return { shown, rest, done, reveal };
+function Vessel() {
+  const breath = useLoop('br', 1600, 2500);
+  return (
+    <span className="ew-offer-vessel" aria-hidden="true" style={breath}>
+      <span className="ew-offer-vessel-in">
+        <ArtIcon url={iconUrl('currency', 'soma')} />
+      </span>
+    </span>
+  );
 }
 
-function Greeting({ giver, line, device, leaving, onAdvance, typer }) {
+// ------------------------------------------------------------------ beat 1: the giver speaks
+function Greeting({ giver, line, device, leaving, onAdvance, reduced }) {
   const info = SPEAKERS[giver] || {};
   const name = info.name || giverInfo(giver).name;
   const sub = info.title || giverInfo(giver).title;
+  const por = `${ART}/portraits/${giver}.webp`;
+  const breath = useLoop('br', 1600, 2500);
+  const T = OFFER_T;
+  const boxInk = leaving ? { className: inkClass('stroke', 'out'), style: inkStyle(BEAT.bubbleOut, 0) } : { className: inkClass('stroke'), style: inkStyle(BEAT.bubbleIn, T.lineAt) };
+  const nameInk = leaving ? { className: inkClass('stroke', 'out'), style: inkStyle(BEAT.bubbleOut, 0) } : { className: inkClass('stroke'), style: inkStyle(200, T.nameAt) };
   return (
-    <div className={`ew-bgreet ${leaving ? 'is-leaving' : ''}`} onClick={onAdvance} role="dialog" aria-label={`${name} speaks`}>
+    <div
+      className={`ew-bgreet ${leaving ? 'is-leaving' : ''}`}
+      onClick={onAdvance}
+      role="dialog"
+      aria-label={`${name} speaks`}
+      style={{ '--gd': `${T.greetDelay}ms`, '--por': `url('${por}')` }}
+    >
       <div className="ew-bgreet-por">
-        <span className="ew-bgreet-light" aria-hidden="true" />
-        <img className="ew-bgreet-img" src={`${ART}/portraits/${giver}.webp`} alt="" draggable="false" />
+        <span className="ew-bgreet-flare" aria-hidden="true">
+          {FLARE.map((len, k) => (
+            <i key={k} style={{ '--k': k, '--len': len }} />
+          ))}
+        </span>
+        <span className="ew-bgreet-streak" aria-hidden="true" />
+        <Rays n={14} className="ew-bgreet-rays" start={T.greetDelay + 120} reduced={reduced} />
+        <span className="ew-bgreet-fig">
+          <span className="ew-bgreet-breath" style={breath}>
+            <img className="ew-bgreet-img" src={por} alt="" draggable="false" decoding="sync" />
+            <span className="ew-bgreet-hot" aria-hidden="true" />
+            {leaving && <span className="ew-bgreet-dark" aria-hidden="true" />}
+          </span>
+        </span>
       </div>
       <div className="ew-bgreet-box">
-        <span className="ew-bgreet-bg" aria-hidden="true" />
-        <Nameplate className="ew-bgreet-name" sub={sub}>
+        {!leaving && !reduced && <InkBlot kind="stroke" ms={BEAT.blotInk} delay={T.boxAt} hold={100} />}
+        <div className={`ew-bgreet-ink ${boxInk.className}`} style={boxInk.style}>
+          <span className="ew-bgreet-bg" aria-hidden="true" />
+          <p className="ew-bgreet-text" aria-live="polite">
+            {line}
+          </p>
+          <span className="ew-bgreet-next" aria-hidden="true">
+            {device === 'touch' ? <Icon name="next" size="0.9em" /> : <Glyph action="interact" device={device} keyLabel="E" />}
+            <span className="ew-bgreet-chev" />
+          </span>
+        </div>
+        <Nameplate className={`ew-bgreet-name ${nameInk.className}`} style={nameInk.style} sub={sub}>
           {name}
         </Nameplate>
-        <p className={`ew-bgreet-text ${typer.done ? '' : 'is-typing'}`} aria-live="polite">
-          <span ref={typer.shown} className="ew-dlg-shown" />
-          <span ref={typer.rest} className="ew-dlg-rest">
-            {line}
-          </span>
-        </p>
-        <span className={`ew-bgreet-next ${typer.done ? 'is-ready' : ''}`} aria-hidden="true">
-          {device === 'touch' ? <Icon name="next" size="0.9em" /> : <Glyph action="interact" device={device} keyLabel="E" />}
-          <span className="ew-bgreet-chev" />
-        </span>
       </div>
     </div>
   );
 }
 
-// eslint-disable-next-line no-unused-vars
-function Hints({ device, n }) {
+function Hints({ device }) {
   if (device === 'touch') return <p className="ew-offer-hint">Tap a blessing to take it</p>;
   return (
     <p className="ew-offer-hint">
@@ -381,69 +481,124 @@ function Hints({ device, n }) {
   );
 }
 
-export default function Offer({ game, snap, device, reduced = false }) {
+/** The offer screen; keyed by the offer itself, so a new offer is a fresh screen (and a fresh entrance). */
+export default function Offer(props) {
+  const offer = Array.isArray(props.snap?.offer) ? props.snap.offer.slice(0, 3) : [];
+  const offerKey = `${offer.map((c) => c?.id).join('|')}/${props.snap?.offerKind || ''}`;
+  return <OfferScreen key={offerKey} {...props} offer={offer} offerKey={offerKey} />;
+}
+
+function OfferScreen({ game, snap, device, reduced = false, offer, offerKey }) {
   const ctx = game.ctx;
+  const leaving = useContext(MenuLeaving);
   const root = useRef(null);
-  const picked = useRef(false);
-  const [chosen, setChosen] = useState(null);
-  const [focus, setFocus] = useState(0);
-  const [keysTop, setKeysTop] = useState(null);
-  const [keysReady, setKeysReady] = useState(false);
-  const offer = Array.isArray(snap.offer) ? snap.offer.slice(0, 3) : [];
   const kind = snap.offerKind || null;
   const giver = offerGiver(offer, kind);
-  const offerKey = offer.map((c) => c?.id).join('|');
   const line = giverLine(giver, offer);
   const speaks = giverSpeaks(giver) && !!line && offer.length > 0;
-  const [phase, setPhase] = useState(speaks ? 'greet' : 'choose');
-  const [greetLeaving, setGreetLeaving] = useState(false);
+  // the leaving copy (a new instance) starts where the live screen left off
+  const [left] = useState(() => (leaving ? leavingView(offerKey) : null));
+  const [phase, setPhase] = useState(left ? left.phase : speaks ? 'greet' : 'choose');
+  const [greetLeaving, setGreetLeaving] = useState(!!left && left.phase === 'greet');
+  const [chosen, setChosen] = useState(left?.pick || null);
+  const [xt] = useState(left ? left.xt : 0);
+  const [focus, setFocus] = useState(0);
+  const [focusOn, setFocusOn] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [keysTop, setKeysTop] = useState(null);
+  const picked = useRef(!!left);
+  const readyRef = useRef(false);
+  const focusRef = useRef(0);
+  const openedAt = useRef(0);
   const seen = useMemo(() => seenSet(ctx.save?.get?.('seenBlessings', [])), [ctx]);
-  useEffect(() => {
-    if (!offerKey) return;
-    ctx.save?.set?.('seenBlessings', markSeen(ctx.save?.get?.('seenBlessings', []), offerKey.split('|')));
-  }, [ctx, offerKey]);
 
-  const typer = useTypewriter(offerKey, line, reduced, reduced ? 0 : GREET_DELAY_MS + 380);
+  useEffect(() => {
+    if (leaving || !offer.length) return;
+    ctx.save?.set?.('seenBlessings', markSeen(ctx.save?.get?.('seenBlessings', []), offer.map((c) => c?.id).filter(Boolean)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctx, offerKey, leaving]);
+  useEffect(() => {
+    if (!leaving && !picked.current) noteOffer({ key: offerKey, phase, pick: null, pickAt: null }); // a pick notes itself (pick())
+  }, [leaving, offerKey, phase]);
+  useEffect(() => {
+    openedAt.current = now();
+  }, []);
+  // while the giver speaks, decode the choice's pictures off the main thread (its first frame then only composites them)
+  useEffect(() => {
+    if (leaving || phase !== 'greet') return;
+    for (const im of root.current?.querySelectorAll('.ew-bstage img') || []) im.decode?.().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const timers = useRef([]);
   const later = (ms, fn) => timers.current.push(setTimeout(fn, ms));
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
+  // ---- beat 1
   const goChoose = () => {
-    if (phase !== 'greet' || greetLeaving) return;
+    if (leaving || phase !== 'greet' || greetLeaving) return;
     uiSound(ctx, 'tick', { el: 'offer-greet' });
     setGreetLeaving(true);
-    later(reduced ? 0 : 200, () => setPhase('choose'));
+    later(reduced ? 0 : OFFER_T.greetOut, () => setPhase('choose'));
   };
   const advanceGreet = () => {
     if (phase !== 'greet') return;
-    if (!typer.reveal()) goChoose();
+    if (!reduced && now() - openedAt.current < OFFER_T.greetAccept) return; // the line has to be seen first
+    goChoose();
   };
+
+  // ---- beat 2: the first card takes the highlight as the cards land; input (and the keyword panels) open at BEAT.inputOpen
   useEffect(() => {
-    if (phase !== 'choose') return undefined;
-    // the first card takes the focus as the cards land (keyboard and pad start there; the mouse just hovers); the keyword panels
-    // come once the cards are in
-    const t = setTimeout(() => focusInitial(root.current?.querySelector('.ew-cards')), reduced ? 0 : 460);
-    const k = setTimeout(() => setKeysReady(true), reduced ? 0 : 820);
-    return () => {
-      clearTimeout(t);
-      clearTimeout(k);
-    };
-  }, [phase, reduced]);
-  // the keyword panels sit level with the card in focus
+    if (phase !== 'choose' || leaving) return undefined;
+    const ts = [
+      setTimeout(
+        () => {
+          focusInitial(root.current?.querySelector('.ew-cards'));
+          setFocusOn(true);
+        },
+        reduced ? 0 : OFFER_T.focusAt,
+      ),
+      setTimeout(() => {
+        readyRef.current = true;
+        setReady(true);
+      }, OFFER_T.inputOpen),
+    ];
+    return () => ts.forEach(clearTimeout);
+  }, [phase, reduced, leaving]);
+
+  // the keyword panels sit level with the card in focus; every focus change is heard
   const focusCard = (i) => {
-    setFocus(i);
+    if (leaving || picked.current) return;
+    if (i !== focusRef.current) {
+      focusRef.current = i;
+      setFocus(i);
+      uiSound(ctx, 'hover', { el: offer[i]?.id, menu: 'offer' });
+    }
     const stage = root.current?.querySelector('.ew-bstage');
     const el = root.current?.querySelectorAll('.ew-card')[i];
     if (stage && el) setKeysTop(Math.round(el.getBoundingClientRect().top - stage.getBoundingClientRect().top));
   };
 
+  // ---- beat 3: the run takes the blessing at once (one painted frame later: the press is SEEN in the very next frame, then the
+  // menu closes and UiRoot remounts the leaving copy, whose mount cost would otherwise hide the first frame of the exit)
+  const pending = useRef(null);
+  const commit = () => {
+    const card = pending.current;
+    pending.current = null;
+    if (card) chooseBlessing(ctx, card);
+  };
+  useEffect(() => () => commit(), []); // never lose a pick, whatever unmounts the screen
   const pick = (card) => {
-    if (picked.current || !card || phase !== 'choose') return;
+    if (leaving || picked.current || !card || phase !== 'choose' || !readyRef.current) return;
     picked.current = true;
+    noteOffer({ key: offerKey, phase: 'choose', pick: card.id, pickAt: now() });
     setChosen(card.id);
     uiSound(ctx, 'reward', { el: card.id });
-    later(reduced ? 120 : CHOOSE_MS, () => chooseBlessing(ctx, card));
+    pending.current = card;
+    if (reduced || typeof requestAnimationFrame !== 'function') commit();
+    else requestAnimationFrame(() => setTimeout(commit, 0));
   };
+
   useMenuInput({
     game,
     menu: 'offer',
@@ -458,6 +613,7 @@ export default function Offer({ game, snap, device, reduced = false }) {
       }
       const i = DIGITS[e.code];
       if (i == null || !offer[i]) return false;
+      if (!readyRef.current) return true; // too early: a held key must not pick
       root.current?.querySelectorAll('.ew-card')[i]?.focus();
       pick(offer[i]);
       return true;
@@ -475,59 +631,83 @@ export default function Offer({ game, snap, device, reduced = false }) {
       if (i >= 0) focusCard(i);
     },
   });
+
+  const choosing = phase !== 'greet' && (!!chosen || leaving);
+  const enter = phase === 'choose' && !choosing;
+  const exiting = leaving && phase !== 'greet'; // the ink exits run on the leaving copy (the live one only flashes the pick first)
+  const phaseCls = exiting ? 'leave' : phase;
+  /** An element's ink: drawn in on the choice's entrance, played backwards on its exit (leaving copy), none before. */
+  const ink = (k, ms, delay, outMs, outDelay) =>
+    exiting ? { className: inkClass(k, 'out'), style: exitInk(outMs, outDelay) } : enter ? { className: inkClass(k), style: inkStyle(ms, delay) } : { className: '', style: undefined };
+  const panel = ink('burst-tl', BEAT.panelInk, OFFER_T.panelAt, OFFER_T.exitInk, 30);
+  const banner = ink('stroke', BEAT.bannerIn - 60, 60, 200, 40);
   const focused = offer[Math.min(focus, offer.length - 1)] || null;
   return (
     <div
-      className={`ew-menu ew-offer is-${phase} ${chosen ? 'is-choosing' : ''} ${speaks ? 'has-greet' : ''}`}
+      className={`ew-menu ew-offer is-${phaseCls} ${choosing ? 'is-choosing' : ''} ${speaks ? 'has-greet' : ''} ${ready ? 'is-ready' : ''} ${leaving ? 'is-copy' : ''} is-inkexit`}
       ref={root}
-      style={{ ...paletteVars(giver), '--light': GIVER_LIGHT[giver] || '#ffe998' }}
+      style={{ ...paletteVars(giver), '--light': GIVER_LIGHT[giver] || '#ffe998', '--xt': `${-xt}ms` }}
       data-giver={giver || undefined}
     >
       <div className="ew-offer-dim" aria-hidden="true" />
-      <div className="ew-offer-wash" aria-hidden="true" />
-      {phase === 'greet' && <Greeting giver={giver} line={line} device={device} leaving={greetLeaving} onAdvance={advanceGreet} typer={typer} />}
+      {!leaving && <Ambient preset="offer" giver={giver} tier={ctx.quality?.tier || 'medium'} reduced={reduced} className="ew-offer-amb" />}
+      {phase === 'greet' && (
+        <Greeting giver={giver} line={line} device={device} leaving={greetLeaving} onAdvance={advanceGreet} reduced={reduced} />
+      )}
       <div className="ew-bstage" inert={phase !== 'choose' || undefined}>
         {giver && giver !== 'soma' && <Hero />}
-        {giver === 'soma' && (
-          <span className="ew-offer-vessel" aria-hidden="true">
-            <ArtIcon url={iconUrl('currency', 'soma')} />
-          </span>
-        )}
-        {giver && <Banner giver={giver} kind={kind} />}
-        {giver && <BoonOrb giver={giver} />}
-        <section className="ew-bframe">
-          <span className="ew-bframe-bg" aria-hidden="true" />
-          <FrameLines />
-          {['tl', 'tr', 'bl', 'br'].map((c) => (
-            <span key={c} className={`ew-bframe-corner is-${c}`} aria-hidden="true" />
-          ))}
-          <p className="ew-bframe-choose">{kind === 'soma' ? 'Choose one to strengthen:' : 'Choose one:'}</p>
-          <div className="ew-cards" role="group" aria-label="Choose a blessing">
-            {offer.length ? (
-              offer.map((c, i) => (
-                <OfferCard
-                  key={c.id || i}
-                  card={c}
-                  index={i}
-                  device={device}
-                  onPick={pick}
-                  onFocusCard={focusCard}
-                  seen={seen}
-                  state={chosen ? (chosen === c.id ? 'chosen' : 'dismissed') : null}
-                />
-              ))
-            ) : (
-              <div className="ew-empty">
-                <p>The shrine is silent.</p>
-                <Plate onClick={() => ctx.closeMenu()} data-autofocus>
-                  Continue
-                </Plate>
-              </div>
-            )}
-          </div>
-        </section>
-        {phase === 'choose' && keysReady && !chosen && <KeywordPanel card={focused} device={device} top={keysTop} />}
-        {offer.length > 0 && <Hints device={device} n={offer.length} />}
+        {giver === 'soma' && <Vessel />}
+        {giver && <Banner giver={giver} kind={kind} ink={banner} />}
+        {giver && <BoonOrb giver={giver} live={enter} reduced={reduced} />}
+        <div className="ew-bpanel">
+          {enter && !reduced && <InkBlot kind="burst-tl" ms={BEAT.blotInk} hold={140} />}
+          {enter && ready && !reduced && <ExitWarm />}
+          <section className={`ew-bframe ${enter ? panel.className : ''}`} style={enter ? panel.style : undefined}>
+            <span className={`ew-bframe-skin ${exiting ? panel.className : ''}`} style={exiting ? panel.style : undefined} aria-hidden="true">
+              <span className="ew-bframe-bg" />
+              <FrameLines />
+            </span>
+            {['tl', 'tr', 'bl', 'br'].map((c) => (
+              <span key={c} className={`ew-bframe-corner is-${c}`} aria-hidden="true" />
+            ))}
+            <p className="ew-bframe-choose">{kind === 'soma' ? 'Choose one to strengthen:' : 'Choose one:'}</p>
+            <div className="ew-cards" role="group" aria-label="Choose a blessing">
+              {offer.length ? (
+                offer.map((c, i) => (
+                  <OfferCard
+                    key={c.id || i}
+                    card={c}
+                    index={i}
+                    device={device}
+                    onPick={pick}
+                    onFocusCard={focusCard}
+                    seen={seen}
+                    focused={focusOn && focus === i && !choosing}
+                    reduced={reduced}
+                    inkOut={exiting}
+                    state={choosing ? (chosen === c.id ? 'chosen' : 'dismissed') : null}
+                  />
+                ))
+              ) : (
+                <div className="ew-empty">
+                  <p>The shrine is silent.</p>
+                  <Plate onClick={() => ctx.closeMenu()} data-autofocus>
+                    Continue
+                  </Plate>
+                </div>
+              )}
+            </div>
+            {enter && !reduced && <Leaf delay={OFFER_T.landed} />}
+          </section>
+          {enter && !reduced && (
+            <>
+              <Flecks n={9} seed={3} x="2%" y="1.5%" dir={-135} arc={110} delay={OFFER_T.landed} />
+              <Flecks n={7} seed={8} x="98%" y="98.5%" dir={45} arc={110} delay={OFFER_T.landed + 30} />
+            </>
+          )}
+        </div>
+        {phase === 'choose' && ready && !choosing && <KeywordPanel card={focused} device={device} top={keysTop} />}
+        {offer.length > 0 && <Hints device={device} />}
       </div>
     </div>
   );

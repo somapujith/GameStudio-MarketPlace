@@ -1,70 +1,84 @@
-/* The blessing offer (UI agent): two beats (Offer.jsx). Sizes in em of the UI scale: a 16:9 screen is 80 x 45 em at any resolution.
-   --light is the giver's colour of light (the world's beam and orb), --g-1 / --g-deep / --np-c the giver's palette (art.js).
-   Light is allowed HERE and only here: the gift is a light source (the orb, its rays, the rim on the prince). Panels and text keep
-   the kit's rule: hard ink shadows, painted gold. Every entrance is keyed on the phase class (.is-greet / .is-choose), so it plays
-   when its beat starts; loops are listed in the reduced-motion block at the end. */
+/* The blessing offer (UI agent + UI motion): three beats (Offer.jsx), timed by OFFER_T (offer.js), in the motion language of
+   kit/MOTION.md. Sizes in em of the UI scale: a 16:9 screen is 80 x 45 em at any resolution.
+   --light is the giver's colour of light (the world's beam and orb), --g-1 / --g-deep / --np-c the giver's palette (art.js), --xt the
+   time the pick's exit has already run (negative; set on the leaving copy, Offer.jsx), --gd the greeting's delay.
+   HARD PAINT, NO GLOW: the gift's light is flat shards, rings and bands with hard edges (no blur, no soft shadow, no bloom). Entrances
+   key on the phase class (.is-greet / .is-choose), the pick's exit on .is-choosing (it comes later in this file, so it wins). Idle loops
+   take a random length and a negative delay from inline vars (--br-*, --rim-*, --gs-*, --gl-*), so no two pulse together. Animated
+   properties: transform, opacity, the kit's stepped mask-position and colour only (one ambient canvas). */
 
 .ew-offer {
   --gold-line: #e8c46a;
   --gold-deep: #8a5a22;
   --green: #8fe36b;
+  /* the gift's light in two painted tones, resolved here with the SHRINE giver's palette (a card's own palette does not change them) */
+  --ray-a: color-mix(in srgb, var(--g-1) 72%, var(--light));
+  --ray-b: color-mix(in srgb, var(--light) 50%, #fff);
+  --wash: color-mix(in srgb, var(--g-1) 66%, var(--g-deep));
   overflow: hidden;
 }
 
-/* ------------------------------------------------------------------ the world behind: dims, then blurs for the choice */
+/* ------------------------------------------------------------------ the world behind */
 .ew-offer-dim {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse 70% 80% at 30% 85%, rgba(6, 3, 12, 0.55), transparent 70%),
-    linear-gradient(to top, rgba(6, 3, 12, 0.6), rgba(6, 3, 12, 0.18) 55%, rgba(6, 3, 12, 0.05));
-  opacity: 0;
-  animation: ew-bdim-in 380ms 150ms ease-out forwards;
-  transition:
-    background-color 420ms ease-out,
-    backdrop-filter 420ms ease-out;
+  background: linear-gradient(to top, rgba(6, 3, 12, 0.66), rgba(6, 3, 12, 0.26) 58%, rgba(6, 3, 12, 0.12));
 }
-@keyframes ew-bdim-in {
-  to {
-    opacity: 1;
-  }
+/* the giver speaks over a scrim that comes up like the dialogue's (200 ms) */
+.ew-offer.is-greet .ew-offer-dim {
+  animation: ew-fade-in 200ms 80ms ease-out both;
 }
-.ew-offer.is-choose .ew-offer-dim {
-  background-color: rgba(8, 5, 14, 0.5);
-  -webkit-backdrop-filter: blur(4px) saturate(0.8);
-  backdrop-filter: blur(4px) saturate(0.8);
+/* the choice: a deep flat dim, at once (no fade, no blur) */
+.ew-offer.is-choose .ew-offer-dim,
+.ew-offer.is-leave .ew-offer-dim {
+  background: rgba(7, 4, 12, 0.68);
 }
-.ew-offer:not(.has-greet) .ew-offer-dim {
-  animation-delay: 60ms;
+/* the giver's particles and a faint soul far behind (kit/Ambient.jsx, preset 'offer') */
+.ew-offer-amb {
+  z-index: 1;
 }
-/* the giver's light falling across the screen from the orb's corner */
-.ew-offer-wash {
+.ew-offer.is-greet .ew-offer-amb {
+  animation: ew-fade-in 400ms 200ms ease-out both;
+}
+.ew-offer:not(.has-greet).is-choose .ew-offer-amb {
+  animation: ew-fade-in 300ms 60ms ease-out both;
+}
+
+/* ------------------------------------------------------------------ painted light shards (offer/Rays.jsx drives each shard) */
+.ew-rays {
   position: absolute;
-  inset: 0;
+  left: var(--rx, 50%);
+  top: var(--ry, 50%);
+  width: 0;
+  height: 0;
   pointer-events: none;
-  background:
-    radial-gradient(circle at 9% 9%, color-mix(in srgb, var(--light) 30%, transparent), transparent 42%),
-    radial-gradient(ellipse 60% 50% at 12% 30%, color-mix(in srgb, var(--light) 10%, transparent), transparent 70%);
-  mix-blend-mode: screen;
+}
+.ew-rays > i {
+  position: absolute;
+  left: 0;
+  top: calc(var(--rt, 2em) * -0.5);
+  width: var(--rl, 24em);
+  height: var(--rt, 2em);
+  transform-origin: 0 50%;
   opacity: 0;
+  /* a shard of light that widens toward its tip in hard steps, with a pale core (stacked flat layers: no clip-path and no mask, since
+     a clipped or masked animated layer costs a mask raster and the GPU is busy with the world) */
+  background:
+    linear-gradient(var(--ray-b), var(--ray-b)) right center / 72% 18% no-repeat,
+    linear-gradient(var(--ray-a), var(--ray-a)) right center / 88% 36% no-repeat,
+    linear-gradient(var(--ray-a), var(--ray-a)) right center / 60% 66% no-repeat,
+    linear-gradient(var(--ray-a), var(--ray-a)) right center / 30% 100% no-repeat;
 }
-.ew-offer.is-choose .ew-offer-wash {
-  animation:
-    ew-fade-to-1 500ms 80ms ease-out forwards,
-    ew-bwash 5.2s 600ms ease-in-out infinite;
+.ew-rays > i[data-t='1'] {
+  height: calc(var(--rt, 2em) * 0.55);
+  top: calc(var(--rt, 2em) * -0.275);
+  background:
+    linear-gradient(var(--light), var(--light)) right center / 70% 30% no-repeat,
+    linear-gradient(var(--ray-a), var(--ray-a)) right center / 40% 100% no-repeat;
 }
-@keyframes ew-fade-to-1 {
+@keyframes ew-rays-turn {
   to {
-    opacity: 1;
-  }
-}
-@keyframes ew-bwash {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.72;
+    transform: rotate(360deg);
   }
 }
 
@@ -82,49 +96,35 @@
   height: min(92vh, 50em);
   width: min(42vw, 34em);
   pointer-events: none;
-  transform-origin: 50% 100%;
-  animation: ew-bgreet-por-in 440ms calc(var(--gd, 260ms)) var(--ew-ease-out) both;
 }
-@keyframes ew-bgreet-por-in {
+/* 150 ms: from nothing, 20 px toward the box (rule 8) */
+.ew-bgreet-fig {
+  position: absolute;
+  inset: 0;
+  animation: ew-bpor-in var(--ew-t-portrait) var(--gd) var(--ew-ease-land) both;
+}
+@keyframes ew-bpor-in {
   from {
     opacity: 0;
-    transform: translateX(-3.5em);
+    transform: translateX(-0.85em);
   }
-}
-/* the giver's own light behind the figure: a flash as it arrives, then it breathes */
-.ew-bgreet-light {
-  position: absolute;
-  left: -10%;
-  right: -20%;
-  top: 0;
-  bottom: 0;
-  background: radial-gradient(ellipse 50% 42% at 45% 38%, color-mix(in srgb, var(--light) 55%, transparent), transparent 70%);
-  mix-blend-mode: screen;
-  animation:
-    ew-bgreet-flash 700ms 260ms ease-out both,
-    ew-bgreet-breathe 3.6s 1s ease-in-out infinite;
-}
-@keyframes ew-bgreet-flash {
-  0% {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-  30% {
+  25% {
     opacity: 1;
-    transform: scale(1.15);
   }
-  100% {
-    opacity: 0.75;
+}
+.ew-bgreet-breath {
+  position: absolute;
+  inset: 0;
+  transform-origin: 40% 100%;
+  animation: ew-breathe var(--br-d, 2s) var(--br-delay, 0s) ease-in-out infinite alternate;
+}
+/* idle: a figure breathes about its waist (0.6-1 %), which stays on the bottom edge of the screen */
+@keyframes ew-breathe {
+  from {
     transform: scale(1);
   }
-}
-@keyframes ew-bgreet-breathe {
-  0%,
-  100% {
-    opacity: 0.75;
-  }
-  50% {
-    opacity: 0.5;
+  to {
+    transform: scale(1.007, 1.01);
   }
 }
 .ew-bgreet-img {
@@ -134,19 +134,120 @@
   height: 100%;
   object-fit: contain;
   object-position: bottom left;
-  transform-origin: 40% 100%;
-  animation: ew-idle-breathe 4.6s 900ms ease-in-out infinite;
 }
-/* idle: a figure breathes about its waist, which stays on the bottom edge of the screen */
-@keyframes ew-idle-breathe {
-  0%,
+/* the figure's own shape, flat: white-hot as it arrives (cools over 300 ms), ink-dark as it leaves */
+.ew-bgreet-hot,
+.ew-bgreet-dark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask: var(--por) left bottom / contain no-repeat;
+  mask: var(--por) left bottom / contain no-repeat;
+  opacity: 0;
+  visibility: hidden; /* shown only while an animation runs */
+}
+.ew-bgreet-hot {
+  background: color-mix(in srgb, #fff 80%, var(--light));
+  animation: ew-bcool var(--ew-t-cool) var(--gd) cubic-bezier(0.25, 0.5, 0.45, 1) both;
+}
+@keyframes ew-bcool {
+  from {
+    opacity: 1;
+    visibility: visible;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.ew-bgreet-dark {
+  background: var(--ew-ink);
+}
+/* the arrival: a painted eight-point flare and a column of light shooting up from the giver */
+.ew-bgreet-flare {
+  position: absolute;
+  left: 44%;
+  top: 30%;
+  width: 28em;
+  height: 28em;
+  margin: -14em 0 0 -14em;
+  opacity: 0;
+  animation: ew-bflare 800ms var(--gd) cubic-bezier(0.1, 0.8, 0.3, 1) both;
+}
+/* crossed flat bars (Offer.jsx FLARE) in one layer, drawn at their largest size and only ever scaled down (raster once at 1x) */
+.ew-bgreet-flare > i,
+.ew-borb-burst > i {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  transform: rotate(calc(var(--k) * 45deg)) scaleX(var(--len, 1));
+}
+.ew-bgreet-flare > i {
+  height: 7%;
+  margin-top: -3.5%;
+  background:
+    linear-gradient(#fff, #fff) center / 22% 100% no-repeat,
+    linear-gradient(var(--ray-b), var(--ray-b)) center / 52% 56% no-repeat,
+    linear-gradient(var(--ray-a), var(--ray-a)) center / 96% 24% no-repeat;
+}
+@keyframes ew-bflare {
+  0% {
+    opacity: 1;
+    transform: scale(0.22);
+  }
+  35% {
+    opacity: 0.85;
+  }
   100% {
+    opacity: 0;
     transform: scale(1);
-  }
-  50% {
-    transform: scale(1.012, 1.016);
+    visibility: hidden;
   }
 }
+.ew-bgreet-streak {
+  position: absolute;
+  left: 44%;
+  bottom: 62%;
+  width: 1.8em;
+  height: 120vh;
+  margin-left: -0.9em;
+  transform-origin: 50% 100%;
+  background:
+    linear-gradient(#fff, #fff) center bottom / 34% 100% no-repeat,
+    linear-gradient(var(--ray-b), var(--ray-b)) center bottom / 66% 62% no-repeat,
+    linear-gradient(var(--ray-a), var(--ray-a)) center bottom / 100% 28% no-repeat;
+  opacity: 0;
+  animation: ew-bcolumn 900ms var(--gd) cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes ew-bcolumn {
+  0% {
+    opacity: 1;
+    transform: scale(1, 0);
+  }
+  16% {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0, 1);
+    visibility: hidden;
+  }
+}
+/* the giver's light behind the figure: slowly turning shards in their colour, as long as they stand there */
+.ew-bgreet-rays {
+  --rx: 44%;
+  --ry: 30%;
+  --rl: 32em;
+  --rt: 2.8em;
+  opacity: 0.85;
+  animation:
+    ew-fade-in 300ms var(--gd) ease-out both,
+    ew-rays-turn 150s linear infinite;
+}
+
+/* the box: wet ink lands, the brush stroke uncovers the whole line (kit/ink.js), the name tab strokes in after it */
 .ew-bgreet-box {
   position: absolute;
   z-index: 2;
@@ -154,27 +255,15 @@
   right: 3em;
   bottom: 2.5em;
   max-width: 46em;
+}
+.ew-bgreet-ink {
+  position: relative;
   min-height: 8.5em;
   padding: 2.1em 2.6em 1.5em;
-  animation: ew-bbox-in 380ms calc(var(--gd, 260ms) + 80ms) var(--ew-ease-out) both;
-}
-@keyframes ew-bbox-in {
-  0% {
-    opacity: 0;
-    clip-path: inset(0 48% 0 48%);
-    transform: translateY(0.8em);
-  }
-  40% {
-    opacity: 1;
-  }
-  100% {
-    clip-path: inset(-3em -1em -1em -1em);
-  }
 }
 .ew-bgreet-bg {
   position: absolute;
   inset: 0;
-  z-index: -1;
   border-style: solid;
   border-width: calc(70 * var(--pk));
   border-image: url('/art/eternal-wars/ui/painted/dialogue.webp') 70 fill / calc(70 * var(--pk)) stretch;
@@ -185,20 +274,9 @@
   top: -1.35em;
   left: 2.4em;
   z-index: 3;
-  animation: ew-bname-in 340ms calc(var(--gd, 260ms) + 220ms) var(--ew-ease-out) both;
-}
-@keyframes ew-bname-in {
-  from {
-    opacity: 0;
-    clip-path: inset(0 100% 0 0);
-    transform: translateX(-0.6em);
-  }
-  to {
-    opacity: 1;
-    clip-path: inset(-1em -1em -1em -1em);
-  }
 }
 .ew-bgreet-text {
+  position: relative;
   margin: 0;
   min-height: 3em;
   font: 400 1.22em/1.5 var(--ew-font-text);
@@ -206,6 +284,7 @@
   text-shadow: 0 0.05em 0 var(--ew-ink);
   text-wrap: pretty;
 }
+/* the continue mark: never invites a skip before the line has been seen; then it bobs 6 px once a second */
 .ew-bgreet-next {
   position: absolute;
   right: 2.2em;
@@ -213,21 +292,15 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
-  opacity: 0;
-  transition: opacity 200ms;
-}
-.ew-bgreet-next.is-ready {
-  opacity: 1;
+  animation: ew-fade-in 200ms 950ms ease-out both;
 }
 .ew-bgreet-chev {
   width: calc(31 * var(--pk));
   height: calc(45 * var(--pk));
   background: url('/art/eternal-wars/ui/painted/chevron-r.webp') center / contain no-repeat;
+  animation: ew-bnext 1s cubic-bezier(0.4, 0, 0.3, 1) 1150ms infinite;
 }
-.ew-bgreet-next.is-ready .ew-bgreet-chev {
-  animation: ew-bchev 1.1s ease-in-out infinite;
-}
-@keyframes ew-bchev {
+@keyframes ew-bnext {
   0%,
   100% {
     transform: translateX(0);
@@ -236,38 +309,55 @@
     transform: translateX(0.25em);
   }
 }
-.ew-bgreet.is-leaving .ew-bgreet-por {
-  animation: ew-bgreet-por-out 220ms ease-in both;
+/* leaving: the box's ink pulls back (kit), the giver goes on the way it came and darkens (150 ms), its light goes with it */
+.ew-bgreet.is-leaving {
+  pointer-events: none;
 }
-@keyframes ew-bgreet-por-out {
+.ew-bgreet.is-leaving .ew-bgreet-fig {
+  animation: ew-bpor-out var(--ew-t-portrait) var(--ew-ease-leave) both;
+}
+@keyframes ew-bpor-out {
   to {
     opacity: 0;
-    transform: translateX(-2.5em);
+    transform: translateX(0.85em);
   }
 }
-.ew-bgreet.is-leaving .ew-bgreet-box {
-  animation: ew-bbox-out 200ms ease-in both;
+.ew-bgreet.is-leaving .ew-bgreet-dark {
+  animation: ew-bdarken var(--ew-t-portrait) ease-in forwards;
 }
-@keyframes ew-bbox-out {
+@keyframes ew-bdarken {
+  from {
+    visibility: visible;
+  }
   to {
-    opacity: 0;
-    transform: translateY(1em);
+    opacity: 0.8;
+    visibility: visible;
   }
+}
+.ew-bgreet.is-leaving .ew-bgreet-rays {
+  animation:
+    ew-fade-out 150ms ease-in forwards,
+    ew-rays-turn 150s linear infinite;
+}
+.ew-bgreet.is-leaving :is(.ew-bgreet-flare, .ew-bgreet-streak, .ew-bgreet-next) {
+  animation: ew-fade-out 100ms ease-in forwards;
 }
 
 /* ================================================================== beat 2: the choice */
 .ew-bstage {
   position: absolute;
   inset: 0;
+  z-index: 2;
   margin: 0 auto;
   width: min(100%, 88em);
   visibility: hidden;
 }
-.ew-offer.is-choose .ew-bstage {
+.ew-offer.is-choose .ew-bstage,
+.ew-offer.is-leave .ew-bstage {
   visibility: visible;
 }
 
-/* ---- the prince, lit by the gift */
+/* ---- the prince, lit by the gift: 150 ms from dark to lit, sliding toward the cards */
 .ew-bhero {
   position: absolute;
   left: -0.5em;
@@ -279,19 +369,7 @@
   pointer-events: none;
 }
 .ew-offer.is-choose .ew-bhero {
-  animation: ew-bhero-in 520ms 40ms var(--ew-ease-out) both;
-}
-@keyframes ew-bhero-in {
-  from {
-    opacity: 0;
-    transform: translateX(-4em);
-  }
-}
-.ew-bhero-back {
-  position: absolute;
-  inset: -10% -25% 0 -10%;
-  background: radial-gradient(ellipse 45% 40% at 48% 30%, color-mix(in srgb, var(--light) 22%, transparent), transparent 72%);
-  mix-blend-mode: screen;
+  animation: ew-bpor-in var(--ew-t-portrait) 60ms var(--ew-ease-land) both;
 }
 .ew-bhero-fig {
   position: absolute;
@@ -299,7 +377,7 @@
   transform-origin: 45% 100%;
 }
 .ew-offer.is-choose .ew-bhero-fig {
-  animation: ew-idle-breathe 5s 700ms ease-in-out infinite;
+  animation: ew-breathe var(--br-d, 2s) var(--br-delay, 0s) ease-in-out infinite alternate;
 }
 .ew-bhero-img {
   position: absolute;
@@ -310,48 +388,36 @@
   object-position: bottom left;
   filter: brightness(0.86) contrast(1.08) saturate(0.95);
 }
-/* the giver's light on the side that faces the orb (a wash) and a hard rim along the figure's upper-left edges: the figure's own
-   shape minus itself shifted down-right */
-.ew-bhero-wash,
-.ew-bhero-rim {
+/* the figure's own shape: a hard rim of the gift's light along its upper-left edges, the ones facing the orb (the shape minus itself
+   shifted down-right, in hard bands), and the ink-dark it arrives from */
+.ew-bhero-rim,
+.ew-bhero-dark {
   position: absolute;
   inset: 0;
-  -webkit-mask-image: var(--hero);
-  mask-image: var(--hero);
-  -webkit-mask-size: contain;
-  mask-size: contain;
-  -webkit-mask-position: left bottom;
-  mask-position: left bottom;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-}
-.ew-bhero-wash {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--light) 60%, transparent) 0%, transparent 42%);
-  mix-blend-mode: screen;
-  opacity: 0;
+  -webkit-mask: var(--hero) left bottom / contain no-repeat;
+  mask: var(--hero) left bottom / contain no-repeat;
 }
 .ew-bhero-rim {
-  background: linear-gradient(160deg, #fff 0%, var(--light) 35%, color-mix(in srgb, var(--light) 70%, transparent) 70%);
+  background: linear-gradient(
+    150deg,
+    #fff 0 9%,
+    var(--light) 9% 26%,
+    color-mix(in srgb, var(--light) 55%, transparent) 26% 48%,
+    transparent 48%
+  );
   -webkit-mask-image: var(--hero), var(--hero);
   mask-image: var(--hero), var(--hero);
   -webkit-mask-position:
     left bottom,
-    left 0.42em bottom -0.3em;
+    left 0.3em bottom -0.22em;
   mask-position:
     left bottom,
-    left 0.42em bottom -0.3em;
+    left 0.3em bottom -0.22em;
   -webkit-mask-composite: source-out;
   mask-composite: subtract;
-  filter: drop-shadow(0 0 0.3em var(--light)) drop-shadow(0 0 0.12em #fff);
-  opacity: 0;
-}
-.ew-offer.is-choose .ew-bhero-wash {
-  animation: ew-fade-to-1 600ms 260ms ease-out forwards;
 }
 .ew-offer.is-choose .ew-bhero-rim {
-  animation:
-    ew-fade-to-1 500ms 300ms ease-out forwards,
-    ew-brim 2.8s 900ms ease-in-out infinite;
+  animation: ew-brim var(--rim-d, 2.8s) var(--rim-delay, 0s) ease-in-out infinite;
 }
 @keyframes ew-brim {
   0%,
@@ -359,18 +425,54 @@
     opacity: 1;
   }
   37% {
-    opacity: 0.78;
+    opacity: 0.74;
   }
-  41% {
-    opacity: 1;
+  44% {
+    opacity: 0.96;
   }
   70% {
-    opacity: 0.86;
+    opacity: 0.82;
   }
 }
+.ew-bhero-dark {
+  background: var(--ew-ink);
+  opacity: 0;
+  visibility: hidden;
+}
+.ew-offer.is-choose .ew-bhero-dark {
+  animation: ew-bcool 200ms 60ms ease-out both;
+}
 
-/* ---- the orb, top-left */
+/* ---- the Soma vessel in the prince's place */
+.ew-offer-vessel {
+  position: absolute;
+  left: 5%;
+  bottom: 16%;
+  width: 16em;
+  height: 16em;
+  z-index: 1;
+}
+.ew-offer-vessel-in {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 90%;
+}
+.ew-offer-vessel .ew-articon,
+.ew-offer-vessel .ew-articon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ew-offer.is-choose .ew-offer-vessel {
+  animation: ew-bpor-in var(--ew-t-portrait) 60ms var(--ew-ease-land) both;
+}
+.ew-offer.is-choose .ew-offer-vessel-in {
+  animation: ew-breathe var(--br-d, 2s) var(--br-delay, 0s) ease-in-out infinite alternate;
+}
+
+/* ---- the orb, top-left: the hero of the entrance */
 .ew-borb {
+  --orb: 90ms; /* OFFER_T.orbAt */
   position: absolute;
   left: 2.4em;
   top: -0.3em;
@@ -379,273 +481,244 @@
   z-index: 6;
   pointer-events: none;
 }
-.ew-borb > span {
+.ew-borb > * {
   position: absolute;
   left: 50%;
   top: 50%;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
 }
-.ew-borb-halo {
-  width: 21em;
-  height: 21em;
+/* its light on the world: three hard rings of the giver's colour (the breathing is on the inner <i>, offer/fx.js breathe) */
+.ew-borb-pool {
+  width: 30em;
+  height: 30em;
+  margin: -15em 0 0 -15em;
+}
+.ew-borb-pool > i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
   background: radial-gradient(
     circle,
-    #fff 0%,
-    #fff 14%,
-    color-mix(in srgb, var(--light) 85%, #fff) 19%,
-    color-mix(in srgb, var(--light) 55%, transparent) 28%,
-    color-mix(in srgb, var(--light) 18%, transparent) 44%,
-    transparent 64%
+    color-mix(in srgb, var(--light) 30%, transparent) 0 21%,
+    color-mix(in srgb, var(--light) 17%, transparent) 21% 38%,
+    color-mix(in srgb, var(--light) 8%, transparent) 38% 60%,
+    transparent 60%
   );
-  mix-blend-mode: screen;
-  opacity: 0;
+}
+.ew-offer.is-choose .ew-borb-pool {
+  animation: ew-fade-in 160ms var(--orb) ease-out both;
 }
 .ew-borb-rays {
-  width: 26em;
-  height: 26em;
-  mix-blend-mode: screen;
-  opacity: 0;
+  --rx: 50%;
+  --ry: 50%;
+  --rl: 20em;
+  --rt: 2.4em;
+  opacity: 0.8;
 }
-.ew-borb-rays.is-a {
-  background: repeating-conic-gradient(from 4deg, #fff 0deg 0.8deg, color-mix(in srgb, var(--light) 80%, #fff) 1.4deg 2.4deg, transparent 3.2deg 17deg);
-  -webkit-mask-image: radial-gradient(circle, transparent 13%, #000 17%, rgba(0, 0, 0, 0.65) 33%, transparent 62%);
-  mask-image: radial-gradient(circle, transparent 13%, #000 17%, rgba(0, 0, 0, 0.65) 33%, transparent 62%);
+.ew-offer.is-choose .ew-borb-rays {
+  animation:
+    ew-fade-in 200ms calc(var(--orb) + 80ms) ease-out both,
+    ew-rays-turn 90s linear infinite;
 }
-.ew-borb-rays.is-b {
-  width: 34em;
-  height: 34em;
-  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--light) 85%, transparent) 0deg 0.7deg, transparent 1.2deg 13deg);
-  -webkit-mask-image: radial-gradient(circle, transparent 12%, #000 15%, rgba(0, 0, 0, 0.35) 30%, transparent 52%);
-  mask-image: radial-gradient(circle, transparent 12%, #000 15%, rgba(0, 0, 0, 0.35) 30%, transparent 52%);
-}
-.ew-borb-core {
-  width: 4.6em;
-  height: 4.6em;
-  overflow: hidden;
-  background: radial-gradient(circle, #fff, var(--light));
-  box-shadow:
-    0 0 0 0.16em #fff,
-    0 0 0.6em 0.3em #fff,
-    0 0 2em 0.8em var(--light),
-    inset 0 0 1.1em 0.35em #fff;
-  opacity: 0;
-}
-.ew-borb-core .ew-articon {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  filter: brightness(1.3) saturate(1.15);
-  opacity: 0.92;
-}
-.ew-borb-core .ew-articon img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.ew-borb-core::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.15) 45%, transparent 60%);
-  mix-blend-mode: screen;
-  animation: ew-borb-core-pulse 1.7s ease-in-out infinite;
-}
-@keyframes ew-borb-core-pulse {
-  0%,
-  100% {
-    opacity: 0.75;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-.ew-borb-ring {
-  width: 5.1em;
-  height: 5.1em;
-  border: 0.2em solid #fff;
-  box-shadow:
-    0 0 0.45em 0.12em var(--light),
-    0 0 1.2em 0.3em color-mix(in srgb, var(--light) 60%, transparent),
-    inset 0 0 0.45em 0.1em var(--light);
-  opacity: 0;
-}
-.ew-borb-flare {
-  width: 9em;
-  height: 9em;
-  background: radial-gradient(circle, #fff 0%, color-mix(in srgb, var(--light) 70%, transparent) 30%, transparent 65%);
-  mix-blend-mode: screen;
-  opacity: 0;
-}
+/* long fixed beams (tapered shards) that flicker on their own (the flicker is on the inner <b>) */
 .ew-borb-beams {
-  position: absolute;
-  left: 50%;
-  top: 50%;
   width: 0;
   height: 0;
-  border-radius: 0 !important;
-  transform: none !important;
 }
-.ew-borb-beams i {
-  --a: calc(-14deg + var(--b) * 13deg);
+.ew-borb-beams > i {
   position: absolute;
   left: 0;
-  top: -0.09em;
-  width: calc(30em - var(--b) * 3.5em);
-  height: 0.18em;
+  top: -0.3em;
+  width: calc(31em - var(--b) * 3.6em);
+  height: 0.6em;
   transform-origin: 0 50%;
   transform: rotate(var(--a));
-  background: linear-gradient(90deg, #fff, color-mix(in srgb, var(--light) 85%, #fff) 18%, color-mix(in srgb, var(--light) 40%, transparent) 55%, transparent);
-  mix-blend-mode: screen;
-  border-radius: 1em;
-  opacity: 0;
 }
-.ew-borb-beams i:nth-child(2) {
-  height: 0.32em;
-  top: -0.16em;
+.ew-borb-beams > i:nth-child(2) {
+  height: 0.9em;
+  top: -0.45em;
 }
-.ew-borb-beams i:nth-child(5) {
-  --a: 128deg;
-  width: 14em;
+.ew-borb-beams > i:nth-child(5) {
+  width: 13em;
 }
-.ew-offer.is-choose .ew-borb-core {
-  animation: ew-borb-pop 560ms 60ms var(--ew-ease-back) both;
+.ew-borb-beams b {
+  position: absolute;
+  inset: 22% 0;
+  background: linear-gradient(
+    90deg,
+    #fff 0 14%,
+    var(--ray-b) 14% 46%,
+    var(--ray-a) 46% 72%,
+    color-mix(in srgb, var(--ray-a) 45%, transparent) 72%
+  );
 }
-.ew-offer.is-choose .ew-borb-ring {
-  animation: ew-borb-pop 600ms 120ms var(--ew-ease-back) both;
-}
-@keyframes ew-borb-pop {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.2);
-  }
-  60% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1.18);
-  }
-  100% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-.ew-offer.is-choose .ew-borb-flare {
-  animation: ew-borb-flare 620ms 60ms ease-out both;
-}
-@keyframes ew-borb-flare {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.3);
-  }
-  20% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(2.6);
-  }
-}
-.ew-offer.is-choose .ew-borb-halo {
-  animation:
-    ew-fade-to-1 400ms 100ms ease-out forwards,
-    ew-borb-halo 2.3s 600ms ease-in-out infinite;
-}
-@keyframes ew-borb-halo {
-  0%,
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-  }
-  50% {
-    transform: translate(-50%, -50%) scale(1.08);
-  }
-}
-.ew-offer.is-choose .ew-borb-rays.is-a {
-  animation:
-    ew-fade-to-1 500ms 180ms ease-out forwards,
-    ew-borb-spin 26s linear infinite,
-    ew-borb-flicker 1.9s 700ms steps(1) infinite;
-}
-.ew-offer.is-choose .ew-borb-rays.is-b {
-  animation:
-    ew-fade-to-1 500ms 260ms ease-out forwards,
-    ew-borb-spin-r 41s linear infinite,
-    ew-borb-flicker 2.7s 900ms steps(1) infinite reverse;
-}
-@keyframes ew-borb-spin {
-  from {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  to {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
-}
-@keyframes ew-borb-spin-r {
-  from {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  to {
-    transform: translate(-50%, -50%) rotate(-360deg);
-  }
-}
-@keyframes ew-borb-flicker {
-  0% {
-    opacity: 1;
-  }
-  13% {
-    opacity: 0.7;
-  }
-  19% {
-    opacity: 1;
-  }
-  46% {
-    opacity: 0.85;
-  }
-  52% {
-    opacity: 0.6;
-  }
-  58% {
-    opacity: 1;
-  }
-  81% {
-    opacity: 0.8;
-  }
-}
-.ew-offer.is-choose .ew-borb-beams i {
-  animation:
-    ew-borb-beam-in 420ms calc(200ms + var(--b) * 60ms) var(--ew-ease-out) both,
-    ew-borb-beam calc(1.3s + var(--b) * 0.37s) calc(700ms + var(--b) * 110ms) ease-in-out infinite;
+.ew-offer.is-choose .ew-borb-beams > i {
+  animation: ew-borb-beam-in 200ms calc(var(--orb) + 50ms) var(--ew-ease-land) both;
 }
 @keyframes ew-borb-beam-in {
   from {
     opacity: 0;
     transform: rotate(var(--a)) scaleX(0);
   }
-  to {
+}
+/* the starburst: white spikes in 4 drawn frames (33 ms each), gone */
+.ew-borb-burst {
+  width: 24em;
+  height: 24em;
+  margin: -12em 0 0 -12em;
+  opacity: 0;
+}
+.ew-borb-burst > i {
+  height: 5.5%;
+  margin-top: -2.75%;
+  transform: rotate(calc(4deg + var(--k) * 22.5deg)) scaleX(var(--len, 1));
+  background:
+    linear-gradient(#fff, #fff) center / 46% 100% no-repeat,
+    linear-gradient(#fff, #fff) center / 76% 50% no-repeat,
+    linear-gradient(var(--ray-b), var(--ray-b)) center / 96% 24% no-repeat;
+}
+.ew-offer.is-choose .ew-borb-burst {
+  animation: ew-borb-burst 133ms steps(4, end) var(--orb) both;
+}
+@keyframes ew-borb-burst {
+  0% {
     opacity: 1;
-    transform: rotate(var(--a)) scaleX(1);
+    transform: scale(0.45) rotate(0deg);
+  }
+  99.9% {
+    opacity: 1;
+    transform: scale(1.35) rotate(9deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35) rotate(9deg);
+    visibility: hidden;
   }
 }
-@keyframes ew-borb-beam {
-  0%,
-  100% {
+/* a light streak along the banner (~200 ms): shoots out, then thins away */
+.ew-borb-streak {
+  width: 74em;
+  height: 1.5em;
+  margin-top: -0.75em;
+  transform-origin: 0 50%;
+  background: linear-gradient(to bottom, var(--ray-a) 0 20%, #fff 20% 80%, var(--ray-a) 80%);
+  opacity: 0;
+}
+.ew-offer.is-choose .ew-borb-streak {
+  animation: ew-borb-streak 240ms calc(var(--orb) + 20ms) linear both;
+}
+/* shoots out in 2 frames, holds bright for 2, thins away */
+@keyframes ew-borb-streak {
+  0% {
     opacity: 1;
-    transform: rotate(var(--a)) scaleX(1);
+    transform: scale(0, 1);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
   }
-  30% {
-    opacity: 0.45;
-    transform: rotate(calc(var(--a) + 1.5deg)) scaleX(0.86);
+  28% {
+    opacity: 1;
+    transform: scale(1, 1);
   }
   55% {
-    opacity: 0.9;
+    opacity: 1;
+    transform: scale(1, 0.9);
+    animation-timing-function: ease-in;
   }
-  75% {
-    opacity: 0.3;
-    transform: rotate(calc(var(--a) - 1deg)) scaleX(0.94);
+  100% {
+    opacity: 0;
+    transform: scale(1, 0);
+    visibility: hidden;
   }
 }
+/* inked rings ringing out, settled by ~530 ms */
+.ew-borb-rings {
+  width: 0;
+  height: 0;
+}
+.ew-borb-rings > i {
+  position: absolute;
+  width: 5.4em;
+  height: 5.4em;
+  margin: -2.7em;
+  border-radius: 50%;
+  border: 0.3em solid var(--ray-b);
+  box-shadow:
+    0 0 0 0.07em var(--ew-ink),
+    inset 0 0 0 0.07em var(--ew-ink); /* hard ink edges, not a glow */
+  opacity: 0;
+}
+.ew-offer.is-choose .ew-borb-rings > i {
+  animation: ew-borb-ring 340ms calc(var(--orb) + var(--k) * 50ms) cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+@keyframes ew-borb-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.85);
+  }
+  65% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.7);
+    visibility: hidden;
+  }
+}
+/* the medallion: painted rings of gold and light, the giver's sigil; it lands too big and white-hot, then settles and cools */
+.ew-borb-disc {
+  width: 5em;
+  height: 5em;
+  margin: -2.5em 0 0 -2.5em;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(
+    circle,
+    #fff 0 30%,
+    var(--ray-b) 30% 52%,
+    var(--light) 52% 69%,
+    var(--ew-gold-1) 69% 79%,
+    var(--ew-gold-3) 79% 88%,
+    var(--ew-ink) 88%
+  );
+}
+.ew-borb-face .ew-articon {
+  position: absolute;
+  inset: 13%;
+  width: 74%;
+  height: 74%;
+}
+.ew-borb-face .ew-articon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ew-borb-hot {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0;
+  visibility: hidden;
+}
+.ew-offer.is-choose .ew-borb-disc {
+  animation: ew-borb-land 260ms var(--orb) var(--ew-ease-land) both;
+}
+@keyframes ew-borb-land {
+  0% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+  1% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.ew-offer.is-choose .ew-borb-hot {
+  animation: ew-bcool var(--ew-t-cool) var(--orb) cubic-bezier(0.3, 0, 0.6, 1) both;
+}
 
-/* ---- the banner */
+/* ---- the banner: a brush stroke (kit/ink.js), its title lands from 1.2x in 120 ms and creeps on; seals pop as it lands */
 .ew-bbanner {
   position: absolute;
   left: 9.5em;
@@ -668,7 +741,7 @@
   filter: drop-shadow(0 0.25em 0 rgba(4, 2, 8, 0.55));
 }
 .ew-bbanner-plate::after {
-  /* a thin gold rule under the title, drawn from the centre */
+  /* a thin gold rule under the title */
   content: '';
   position: absolute;
   left: 14%;
@@ -693,6 +766,15 @@
 .ew-bbanner-end.is-r {
   right: calc(-40 * var(--pk));
 }
+.ew-offer.is-choose .ew-bbanner-end {
+  animation: ew-bpop 150ms 330ms var(--ew-ease-land) both;
+}
+@keyframes ew-bpop {
+  from {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
 .ew-bbanner-title {
   position: relative;
   margin: 0 0 0.15em;
@@ -704,6 +786,20 @@
   white-space: nowrap;
   display: flex;
   gap: 0.55em;
+}
+.ew-offer.is-choose .ew-bbanner-title {
+  animation: ew-btitle 9120ms 150ms linear both;
+}
+@keyframes ew-btitle {
+  0% {
+    transform: scale(1.2);
+  }
+  1.32% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1.03);
+  }
 }
 .ew-bbanner-word {
   display: inline-flex;
@@ -725,12 +821,12 @@
   color: color-mix(in srgb, var(--light) 45%, var(--ew-gold-1));
   white-space: nowrap;
 }
+/* a hard-edged glint of beaten gold crossing the plate now and then */
 .ew-bbanner-glint {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(#000, #000);
 }
 .ew-bbanner-glint::before {
   content: '';
@@ -738,12 +834,12 @@
   top: 0;
   bottom: 0;
   left: -20%;
-  width: 14%;
-  background: linear-gradient(100deg, transparent, rgba(255, 240, 200, 0.22) 50%, transparent);
+  width: 12%;
+  background: linear-gradient(90deg, rgba(255, 240, 200, 0.16) 0 64%, rgba(255, 240, 200, 0.07) 64%);
   transform: translateX(-100%) skewX(-18deg);
 }
 .ew-offer.is-choose .ew-bbanner-glint::before {
-  animation: ew-bglint 5.5s 1.4s ease-in-out infinite;
+  animation: ew-bglint var(--gl-d, 5.5s) var(--gl-delay, 0s) ease-in-out infinite;
 }
 @keyframes ew-bglint {
   0% {
@@ -751,56 +847,62 @@
   }
   35%,
   100% {
-    transform: translateX(900%) skewX(-18deg);
+    transform: translateX(1000%) skewX(-18deg);
   }
-}
-.ew-offer.is-choose .ew-bbanner-plate {
-  animation: ew-bunroll 460ms 110ms var(--ew-ease-out) both;
-}
-@keyframes ew-bunroll {
-  from {
-    clip-path: inset(0 50% 0 50%);
-    opacity: 0.3;
-  }
-  to {
-    clip-path: inset(-1em -1em -1em -1em);
-    opacity: 1;
-  }
-}
-.ew-offer.is-choose .ew-bbanner-end {
-  animation: ew-bend-in 420ms 380ms var(--ew-ease-back) both;
-}
-@keyframes ew-bend-in {
-  from {
-    opacity: 0;
-    transform: scale(0.4) rotate(-40deg);
-  }
-}
-.ew-offer.is-choose .ew-bbanner-ch {
-  animation: ew-bch-in 340ms calc(300ms + var(--i) * 24ms) var(--ew-ease-out) both;
-}
-@keyframes ew-bch-in {
-  from {
-    opacity: 0;
-    transform: translateY(-0.55em);
-    filter: blur(2px);
-  }
-}
-.ew-offer.is-choose .ew-bbanner-epithet {
-  animation: ew-rise-in 420ms 640ms var(--ew-ease-out) both;
 }
 
-/* ---- the frame */
-.ew-bframe {
+/* ---- the panel: wet ink bursts from the orb's corner, the frame is revealed inside it (kit/ink.js), leaf, flecks, corners pop */
+.ew-bpanel {
   position: absolute;
   left: 21.5em;
   width: 43em;
   top: 7.4em;
   bottom: 1.7em;
   z-index: 3;
+}
+/* the exit's ink sheets, decoded at their exit sizes while the player chooses (Offer.jsx ExitWarm): an almost invisible block under
+   the panel, painted once (static, no animation) */
+.ew-bwarm {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ew-bwarm > i {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0.004;
+  -webkit-mask: var(--warm) 100% 0 / 900% 100% no-repeat;
+  mask: var(--warm) 100% 0 / 900% 100% no-repeat;
+}
+.ew-bwarm > .is-tl {
+  --warm: url('/art/eternal-wars/ui/ink/burst-tl.webp');
+}
+.ew-bwarm > .is-l {
+  --warm: url('/art/eternal-wars/ui/ink/burst-l.webp');
+  inset: 3.5em auto auto 1.6em;
+  width: calc(100% - 3.2em);
+  height: 9.5em;
+}
+.ew-bwarm > .is-stroke {
+  --warm: url('/art/eternal-wars/ui/ink/stroke.webp');
+  inset: -6.5em auto auto -12em;
+  width: 68em;
+  height: 5.8em;
+  -webkit-mask-size: 800% 100%;
+  mask-size: 800% 100%;
+}
+.ew-bframe {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   padding: 1.5em 1.6em 1.3em;
+}
+.ew-bframe-skin {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 .ew-bframe-bg {
   position: absolute;
@@ -823,8 +925,6 @@
   fill: none;
   stroke: var(--gold-line);
   vector-effect: non-scaling-stroke;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
 }
 .ew-bframe-trace.is-out {
   stroke-width: 2px;
@@ -839,7 +939,6 @@
   height: calc(120 * var(--pk));
   background: center / contain no-repeat;
   z-index: 2;
-  pointer-events: none;
 }
 .ew-bframe-corner.is-tl {
   left: calc(-22 * var(--pk));
@@ -861,41 +960,8 @@
   bottom: calc(-22 * var(--pk));
   background-image: url('/art/eternal-wars/ui/painted/corner-br.webp');
 }
-.ew-offer.is-choose .ew-bframe-bg {
-  animation: ew-bframe-in 380ms 180ms var(--ew-ease-out) both;
-}
-@keyframes ew-bframe-in {
-  from {
-    opacity: 0;
-    transform: scale(0.975);
-  }
-}
-.ew-offer.is-choose .ew-bframe-trace {
-  animation: ew-btrace 720ms 230ms cubic-bezier(0.55, 0.1, 0.3, 1) forwards;
-}
-.ew-offer.is-choose .ew-bframe-trace.is-in {
-  animation-delay: 330ms;
-}
-@keyframes ew-btrace {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
 .ew-offer.is-choose .ew-bframe-corner {
-  animation: ew-bcorner-in 380ms 560ms var(--ew-ease-back) both;
-}
-.ew-offer.is-choose .ew-bframe-corner.is-tr,
-.ew-offer.is-choose .ew-bframe-corner.is-bl {
-  animation-delay: 640ms;
-}
-.ew-offer.is-choose .ew-bframe-corner.is-br {
-  animation-delay: 720ms;
-}
-@keyframes ew-bcorner-in {
-  from {
-    opacity: 0;
-    transform: scale(0.5);
-  }
+  animation: ew-bpop 150ms 330ms var(--ew-ease-land) both;
 }
 .ew-bframe-choose {
   position: relative;
@@ -914,15 +980,6 @@
   margin-top: 0.35em;
   background: var(--gold-line);
   opacity: 0.6;
-}
-.ew-offer.is-choose .ew-bframe-choose {
-  animation: ew-bchoose-in 380ms 400ms var(--ew-ease-out) both;
-}
-@keyframes ew-bchoose-in {
-  from {
-    opacity: 0;
-    transform: translateX(-1em);
-  }
 }
 
 /* ------------------------------------------------------------------ the cards */
@@ -949,7 +1006,7 @@
   text-align: left;
   cursor: pointer;
   outline: none;
-  transition: transform 200ms var(--ew-ease-out);
+  transition: transform var(--ew-t-hover) var(--ew-ease-snap);
 }
 .ew-card.is-rare {
   --rar-c: #7cc6ff;
@@ -975,60 +1032,62 @@
   padding: 0.7em 1.4em 0.7em 0.9em;
   isolation: isolate;
 }
-.ew-offer.is-choose .ew-card-in {
-  animation: ew-bcard-in 440ms calc(400ms + var(--i, 0) * 95ms) var(--ew-ease-out) both;
-}
-@keyframes ew-bcard-in {
-  from {
-    opacity: 0;
-    transform: translateX(3.2em);
-  }
-  60% {
-    opacity: 1;
-  }
-}
 .ew-card-bg {
   position: absolute;
   inset: 0;
   z-index: -2;
   border-radius: 0.25em;
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--light) 0%, transparent), transparent 50%),
-    linear-gradient(100deg, rgba(26, 17, 34, 0.94) 0%, rgba(14, 9, 20, 0.94) 55%, rgba(20, 13, 27, 0.94) 100%);
+  background: linear-gradient(100deg, rgba(26, 17, 34, 0.94) 0%, rgba(14, 9, 20, 0.94) 55%, rgba(20, 13, 27, 0.94) 100%);
   box-shadow:
     inset 0 0 0 0.09em color-mix(in srgb, var(--ew-gold-3) 75%, transparent),
     inset 0 0 0 0.2em rgba(0, 0, 0, 0.55),
-    inset 0 0.25em 0.6em rgba(255, 235, 200, 0.04),
     0 0.2em 0 rgba(4, 2, 8, 0.55);
-  transition:
-    box-shadow 200ms,
-    background 200ms;
 }
 .ew-card.is-divine .ew-card-bg {
   box-shadow:
     inset 0 0 0 0.09em color-mix(in srgb, var(--rar-c) 70%, transparent),
     inset 0 0 0 0.2em rgba(0, 0, 0, 0.55),
-    inset 0 0 1.6em rgba(255, 200, 80, 0.09),
     0 0.2em 0 rgba(4, 2, 8, 0.55);
 }
-/* the light sweep across a card when it takes the focus */
-.ew-card-sheen {
+/* the three cards land together under ONE flat wash of the shrine giver's colour that clears in BEAT.rowWash (no stagger) */
+.ew-card-wash {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  overflow: hidden;
+  z-index: 3;
   border-radius: 0.25em;
+  background: var(--wash);
+  opacity: 0;
   pointer-events: none;
 }
-.ew-card-sheen::before {
-  content: '';
+.ew-offer.is-choose .ew-card-wash {
+  animation: ew-bwash var(--ew-t-wash) 120ms cubic-bezier(0.45, 0.1, 0.55, 1) both;
+}
+@keyframes ew-bwash {
+  from {
+    opacity: 0.86;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+/* the highlight frame: snaps on in 100 ms (a hard double gold line and a flat tint), leaves in 150 */
+.ew-card-hl {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 30%;
-  background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--light) 16%, transparent) 50%, transparent);
-  transform: translateX(-120%) skewX(-16deg);
+  inset: -0.14em;
+  z-index: 1;
+  border-radius: 0.32em;
+  border: 0.14em solid var(--gold-line);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--light) 14%, transparent) 0 34%, color-mix(in srgb, var(--light) 6%, transparent) 34%);
+  box-shadow:
+    inset 0 0 0 0.11em var(--ew-ink),
+    inset 0 0 0 0.19em color-mix(in srgb, var(--gold-line) 45%, transparent);
+  opacity: 0;
+  transform: scale(1.025);
+  pointer-events: none;
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
 }
 .ew-card-pointer {
   position: absolute;
@@ -1042,8 +1101,18 @@
   opacity: 0;
   transform: translateX(-0.4em);
   transition:
-    opacity 160ms,
-    transform 200ms var(--ew-ease-out);
+    opacity 100ms,
+    transform 100ms var(--ew-ease-snap);
+}
+.ew-card-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 0.25em;
+  background: var(--ew-ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms;
 }
 
 /* the diamond */
@@ -1052,24 +1121,16 @@
   flex: none;
   width: 6.6em;
   height: 6.6em;
-  transition: transform 220ms var(--ew-ease-out);
+  transition: transform var(--ew-t-hover) var(--ew-ease-snap);
 }
-.ew-offer.is-choose .ew-gem {
-  animation: ew-bgem-in 480ms calc(520ms + var(--i, 0) * 95ms) var(--ew-ease-back) both;
-}
-@keyframes ew-bgem-in {
-  from {
-    opacity: 0;
-    transform: scale(0.45) rotate(-25deg);
-  }
-}
-.ew-gem-glow {
+/* a flat diamond plate of the rarity's colour behind the icon, shown on focus */
+.ew-gem-plate {
   position: absolute;
-  inset: -12%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--rar-c) 40%, transparent), transparent 62%);
+  inset: -9%;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rar-c) 42%, transparent) 0 50%, color-mix(in srgb, var(--rar-c) 24%, transparent) 50%);
   opacity: 0;
-  transition: opacity 220ms;
-  mix-blend-mode: screen;
+  transition: opacity var(--ew-t-hover);
 }
 .ew-gem-art {
   position: absolute;
@@ -1094,22 +1155,31 @@
   place-items: center;
   color: var(--rar-c);
 }
+/* a hard band of light crossing the icon now and then (transform only) */
 .ew-gem-shine {
   position: absolute;
   inset: 0;
-  background: linear-gradient(115deg, transparent 35%, rgba(255, 250, 235, 0.55) 48%, rgba(255, 250, 235, 0.1) 54%, transparent 62%);
-  background-size: 300% 100%;
-  background-position: 130% 0;
+  overflow: hidden;
   mix-blend-mode: screen;
-  animation: ew-gem-shine 4.6s calc(1.2s + var(--i, 0) * 0.7s) ease-in-out infinite;
+}
+.ew-gem-shine::before {
+  content: '';
+  position: absolute;
+  top: -25%;
+  bottom: -25%;
+  left: 0;
+  width: 38%;
+  background: linear-gradient(90deg, rgba(255, 250, 235, 0.5) 0 34%, rgba(255, 250, 235, 0.14) 34%);
+  transform: translateX(-160%) skewX(-22deg);
+  animation: ew-gem-shine var(--gs-d, 4.6s) var(--gs-delay, 0s) ease-in-out infinite;
 }
 @keyframes ew-gem-shine {
   0% {
-    background-position: 130% 0;
+    transform: translateX(-160%) skewX(-22deg);
   }
-  35%,
+  32%,
   100% {
-    background-position: -30% 0;
+    transform: translateX(320%) skewX(-22deg);
   }
 }
 .ew-gem-frame {
@@ -1295,51 +1365,22 @@
   right: 0.6em;
   bottom: 0.55em;
   opacity: 0.55;
-  transition: opacity 160ms;
-}
-.ew-card-flash {
-  position: absolute;
-  inset: 0;
-  border-radius: 0.25em;
-  background: radial-gradient(ellipse 60% 120% at 12% 50%, #fff, color-mix(in srgb, var(--light) 60%, transparent) 45%, transparent 80%);
-  mix-blend-mode: screen;
-  opacity: 0;
-  pointer-events: none;
+  transition: opacity var(--ew-t-hover);
 }
 
-/* ---- focus / hover: the card steps forward and lights; the others step back */
-.ew-card:hover,
-.ew-card:focus-visible,
-.ew-card:focus,
-.ew-card[data-cur] {
-  transform: translateX(0.55em);
+/* ---- focus / hover (100 ms): the highlight frame, the pointer, the gem's plate; the others step back; a halo of flecks (Halo.jsx) */
+.ew-card:is(:hover, :focus, [data-cur]) {
+  transform: scale(1.012);
 }
-.ew-card:is(:hover, :focus, [data-cur]) .ew-card-bg {
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--light) 18%, transparent), transparent 55%),
-    linear-gradient(100deg, rgba(34, 22, 42, 0.96) 0%, rgba(18, 11, 24, 0.96) 55%, rgba(24, 15, 31, 0.96) 100%);
-  box-shadow:
-    inset 0 0 0 0.12em var(--gold-line),
-    inset 0 0 0 0.24em rgba(0, 0, 0, 0.55),
-    inset 0 0 0 0.3em color-mix(in srgb, var(--gold-line) 35%, transparent),
-    0 0 1.2em color-mix(in srgb, var(--light) 20%, transparent),
-    0 0.2em 0 rgba(4, 2, 8, 0.55);
-}
-.ew-card:is(:hover, :focus, [data-cur]) .ew-card-sheen::before {
-  animation: ew-card-sweep 620ms ease-out both;
-}
-@keyframes ew-card-sweep {
-  from {
-    transform: translateX(-120%) skewX(-16deg);
-  }
-  to {
-    transform: translateX(420%) skewX(-16deg);
-  }
+.ew-card:is(:hover, :focus, [data-cur]) .ew-card-hl {
+  opacity: 1;
+  transform: scale(1);
+  transition-duration: var(--ew-t-hover);
 }
 .ew-card:is(:hover, :focus, [data-cur]) .ew-card-pointer {
   opacity: 1;
   transform: translateX(0);
-  animation: ew-bpoint 1s 300ms ease-in-out infinite;
+  animation: ew-bpoint 1s 200ms ease-in-out infinite;
 }
 @keyframes ew-bpoint {
   0%,
@@ -1351,134 +1392,50 @@
   }
 }
 .ew-card:is(:hover, :focus, [data-cur]) .ew-gem {
-  transform: scale(1.07);
+  transform: scale(1.05);
 }
-.ew-card:is(:hover, :focus, [data-cur]) .ew-gem-glow {
+.ew-card:is(:hover, :focus, [data-cur]) .ew-gem-plate {
   opacity: 1;
-}
-.ew-card:is(:hover, :focus, [data-cur]) .ew-gem-shine {
-  animation-duration: 1.8s;
-  animation-delay: 0s;
 }
 .ew-card:is(:hover, :focus, [data-cur]) .ew-card-num {
   opacity: 1;
 }
-.ew-cards:has([data-cur]) .ew-card:not([data-cur]):not(.is-chosen) .ew-card-in {
-  filter: brightness(0.72) saturate(0.85);
-  transition: filter 200ms;
+.ew-cards:has([data-cur]) .ew-card:not([data-cur]):not(.is-chosen) .ew-card-shade {
+  opacity: 0.3;
 }
-
-/* ---- the choice: the chosen card flashes, the others fall away, then the screen leaves */
-.ew-offer.is-choosing .ew-card {
+/* the halo's flecks: hard painted diamonds of beaten gold (a few pale, a few in the giver's light) */
+.ew-bhalo {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
   pointer-events: none;
 }
-.ew-card.is-chosen {
-  z-index: 2;
-  transform: translateX(0.55em);
-}
-.ew-offer.is-choose .ew-card.is-chosen .ew-card-in {
-  animation: ew-bchosen 640ms var(--ew-ease-out) both;
-}
-@keyframes ew-bchosen {
-  0% {
-    transform: scale(1);
-  }
-  22% {
-    transform: scale(1.035);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(1.02);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.02) translateX(1.5em);
-  }
-}
-.ew-card.is-chosen .ew-card-flash {
-  animation: ew-bflash 380ms ease-out both;
-}
-@keyframes ew-bflash {
-  0% {
-    opacity: 0;
-  }
-  18% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-.ew-card.is-chosen .ew-gem {
-  animation: ew-bgem-take 420ms var(--ew-ease-out) both;
-}
-@keyframes ew-bgem-take {
-  30% {
-    transform: scale(1.25) rotate(8deg);
-  }
-  100% {
-    transform: scale(1.1);
-  }
-}
-.ew-offer.is-choose .ew-card.is-dismissed .ew-card-in {
-  animation: ew-bfall 320ms calc(50ms + var(--i, 0) * 45ms) ease-in both;
-}
-@keyframes ew-bfall {
-  to {
-    opacity: 0;
-    transform: translateY(2em) rotate(1.5deg);
-  }
-}
-.ew-offer.is-choosing .ew-bbanner {
-  animation: ew-broll-up 300ms 320ms ease-in both;
-}
-@keyframes ew-broll-up {
-  to {
-    opacity: 0;
-    clip-path: inset(0 50% 0 50%);
-  }
-}
-.ew-offer.is-choosing .ew-bframe-bg,
-.ew-offer.is-choosing .ew-bframe-lines,
-.ew-offer.is-choosing .ew-bframe-corner,
-.ew-offer.is-choosing .ew-bframe-choose {
-  animation: ew-fade-out 280ms 360ms ease-in both;
-}
-.ew-offer.is-choosing .ew-bhero {
-  animation: ew-bhero-out 320ms 320ms ease-in both;
-}
-@keyframes ew-bhero-out {
-  to {
-    opacity: 0;
-    transform: translateX(-3em);
-  }
-}
-.ew-offer.is-choosing .ew-borb {
-  animation: ew-borb-out 420ms 220ms ease-in both;
-}
-@keyframes ew-borb-out {
-  30% {
-    transform: scale(1.25);
-    opacity: 1;
-  }
-  to {
-    transform: scale(0.1);
-    opacity: 0;
-  }
-}
-.ew-offer.is-choosing .ew-offer-hint {
+.ew-bhalo > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.35em;
+  height: 1.35em;
+  margin: -0.675em;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); /* a four-point glint */
+  background: linear-gradient(135deg, var(--ew-gold-0) 0 40%, var(--ew-gold-1) 40% 64%, var(--ew-gold-2) 64%);
   opacity: 0;
-  transition: opacity 150ms;
+}
+.ew-bhalo > i[data-t='pale'] {
+  background: linear-gradient(135deg, #fffaf0 0 50%, var(--ew-gold-0) 50%);
+}
+.ew-bhalo > i[data-t='giver'] {
+  background: linear-gradient(135deg, #fff 0 42%, var(--ray-b) 42%);
 }
 
-/* ---- the keyword panels beside the frame */
+/* ---- the keyword panels beside the frame: they come when input opens */
 .ew-bkeys {
   position: absolute;
   left: 66em;
   width: 13em;
   top: var(--kt, 11.5em);
   z-index: 3;
-  transition: top 220ms var(--ew-ease-out);
+  transition: top 200ms var(--ew-ease-land);
   display: flex;
   flex-direction: column;
   gap: 0.6em;
@@ -1491,12 +1448,12 @@
   border-width: calc(26 * var(--pk));
   border-image: url('/art/eternal-wars/ui/painted/plate.webp') 26 fill / calc(26 * var(--pk)) stretch;
   filter: drop-shadow(0 0.2em 0 rgba(4, 2, 8, 0.5));
-  animation: ew-bkey-in 300ms calc(var(--i) * 70ms) var(--ew-ease-out) both;
+  animation: ew-bkey-in 200ms calc(var(--i) * 40ms) var(--ew-ease-land) both;
 }
 @keyframes ew-bkey-in {
   from {
     opacity: 0;
-    transform: translateX(-0.9em);
+    transform: translateX(-0.8em);
   }
 }
 .ew-bkey-name {
@@ -1542,27 +1499,18 @@
   gap: 1.75em;
   color: var(--ew-parch-dim);
   opacity: 0;
+  transition: opacity 200ms;
 }
 .ew-offer-hint > span {
   font: 500 0.8em/1 var(--ew-font-text);
 }
-.ew-offer.is-choose .ew-offer-hint {
-  animation: ew-fade-to-1 300ms 900ms ease-out forwards;
+.ew-offer.is-ready .ew-offer-hint {
+  opacity: 1;
 }
 .ew-offer-hint span {
   display: inline-flex;
   align-items: center;
   gap: 0.35em;
-}
-.ew-offer-vessel {
-  position: absolute;
-  left: 5%;
-  bottom: 16%;
-  width: 16em;
-  height: 16em;
-}
-.ew-offer.is-choose .ew-offer-vessel {
-  animation: ew-bhero-in 520ms 40ms var(--ew-ease-out) both;
 }
 .ew-empty {
   display: grid;
@@ -1571,6 +1519,163 @@
   gap: 1em;
   height: 100%;
   font: 500 1.1em/1.3 var(--ew-font-text);
+}
+
+/* ================================================================== beat 3: the pick
+   Control is already back (chooseBlessing ran on the press). The chosen card reads pale gold for ONE frame, then the giver's brush
+   streaks sweep off it; the panel, the banner and the other cards leave as their ink played backwards (kit/ink.js, Offer.jsx); the
+   rest falls away; gone by ~420 ms. Every delay adds --xt (the time already spent, negative on the leaving copy). */
+.ew-offer.is-choosing .ew-card,
+.ew-offer.is-choosing .ew-bgreet {
+  pointer-events: none;
+}
+.ew-offer.is-choosing .ew-offer-dim {
+  animation: ew-fade-out 200ms calc(200ms + var(--xt, 0ms)) ease-in both;
+}
+.ew-offer.is-choosing .ew-offer-amb {
+  animation: ew-fade-out 200ms calc(120ms + var(--xt, 0ms)) ease-in both;
+}
+.ew-offer.is-choosing :is(.ew-bhero, .ew-offer-vessel) {
+  animation: ew-bpor-out var(--ew-t-portrait) calc(60ms + var(--xt, 0ms)) var(--ew-ease-leave) both;
+}
+.ew-offer.is-choosing .ew-bhero-dark {
+  animation: ew-bdarken var(--ew-t-portrait) calc(60ms + var(--xt, 0ms)) ease-in both;
+}
+.ew-offer.is-choosing .ew-borb-disc {
+  animation: ew-borb-out 300ms calc(40ms + var(--xt, 0ms)) ease-in both;
+}
+@keyframes ew-borb-out {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+}
+.ew-offer.is-choosing :is(.ew-borb-pool, .ew-borb-beams) {
+  animation: ew-fade-out 160ms calc(40ms + var(--xt, 0ms)) ease-in both;
+}
+.ew-offer.is-choosing .ew-bframe-choose {
+  animation: ew-fade-out 120ms var(--xt, 0ms) ease-in both;
+}
+.ew-offer.is-choosing .ew-bframe-corner {
+  animation: ew-fade-out 140ms calc(70ms + var(--xt, 0ms)) ease-in both;
+}
+/* the leaving copy is a fresh mount: its painted icons must not fade in again (kit.css fades a ready icon in) */
+.ew-offer.is-leave .ew-articon.is-ready img {
+  animation: none;
+}
+.ew-offer.is-choosing :is(.ew-bkeys, .ew-offer-hint) {
+  opacity: 0;
+  transition: none;
+}
+.ew-card.is-chosen {
+  z-index: 2;
+}
+.ew-offer.is-choosing .ew-card.is-chosen .ew-card-in {
+  animation: ew-bchosen-out 200ms calc(210ms + var(--xt, 0ms)) var(--ew-ease-leave) both;
+}
+@keyframes ew-bchosen-out {
+  to {
+    opacity: 0;
+    transform: translateX(0.8em);
+  }
+}
+.ew-card-flash {
+  position: absolute;
+  inset: -0.14em;
+  z-index: 4;
+  border-radius: 0.32em;
+  background-color: #fff4d6;
+  opacity: 0;
+  pointer-events: none;
+}
+.ew-offer.is-choosing .ew-card.is-chosen .ew-card-flash {
+  animation: ew-bpick-flash 360ms var(--xt, 0ms) both;
+}
+/* one frame of pale gold (40 ms), then the giver's colour, fading */
+@keyframes ew-bpick-flash {
+  0% {
+    opacity: 1;
+    background-color: #fff4d6;
+    animation-timing-function: step-end;
+  }
+  11% {
+    opacity: 0.78;
+    background-color: var(--light);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    opacity: 0;
+    background-color: var(--light);
+  }
+}
+.ew-offer.is-choosing .ew-card.is-chosen .ew-gem {
+  animation: ew-bgem-take 220ms var(--xt, 0ms) var(--ew-ease-land) both;
+}
+@keyframes ew-bgem-take {
+  from {
+    transform: scale(1.24);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+/* the giver's brush streaks (offer/fx.js streakSpecs): tapered strokes with ragged ends, flung out along the card */
+.ew-bstreaks {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.ew-bstreaks > i {
+  position: absolute;
+  left: var(--x0);
+  top: var(--y);
+  width: var(--len);
+  height: var(--th);
+  margin-top: calc(var(--th) * -0.5);
+  transform-origin: 0 50%;
+  /* a brush stroke built of stacked flat layers (a wet dark edge, the giver's colour, a white core, a thin dry tail): ragged, hard
+     edged, and no clip-path (a clipped animated layer costs a mask raster) */
+  background:
+    linear-gradient(#fff, #fff) 34% 46% / 44% 22% no-repeat,
+    linear-gradient(var(--g-1), var(--g-1)) 30% 50% / 72% 58% no-repeat,
+    linear-gradient(color-mix(in srgb, var(--g-1) 45%, var(--g-deep)), color-mix(in srgb, var(--g-1) 45%, var(--g-deep))) 24% 36% / 52% 100% no-repeat,
+    linear-gradient(color-mix(in srgb, var(--g-1) 70%, #fff), color-mix(in srgb, var(--g-1) 70%, #fff)) 100% 60% / 100% 20% no-repeat;
+  opacity: 0;
+  animation: ew-bstreak var(--ms) cubic-bezier(0.12, 0.75, 0.3, 1) calc(var(--d) + var(--xt, 0ms)) both;
+}
+.ew-bstreaks > i.is-l {
+  left: calc(var(--x0) - var(--len));
+  transform-origin: 100% 50%;
+}
+@keyframes ew-bstreak {
+  0% {
+    opacity: 1;
+    transform: translateX(0) scaleX(0.12);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(var(--dx)) scaleX(1);
+  }
+}
+/* the menu layer itself: kit.css leaves an .is-inkexit menu to its own exit; as a safety net the whole layer still fades out by
+   420 ms (EXIT_MS_BY_MENU.offer unmounts it at 440) */
+.ew-menu-host.is-leaving:has(> .ew-offer.is-copy) {
+  animation: ew-menu-exit 120ms 300ms ease-in forwards;
+}
+/* closed while the giver was speaking: the giver leaves (above) and the scrim goes with them */
+.ew-offer.is-copy.is-greet .ew-offer-dim {
+  animation: ew-fade-out 160ms 60ms ease-in both;
 }
 
 /* ------------------------------------------------------------------ smaller screens */
@@ -1592,12 +1697,14 @@
   top: -1em;
   font-size: 0.85em;
 }
-.ew-ui.is-compact .ew-offer .ew-bframe {
+.ew-ui.is-compact .ew-offer .ew-bpanel {
   top: 5.6em;
   bottom: 0.5em;
   left: auto;
   right: 3em;
   width: 50em;
+}
+.ew-ui.is-compact .ew-offer .ew-bframe {
   padding: 1em 1.2em 0.9em;
 }
 .ew-ui.is-compact .ew-offer .ew-offer-hint {
@@ -1606,7 +1713,7 @@
 .ew-ui.is-compact .ew-offer .ew-card {
   min-height: 6.6em;
 }
-.ew-ui.is-compact .ew-offer .ew-bhero {
+.ew-ui.is-compact .ew-offer .ew-bhero-fig {
   opacity: 0.6;
 }
 .ew-ui.is-compact .ew-bgreet-box {
@@ -1625,10 +1732,13 @@
     top: 0.3em;
     height: 4.3em;
   }
-  .ew-offer .ew-bframe,
-  .ew-ui.is-compact .ew-offer .ew-bframe {
+  .ew-offer .ew-bpanel,
+  .ew-ui.is-compact .ew-offer .ew-bpanel {
     top: 5em;
     bottom: 0.3em;
+  }
+  .ew-offer .ew-bframe,
+  .ew-ui.is-compact .ew-offer .ew-bframe {
     padding: 0.7em 1em 0.6em;
   }
   .ew-offer .ew-bframe-choose,
@@ -1692,14 +1802,19 @@
     top: -0.6em;
     font-size: 0.8em;
   }
-  .ew-offer .ew-bframe,
-  .ew-ui.is-compact .ew-offer .ew-bframe {
+  .ew-offer .ew-bpanel,
+  .ew-ui.is-compact .ew-offer .ew-bpanel {
     left: 0.6em;
     right: 0.6em;
     width: auto;
     top: 8em;
     bottom: auto;
     max-height: calc(100% - 9em);
+  }
+  .ew-offer .ew-bframe {
+    position: relative;
+    inset: auto;
+    max-height: inherit;
   }
   .ew-offer .ew-card,
   .ew-ui.is-compact .ew-offer .ew-card {
@@ -1722,6 +1837,8 @@
     height: 60%;
     left: auto;
     right: -4em;
+  }
+  .ew-offer .ew-bhero-fig {
     opacity: 0.22;
   }
   .ew-offer .ew-bkeys {
@@ -1741,50 +1858,42 @@
   }
 }
 
-/* ------------------------------------------------------------------ reduced motion: fades only, no loops */
-.ew-ui.is-reduced .ew-offer *,
-.ew-ui.is-reduced .ew-offer *::before,
-.ew-ui.is-reduced .ew-offer *::after {
-  animation-name: ew-fade-in !important;
-  animation-duration: 160ms !important;
-  animation-delay: 0ms !important;
-  animation-iteration-count: 1 !important;
-  animation-timing-function: ease-out !important;
+/* ------------------------------------------------------------------ reduced motion: plain fades, no particles, no loops
+   (the kit already turns every ink reveal into a 160 ms fade and removes blots, leaf and flecks; Rays, Halo and Ambient render
+   nothing for the player's setting and stop for the system's) */
+.ew-ui.is-reduced .ew-offer :is(.ew-rays, .ew-bhalo, .ew-bstreaks, .ew-bgreet-flare, .ew-bgreet-streak, .ew-bgreet-hot, .ew-borb-burst, .ew-borb-streak, .ew-borb-rings, .ew-borb-hot, .ew-card-wash, .ew-ambient) {
+  display: none !important;
 }
-.ew-ui.is-reduced .ew-offer :is(.ew-bhero-rim, .ew-bhero-wash, .ew-borb-halo, .ew-borb-rays, .ew-borb-beams i, .ew-borb-core, .ew-borb-ring, .ew-offer-wash, .ew-offer-hint) {
-  animation-name: ew-fade-to-1 !important;
-  animation-fill-mode: forwards !important;
+.ew-ui.is-reduced .ew-offer :is(.ew-bgreet-fig, .ew-bhero, .ew-offer-vessel, .ew-borb-disc, .ew-borb-pool, .ew-borb-beams > i, .ew-bbanner-end, .ew-bframe-corner, .ew-offer-dim, .ew-bkey, .ew-bgreet-next) {
+  animation: ew-fade-in 160ms ease-out both !important;
 }
-.ew-ui.is-reduced .ew-offer :is(.ew-borb-flare, .ew-card-flash, .ew-bbanner-glint::before, .ew-gem-shine, .ew-card-sheen::before) {
+.ew-ui.is-reduced .ew-offer :is(.ew-bgreet-breath, .ew-bhero-fig, .ew-offer-vessel-in, .ew-bhero-rim, .ew-bhero-dark, .ew-bbanner-title, .ew-bgreet-chev, .ew-card-pointer, .ew-card-flash, .ew-card .ew-gem) {
   animation: none !important;
 }
-.ew-ui.is-reduced .ew-offer .ew-bframe-trace {
+.ew-ui.is-reduced .ew-offer :is(.ew-gem-shine, .ew-bbanner-glint)::before {
   animation: none !important;
-  stroke-dashoffset: 0;
 }
-.ew-ui.is-reduced .ew-offer.is-choosing .ew-card.is-dismissed .ew-card-in,
-.ew-ui.is-reduced .ew-offer.is-choosing .ew-card.is-chosen .ew-card-in {
-  animation-name: ew-fade-out !important;
-  animation-fill-mode: forwards !important;
+.ew-ui.is-reduced .ew-offer.is-choosing :is(.ew-offer-dim, .ew-bhero, .ew-offer-vessel, .ew-borb-disc, .ew-borb-pool, .ew-borb-beams, .ew-bframe-choose),
+.ew-ui.is-reduced .ew-offer.is-choosing .ew-card.is-chosen .ew-card-in,
+.ew-ui.is-reduced .ew-bgreet.is-leaving .ew-bgreet-fig {
+  animation: ew-fade-out 160ms ease-in both !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ew-offer *,
-  .ew-offer *::before,
-  .ew-offer *::after {
-    animation-name: ew-fade-in !important;
-    animation-duration: 160ms !important;
-    animation-delay: 0ms !important;
-    animation-iteration-count: 1 !important;
+  .ew-ui .ew-offer :is(.ew-rays, .ew-bhalo, .ew-bstreaks, .ew-bgreet-flare, .ew-bgreet-streak, .ew-bgreet-hot, .ew-borb-burst, .ew-borb-streak, .ew-borb-rings, .ew-borb-hot, .ew-card-wash, .ew-ambient) {
+    display: none !important;
   }
-  .ew-offer :is(.ew-bhero-rim, .ew-bhero-wash, .ew-borb-halo, .ew-borb-rays, .ew-borb-beams i, .ew-borb-core, .ew-borb-ring, .ew-offer-wash, .ew-offer-hint) {
-    animation-name: ew-fade-to-1 !important;
-    animation-fill-mode: forwards !important;
+  .ew-ui .ew-offer :is(.ew-bgreet-fig, .ew-bhero, .ew-offer-vessel, .ew-borb-disc, .ew-borb-pool, .ew-borb-beams > i, .ew-bbanner-end, .ew-bframe-corner, .ew-offer-dim, .ew-bkey, .ew-bgreet-next) {
+    animation: ew-fade-in 160ms ease-out both !important;
   }
-  .ew-offer :is(.ew-borb-flare, .ew-card-flash, .ew-gem-shine) {
+  .ew-ui .ew-offer :is(.ew-bgreet-breath, .ew-bhero-fig, .ew-offer-vessel-in, .ew-bhero-rim, .ew-bhero-dark, .ew-bbanner-title, .ew-bgreet-chev, .ew-card-pointer, .ew-card-flash, .ew-card .ew-gem) {
     animation: none !important;
   }
-  .ew-offer .ew-bframe-trace {
+  .ew-ui .ew-offer :is(.ew-gem-shine, .ew-bbanner-glint)::before {
     animation: none !important;
-    stroke-dashoffset: 0;
+  }
+  .ew-ui .ew-offer.is-choosing :is(.ew-offer-dim, .ew-bhero, .ew-offer-vessel, .ew-borb-disc, .ew-borb-pool, .ew-borb-beams, .ew-bframe-choose),
+  .ew-ui .ew-offer.is-choosing .ew-card.is-chosen .ew-card-in,
+  .ew-ui .ew-bgreet.is-leaving .ew-bgreet-fig {
+    animation: ew-fade-out 160ms ease-in both !important;
   }
 }
