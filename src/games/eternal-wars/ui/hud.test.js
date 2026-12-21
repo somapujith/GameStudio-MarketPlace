@@ -7,7 +7,10 @@ import {
   LASTKILL_MAX_MS,
   PIP_MAX,
   SLOT_ORDER,
-  TRAIL_HOLD,
+  BOSS_DRAIN,
+  CHUNK_HOLD,
+  HP_DRAIN,
+  ROOM_CARD,
   TRAY_SLOTS,
   bannerPush,
   bannerTick,
@@ -15,12 +18,14 @@ import {
   chargePips,
   currencyGain,
   defianceOf,
+  deniedCurrency,
   healthTicks,
   hudHidden,
-  joltOffset,
   levelPips,
   lowLevel,
+  majorPulse,
   markSeen,
+  mergeGain,
   promptIcon,
   promptParts,
   reduceHudVisibility,
@@ -29,8 +34,8 @@ import {
   shownCurrencies,
   seenSet,
   slotBlessing,
+  stepChunk,
   stepHealth,
-  stepTrail,
   trayChanges,
   trayLayout,
   traySig,
@@ -77,41 +82,62 @@ describe('the blessing tray', () => {
   });
 });
 
-describe('the prince bar (damage trail, heal sweep, flash, jolt)', () => {
+describe('the prince bar (recent-damage chunk, heal sweep, flash, major pulse)', () => {
   const run = (h, f, s, dt = 1 / 60) => {
     for (let t = 0; t < s; t += dt) stepHealth(h, f, dt);
     return h;
   };
-  it('a blow drops the fill at once; the chunk lingers HP_HOLD s, then drains; the bar flashes and jolts', () => {
+  it('a blow drops the fill at once; the chunk waits HP_HOLD s, then drains at a constant rate; the fill flashes', () => {
     const h = stepHealth({ shown: -1 }, 1, 0.016);
     expect(h).toMatchObject({ shown: 1, trail: 1, ghost: 1 });
     stepHealth(h, 0.6, 0.016);
     expect(h.shown).toBe(0.6);
     expect(h.trail).toBe(1);
-    expect(h.flash).toBeGreaterThan(0.9);
-    expect(h.jolt).toBeGreaterThan(0.5);
+    expect(h.flash).toBeGreaterThan(0.8);
+    expect(h.blows).toBe(1);
     run(h, 0.6, HP_HOLD - 0.05);
     expect(h.trail).toBe(1);
+    run(h, 0.6, 0.15);
+    expect(h.trail).toBeLessThan(1);
+    expect(h.trail).toBeGreaterThan(0.6);
     run(h, 0.6, 1.5);
     expect(h.trail).toBeCloseTo(0.6, 5);
     expect(h.flash).toBe(0);
-    expect(h.jolt).toBe(0);
-    expect(joltOffset(0, 1)).toBe(0);
-    expect(Math.abs(joltOffset(1, 0.02))).toBeLessThanOrEqual(5);
   });
-  it('a bigger blow jolts harder and drains faster', () => {
+  it('every blow restarts the wait, so a combo grows one chunk that drains once', () => {
+    const h = stepHealth({ shown: -1 }, 1, 0.016);
+    let f = 1;
+    for (let i = 0; i < 4; i++) {
+      f -= 0.05;
+      stepHealth(h, f, 0.016);
+      run(h, f, HP_HOLD * 0.8);
+      expect(h.trail).toBe(1); // still waiting after each blow
+    }
+    run(h, f, HP_HOLD);
+    expect(h.trail).toBeLessThan(1);
+    run(h, f, (1 - f) / HP_DRAIN + 0.05);
+    expect(h.trail).toBeCloseTo(f, 5);
+  });
+  it('a major blow (over a tenth of max health) pulses the bar to 1.1x: 10 ms up, 90 ms down', () => {
     const small = stepHealth(stepHealth({ shown: -1 }, 1, 0.016), 0.95, 0.016);
     const big = stepHealth(stepHealth({ shown: -1 }, 1, 0.016), 0.4, 0.016);
-    expect(big.jolt).toBeGreaterThan(small.jolt);
-    run(small, 0.95, HP_HOLD + 0.1);
-    run(big, 0.4, HP_HOLD + 0.1);
-    expect(1 - big.trail).toBeGreaterThan(1 - small.trail);
+    expect(small.majorT).toBeGreaterThan(1e8);
+    expect(big.majorT).toBe(0);
+    run(big, 0.4, 0.05);
+    expect(big.majorT).toBeCloseTo(0.05, 2);
+    expect(majorPulse(0)).toBe(1);
+    expect(majorPulse(0.01)).toBeCloseTo(1.1, 5);
+    expect(majorPulse(0.015)).toBe(1.1);
+    expect(majorPulse(0.065)).toBeCloseTo(1.05, 5);
+    expect(majorPulse(0.2)).toBe(1);
+    expect(majorPulse(1e9)).toBe(1);
   });
   it('a heal shows its ghost at once and the fill sweeps up into it', () => {
     const h = run(stepHealth({ shown: -1 }, 0.3, 0.016), 0.3, 0.1);
     stepHealth(h, 0.7, 0.016);
     expect(h.ghost).toBe(0.7);
     expect(h.healing).toBe(true);
+    expect(h.heals).toBe(1);
     expect(h.shown).toBeGreaterThan(0.3);
     expect(h.shown).toBeLessThan(0.4);
     run(h, 0.7, 0.2);
@@ -174,6 +200,13 @@ describe('charges, the prompt and banners', () => {
     expect(bannerPush(s, { kind: 'cleared' }, 11000)).toBe(s);
     expect(bannerPush(s, { kind: 'nope' }, 11000)).toBe(s);
     expect(bannerPush(null, { kind: 'cleared' }, 30000).cur.kind).toBe('cleared');
+  });
+  it('times banners as ink in, a hold, ink out: Chamber Cleared holds ~1.8 s, the room card 2.75 s', () => {
+    expect(BANNERS.cleared.hold).toBe(1800);
+    expect(BANNERS.cleared.ms).toBe(330 + 1800 + 500);
+    expect(ROOM_CARD.hold).toBe(2750);
+    expect(ROOM_CARD.ms).toBe(330 + 2750 + 500);
+    for (const b of Object.values(BANNERS)) expect(b.ms).toBeGreaterThan(b.hold);
   });
   it('names a fallen boss', () => {
     expect(bossTitle('Vritra', 'gatekeeper')).toBe('Vritra');
@@ -239,17 +272,20 @@ describe('HUD visibility', () => {
 });
 
 describe('health bar', () => {
-  it('the trail holds after a hit, then drains to the health; a heal lifts it at once', () => {
-    let t = stepTrail(-1, 0, 1, 0.016);
-    expect(t.trail).toBe(1);
-    t = stepTrail(t.trail, t.hold, 0.6, 0.1);
-    expect(t.trail).toBe(1);
-    t = stepTrail(t.trail, TRAIL_HOLD, 0.6, 0.1);
-    expect(t.trail).toBeLessThan(1);
-    expect(t.trail).toBeGreaterThan(0.6);
-    for (let i = 0; i < 100; i++) t = stepTrail(t.trail, t.hold, 0.6, 0.1);
-    expect(t.trail).toBe(0.6);
-    expect(stepTrail(0.6, 1, 0.9, 0.1)).toEqual({ trail: 0.9, hold: 0 });
+  it("the boss bar's chunk waits after the latest hit, then lingers down at 10 % a second; a heal skips it", () => {
+    const c = stepChunk({ hp: -1 }, 1, 0.016);
+    expect(c).toMatchObject({ hp: 1, trail: 1 });
+    stepChunk(c, 0.6, 0.1);
+    expect(c.trail).toBe(1);
+    stepChunk(c, 0.55, 0.1); // another hit restarts the wait
+    stepChunk(c, 0.55, CHUNK_HOLD - 0.1);
+    expect(c.trail).toBe(1);
+    stepChunk(c, 0.55, 1); // the wait is over: a second of draining
+    expect(c.trail).toBeCloseTo(1 - BOSS_DRAIN, 2);
+    for (let i = 0; i < 100; i++) stepChunk(c, 0.55, 0.1);
+    expect(c.trail).toBe(0.55);
+    expect(stepChunk({ hp: 0.6, trail: 0.7, wait: 0 }, 0.9, 0.1)).toMatchObject({ trail: 0.9, hp: 0.9 });
+    expect(HP_DRAIN).toBeGreaterThan(BOSS_DRAIN);
   });
   it('ticks every 25 health, none for junk or too many', () => {
     expect(healthTicks(100)).toEqual([0.25, 0.5, 0.75]);
@@ -260,6 +296,8 @@ describe('health bar', () => {
   });
   it('low health levels', () => {
     expect(lowLevel(1)).toBe(0);
+    expect(lowLevel(0.36)).toBe(0);
+    expect(lowLevel(0.35)).toBe(1); // the heartbeat starts at 35 %
     expect(lowLevel(0.29)).toBe(1);
     expect(lowLevel(0.1)).toBe(2);
     expect(lowLevel(0)).toBe(0); // dead: no pulse
@@ -286,6 +324,22 @@ describe('death defiance, currencies, the ledger and slots', () => {
     expect(currencyGain(40, 52)).toBe(12);
     expect(currencyGain(52, 40)).toBe(0);
     expect(currencyGain(1, 'x')).toBe(0);
+  });
+  it('merges gains into one "+N" while they keep coming within 2.2 s of the last', () => {
+    let l = mergeGain(null, 12, 1000);
+    expect(l).toMatchObject({ n: 12, key: 1000, merged: false });
+    l = mergeGain(l, 18, 2500);
+    expect(l).toMatchObject({ n: 30, key: 1000, merged: true });
+    l = mergeGain(l, 5, 4600); // 2.1 s after the last one: still merging
+    expect(l.n).toBe(35);
+    l = mergeGain(l, 4, 6900); // 2.3 s later: a new label
+    expect(l).toMatchObject({ n: 4, key: 6900, merged: false });
+  });
+  it("knows which currency a can't-afford message is about", () => {
+    expect(deniedCurrency('Not enough Ashtadhatu')).toBe('ashtadhatu');
+    expect(deniedCurrency('not enough gold')).toBe('gold');
+    expect(deniedCurrency('The door opens')).toBeNull();
+    expect(deniedCurrency(undefined)).toBeNull();
   });
   it('remembers offered blessings without duplicates or junk', () => {
     expect([...seenSet(null)]).toEqual([]);

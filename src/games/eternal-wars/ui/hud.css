@@ -1,18 +1,16 @@
 /* The HUD (UI agent). Painted bitmap pieces (public/art/eternal-wars/ui/painted, cut by tools/cut-painted-ui.py) and flat inked
    shapes: no panels, no glow. Sizes of painted pieces are in --pp (one pixel of the painted kit: 1 px at 4K, 0.5 px at 1080p).
    1080p footprint: the bar 422 x 36 px bottom left with its pips, the blessing tray ~120 px wide at the left edge, ~70 px of numbers
-   bottom right. Every piece has an entrance, an update and (where it can leave) an exit animation; reduced motion fades only. */
+   bottom right. Motion by kit/MOTION.md: every block slides in from its own edge; beats animate transform, opacity and colour only
+   (no filters, no layout); reduced motion fades only. */
 .ew-hud {
+  --hud-smooth: cubic-bezier(0.333, 0, 0.667, 1); /* exactly smoothstep (3t^2 - 2t^3) */
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 10;
-  transition: opacity 260ms var(--ew-ease-out);
   /* the flat diamond every pip, tab and frame here is cut to */
   --diamond: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-}
-.ew-hud.is-hidden {
-  opacity: 0;
 }
 .ew-hud .ew-anim {
   animation: ew-fade-in 320ms var(--ew-ease-out) both;
@@ -26,6 +24,63 @@
   position: absolute;
   right: 1.25em;
   bottom: 0.95em;
+}
+.ew-hud-l {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---- show / hide: each block slides 20-50 px from its own edge while it fades, 500 ms smoothstep, on its own (--pp: 0.5 px at
+   1080p, so 60 pp = Hades' 30 px). On mount (the HUD returns after a conversation) an animation; on hide / show a transition. */
+.ew-hud-bl,
+.ew-hud-br,
+.ew-hud-l,
+.ew-hud .ew-boss,
+.ew-hud .ew-hints {
+  --slide: calc(-60 * var(--pp)) 0;
+  transition:
+    translate var(--ew-t-hud) var(--hud-smooth),
+    opacity var(--ew-t-hud) var(--hud-smooth);
+  animation: ew-hud-slide var(--ew-t-hud) var(--hud-smooth) backwards;
+}
+.ew-hud-br {
+  --slide: calc(60 * var(--pp)) 0;
+}
+.ew-hud-l {
+  --slide: calc(-80 * var(--pp)) 0;
+  animation-delay: 60ms;
+}
+.ew-hud .ew-boss {
+  --slide: 0 calc(-40 * var(--pp));
+}
+.ew-hud .ew-hints {
+  --slide: 0 calc(40 * var(--pp));
+}
+@keyframes ew-hud-slide {
+  from {
+    translate: var(--slide);
+    opacity: 0;
+  }
+}
+.ew-hud.is-hidden .ew-hud-bl,
+.ew-hud.is-hidden .ew-hud-br,
+.ew-hud.is-hidden .ew-hud-l,
+.ew-hud.is-hidden .ew-boss,
+.ew-hud.is-hidden .ew-hints {
+  translate: var(--slide);
+  opacity: 0;
+}
+.ew-hud.is-hidden .ew-roomtitle,
+.ew-hud.is-hidden .ew-prompt,
+.ew-hud.is-hidden .ew-lowedge {
+  visibility: hidden;
+}
+.ew-ui.is-reduced .ew-hud-bl,
+.ew-ui.is-reduced .ew-hud-br,
+.ew-ui.is-reduced .ew-hud-l,
+.ew-ui.is-reduced .ew-hud .ew-boss,
+.ew-ui.is-reduced .ew-hud .ew-hints {
+  --slide: 0 0;
 }
 
 /* hard ink outline for text that sits straight on the world (no box behind it) */
@@ -53,7 +108,12 @@
   flex: none;
   width: calc(844 * var(--pp));
   height: calc(73 * var(--pp));
-  will-change: transform;
+  transform-origin: 50% 50%; /* a major blow pulses it to 1.1x (written by the loop) */
+}
+.ew-hpbar-body {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
 }
 .ew-hpbar-frame {
   position: absolute;
@@ -85,9 +145,9 @@
   background: linear-gradient(#fff1cf, #e7cf9c);
   opacity: 0.92;
 }
-/* where a heal is going: a pale jade ghost the fill sweeps into */
+/* where a heal is going: a pale gold ghost the fill sweeps into */
 .ew-hpbar-ghost {
-  background: linear-gradient(#e6ffc4, #8fd66a);
+  background: linear-gradient(#fff6d6 0 45%, #f1d283 45%);
   opacity: 0;
   transition: opacity 160ms;
 }
@@ -106,12 +166,27 @@
 .ew-hpbar.is-boss .ew-hpbar-fill {
   transition: clip-path 90ms linear;
 }
-/* the white flash of a blow (opacity written by the loop) */
+/* the pale flash of a blow (a hard frame or two, opacity written by the loop) */
 .ew-hpbar-flash {
   position: absolute;
   inset: 0;
   background: #fff6e2;
   opacity: 0;
+}
+/* the heartbeat's light (flat pale vermilion over the fill) and the heal's gold wash: opacity only */
+.ew-hpbar-beat,
+.ew-hpbar-wash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.ew-hpbar-beat {
+  background: linear-gradient(#ffd2b8 0 40%, #ff8a6a 40%);
+  clip-path: inset(0 calc((1 - var(--f, 1)) * 100%) 0 0);
+}
+.ew-hpbar-wash {
+  background: linear-gradient(#fff6d0 0 45%, #ffd36a 45%);
 }
 .ew-hpbar-tick {
   position: absolute;
@@ -126,15 +201,87 @@
   background: var(--ew-ink);
   box-shadow: calc(3 * var(--pp)) 0 0 rgba(243, 212, 138, 0.55);
 }
-.ew-vitals[data-low='1'] .ew-hpbar-fill {
-  animation: ew-hp-low 1s ease-in-out infinite;
+/* low health (35 % or less): a two-beat heartbeat every 1.65 s (BEAT.heartbeat). Beat A at 0: the bar lights to 0.5 and fades in
+   0.4 s, the body swells 1 %, the number pulses 1.25x (2 ms up, 98 ms down); beat B 150 ms later: the light again to 0.4 over 0.5 s,
+   the number 1.15x (45 ms up, held 50 ms, 105 ms down). The bar, its light and the number share the period, so they beat together. */
+.ew-vitals[data-low='1'] .ew-hpbar-beat,
+.ew-vitals[data-low='2'] .ew-hpbar-beat {
+  --f: 1;
+  animation: ew-beat-light 1650ms linear infinite;
 }
-.ew-vitals[data-low='2'] .ew-hpbar-fill {
-  animation: ew-hp-low 0.55s ease-in-out infinite;
+.ew-vitals[data-low='2'] .ew-hpbar-beat {
+  animation-name: ew-beat-light-2;
 }
-@keyframes ew-hp-low {
-  50% {
-    filter: brightness(1.55) saturate(1.2);
+.ew-vitals[data-low='1'] .ew-hpbar-body,
+.ew-vitals[data-low='2'] .ew-hpbar-body {
+  animation: ew-beat-body 1650ms linear infinite;
+}
+.ew-vitals[data-low='1'] .ew-hpbar-num b,
+.ew-vitals[data-low='2'] .ew-hpbar-num b {
+  animation: ew-beat-num 1650ms linear infinite;
+}
+@keyframes ew-beat-light {
+  0% {
+    opacity: 0.5;
+  }
+  9.08% {
+    opacity: 0.31;
+  }
+  9.09% {
+    opacity: 0.4;
+  }
+  39.4%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ew-beat-light-2 {
+  0% {
+    opacity: 0.7;
+  }
+  9.08% {
+    opacity: 0.45;
+  }
+  9.09% {
+    opacity: 0.6;
+  }
+  39.4%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ew-beat-body {
+  0% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  12% {
+    transform: scaleY(1.04) scaleX(1.01);
+    animation-timing-function: ease-in-out;
+  }
+  36%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes ew-beat-num {
+  0% {
+    transform: scale(1.25);
+    animation-timing-function: ease-out;
+  }
+  5.94%,
+  9.09% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  11.82%,
+  14.85% {
+    transform: scale(1.15);
+    animation-timing-function: ease-out;
+  }
+  21.2%,
+  100% {
+    transform: none;
   }
 }
 .ew-hpbar-num {
@@ -155,10 +302,10 @@
 }
 .ew-vitals[data-low='1'] .ew-hpbar-num b,
 .ew-vitals[data-low='2'] .ew-hpbar-num b {
-  color: #ff9c84;
+  color: #ff7a5e;
 }
 .ew-vitals.is-healing .ew-hpbar-num b {
-  color: #d6f7a6;
+  color: #ffe9a8;
 }
 
 /* the cast gems: inked crystals; the one refilling fills from the bottom in a paler wash; a spent one is an empty socket */
@@ -208,7 +355,36 @@
     linear-gradient(115deg, var(--gem-hi) 0 30%, var(--gem) 31% 62%, var(--gem-deep) 63%);
 }
 .ew-pip-gem[data-s='fill'] b {
-  filter: saturate(0.55) brightness(0.8);
+  /* the one refilling: a paler, duller wash (flat colours, no filter) */
+  background:
+    linear-gradient(to top, transparent calc(var(--f) * 100%), #241a2c 0),
+    linear-gradient(115deg, #8a6f7e 0 30%, #6e4b5e 31% 62%, #452838 63%);
+}
+/* the beat layer of a pip (Hud.jsx pipIn / pipOut): one bright frame when it is regained; its lit crystal dropping out when spent */
+.ew-pip-gem em,
+.ew-pip-dash em {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.ew-pip-gem em {
+  inset: 13% 15% 9%;
+  clip-path: polygon(50% 0, 100% 42%, 50% 100%, 0 42%);
+  background: linear-gradient(115deg, var(--gem-hi) 0 30%, var(--gem) 31% 62%, var(--gem-deep) 63%);
+}
+.ew-pip-gem em[data-k='flash'] {
+  inset: 0;
+  clip-path: polygon(50% 0, 100% 42%, 50% 100%, 0 42%);
+  background: #fffaf0;
+}
+.ew-pip-dash em {
+  inset: 22% 7%;
+  background: linear-gradient(#fff3cf, #e5b85e);
+}
+.ew-pip-dash em[data-k='flash'] {
+  inset: 0;
+  background: #fffaf0;
 }
 .ew-pip-gem[data-s='on'] b::after {
   content: '';
@@ -252,7 +428,9 @@
     linear-gradient(#fff3cf, #e5b85e);
 }
 .ew-pip-dash[data-s='fill'] b {
-  filter: saturate(0.4) brightness(0.62);
+  background:
+    linear-gradient(to right, transparent calc(var(--f) * 100%), #2a2130 0),
+    linear-gradient(#8f826a, #6e5a36);
 }
 
 /* death defiance: lotus buds above the bar's cap, lit while they last */
@@ -271,41 +449,63 @@
   opacity: 0.7;
 }
 
-/* low health: a crimson edge on the screen, breathing (a vignette, not a glow on the HUD) */
+/* low health: a crimson edge painted round the screen in hard bands (no blur), beating with the bar (same 1.65 s, two beats) */
 .ew-lowedge {
   position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(ellipse 80% 75% at center, transparent 62%, rgba(110, 6, 20, 0.36) 88%, rgba(60, 0, 10, 0.6) 100%);
+  background: radial-gradient(
+    ellipse 82% 78% at center,
+    transparent 0 66%,
+    rgba(110, 6, 20, 0.22) 66% 78%,
+    rgba(96, 4, 18, 0.4) 78% 90%,
+    rgba(60, 0, 10, 0.62) 90%
+  );
   transition: opacity 400ms;
 }
 .ew-hud:has(.ew-vitals[data-low='1']) .ew-lowedge,
 .ew-hud:has(.ew-vitals[data-low='2']) .ew-lowedge {
-  opacity: 1;
-  animation: ew-lowedge 1s ease-in-out infinite;
+  opacity: 0.55;
+  animation: ew-lowedge 1650ms linear infinite;
 }
 .ew-hud:has(.ew-vitals[data-low='2']) .ew-lowedge {
-  animation-duration: 0.55s;
+  animation-name: ew-lowedge-2;
 }
-/* a heartbeat: two quick beats, then rest */
 @keyframes ew-lowedge {
-  0%,
-  100% {
-    opacity: 0.5;
+  0% {
+    opacity: 0.9;
   }
-  14% {
+  9.08% {
+    opacity: 0.7;
+  }
+  9.09% {
+    opacity: 0.82;
+  }
+  45%,
+  100% {
+    opacity: 0.45;
+  }
+}
+@keyframes ew-lowedge-2 {
+  0% {
     opacity: 1;
   }
-  26% {
-    opacity: 0.66;
+  9.08% {
+    opacity: 0.8;
   }
-  38% {
+  9.09% {
     opacity: 0.95;
+  }
+  45%,
+  100% {
+    opacity: 0.62;
   }
 }
 .ew-ui.is-reduced .ew-lowedge,
-.ew-ui.is-reduced .ew-hpbar-fill,
+.ew-ui.is-reduced .ew-hpbar-beat,
+.ew-ui.is-reduced .ew-hpbar-body,
+.ew-ui.is-reduced .ew-hpbar-num b,
 .ew-ui.is-reduced .ew-gems .ew-pip-gem,
 .ew-ui.is-reduced .ew-hpbar-ghost {
   animation: none !important;
@@ -440,15 +640,16 @@
   background: linear-gradient(135deg, #fff3cf, #e0aa48);
 }
 .ew-bd-pips i.is-new {
-  animation: ew-pip-lit 700ms var(--ew-ease-out) both;
+  animation: ew-pip-lit 420ms var(--ew-ease-land) both;
 }
+/* a level pip lights: lands 3x and white-hot, cools to gold as it comes down (colour, not a filter) */
 @keyframes ew-pip-lit {
   0% {
     transform: scale(3);
-    filter: brightness(2.5);
+    background: #fffaf0;
   }
-  60% {
-    transform: scale(0.8);
+  35% {
+    background: #fffaf0;
   }
 }
 .ew-bd-lv {
@@ -478,36 +679,39 @@
   color: var(--ew-parch);
   text-shadow: var(--hud-ink);
 }
-/* a blessing taken: it drops into its place bright, overshoots, settles; a ring of its giver's colour bursts out of it */
+/* a blessing taken: it lands white-hot and too big (instant), comes down in 200 ms and cools to its own colours over 300 ms
+   (BEAT.giverCool); a few gold flecks fly off it and a ring of its giver's colour bursts out. The others glide to their new places
+   (Hud.jsx Tray, 250 ms). No filters: the heat is a flat layer over the diamond that cools white -> the giver's light -> gone. */
 .ew-bd.is-new .ew-bd-body {
-  animation: ew-bd-in 760ms var(--ew-ease-out) both;
+  animation: ew-bd-in 200ms var(--ew-ease-land) both;
 }
 @keyframes ew-bd-in {
   0% {
-    opacity: 0;
-    transform: translate(1.6em, -0.4em) scale(2.1) rotate(-10deg);
-    filter: brightness(2.6);
-  }
-  32% {
-    opacity: 1;
-    transform: scale(0.86);
-    filter: brightness(1.9);
-  }
-  58% {
-    transform: scale(1.09);
-    filter: brightness(1.2);
-  }
-  100% {
-    transform: none;
-    filter: none;
+    transform: scale(1.45);
   }
 }
 .ew-bd-flash {
   position: absolute;
-  inset: 10%;
+  inset: 4%;
   clip-path: var(--diamond);
-  background: radial-gradient(circle, #fffaf0 20%, var(--g-2, #ffe7a8) 75%);
-  animation: ew-fade-out 650ms 180ms ease-in both;
+  background: #fffaf0;
+  pointer-events: none;
+  animation: ew-bd-cool 340ms linear both;
+}
+@keyframes ew-bd-cool {
+  0%,
+  18% {
+    opacity: 1;
+    background: #fffaf0;
+  }
+  45% {
+    opacity: 0.85;
+    background: var(--g-2, #ffe7a8);
+  }
+  100% {
+    opacity: 0;
+    background: var(--g-1, #f3d48a);
+  }
 }
 .ew-bd-burst,
 .ew-bd-burst::after {
@@ -534,17 +738,16 @@
     transform: scale(2.3);
   }
 }
-/* a level gained: a bright pulse */
+/* a level gained: a pulse from 1.25x, the same cooling flash, a few flecks */
 .ew-bd.is-up .ew-bd-body {
-  animation: ew-bd-up 620ms var(--ew-ease-out);
+  animation: ew-bd-up 220ms var(--ew-ease-land) both;
+}
+.ew-bd.is-up .ew-bd-flash {
+  animation-duration: 260ms;
 }
 @keyframes ew-bd-up {
-  28% {
-    transform: scale(1.22);
-    filter: brightness(1.9);
-  }
-  60% {
-    transform: scale(0.96);
+  0% {
+    transform: scale(1.25);
   }
 }
 .ew-ui.is-reduced .ew-bd-burst,
@@ -555,6 +758,9 @@
 .ew-ui.is-reduced .ew-bd.is-up .ew-bd-body,
 .ew-ui.is-reduced .ew-bd-pips i.is-new {
   animation: ew-fade-in 200ms ease-out both;
+}
+.ew-ui.is-reduced .ew-bd-flash {
+  display: none;
 }
 
 /* ------------------------------------------------------------------ currencies: number then icon, bottom right */
@@ -583,152 +789,49 @@
   padding-top: 0.12em;
   transform-origin: 100% 60%;
 }
+/* "+N": gains that keep coming add into it (Hud.jsx Currency: it pulses and cools light gold -> parchment over 1.6 s each time);
+   2.2 s after the last one it fades in 400 ms */
 .ew-cur-gain {
   position: absolute;
   right: 100%;
   margin-right: 0.45em;
   font: 700 0.82em/1 var(--ew-font-text);
-  color: var(--ew-gold-1);
-  text-shadow: var(--hud-ink);
-  white-space: nowrap;
-  animation: ew-cur-gain 1300ms var(--ew-ease-out) forwards;
-}
-.ew-cur-gain.is-spend {
-  color: #ff9c84;
-  animation-name: ew-cur-spend;
-  animation-duration: 900ms;
-}
-@keyframes ew-cur-gain {
-  0% {
-    opacity: 0;
-    transform: translateX(0.6em) scale(0.7);
-  }
-  14% {
-    opacity: 1;
-    transform: scale(1.15);
-  }
-  26%,
-  72% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-0.5em);
-  }
-}
-@keyframes ew-cur-spend {
-  0% {
-    opacity: 0;
-  }
-  15%,
-  60% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(0.5em);
-  }
-}
-
-/* ------------------------------------------------------------------ the room title: between painted gold ends, on entry, then gone */
-.ew-roomtitle {
-  position: absolute;
-  top: 9vh;
-  left: 50%;
-  display: grid;
-  justify-items: center;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  animation: ew-roomtitle var(--title-ms, 2800ms) linear both;
-}
-.ew-roomtitle-deva {
-  font: 500 0.82em/1.2 var(--ew-font-text);
-  color: var(--ew-gold-1);
-  text-shadow: var(--hud-ink);
-  animation: ew-rise-in 420ms 120ms var(--ew-ease-out) both;
-}
-.ew-roomtitle-row {
-  display: flex;
-  align-items: center;
-  gap: 0.55em;
-}
-.ew-roomtitle-name {
-  font: 600 2.15em/1.05 var(--ew-font-display);
-  letter-spacing: 0.04em;
-  color: #f0e2c2;
-  text-shadow:
-    0 0.05em 0 var(--ew-ink),
-    0.03em 0 0 var(--ew-ink),
-    -0.03em 0 0 var(--ew-ink),
-    0 -0.03em 0 var(--ew-ink);
-  animation: ew-title-track 900ms var(--ew-ease-out) both;
-}
-/* the painted gold ends: they part outward from the name as it settles */
-.ew-roomtitle-end {
-  display: block;
-  flex: none;
-  width: calc(62 * var(--pp) * 1.15);
-  height: calc(90 * var(--pp) * 1.15);
-  background: url('/art/eternal-wars/ui/painted/chevron-l.webp') center / contain no-repeat;
-  animation: ew-end-l 700ms 80ms var(--ew-ease-out) both;
-}
-.ew-roomtitle-end.is-r {
-  background-image: url('/art/eternal-wars/ui/painted/chevron-r.webp');
-  animation-name: ew-end-r;
-}
-@keyframes ew-end-l {
-  from {
-    opacity: 0;
-    transform: translateX(1.6em);
-  }
-}
-@keyframes ew-end-r {
-  from {
-    opacity: 0;
-    transform: translateX(-1.6em);
-  }
-}
-@keyframes ew-title-track {
-  from {
-    opacity: 0;
-    letter-spacing: 0.3em;
-  }
-}
-.ew-roomtitle-rule {
-  width: calc(452 * var(--pp));
-  height: calc(9 * var(--pp));
-  margin: 0.3em 0 0.25em;
-  background: url('/art/eternal-wars/ui/painted/underline.webp') center / 100% 100% no-repeat;
-  animation: ew-rule-open 700ms 200ms var(--ew-ease-out) both;
-}
-@keyframes ew-rule-open {
-  from {
-    transform: scaleX(0);
-  }
-}
-.ew-roomtitle-sub {
-  font: 500 0.86em/1.2 var(--ew-font-text);
   color: var(--ew-parch);
   text-shadow: var(--hud-ink);
-  animation: ew-fade-in 400ms 420ms ease-out both;
+  white-space: nowrap;
+  transform-origin: 100% 60%;
 }
-@keyframes ew-roomtitle {
-  0% {
-    opacity: 0;
-  }
-  6% {
-    opacity: 1;
-  }
-  78% {
-    opacity: 1;
-    transform: translateX(-50%);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -0.4em);
-  }
+.ew-cur-gain.is-leaving {
+  animation: ew-fade-out 400ms ease-in forwards;
+}
+
+/* ------------------------------------------------------------------ the room's title card: a brush-stroke band (hud/InkBanner.jsx,
+   hud/banner.css), top centre, on entry; then gone */
+.ew-roomtitle.ew-ib {
+  position: absolute;
+  top: 7vh;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.ew-roomtitle .ew-ib-stage {
+  padding: 0.45em 4.2em 0.55em;
+}
+.ew-roomtitle .ew-ib-title {
+  font-size: 2.15em;
+  letter-spacing: 0.05em;
+  color: #f0e2c2;
+}
+.ew-roomtitle .ew-ib-sub {
+  font-size: 0.86em;
+}
+/* the painted gold ends beside a name (the boss bar's) */
+.ew-boss-name .ew-roomtitle-end {
+  display: block;
+  flex: none;
+  background: url('/art/eternal-wars/ui/painted/chevron-l.webp') center / contain no-repeat;
+}
+.ew-boss-name .ew-roomtitle-end.is-r {
+  background-image: url('/art/eternal-wars/ui/painted/chevron-r.webp');
 }
 
 /* ------------------------------------------------------------------ key hints (first chamber only) */
@@ -764,15 +867,6 @@
   gap: 0.1em;
   width: 32em;
   transform: translateX(-50%);
-}
-.ew-hud .ew-boss.ew-anim {
-  animation: ew-boss-in 700ms var(--ew-ease-out) both;
-}
-@keyframes ew-boss-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -0.8em);
-  }
 }
 .ew-boss-name {
   display: flex;
@@ -813,17 +907,18 @@
   transform: translateX(-50%);
   color: var(--ew-parch);
   white-space: nowrap;
-  animation: ew-prompt-in 340ms var(--ew-ease-back) both;
+  /* in: slides up and fades in 140 ms; the key cap pops 1.15 -> 1 in 120 ms as it arrives; out: faster (90 ms) */
+  animation: ew-prompt-in 140ms var(--ew-ease-land) both;
 }
 .ew-prompt.is-raised {
   bottom: 3.6em;
 }
 .ew-prompt.is-leaving {
-  animation: ew-prompt-out 200ms ease-in both;
+  animation: ew-prompt-out 90ms var(--ew-ease-leave) both;
 }
 .ew-prompt-key {
   font-size: 0.92em;
-  animation: ew-key-pop 420ms 140ms var(--ew-ease-back) both;
+  animation: ew-key-pop 120ms 60ms var(--ew-ease-land) both;
 }
 .ew-prompt-text {
   font: 600 0.92em/1 var(--ew-font-text);
@@ -840,7 +935,13 @@
   width: 1.75em;
   height: 1.75em;
   margin: -0.3em -0.35em -0.3em 0.05em;
-  animation: ew-pop-in 360ms 120ms var(--ew-ease-back) both;
+  animation: ew-prompt-icon 160ms 80ms var(--ew-ease-land) both;
+}
+@keyframes ew-prompt-icon {
+  from {
+    opacity: 0;
+    transform: scale(1.3);
+  }
 }
 .ew-prompt-icon .ew-articon,
 .ew-prompt-icon img {
@@ -851,21 +952,18 @@
 @keyframes ew-prompt-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 1.2em) scale(0.94);
-  }
-  60% {
-    opacity: 1;
+    transform: translate(-50%, 0.6em);
   }
 }
 @keyframes ew-prompt-out {
   to {
     opacity: 0;
-    transform: translate(-50%, 0.7em) scale(0.97);
+    transform: translate(-50%, 0.4em);
   }
 }
 @keyframes ew-key-pop {
   from {
-    transform: scale(1.5);
+    transform: scale(1.15);
   }
 }
 .ew-prompt.is-touch {

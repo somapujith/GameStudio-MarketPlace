@@ -1,20 +1,23 @@
-// Overlays (UI agent): toasts, the big banners and the hurt edge.
-//   toasts   `toast {text, tone, ms}` (any part) as small lines of text with an ink edge at the top; a currency or lotus toast gets its
-//            painted icon; a new blessing (`run:blessing`), a Soma level (`run:soma`) and a forge ember (`run:ember`) come on the
-//            painted plate with the icon in its rarity diamond, the name and who gave it
-//   banners  `run:cleared {punya, gold}` "Chamber Cleared" with what the chamber paid; `kill {boss: true}` "<Boss> Vanquished";
-//            `death-defiance` / `player-revive` "Death Defied"; `run:victory` "Victory". Between painted gold ends, over a dark band
-//            that opens from the centre, in the upper third; one at a time (hud.js bannerPush)
-//   hurt     `player-hurt {amount, hp}`: a crimson painted edge that fades (no blur, no glow)
+// Overlays (UI agent): toasts, the big banners and the hurt edge. Motion by kit/MOTION.md.
+//   toasts   `toast {text, tone, ms}` (any part) as small lines of text; a currency or lotus toast gets its painted icon; a new blessing
+//            (`run:blessing`), a Soma level (`run:soma`) and a forge ember (`run:ember`) come on the painted plate with the icon in its
+//            rarity diamond, the name and who gave it. The icon slams in (1.6x -> 1 in 200 ms), the words appear letter by letter
+//            (a 20 ms fade each, 2 ms apart, cooling from white-hot to their tone), hold, leave in 300 ms
+//   banners  `run:cleared {punya, gold}` "Chamber Cleared" with what the chamber paid (counting up); `kill {boss: true}` "<Boss>
+//            Vanquished"; `death-defiance` / `player-revive` "Death Defied"; `run:victory` "Victory". A brush-stroke ink band
+//            (hud/InkBanner.jsx) in the upper third; one at a time (hud.js bannerPush), each ink in, hold, ink out
+//   hurt     `player-hurt {amount, hp}`: a crimson edge painted in hard bands that fades: 0.3 s for a blow, ~1 s for a major one (over a
+//            tenth of max health). No blur, no glow
 import { useEffect, useRef, useState } from 'react';
 import { Icon, castIcon } from './Icons.jsx';
 import { blessingElement, fmtNum } from './format.js';
 import { giverInfo, rarityInfo } from './art.js';
-import { ArtIcon, Divider, IconFrame } from './kit/Kit.jsx';
+import { ArtIcon, IconFrame } from './kit/Kit.jsx';
 import { blessingIconUrl, iconUrl } from './kit/icons.js';
 import { uiSound } from './kit/sound.js';
-import { BANNERS, bannerPush, bannerTick, bossTitle } from './hud.js';
+import { BANNERS, HP_MAJOR, bannerPush, bannerTick, bossTitle } from './hud.js';
 import { installHudDebug } from './hudDebug.js';
+import { CountUp, InkBanner, useBannerOut } from './hud/InkBanner.jsx';
 import './overlays.css';
 
 let toastId = 0;
@@ -61,6 +64,20 @@ function ToastIcon({ t }) {
   ) : null;
 }
 
+/** The words of a toast as letters that fade in one after another (aria-hidden: the line itself is read once, from its label). */
+export function Letters({ text, start = 0, step = 2 }) {
+  const t = String(text ?? '');
+  return (
+    <span className="ew-letters" aria-hidden="true">
+      {Array.from(t).map((ch, i) => (
+        <span key={i} style={{ animationDelay: `${start + i * step}ms` }}>
+          {ch}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function Toasts({ game }) {
   const [list, setList] = useState([]);
   useEffect(() => installHudDebug(game), [game]); // (the toasts are always mounted: the HUD's debug hooks live here)
@@ -99,11 +116,19 @@ export function Toasts({ game }) {
   return (
     <div className="ew-toasts" role="status" aria-live="polite">
       {list.map((t) => (
-        <div key={t.id} className={`ew-toast is-${t.tone} ${t.leaving ? 'is-leaving' : ''} ${t.blessing ? 'is-blessing' : ''} ew-anim`}>
+        <div
+          key={t.id}
+          className={`ew-toast is-${t.tone} ${t.leaving ? 'is-leaving' : ''} ${t.blessing ? 'is-blessing' : ''}`}
+          aria-label={t.sub ? `${t.text}. ${t.sub}` : t.text}
+        >
           <ToastIcon t={t} />
           <span className="ew-toast-text">
-            {t.text}
-            {t.sub && <small>{t.sub}</small>}
+            <Letters text={t.text} start={90} />
+            {t.sub && (
+              <small>
+                <Letters text={t.sub} start={150 + String(t.text).length * 2} />
+              </small>
+            )}
           </span>
         </div>
       ))}
@@ -113,10 +138,16 @@ export function Toasts({ game }) {
 
 /** What a cleared chamber paid, for the banner: "+12 Punya · +30 gold" (empty when nothing). Pure. */
 export function clearedLine(d) {
+  return clearedParts(d)
+    .map((p) => `+${fmtNum(p.n)} ${p.label}`)
+    .join('  ·  ');
+}
+/** The same as parts to count up: [{ n, label }]. Pure. */
+export function clearedParts(d) {
   const parts = [];
-  if (Number(d?.punya) > 0) parts.push(`+${fmtNum(d.punya)} Punya`);
-  if (Number(d?.gold) > 0) parts.push(`+${fmtNum(d.gold)} gold`);
-  return parts.join('  ·  ');
+  if (Number(d?.punya) > 0) parts.push({ n: Number(d.punya), label: 'Punya' });
+  if (Number(d?.gold) > 0) parts.push({ n: Number(d.gold), label: 'gold' });
+  return parts;
 }
 export const BANNER_MS = BANNERS.cleared.ms;
 
@@ -124,7 +155,7 @@ export const BANNER_MS = BANNERS.cleared.ms;
 export function bannerFor(type, d, bossName = () => '') {
   switch (type) {
     case 'run:cleared':
-      return { kind: 'cleared', over: '', title: 'Chamber Cleared', sub: clearedLine(d) };
+      return { kind: 'cleared', over: '', title: 'Chamber Cleared', sub: clearedLine(d), parts: clearedParts(d) };
     case 'kill':
       if (!d?.boss) return null;
       return { kind: 'boss', over: bossTitle(d.name || bossName(d.kind), d.kind), title: 'Vanquished', sub: '' };
@@ -146,7 +177,8 @@ export function bannerFor(type, d, bossName = () => '') {
  * it paid, "<Boss> Vanquished" stamped over a seal, "Death Defied", the run's "Victory". A higher moment cuts a lower one short;
  * others wait their turn (hud.js bannerPush). An opened menu (not dialogue) clears it. Exported under its old name for index.jsx.
  */
-export function ClearedBanner({ game }) {
+export function ClearedBanner({ game, reduced }) {
+  const red = reduced ?? !!game.ctx?.quality?.reducedMotion;
   const [st, setSt] = useState(null);
   useEffect(() => {
     const ctx = game.ctx;
@@ -178,26 +210,39 @@ export function ClearedBanner({ game }) {
     };
   }, [game]);
   const b = st?.cur;
+  const ms = b ? BANNERS[b.kind]?.ms || BANNER_MS : 0;
+  const out = useBannerOut(b?.key, ms);
   if (!b) return null;
-  const ms = BANNERS[b.kind]?.ms || BANNER_MS;
+  // the rewards line counts up from 0 as the band lands
+  const sub = b.parts?.length
+    ? b.parts.map((p, i) => (
+        <span key={p.label} className="ew-banner-reward">
+          {i > 0 && <span className="ew-banner-dot">{'  ·  '}</span>}+
+          <CountUp value={p.n} delay={380 + i * 120} reduced={red} /> {p.label}
+        </span>
+      ))
+    : b.sub;
   return (
-    <div className={`ew-banner is-${b.kind}`} key={b.key} role="status" style={{ '--banner-ms': `${ms}ms` }}>
-      <span className="ew-banner-band" aria-hidden="true" />
-      {(b.kind === 'boss' || b.kind === 'victory') && <span className="ew-banner-seal" aria-hidden="true" />}
-      {b.over && <p className="ew-banner-over">{b.over}</p>}
-      <div className="ew-banner-row">
-        <span className="ew-banner-end is-l" aria-hidden="true" />
-        <p className="ew-banner-title">{b.title}</p>
-        <span className="ew-banner-end is-r" aria-hidden="true" />
-      </div>
-      <Divider size="l" className="ew-banner-div" />
-      {b.sub && <p className="ew-banner-sub">{b.sub}</p>}
-    </div>
+    <InkBanner
+      key={b.key}
+      kind={b.kind}
+      prefix="ew-banner"
+      over={b.over}
+      title={b.title}
+      sub={sub}
+      seal={b.kind === 'boss' || b.kind === 'victory'}
+      out={out}
+      ms={ms}
+      seed={Math.round(b.key) % 97}
+    />
   );
 }
 
 /** Strength of the hurt flash: a bigger share of max health flashes harder (0.45..1). */
 export const hurtStrength = (amount, maxHp) => Math.max(0.45, Math.min(1, 0.45 + ((Number(amount) || 0) / (maxHp > 0 ? maxHp : 100)) * 3));
+
+/** How long the hurt edge lasts (ms): 0.3 s for a blow, 1 s for a major one (over HP_MAJOR of max health). Pure. */
+export const hurtMs = (amount, maxHp) => ((Number(amount) || 0) > HP_MAJOR * (maxHp > 0 ? maxHp : 100) ? 1000 : 300);
 
 export function HurtVignette({ game, reduced }) {
   const ref = useRef(null);
@@ -206,8 +251,10 @@ export function HurtVignette({ game, reduced }) {
       game.ctx.on('player-hurt', (d) => {
         const el = ref.current;
         if (!el) return;
-        const a = hurtStrength(d?.amount, game.ctx.sim?.state?.player?.maxHp);
+        const maxHp = game.ctx.sim?.state?.player?.maxHp;
+        const a = hurtStrength(d?.amount, maxHp);
         el.style.setProperty('--hurt-a', String(reduced ? a * 0.6 : a));
+        el.style.setProperty('--hurt-ms', `${hurtMs(d?.amount, maxHp)}ms`);
         el.classList.remove('is-on');
         void el.offsetWidth; // restart the animation
         el.classList.add('is-on');

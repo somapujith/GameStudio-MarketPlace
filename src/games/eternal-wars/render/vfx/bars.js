@@ -1,6 +1,7 @@
 // Eternal Wars (UI): enemy health bars over their heads, in the three.js scene. createBarLayer({ ctx, root, anchors }) ->
 // { update(enemies, dt, hidden, opts), clear(), dispose() }. Every bar is one instance of ONE instanced quad (one draw call); the
-// fragment shader paints a slanted ink-framed bar: the health in coral, a cream chip-away trail behind it, a dark empty part.
+// fragment shader paints a slanted ink-framed bar: the health in coral, the pale recent-damage chunk behind it (it waits 0.25 s after the
+// latest hit, then drains: a full bar in 0.39 s), a dark empty part.
 // A bar appears when its enemy is first damaged, fades after BAR.show s without damage, drains and fades after a death.
 // Variants: armour (an Asura with a shield: a steel frame and a shield pip, dim while the shield is broken), elite (a gold frame).
 //   guard row  a shielded foe's guard (sim/tuning.js ENEMY[kind].guard blows) as a row of steel segments over the bar, leaning with
@@ -17,10 +18,12 @@ export const BAR = Object.freeze({
   fadeIn: 0.06,
   fadeOut: 0.45,
   deadShow: 0.55, // s a dead enemy's bar stays (its trail drains) before fading
-  hold: 0.32, // s the chip trail waits before draining
-  chipRate: 0.5, // health fraction per second (plus chipAccel x the gap): big chunks drain faster
-  chipAccel: 2.4,
-  flash: 0.12, // s the fill flashes white on a hit
+  // the recent-damage chunk (kit/MOTION.md "merge, don't spam"): the fill drops at once; the pale chunk waits `hold` s after the LATEST
+  // hit (each hit restarts the wait, so a combo grows one chunk), then drains at a constant rate: a full bar in 0.39 s
+  hold: 0.25,
+  chipRate: 1 / 0.39, // bar fractions per second
+  chipAccel: 0,
+  flash: 0.1, // s the fill flashes pale on a hit
   h: 0.2,
   w: Object.freeze({ spear: 1.25, dancer: 1.25, archer: 1.25, naga: 1.35, brute: 1.7, dummy: 1.3, default: 1.3 }),
   above: 0.38, // m above the head anchor

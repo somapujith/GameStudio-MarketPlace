@@ -1,32 +1,56 @@
-// Eternal Wars (feel): painted damage numbers in the three.js scene. createNumberLayer({ ctx, root }) -> { hit(d), heal(d, x, z), update(dt,
-// player, hidden), clear(), dispose() }. One glyph atlas painted once on a canvas (ink outline + drop shadow, a brushed fill, our palette),
-// every digit an instance of ONE InstancedBufferGeometry (one draw call), camera-facing, drawn over the scene. Pooled: no per-frame
-// allocations. Numbers pop and rise on a slight random arc; rapid hits on one target stack into one growing number; heavy and critical
-// blows are bigger (a crit shudders as it lands); a number never sits over the prince (it slides sideways off him). Words from the
-// same atlas: "BREAK!" when a shield's guard gives (`guard-break`), "DODGE" when a foe skips away (`dodge`): they stamp in over the
-// foe's bar and rise straight up. Reduced motion: no pop, no arc, no shudder, a slow rise.
+// Eternal Wars (feel / UI motion): painted damage numbers in the three.js scene. createNumberLayer({ ctx, root }) -> { hit(d), heal(d, x, z),
+// update(dt, player, hidden), clear(), dispose() }. One glyph atlas painted once on a canvas (ink outline + drop shadow, a brushed fill, our
+// palette), every digit an instance of ONE InstancedBufferGeometry (one draw call), camera-facing, drawn over the scene. Pooled: no
+// per-frame allocations. The motion follows kit/MOTION.md ("merge, don't spam"; "the UI runs on screen time"):
+//   hold    a number lands at full size (one instant punch, settled in 0.17 s) and HOLDS on its foe for NUM.stackWindow (0.25 s), riding
+//           with it. Another hit from the SAME source adds into it (the number pulses 1.1x) and keeps it holding 0.5 s more; a hit from a
+//           different source opens its own column beside it (0, +, -, three to a row, rows stacking up)
+//   leave   then it lets go: drifts up and to a random side on a jump-hang-glide curve, shrinks to 0.75 in 0.1 s and cools from its colour
+//           to dark ink while it fades (life ~0.8 s)
+//   crits   1.8x the size, crimson, collapse to half size in 75 ms and turn gold, a longer drift (life ~1.05 s)
+//   prince  his own damage in crimson beside him: a quick rise, shrinks at once, gone in ~0.55 s
+// Words from the same atlas: "BREAK!" when a shield's guard gives (`guard-break`), "DODGE" when a foe skips away (`dodge`): they stamp in
+// over the foe's bar and rise straight up. dt is REAL time (hit-stop and slow motion never slow a number). Reduced motion: no pop, no
+// jump, no shrink, a slow straight rise.
 import * as THREE from 'three';
 
 export const NUM = Object.freeze({
   cap: 32,
   glyphsPer: 6,
   life: 0.9,
-  lifeBig: 1.15,
-  stackWindow: 0.45, // s: another hit on the same target within this adds to its number
-  fade: 0.28,
-  size: Object.freeze({ small: 0.44, normal: 0.6, heavy: 0.78, big: 0.96 }), // glyph height, metres
-  rise: 2.3, // m/s up at the start (view space)
-  grav: 3.4, // m/s^2 pulling it back: a short arc that peaks ~0.7 s in
-  drift: Object.freeze([0.18, 0.5]), // m/s sideways, random side
+  lifeBig: 1.15, // no number outlives this (unless merges keep it holding)
+  stackWindow: 0.25, // s a fresh number holds on its foe; same-source hits inside the hold add into it
+  holdExtend: 0.5, // s each merged hit keeps it holding past that hit
+  holdMax: 2.5, // s: a never-ending combo still lets go
+  fade: 0.25,
+  size: Object.freeze({ small: 0.44, normal: 0.6, heavy: 0.78, big: 1.08 }), // glyph height, metres (a crit is 1.8x a normal number)
+  colX: 1.1, // m: a second / third source's column beside the first (view space)
+  rowY: 0.66, // m: rows of columns stack up
+  dx: 1.5, // m: the most a number drifts sideways as it leaves (random side and amount)
   above: 0.75, // m above the head anchor (clear of the health bar)
   avoid: 0.12, // extra margin (NDC fraction of the prince's half-width) kept clear around him
 });
 
 /** Fill colours (the base palette #18152f #ff5367 #ffce94 #ffe998, plus the element colours of the vfx). */
 export const NUM_COLOURS = Object.freeze({
-  physical: '#ffe998', heavy: '#ffc070', crit: '#ff5367', fire: '#ff9a4a', lightning: '#c4e6ff', water: '#7ae8dc', shadow: '#cfa6ff',
+  physical: '#fff4dc', heavy: '#ffc070', crit: '#ff5367', fire: '#ff9a4a', lightning: '#c4e6ff', water: '#7ae8dc', shadow: '#cfa6ff',
   venom: '#b6f06a', player: '#ff5367', heal: '#b9f27a', block: '#c9d3e0', break: '#ffd166', dodge: '#dfe6f2',
+  ink: '#1a1430', gold: '#ffc83a',
 });
+
+/**
+ * How each kind of number moves after it lands (s, m, scale). hold: s on the foe; tail: s from letting go to gone; rise / riseT: metres
+ * up over riseT s on the 1-D Bezier `ease` (0.99, 0.1: a jump, a hang, a glide; 0.99, 1: fast start, soft landing); shrinkAt / shrinkDur /
+ * shrinkTo: s after letting go, how fast, to what scale; inkAt / inkDur: when and how fast it cools to its end colour; fade: the last s;
+ * peak: the landing punch (instant, settles in 0.17 s).
+ */
+export const PROFILES = Object.freeze({
+  enemy: Object.freeze({ hold: 0.25, tail: 0.55, rise: 1.2, riseT: 1, ease: [0.99, 0.1], shrinkAt: 0.1, shrinkDur: 0.1, shrinkTo: 0.75, inkAt: 0.1, inkDur: 0.4, fade: 0.25, peak: 1.35 }),
+  crit: Object.freeze({ hold: 0.25, tail: 0.8, rise: 2.4, riseT: 2, ease: [0.99, 0.1], shrinkAt: 0.1, shrinkDur: 0.075, shrinkTo: 0.5, inkAt: 0.1, inkDur: 0.5, fade: 0.25, peak: 1.22 }),
+  heal: Object.freeze({ hold: 0.15, tail: 0.6, rise: 1.3, riseT: 1, ease: [0.99, 0.1], shrinkAt: 0.15, shrinkDur: 0.12, shrinkTo: 0.8, inkAt: 0, inkDur: 0, fade: 0.25, peak: 1.3 }),
+  player: Object.freeze({ hold: 0.1, tail: 0.45, rise: 1.5, riseT: 0.5, ease: [0.99, 1], shrinkAt: 0, shrinkDur: 0.045, shrinkTo: 0.55, inkAt: 0, inkDur: 0, fade: 0.06, peak: 1.25 }),
+});
+const profileOf = (n) => (n.crit && n.kind !== 'heal' && n.kind !== 'player' ? PROFILES.crit : PROFILES[n.kind] || PROFILES.enemy);
 
 /** The words a foe's moment shows (event -> text, colour, size). */
 export const WORDS = Object.freeze({
@@ -51,72 +75,136 @@ export function classifyHit(d) {
   return { kind: 'enemy', size: 'normal', colour: el || NUM_COLOURS.physical };
 }
 
+// colours as linear rgb (the shader ends in colorspace_fragment), parsed once per hex
+const RGB = new Map();
+function rgbOf(hex, out) {
+  let c = RGB.get(hex);
+  if (!c) {
+    const col = new THREE.Color(hex);
+    c = [col.r, col.g, col.b];
+    RGB.set(hex, c);
+  }
+  out[0] = c[0];
+  out[1] = c[1];
+  out[2] = c[2];
+  return out;
+}
+
 /** The pure pool of numbers. */
 export function createNumbers(cap = NUM.cap) {
   const list = [];
   for (let i = 0; i < cap; i++) {
-    list.push({ alive: false, target: '', kind: '', text: '', value: 0, crit: false, x: 0, y: 0, z: 0, age: 0, life: 1, size: 0.4, colour: '#ffffff', vx: 0, pop: 0, repop: 0, last: 0, stacks: 0, push: 0, pushTo: 0, born: 0 });
+    list.push({
+      alive: false, target: '', source: '', kind: '', text: '', value: 0, crit: false, x: 0, y: 0, z: 0, age: 0, hold: NUM.stackWindow, life: 1,
+      fade: NUM.fade, size: 0.4, colour: '#ffffff', c0: [1, 1, 1], c1: [1, 1, 1], vx: 0, dx: 0, col: 0, row: 0, slot: 0, repop: 0, last: 0,
+      stacks: 0, push: 0, pushTo: 0, born: 0,
+    });
   }
   return { list, clock: 0, seq: 0 };
 }
 
+/** The end colour a kind cools to: dark ink for foes' numbers, gold for a crit; heals and the prince's own keep theirs. */
+function endColour(kind, crit, colour) {
+  if (kind === 'heal' || kind === 'player' || kind === 'word') return colour;
+  return crit ? NUM_COLOURS.gold : NUM_COLOURS.ink;
+}
+
 /**
- * Add a number (or stack onto the live one of the same target and kind hit within NUM.stackWindow). Returns the entry.
- * o: { target, x, y, z, amount, kind, size ('small'|'normal'|'heavy'|'big'), colour, crit, rand () -> [0,1) }
+ * Add a number, or merge it into the live one of the same target, kind and source that is still holding (crits, blocks and words
+ * never merge). Returns the entry. o: { target, source, x, y, z, amount, kind, size ('small'|'normal'|'heavy'|'big'), colour, crit,
+ * text (words), rand () -> [0,1) }
  */
 export function addNumber(nums, o) {
   const now = nums.clock;
   const list = nums.list;
-  if (o.kind !== 'block' && o.kind !== 'word') {
+  const kind = o.kind || 'enemy';
+  const src = o.source || '';
+  if (kind !== 'block' && kind !== 'word' && !o.crit) {
     for (let i = 0; i < list.length; i++) {
       const n = list[i];
-      if (!n.alive || n.target !== o.target || n.kind !== o.kind || now - n.last > NUM.stackWindow) continue;
+      if (!n.alive || n.crit || n.target !== (o.target || '') || n.kind !== kind || n.source !== src || n.age > n.hold) continue;
       n.value += o.amount || 0;
       n.last = now;
       n.stacks++;
       n.repop = 1;
-      n.age = Math.min(n.age, 0.12);
-      n.crit = n.crit || !!o.crit;
+      n.hold = Math.min(NUM.holdMax, Math.max(n.hold, n.age + NUM.holdExtend));
+      n.life = n.hold + profileOf(n).tail;
       const s = NUM.size[o.size] || NUM.size.normal;
-      n.size = Math.max(n.size, s) * (n.stacks < 6 ? 1.04 : 1);
-      if (o.size === 'heavy' || o.size === 'big') n.colour = o.colour;
-      n.life = Math.max(n.life, o.size === 'heavy' || o.size === 'big' ? NUM.lifeBig : NUM.life);
+      if (s > n.size) n.size = s;
+      if (o.size === 'heavy' && o.colour) {
+        n.colour = o.colour;
+        rgbOf(o.colour, n.c0);
+      }
       return n;
     }
   }
   let slot = null;
-  for (let i = 0; i < list.length; i++) if (!list[i].alive) {
-    slot = list[i];
-    break;
-  }
+  for (let i = 0; i < list.length; i++)
+    if (!list[i].alive) {
+      slot = list[i];
+      break;
+    }
   if (!slot) {
     slot = list[0];
     for (let i = 1; i < list.length; i++) if (list[i].born < slot.born) slot = list[i];
   }
   const r = typeof o.rand === 'function' ? o.rand : Math.random;
-  const big = o.size === 'heavy' || o.size === 'big';
   slot.alive = true;
   slot.target = o.target || '';
-  slot.kind = o.kind || 'enemy';
-  slot.text = o.kind === 'word' ? String(o.text || '').slice(0, NUM.glyphsPer) : '';
+  slot.source = src;
+  slot.kind = kind;
+  slot.text = kind === 'word' ? String(o.text || '').slice(0, NUM.glyphsPer) : '';
   slot.value = o.amount || 0;
   slot.crit = !!o.crit;
   slot.x = o.x;
   slot.y = o.y;
   slot.z = o.z;
   slot.age = 0;
-  slot.life = big ? NUM.lifeBig : NUM.life;
   slot.size = NUM.size[o.size] || NUM.size.normal;
   slot.colour = o.colour || NUM_COLOURS.physical;
-  slot.vx = o.kind === 'word' ? 0 : (r() < 0.5 ? -1 : 1) * (NUM.drift[0] + r() * (NUM.drift[1] - NUM.drift[0]));
-  if (o.kind === 'word') slot.life = NUM.lifeBig;
-  slot.pop = 0;
+  rgbOf(slot.colour, slot.c0);
+  rgbOf(endColour(kind, slot.crit, slot.colour), slot.c1);
+  slot.vx = 0;
   slot.repop = 0;
   slot.last = now;
   slot.stacks = 0;
   slot.push = 0;
   slot.pushTo = 0;
+  slot.col = 0;
+  slot.row = 0;
+  slot.slot = 0;
   slot.born = ++nums.seq;
+  if (kind === 'word') {
+    slot.hold = 0;
+    slot.life = NUM.lifeBig;
+    slot.fade = NUM.fade;
+    slot.dx = 0;
+    return slot;
+  }
+  const p = profileOf(slot);
+  slot.hold = p.hold;
+  slot.life = p.hold + p.tail;
+  slot.fade = p.fade;
+  // where it drifts as it leaves: a random side and amount (the prince's own: straight up beside him)
+  slot.dx = kind === 'player' ? 0 : (r() * 2 - 1) * NUM.dx * (slot.crit ? 0.45 : 1);
+  // a different source on a foe that already shows a holding number opens the next free column (0, +, -; three to a row, rows up)
+  if (kind !== 'player' && slot.target) {
+    let used = 0;
+    for (let i = 0; i < list.length; i++) {
+      const n = list[i];
+      if (n !== slot && n.alive && n.target === slot.target && n.kind !== 'word' && n.age <= n.hold) used |= 1 << Math.min(30, n.slot);
+    }
+    let k = 0;
+    while (used & (1 << k) && k < 30) k++;
+    slot.slot = k;
+    slot.col = [0, 1, -1][k % 3] * NUM.colX;
+    slot.row = Math.floor(k / 3) * NUM.rowY;
+    if (slot.crit) {
+      // crits jitter a little in their row
+      slot.col += (r() * 2 - 1) * 0.18;
+      slot.row += (r() * 2 - 1) * 0.05;
+    }
+  }
   return slot;
 }
 
@@ -127,7 +215,7 @@ export function stepNumbers(nums, dt) {
     const n = list[i];
     if (!n.alive) continue;
     n.age += dt;
-    if (n.repop > 0) n.repop = Math.max(0, n.repop - dt / 0.12);
+    if (n.repop > 0) n.repop = Math.max(0, n.repop - dt / 0.1);
     n.push += (n.pushTo - n.push) * (1 - Math.exp(-dt * 22));
     if (n.age >= n.life) n.alive = false;
   }
@@ -142,38 +230,69 @@ export function numberText(n) {
   return n.crit ? `${v}!` : `${v}`;
 }
 
-/** Scale over a number's life: pops past full size and settles (stacking re-pops it a little). Reduced motion: none. */
+/** A 1-D cubic Bezier from 0 to 1 with control values a, b (the curves of kit/MOTION.md: 0.99/0.1 jump-hang-glide). */
+export function bez(t, a, b) {
+  const x = t <= 0 ? 0 : t >= 1 ? 1 : t;
+  const m = 1 - x;
+  return 3 * m * m * x * a + 3 * m * x * x * b + x * x * x;
+}
+
+/**
+ * The landing punch and the merge pulse: a number lands too big (instant), settles by 0.17 s; every merged hit pulses it 1.1x. Words
+ * stamp in from 2.2x. Reduced motion: none.
+ */
 export function popScale(n, reduced = false) {
   if (reduced) return 1;
   const a = n.age;
-  // words and crits stamp in from bigger
-  const peak = n.kind === 'word' ? 1.75 : n.crit ? 1.6 : 1.38;
-  const from = n.kind === 'word' ? 2.2 : 0.55;
-  let s;
-  if (a < 0.06) s = from + (peak - from) * (a / 0.06);
-  else if (a < 0.17) s = peak - (peak - 1) * ((a - 0.06) / 0.11);
-  else s = 1;
-  return s * (1 + 0.22 * n.repop);
+  if (n.kind === 'word') {
+    const s = a < 0.06 ? 2.2 + (1.75 - 2.2) * (a / 0.06) : a < 0.17 ? 1.75 - 0.75 * ((a - 0.06) / 0.11) : 1;
+    return s;
+  }
+  const peak = profileOf(n).peak;
+  const s = a < 0.06 ? peak : a < 0.17 ? peak - (peak - 1) * ((a - 0.06) / 0.11) : 1;
+  return s * (1 + 0.1 * (n.repop || 0));
 }
 
-/** A crit's shudder as it lands (view metres, sideways): a few fast swings that die out in 0.22 s. 0 for anything else. */
-export function shudderOf(n, reduced = false) {
-  if (reduced || !n.crit || n.age > 0.22) return 0;
-  return Math.sin(n.age * 95) * 0.06 * (1 - n.age / 0.22);
+/** The exit shrink: 1 while holding, then down to the kind's shrinkTo (0.75; a crit collapses to 0.5 in 75 ms). Reduced motion: 1. */
+export function shrinkOf(n, reduced = false) {
+  if (reduced || n.kind === 'word') return 1;
+  const p = profileOf(n);
+  const u = n.age - (n.hold ?? NUM.stackWindow) - p.shrinkAt;
+  if (u <= 0) return 1;
+  const k = p.shrinkDur > 0 ? Math.min(1, u / p.shrinkDur) : 1;
+  return 1 + (p.shrinkTo - 1) * k;
 }
 
+/** The colour now (linear rgb into out): its own while holding, cooling to its end colour (ink; gold for a crit) as it leaves. */
+export function tintOf(n, out = [0, 0, 0]) {
+  const p = n.kind === 'word' ? null : profileOf(n);
+  let k = 0;
+  if (p && p.inkDur > 0) k = Math.min(1, Math.max(0, (n.age - (n.hold ?? NUM.stackWindow) - p.inkAt) / p.inkDur));
+  out[0] = n.c0[0] + (n.c1[0] - n.c0[0]) * k;
+  out[1] = n.c0[1] + (n.c1[1] - n.c0[1]) * k;
+  out[2] = n.c0[2] + (n.c1[2] - n.c0[2]) * k;
+  return out;
+}
+
+/** Fully there from the first frame (no fade in), fading over its kind's last `fade` s. */
 export function alphaOf(n) {
   if (!n.alive) return 0;
   const left = n.life - n.age;
-  return Math.max(0, Math.min(1, n.age / 0.03, left / NUM.fade));
+  return Math.max(0, Math.min(1, left / (n.fade || NUM.fade)));
 }
 
-/** View-space offset (metres) of a number from its anchor: a short arc (reduced motion: a slow straight rise). */
+/**
+ * View-space offset (metres) of a number from its anchor: its column while it holds, then the drift up and aside on its kind's curve
+ * (reduced motion: a slow straight rise). Words rise straight up.
+ */
 export function offsetOf(n, reduced = false, out = { x: 0, y: 0 }) {
   const t = n.age;
+  const col = n.col || 0;
+  const row = n.row || 0;
+  const u = t - (n.hold ?? NUM.stackWindow);
   if (reduced) {
-    out.x = n.push;
-    out.y = 0.45 * t;
+    out.x = n.push + col;
+    out.y = row + 0.45 * Math.max(0, u);
     return out;
   }
   if (n.kind === 'word') {
@@ -182,8 +301,10 @@ export function offsetOf(n, reduced = false, out = { x: 0, y: 0 }) {
     out.y = 0.9 * (1 - Math.exp(-t * 2.2));
     return out;
   }
-  out.x = n.vx * t + n.push + shudderOf(n);
-  out.y = NUM.rise * t - 0.5 * NUM.grav * t * t;
+  const p = profileOf(n);
+  const k = u > 0 ? bez(u / p.riseT, p.ease[0], p.ease[1]) : 0;
+  out.x = col + (n.vx || 0) * t + (n.dx || 0) * k + n.push;
+  out.y = row + p.rise * k;
   return out;
 }
 
@@ -414,7 +535,7 @@ export function createNumberLayer({ ctx, root, anchors = null }) {
     const i = GLYPHS.indexOf(ch);
     return i < 0 ? 0 : i;
   };
-  const tint = new THREE.Color();
+  const tint = [1, 1, 1];
   const v = new THREE.Vector3();
   const off = { x: 0, y: 0 };
 
@@ -428,7 +549,9 @@ export function createNumberLayer({ ctx, root, anchors = null }) {
   if (typeof ctx?.on === 'function') for (const type of Object.keys(WORDS)) offs.push(ctx.on(type, (d) => word(type, d)));
 
   function place(d, cls, x, z) {
-    addNumber(nums, { target: d.target === 'player' ? 'player' : d.id || '', x, y: anchorY(d.target === 'player' ? 'player' : d.id) + NUM.above, z, amount: d.amount || 0, kind: cls.kind, size: cls.size, colour: cls.colour, crit: !!d.crit, rand });
+    // the source keys the merge: a combo of strikes grows one number, a cast landing at the same time gets its own column
+    const source = cls.kind === 'tick' ? `tick:${d.element || d.source || ''}` : String(d.source || d.weapon || '');
+    addNumber(nums, { target: d.target === 'player' ? 'player' : d.id || '', source, x, y: anchorY(d.target === 'player' ? 'player' : d.id) + NUM.above, z, amount: d.amount || 0, kind: cls.kind, size: cls.size, colour: cls.colour, crit: !!d.crit, rand });
   }
 
   return {
@@ -487,7 +610,16 @@ export function createNumberLayer({ ctx, root, anchors = null }) {
         const n = nums.list[i];
         if (!n.alive) continue;
         const text = numberText(n);
-        const s = n.size * popScale(n, red);
+        // while it holds, a foe's number rides with its foe (the anchor is the drawn head); then it lets go where it was
+        if (n.age <= n.hold && n.kind !== 'word' && n.kind !== 'heal' && n.target) {
+          const an = anchors?.get(n.target === 'player' ? 'player' : n.target);
+          if (an && Number.isFinite(an.x) && Number.isFinite(an.z)) {
+            n.x = an.x;
+            n.z = an.z;
+            if (Number.isFinite(an.y)) n.y = an.y + NUM.above;
+          }
+        }
+        const s = n.size * popScale(n, red) * shrinkOf(n, red);
         let width = 0;
         for (let c = 0; c < text.length && c < NUM.glyphsPer; c++) width += (atlas.advance[glyphIndex(text[c])] || 0.6) * s;
         width *= 0.88; // (the glyphs overlap, below)
@@ -508,7 +640,7 @@ export function createNumberLayer({ ctx, root, anchors = null }) {
           n.pushTo = n.vx >= 0 ? 0.75 : -0.75;
         }
         const a = alphaOf(n);
-        tint.set(n.colour);
+        tintOf(n, tint);
         let x0 = off.x - width / 2;
         for (let c = 0; c < text.length && c < NUM.glyphsPer && gi < G; c++) {
           const gIdx = glyphIndex(text[c]);
@@ -517,7 +649,7 @@ export function createNumberLayer({ ctx, root, anchors = null }) {
           aOff.setXY(gi, x0 + adv / 2, off.y);
           aSize.setX(gi, s);
           aU.setXY(gi, gIdx / GLYPHS.length, (gIdx + 1) / GLYPHS.length);
-          aTint.setXYZW(gi, tint.r, tint.g, tint.b, a);
+          aTint.setXYZW(gi, tint[0], tint[1], tint[2], a);
           x0 += adv * 0.88; // the ink outlines overlap a little, like hand lettering
           gi++;
         }

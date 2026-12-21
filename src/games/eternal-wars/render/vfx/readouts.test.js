@@ -1,7 +1,7 @@
 // The read-outs over foes (UI agent): the guard row and status badges of the enemy bars, the words of the damage numbers.
 import { describe, expect, it } from 'vitest';
 import { BAR, STATUS_ORDER, badgeLook, createBar, guardLeft, guardRowBox, statusBadges, stepBar, stepGuard } from './bars.js';
-import { GLYPHS, NUM, WORDS, addNumber, createNumbers, numberText, offsetOf, popScale, shudderOf, stepNumbers } from './numbers.js';
+import { GLYPHS, NUM, NUM_COLOURS, PROFILES, WORDS, addNumber, alphaOf, bez, createNumbers, numberText, offsetOf, popScale, shrinkOf, stepNumbers, tintOf } from './numbers.js';
 import { ENEMY } from '../../sim/tuning.js';
 
 describe('enemy bars: the guard row', () => {
@@ -84,12 +84,90 @@ describe('damage numbers: words and crits', () => {
     expect(o.y).toBeGreaterThan(0.4);
     expect(w.life).toBe(NUM.lifeBig);
   });
-  it('a crit shudders as it lands, then holds still; nothing else does', () => {
-    const c = { crit: true, age: 0.012, kind: 'enemy' };
-    expect(Math.abs(shudderOf(c))).toBeGreaterThan(0.02);
-    expect(shudderOf({ ...c, age: 0.3 })).toBe(0);
-    expect(shudderOf({ ...c, crit: false })).toBe(0);
-    expect(shudderOf(c, true)).toBe(0);
-    expect(popScale({ crit: true, age: 0.06, repop: 0, kind: 'enemy' })).toBeGreaterThan(popScale({ crit: false, age: 0.06, repop: 0, kind: 'enemy' }));
+  it('a crit is 1.8x a number, lands crimson, collapses to half size in 75 ms and turns gold', () => {
+    const nums = createNumbers(8);
+    const rand = () => 0.5;
+    const c = addNumber(nums, { target: 'e1', source: 'strike', x: 0, y: 2, z: 0, amount: 30, kind: 'enemy', size: 'big', colour: NUM_COLOURS.crit, crit: true, rand });
+    expect(NUM.size.big / NUM.size.normal).toBeCloseTo(1.8, 5);
+    expect(numberText(c)).toBe('30!');
+    const t0 = tintOf(c);
+    stepNumbers(nums, c.hold + PROFILES.crit.shrinkAt + PROFILES.crit.shrinkDur + 0.001);
+    expect(shrinkOf(c)).toBeCloseTo(0.5, 5);
+    stepNumbers(nums, 0.5);
+    const t1 = tintOf(c);
+    expect(t1[1]).toBeGreaterThan(t0[1]); // red -> gold: green comes up
+    expect(c.life).toBeGreaterThan(1);
+    expect(c.life).toBeLessThanOrEqual(NUM.lifeBig);
+    // a crit never merges, not even with another crit of the same source
+    const c2 = addNumber(nums, { target: 'e1', source: 'strike', x: 0, y: 2, z: 0, amount: 30, kind: 'enemy', size: 'big', crit: true, rand });
+    expect(c2).not.toBe(c);
+  });
+});
+
+describe('damage numbers: hold, merge, columns, the drift (kit/MOTION.md)', () => {
+  const rand = () => 0.75;
+  const hit = (nums, o) => addNumber(nums, { target: 'e1', source: 'strike', x: 0, y: 2, z: 0, amount: 10, kind: 'enemy', size: 'normal', colour: '#ffffff', rand, ...o });
+  it('same-source hits inside the hold merge into one number that pulses 1.1x and holds 0.5 s past the latest hit', () => {
+    const nums = createNumbers(8);
+    const a = hit(nums);
+    expect(a.hold).toBe(NUM.stackWindow);
+    stepNumbers(nums, 0.2);
+    expect(hit(nums)).toBe(a);
+    expect(numberText(a)).toBe('20');
+    expect(a.hold).toBeCloseTo(0.7, 5);
+    stepNumbers(nums, 0.11);
+    expect(a.repop).toBe(0); // the pulse snapped back in 0.1 s
+    stepNumbers(nums, 0.3);
+    expect(hit(nums, { amount: 5 })).toBe(a); // still holding (0.61 s < 0.7 s)
+    expect(numberText(a)).toBe('25');
+    stepNumbers(nums, 0.6);
+    expect(hit(nums)).not.toBe(a); // let go: a fresh number
+  });
+  it('a different source opens the next column: 0, +, -, three to a row, rows going up', () => {
+    const nums = createNumbers(12);
+    const a = hit(nums, { source: 'strike' });
+    const b = hit(nums, { source: 'cast' });
+    const c = hit(nums, { source: 'special' });
+    const d = hit(nums, { source: 'dash' });
+    expect([a.col, b.col, c.col, d.col]).toEqual([0, NUM.colX, -NUM.colX, 0]);
+    expect(d.row).toBeCloseTo(NUM.rowY, 5);
+    expect(hit(nums, { target: 'e2', source: 'cast' }).col).toBe(0); // another foe starts its own
+    stepNumbers(nums, NUM.stackWindow + 0.01); // all let go: the next starts at column 0 again
+    expect(hit(nums, { source: 'zap' }).col).toBe(0);
+  });
+  it('holds still, then drifts up and aside on a jump-hang-glide curve, shrinks to 0.75 and cools to ink while it fades', () => {
+    const nums = createNumbers(4);
+    const n = hit(nums);
+    stepNumbers(nums, 0.2);
+    expect(offsetOf(n)).toEqual({ x: 0, y: 0 }); // holding
+    expect(shrinkOf(n)).toBe(1);
+    stepNumbers(nums, 0.05 + 0.15);
+    const early = offsetOf(n).y;
+    expect(early).toBeGreaterThan(0.3 * PROFILES.enemy.rise); // the jump: a third of the rise in 0.15 s
+    expect(Math.abs(offsetOf(n).x)).toBeGreaterThan(0);
+    expect(shrinkOf(n)).toBeCloseTo(0.875, 5); // halfway down to 0.75
+    stepNumbers(nums, 0.2);
+    expect(shrinkOf(n)).toBe(0.75);
+    expect(offsetOf(n).y - early).toBeLessThan(early * 0.6); // the hang: the next 0.2 s rise little more
+    expect(tintOf(n)[0]).toBeLessThan(0.5); // cooling to ink
+    expect(alphaOf(n)).toBeLessThan(1);
+    expect(n.life).toBeCloseTo(0.8, 5);
+    stepNumbers(nums, 0.3);
+    expect(n.alive).toBe(false);
+    expect(bez(0, 0.99, 0.1)).toBe(0);
+    expect(bez(1, 0.99, 0.1)).toBe(1);
+    expect(bez(0.3, 0.99, 0.1)).toBeGreaterThan(0.45);
+  });
+  it('lands with one instant punch (no growing in), and reduced motion has none of it', () => {
+    const nums = createNumbers(4);
+    const n = hit(nums);
+    expect(popScale(n)).toBeGreaterThan(1.3);
+    stepNumbers(nums, 0.18);
+    expect(popScale(n)).toBe(1);
+    expect(popScale({ ...n, age: 0 }, true)).toBe(1);
+    stepNumbers(nums, 0.3);
+    expect(shrinkOf(n, true)).toBe(1);
+    expect(offsetOf(n, true).x).toBe(0);
+    expect(alphaOf({ alive: true, age: 0, life: 0.8 })).toBe(1); // no fade in
   });
 });

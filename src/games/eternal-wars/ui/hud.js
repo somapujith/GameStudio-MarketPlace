@@ -1,5 +1,7 @@
-// Pure HUD logic (UI agent), unit-tested in hud.test.js: visibility during cinematics / the last-kill moment, the health trail,
-// segment ticks, death defiance, currency gains and the "new blessing" ledger.
+// Pure HUD logic (UI agent), unit-tested in hud.test.js: visibility during cinematics / the last-kill moment, the health bar (the
+// recent-damage chunk, the major-hit pulse, the low-health heartbeat), segment ticks, death defiance, currency gains and their merged
+// "+N", the "new blessing" ledger, banners. Timings follow kit/MOTION.md (kit/motion.js BEAT).
+import { BEAT } from './kit/motion.js';
 
 /**
  * HUD visibility reducer. The combat HUD hides while a cinematic runs (view:cinematic {active}) and during the last-kill moment
@@ -36,16 +38,25 @@ export function reduceHudVisibility(state = HUD_SHOWN, ev = {}) {
 export const hudHidden = (vis, snap) => !!(vis?.cine || vis?.lastkill || snap?.cinematic?.active);
 
 /**
- * The damage trail behind the health fill: it holds for HOLD seconds after a hit, then drains at RATE per second toward the health;
- * a heal moves it up at once. Returns { trail, hold }.
+ * A recent-damage chunk (the boss bar's; the prince's lives in stepHealth, the foes' in render/vfx/bars.js): the fill drops at once, the
+ * pale chunk waits `hold` s after the LATEST hit (each hit restarts the wait, so a combo grows one chunk), then drains at a constant
+ * `rate` (bar fractions per second); a heal skips it. c: { hp, trail, wait } (mutated and returned; hp < 0 = not started).
  */
-export const TRAIL_HOLD = 0.4;
-export const TRAIL_RATE = 0.55;
-export function stepTrail(trail, hold, fr, dt) {
-  if (!(trail >= 0) || fr >= trail) return { trail: fr, hold: 0 };
-  const h = hold + dt;
-  if (h <= TRAIL_HOLD) return { trail, hold: h };
-  return { trail: Math.max(fr, trail - dt * TRAIL_RATE), hold: h };
+export const CHUNK_HOLD = 0.25;
+export const BOSS_DRAIN = 0.1; // a boss's chunk lingers: 10 % of the bar per second
+export function stepChunk(c, fr, dt, hold = CHUNK_HOLD, rate = BOSS_DRAIN) {
+  const f = Number.isFinite(fr) ? Math.min(1, Math.max(0, fr)) : 0;
+  if (!(c.hp >= 0) || f >= c.trail) {
+    c.hp = f;
+    c.trail = f;
+    c.wait = 0;
+    return c;
+  }
+  if (f < c.hp - 1e-5) c.wait = hold; // a hit: (re)start the wait
+  c.hp = f;
+  if (c.wait > 0) c.wait = Math.max(0, c.wait - dt);
+  else c.trail = Math.max(f, c.trail - dt * rate);
+  return c;
 }
 
 /** Health tick marks every `step` points: [0.25, 0.5, 0.75] for 100 max health. At most 15 ticks (else none). */
@@ -57,8 +68,9 @@ export function healthTicks(maxHp, step = 25) {
   return Array.from({ length: n }, (_, i) => Math.round((((i + 1) * step) / m) * 10000) / 10000);
 }
 
-/** How urgent the low-health pulse is: 0 (fine), 1 (under 30 %), 2 (under 15 %). */
-export const lowLevel = (fr) => (fr > 0 && fr < 0.15 ? 2 : fr > 0 && fr < 0.3 ? 1 : 0);
+/** How urgent the low-health heartbeat is: 0 (fine), 1 (35 % or less), 2 (under 15 %). The beat is the same; level 2 paints harder. */
+export const LOW_HP = 0.35;
+export const lowLevel = (fr) => (fr > 0 && fr < 0.15 ? 2 : fr > 0 && fr <= LOW_HP ? 1 : 0);
 
 /**
  * Death defiance (the hall's Second life): { left, max } or null when the prince has none. Reads what the run publishes
@@ -81,6 +93,22 @@ export function defianceOf(snap = {}) {
 /** A currency change worth a pop: the gain (> 0) or 0. The first value seen (prev null) never pops. */
 export const currencyGain = (prev, next) =>
   prev == null || !Number.isFinite(Number(next)) ? 0 : Math.max(0, Math.round(Number(next) - Number(prev)));
+
+/**
+ * The "+N" beside a currency ("merge, don't spam"): a gain within BEAT.deltaMerge ms of the last one adds into the running total (same
+ * key: the label stays and pulses); a later one starts a new label. label: { n, at, key } | null. Returns the new label.
+ */
+export function mergeGain(label, gain, now) {
+  const g = Math.round(Number(gain) || 0);
+  if (label && now - label.at < BEAT.deltaMerge) return { n: label.n + g, at: now, key: label.key, merged: true };
+  return { n: g, at: now, key: now, merged: false };
+}
+
+/** The currency a "can't afford" message is about ("Not enough Ashtadhatu" -> 'ashtadhatu'), or null. */
+export function deniedCurrency(text) {
+  const m = /not enough\s+(gold|punya|ashtadhatu)/i.exec(String(text || ''));
+  return m ? m[1].toLowerCase() : null;
+}
 
 /** The "new" ledger: which blessing ids the player has seen offered before (saved by the UI in ctx.save 'seenBlessings'). */
 export function seenSet(raw) {
@@ -182,22 +210,25 @@ export function levelPips(level) {
 
 // ---------------------------------------------------------------------------------------------------------------- the health bar
 /**
- * The prince's bar, one step (mutates and returns h). h: { shown, trail, ghost, hold, flash, jolt, healing } (fractions 0..1).
- *   damage  the fill drops at once; the lost chunk (trail) lingers HP_HOLD s, then drains (faster for a big chunk); the fill flashes
- *           and the bar jolts by the size of the blow
- *   heal    a pale ghost segment shows where the health is going; the fill sweeps up into it (HP_HEAL_RATE + a share of the gap)
+ * The prince's bar, one step (mutates and returns h). h: { shown, trail, ghost, hold, flash, healing, majorT, blows, heals }.
+ *   damage  the fill drops at once; the recent-damage chunk (trail) waits HP_HOLD s after the LATEST blow (a combo grows one chunk),
+ *           then drains at HP_DRAIN; the fill flashes for a frame or two. A major blow (over HP_MAJOR of max health) restarts majorT
+ *           (the bar's 1.1x pulse, majorPulse)
+ *   heal    a pale ghost segment shows where the health is going; the fill sweeps up into it (HP_HEAL_RATE + a share of the gap);
+ *           `heals` counts heals begun (the view's gold wash)
  */
-export const HP_HOLD = 0.45;
-export const HP_DRAIN = 0.32;
-export const HP_DRAIN_ACCEL = 2.2;
+export const HP_HOLD = 0.25;
+export const HP_DRAIN = 1.4; // bar fractions per second: a 20 % chunk drains in ~0.14 s
 export const HP_HEAL_RATE = 0.28;
+export const HP_MAJOR = 0.1;
 export function stepHealth(h, fr, dt) {
   const f = Number.isFinite(fr) ? Math.min(1, Math.max(0, fr)) : 0;
   if (!(h.shown >= 0)) {
-    Object.assign(h, { shown: f, trail: f, ghost: f, hold: 0, flash: 0, jolt: 0, healing: false });
+    Object.assign(h, { shown: f, trail: f, ghost: f, hold: 0, flash: 0, healing: false, majorT: 1e9, blows: 0, heals: 0 });
     return h;
   }
   const eps = 1e-4;
+  if (h.majorT < 1e9) h.majorT += dt;
   if (f < h.shown - eps) {
     // a blow: from what was SHOWN (a heal still sweeping in counts as had)
     const lost = h.shown - f;
@@ -207,8 +238,10 @@ export function stepHealth(h, fr, dt) {
     h.healing = false;
     h.hold = HP_HOLD;
     h.flash = 1;
-    h.jolt = Math.min(1, 0.35 + lost * 5);
+    h.blows = (h.blows || 0) + 1;
+    if (lost > HP_MAJOR) h.majorT = 0;
   } else if (f > h.ghost + eps) {
+    if (!h.healing) h.heals = (h.heals || 0) + 1;
     h.ghost = f;
     h.healing = true;
   } else if (f < h.ghost - eps) h.ghost = Math.max(f, h.shown);
@@ -222,16 +255,17 @@ export function stepHealth(h, fr, dt) {
   }
   if (h.trail < h.shown) h.trail = h.shown;
   if (h.hold > 0) h.hold = Math.max(0, h.hold - dt);
-  else if (h.trail > h.shown) h.trail = Math.max(h.shown, h.trail - dt * (HP_DRAIN + (h.trail - h.shown) * HP_DRAIN_ACCEL));
-  h.flash = Math.max(0, h.flash - dt / 0.2);
-  h.jolt = Math.max(0, h.jolt - dt / 0.28);
+  else if (h.trail > h.shown) h.trail = Math.max(h.shown, h.trail - dt * HP_DRAIN);
+  h.flash = Math.max(0, h.flash - dt / 0.1);
   return h;
 }
 
-/** The bar's jolt offset in px (a damped shake, 0 when still): a sideways kick that rings out. */
-export function joltOffset(jolt, t, px = 5) {
-  if (!(jolt > 0)) return 0;
-  return Math.sin(t * 70) * jolt * jolt * px;
+/** The bar's scale `t` s after a major blow: up to 1.1 in 10 ms, held 10 ms, back down in 90 ms (start too big, come down). */
+export function majorPulse(t) {
+  if (!(t >= 0) || t >= 0.11) return 1;
+  if (t < 0.01) return 1 + 0.1 * (t / 0.01);
+  if (t < 0.02) return 1.1;
+  return 1.1 - 0.1 * ((t - 0.02) / 0.09);
 }
 
 // ---------------------------------------------------------------------------------------------------------------- charges
@@ -271,13 +305,19 @@ export function promptParts(text) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- banners
-/** Banner kinds: how long each stays (ms) and its rank (a higher rank is never interrupted by a lower one). */
+/**
+ * Banner kinds: how long each stays (ms: the ink lands in BEAT.bannerIn, holds `hold`, leaves in BEAT.bannerOut) and its rank (a
+ * higher rank is never interrupted by a lower one). "Chamber Cleared" holds ~1.8 s; the room's title card holds BEAT.bannerHold.
+ */
+const banner = (hold, rank) => Object.freeze({ ms: BEAT.bannerIn + hold + BEAT.bannerOut, hold, rank });
 export const BANNERS = Object.freeze({
-  cleared: Object.freeze({ ms: 2300, rank: 1 }),
-  defied: Object.freeze({ ms: 1800, rank: 2 }),
-  boss: Object.freeze({ ms: 3600, rank: 3 }),
-  victory: Object.freeze({ ms: 4200, rank: 4 }),
+  cleared: banner(1800, 1),
+  defied: banner(1200, 2),
+  boss: banner(2770, 3),
+  victory: banner(3370, 4),
 });
+/** The room / realm title card: in BEAT.bannerIn, hold BEAT.bannerHold (2.75 s), out BEAT.bannerOut. */
+export const ROOM_CARD = banner(BEAT.bannerHold, 0);
 
 /**
  * The banner queue (pure). state: { cur: banner|null, until: ms, queue: [banner], bossAt: ms }; banner: { kind, title, sub, key }.

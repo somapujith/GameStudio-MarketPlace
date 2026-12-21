@@ -1,0 +1,228 @@
+/* The brush-stroke banner (hud/InkBanner.jsx): the room's title card and the big moments. Flat lacquer and beaten gold in hard bands,
+   painted out of wet ink (kit/ink.css); the words land, creep and cool to vermilion as they go. No glow, no blur. The callers place it
+   (.ew-roomtitle in hud.css, .ew-banner in overlays.css) and size its parts. Animated: transform, scale, opacity, colour, the stepped mask. */
+.ew-ib {
+  --ib-ms: 3000ms;
+  --ib-title-c: #f3e4c2;
+  --ib-end-w: calc(62 * var(--pp) * 1.25);
+  --ib-end-h: calc(90 * var(--pp) * 1.25);
+  --ib-ink:
+    0 0.05em 0 var(--ew-ink), 0.03em 0 0 var(--ew-ink), -0.03em 0 0 var(--ew-ink), 0 -0.03em 0 var(--ew-ink),
+    0 0.09em 0 rgba(7, 5, 11, 0.6);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ew-ib-stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  padding: 0.6em 4.4em 0.7em;
+}
+
+/* ---- the band: two halves painted out from the centre (stroke-r leftwards, stroke rightwards), ragged brush ends */
+.ew-ib-band {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(3% 3%, 97% 3%, 98.6% 19%, 96.9% 35%, 99.6% 52%, 97.3% 69%, 100% 85%, 96.2% 97%, 3.8% 97%, 0 86%, 2.7% 67%, 0.3% 50%, 2.6% 33%, 0.8% 17%);
+}
+.ew-ib-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.5%;
+  /* lacquer between beaten-gold rules, in hard bands */
+  background: linear-gradient(
+    180deg,
+    transparent 0 3%,
+    var(--ew-gold-2) 3% 6.5%,
+    var(--ew-ink) 6.5% 10%,
+    rgba(26, 17, 38, 0.92) 10% 18%,
+    rgba(17, 11, 26, 0.9) 18% 82%,
+    rgba(26, 17, 38, 0.92) 82% 90%,
+    var(--ew-ink) 90% 93.5%,
+    var(--ew-gold-2) 93.5% 97%,
+    transparent 97%
+  );
+}
+.ew-ib-half.is-l {
+  left: 0;
+}
+.ew-ib-half.is-r {
+  right: 0;
+}
+.ew-ib-blot {
+  z-index: -2;
+}
+.ew-ib-leaf {
+  --leaf-c: var(--ew-gold-3); /* screened over dark lacquer: a burnished flash, not a wash */
+}
+
+/* ---- the words */
+.ew-ib-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+.ew-ib-title {
+  margin: 0;
+  font: 600 2.15em/1.05 var(--ew-font-display);
+  letter-spacing: 0.06em;
+  color: var(--ib-title-c);
+  text-shadow: var(--ib-ink);
+  /* lands from 1.2x in 120 ms (readable by ~270 ms), then creeps ~6 % larger for as long as it stays */
+  animation:
+    ew-ib-land 120ms var(--ew-ease-land) 150ms both,
+    ew-ib-creep var(--ib-ms) linear 270ms both;
+}
+@keyframes ew-ib-land {
+  from {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+@keyframes ew-ib-creep {
+  from {
+    scale: 1;
+  }
+  to {
+    scale: 1.06;
+  }
+}
+/* the painted gold end caps flare in as the band reaches them */
+.ew-ib-end {
+  display: block;
+  flex: none;
+  width: var(--ib-end-w);
+  height: var(--ib-end-h);
+  background: url('/art/eternal-wars/ui/painted/chevron-l.webp') center / contain no-repeat;
+  animation: ew-ib-flare 160ms var(--ew-ease-land) 230ms both;
+}
+.ew-ib-end.is-r {
+  background-image: url('/art/eternal-wars/ui/painted/chevron-r.webp');
+}
+@keyframes ew-ib-flare {
+  0% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+  40% {
+    opacity: 1;
+  }
+}
+.ew-ib-over,
+.ew-ib-deva,
+.ew-ib-sub {
+  margin: 0;
+  color: var(--ew-parch);
+  text-shadow: var(--ib-ink);
+  animation: ew-ib-rise 220ms var(--ew-ease-land) 240ms both;
+}
+.ew-ib-over {
+  font: 600 0.95em/1.2 var(--ew-font-text);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ew-gold-1);
+}
+.ew-ib-deva {
+  font: 500 0.82em/1.2 var(--ew-font-text);
+  color: var(--ew-gold-1);
+}
+.ew-ib-sub {
+  margin-top: 0.2em;
+  font: 600 0.95em/1.1 var(--ew-font-text);
+  animation-delay: 300ms;
+}
+.ew-ib-sub b {
+  font-weight: 700;
+  color: var(--ew-gold-1);
+}
+@keyframes ew-ib-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+}
+.ew-ib-rule {
+  display: block;
+  width: calc(452 * var(--pp));
+  height: calc(9 * var(--pp));
+  margin: 0.22em 0 0.1em;
+  background: url('/art/eternal-wars/ui/painted/underline.webp') center / 100% 100% no-repeat;
+  animation: ew-ib-rule 260ms var(--ew-ease-land) 110ms both;
+}
+@keyframes ew-ib-rule {
+  from {
+    transform: scaleX(0);
+  }
+}
+.ew-ib-seal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -1;
+  width: calc(138 * var(--pp) * 2.4);
+  height: calc(133 * var(--pp) * 2.4);
+  margin: calc(-133 * var(--pp) * 1.2) 0 0 calc(-138 * var(--pp) * 1.2);
+  background: url('/art/eternal-wars/ui/painted/seal.webp') center / contain no-repeat;
+  opacity: 0.4;
+  animation: ew-ib-seal 260ms var(--ew-ease-land) 120ms both;
+}
+@keyframes ew-ib-seal {
+  0% {
+    opacity: 0;
+    transform: scale(1.8) rotate(-14deg);
+  }
+}
+
+/* ---- the exit: the words cool to vermilion while they fade; the band is eaten back into the centre (kit .ew-ink-out) */
+.ew-ib.is-out .ew-ib-title {
+  animation:
+    ew-ib-land 120ms var(--ew-ease-land) 150ms both,
+    ew-ib-creep var(--ib-ms) linear 270ms both,
+    ew-ib-cool var(--ew-t-hud, 500ms) ease-in forwards;
+}
+.ew-ib.is-out .ew-ib-over,
+.ew-ib.is-out .ew-ib-deva,
+.ew-ib.is-out .ew-ib-sub {
+  animation:
+    ew-ib-rise 220ms var(--ew-ease-land) 240ms both,
+    ew-ib-cool calc(var(--ew-t-hud, 500ms) * 0.8) ease-in forwards;
+}
+.ew-ib.is-out .ew-ib-end,
+.ew-ib.is-out .ew-ib-rule,
+.ew-ib.is-out .ew-ib-seal {
+  animation: ew-fade-out 300ms ease-in forwards;
+}
+@keyframes ew-ib-cool {
+  0% {
+    color: var(--ib-title-c);
+  }
+  45% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    color: var(--ew-vermilion);
+  }
+}
+
+/* ---- reduced motion: the band and the words simply fade in and out */
+.ew-ui.is-reduced .ew-ib-stage > :not(.ew-ib-band),
+.ew-ui.is-reduced .ew-ib-row > * {
+  animation: ew-fade-in 160ms ease-out both !important;
+}
+.ew-ui.is-reduced .ew-ib.is-out .ew-ib-stage {
+  animation: ew-fade-out 300ms ease-in forwards;
+}
+.ew-ui.is-reduced .ew-ib.is-out .ew-ib-stage > :not(.ew-ib-band),
+.ew-ui.is-reduced .ew-ib.is-out .ew-ib-row > * {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-ib-title {
+    animation: ew-fade-in 160ms ease-out both;
+  }
+}
