@@ -197,6 +197,12 @@ export default function dhanush(L) {
       uArmR: [0.6, 0, -0.3], fArmR: [-0.6, 0, 0], handR: [0.2, 0, 0],
       thighL: [-1.0, 0, 0.1], shinL: [1.1, 0, 0], thighR: [0.7, 0, -0.1], shinR: [0.1, 0, 0], _s: 1.1, _y: -0.22,
     }),
+    // the divine cast thrown from the free (right) hand, the bow swung low and out of the way in the left
+    cast: [
+      [0, null],
+      [0.35, P({ ...L.lungeR, hips: [0, 0.1, 0], spine: [0.05, 0.3, 0], chest: [0, 0.15, 0], head: [-0.15, -0.25, 0], uArmR: [-2.05, -0.2, -0.1], fArmR: [-0.1, 0, 0], handR: [0.4, 0, 0], uArmL: [0.15, 0.2, 0.32], fArmL: [-0.45, 0, 0], handL: [0, 0, 0.17], _shield: -1.35 }), easeOut],
+      [1, P({ ...L.lungeR, hips: [0, 0.1, 0], spine: [0.08, 0.3, 0], chest: [0, 0.15, 0], head: [-0.12, -0.25, 0], uArmR: [-1.75, -0.2, -0.1], fArmR: [-0.2, 0, 0], handR: [0.6, 0, 0], uArmL: [0.12, 0.2, 0.32], fArmL: [-0.5, 0, 0], handL: [0, 0, 0.17], _shield: -1.35 })],
+    ],
     charge: pose('CHARGE'),
     release: pose('RELEASE'),
     // the bow carried low in the left hand along the run (its string up), the right arm pumping against the right leg

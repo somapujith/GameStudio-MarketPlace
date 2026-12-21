@@ -244,8 +244,8 @@ export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8 }) {
       const ay = fy * ca + (uz * fx - ux * fz) * sa + uy * dot;
       const az = fz * ca + (ux * fy - uy * fx) * sa + uz * dot;
       for (let r = 0; r < ARROW_RINGS.length; r++) {
-        const [s, rad] = ARROW_RINGS[r];
-        ring(pos, nor, o + r * SIDES, mid.x + ax * s, mid.y + ay * s, mid.z + az * s, ax, ay, az, rad);
+        const s = ARROW_RINGS[r][0];
+        ring(pos, nor, o + r * SIDES, mid.x + ax * s, mid.y + ay * s, mid.z + az * s, ax, ay, az, ARROW_RINGS[r][1]);
       }
       const j = (o + ARROW_RINGS.length * SIDES) * 3;
       pos.array[j] = mid.x + ax * ARROW_LEN;
