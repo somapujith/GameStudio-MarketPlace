@@ -123,37 +123,22 @@ export default function gada(L) {
     return out;
   }
 
-  // the legs: each foot flat on the floor at [x, z] in the body frame (lifted: [x, z, height])
-  function legFK(tx, tz, sx) {
-    const qt = q(tx, 0, tz);
-    return new THREE.Vector3(0, -THIGH, 0).applyQuaternion(qt).add(new THREE.Vector3(0, -SHIN, 0).applyQuaternion(qt.multiply(q(sx, 0, 0))));
-  }
+  // the legs: each foot flat on the floor at [x, z] in the body frame (lifted: [x, z, height]). Closed form: the knee sets the hip-to-ankle
+  // length, the thigh's z swings the leg out to the foot's side, its x pitches it to the foot (rotation order YXZ, the thigh's y = 0)
   function plant(out, side, foot) {
     const H = frameOf(out, 'hips');
     const hip = H.pos.clone().add(off(`thigh${side}`).applyQuaternion(H.rot));
     const T = new THREE.Vector3(foot[0], FLOOR + (foot[2] || 0), foot[1]).sub(hip).applyQuaternion(H.inv);
-    T.setLength(Math.min(T.length(), THIGH + SHIN - 2e-3));
-    // from the planar solution (the knee forward), a few Newton steps on (thigh x, thigh z, shin x)
-    const beta = Math.acos(Math.min(1, T.length() / (THIGH + SHIN)));
-    const v = [-(Math.atan2(T.z, Math.hypot(T.x, T.y)) + beta), Math.atan2(T.x, -T.y), 2 * beta];
-    for (let it = 0; it < 24; it++) {
-      const f0 = legFK(v[0], v[1], v[2]).sub(T);
-      if (f0.length() < 1e-5) break;
-      const J = [];
-      for (let k = 0; k < 3; k++) {
-        const w2 = v.slice();
-        w2[k] += 1e-4;
-        J.push(legFK(w2[0], w2[1], w2[2]).sub(T).sub(f0).divideScalar(1e-4));
-      }
-      const M = new THREE.Matrix3().set(J[0].x, J[1].x, J[2].x, J[0].y, J[1].y, J[2].y, J[0].z, J[1].z, J[2].z);
-      if (Math.abs(M.determinant()) < 1e-9) break;
-      const step = f0.applyMatrix3(M.invert());
-      v[0] -= step.x;
-      v[1] -= step.y;
-      v[2] = Math.max(0.02, v[2] - step.z);
-    }
-    out.set([v[0], 0, v[1]], B[`thigh${side}`] * 3);
-    out.set([v[2], 0, 0], B[`shin${side}`] * 3);
+    const len = Math.min(T.length(), THIGH + SHIN - 2e-3);
+    T.setLength(len);
+    const sx = Math.acos(Math.max(-1, Math.min(1, (len * len - THIGH * THIGH - SHIN * SHIN) / (2 * THIGH * SHIN))));
+    const a = THIGH + SHIN * Math.cos(sx);
+    const b = SHIN * Math.sin(sx);
+    const tz = Math.asin(Math.max(-1, Math.min(1, T.x / a)));
+    const c = a * Math.cos(tz);
+    const tx = Math.atan2(T.z, T.y) - Math.atan2(-b, -c);
+    out.set([Math.atan2(Math.sin(tx), Math.cos(tx)), 0, tz], B[`thigh${side}`] * 3);
+    out.set([sx, 0, 0], B[`shin${side}`] * 3);
   }
 
   // the arms' angles of a baked sample written whole turns nearest the previous sample's, so blending two neighbouring samples never
@@ -297,9 +282,10 @@ export default function gada(L) {
       { L: [0.2, 0.42], R: [-0.24, -0.32] }, [-0.1, 0.95, 0.42], [-0.6, 0.5]),
   };
 
-  // ---------------------------------------------------------------- the dash: a shoulder charge, the mace tucked tight across the body
-  const DASH = solve(key('dash', { hips: [0, -0.45, 0], spine: [0.5, -0.2, -0.06], chest: [0.1, -0.1, 0], head: [-0.4, 0.55, 0], _s: 1.12 },
-    { L: [0.14, 0.5, 0.04], R: [-0.16, -0.5, 0.12] }, [-0.2, 1.2, 0.35], [-2.0, 0.8]));
+  // ---------------------------------------------------------------- the dash: a shoulder charge, the left shoulder driving, head down,
+  // the mace hugged to the chest and trailing back past the right hip like a ram
+  const DASH = solve(key('dash', { hips: [0, -0.5, 0], spine: [0.55, -0.25, -0.06], chest: [0.12, -0.1, 0], head: [-0.45, 0.7, 0], _s: 1.12 },
+    { L: [0.14, 0.5, 0.04], R: [-0.16, -0.5, 0.12] }, [-0.15, 1.15, 0.3], [-2.3, 0.15]));
 
   // ---------------------------------------------------------------- the special (the slam): raised overhead and held, then the smash
   const CHARGE = solve(key('charge', { hips: [0, -0.06, 0], spine: [-0.26, 0, 0], chest: [-0.14, 0, 0], head: [0.26, 0.04, 0], _y: -0.16 },
