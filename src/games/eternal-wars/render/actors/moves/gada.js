@@ -352,7 +352,8 @@ export default function gada(L) {
     charge: CHARGE,
     release: RELEASE,
     // held a hand's width up the haft from the model's grip (so the left fist fits below the right one), tipped across the fist
-    arms: [{ hand: 'R', id: 'gada', at: [0, UP_HAFT * ST, -UP_HAFT * CT], rot: [TILT, 0, 0] }],
+    // (scaled up a fifth: a war mace reads massive at gameplay distance, and its head comes closer to the blow's reach)
+    arms: [{ hand: 'R', id: 'gada', at: [0, UP_HAFT * ST, -UP_HAFT * CT], rot: [TILT, 0, 0], scale: 1.2 }],
   };
   gada.report = report;
   return set;
