@@ -687,9 +687,9 @@ export function writeRibbons(b, geo, inv) {
         const mx = wx * NRM_X[c] + bx * NRM_Y[c];
         const my = wy * NRM_X[c] + by * NRM_Y[c];
         const mz = wz * NRM_X[c] + bz * NRM_Y[c];
-        let lx = e[0] * mx + e[4] * my + e[8] * mz;
-        let ly = e[1] * mx + e[5] * my + e[9] * mz;
-        let lz = e[2] * mx + e[6] * my + e[10] * mz;
+        const lx = e[0] * mx + e[4] * my + e[8] * mz;
+        const ly = e[1] * mx + e[5] * my + e[9] * mz;
+        const lz = e[2] * mx + e[6] * my + e[10] * mz;
         const ll = Math.hypot(lx, ly, lz) || 1;
         na[v] = lx / ll;
         na[v + 1] = ly / ll;
@@ -751,7 +751,7 @@ export function attachBlade(h) {
   let st = pool.find((p) => !p.h || !p.h.group.parent);
   if (!st) {
     const b = createBlade();
-    st = { b, geo: createBladeGeometry(b), h: null, actor: null, P: new Float32Array(NF) };
+    st = { b, geo: createBladeGeometry(b), h: null, actor: null, clip: null };
     pool.push(st);
   }
   if (st.h && st.h !== h) st.h.urumiBlade = null;
