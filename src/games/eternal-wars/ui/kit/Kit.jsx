@@ -10,12 +10,77 @@
 //   ArtIcon      a painted icon (kit/icons.js) with the SVG glyph as the fallback
 //   IconFrame    a painted icon in a small diamond frame whose metal is the rarity (bronze, silver-blue, violet-gold, gold)
 // Animated pieces carry the class ew-anim (reduced motion turns them into a plain fade, ew.css).
+// Motion of the controls (kit/MOTION.md rule 5, kit.css): focus / hover = 100 ms to 1.05x and a 3 px lift, the brighter painted plate,
+// one white-hot frame and painted chevrons snapping in; press = 90 ms to 0.97x. Helpers for every screen:
+//   Halo         small gold flecks drifting off the edges of the focused rich row (instead of a bigger scale)
+//   Success      one frame of gold leaf + flecks, mounted (keyed) the moment something good happens
+//   refuse(el)   the refusal: a red flash and a 3-6 px shake for ~0.3 s (the caller plays uiSound 'error')
+//   idleStyle()  a desynchronised loop: a random duration (+-30 %) and a negative delay, so no two loops pulse together
 import { forwardRef, memo, useEffect, useState } from 'react';
 import { Corner, Crest, Flourish, Lotus, Rays, Rosette } from './Ornaments.jsx';
 import { iconKnown, onIconKnown, probeIcon } from './icons.js';
+import { Flecks, Leaf, rand32 } from './ink.js';
 import './kit.css';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
+
+/**
+ * The timing of one copy of an idle loop: duration `baseMs` +- `spread` (seeded), started part-way through (a negative delay).
+ * Pure: idleStyle(3, 4000) is always the same; spread it with a different seed per copy.
+ */
+export function idleStyle(seed, baseMs, spread = 0.3) {
+  const r = rand32(Math.round(seed * 7919) + 17);
+  const dur = Math.round(baseMs * (1 - spread + r() * spread * 2));
+  return { animationDuration: `${dur}ms`, animationDelay: `${-Math.round(r() * dur)}ms` };
+}
+
+/** The flecks of a halo: n points along the edges of a box (in %), each with its own drift timing. Pure. */
+export function haloSpecs(n = 8, seed = 1) {
+  const r = rand32(seed);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const side = i % 4; // top, right, bottom, left in turn, so every edge sheds
+    const t = Math.round(8 + r() * 84);
+    const at = side === 0 ? [t, 0] : side === 1 ? [100, t] : side === 2 ? [t, 100] : [0, t];
+    const dur = Math.round(1000 + r() * 1000); // each fleck lives 1-2 s
+    out.push({ x: at[0], y: at[1], dur, delay: -Math.round(r() * dur), dx: +((r() - 0.5) * 1.2).toFixed(2), s: +(0.5 + r() * 0.5).toFixed(2) });
+  }
+  return out;
+}
+
+/** Gold flecks shed from the edges of the focused rich row (visible only on :focus / [data-cur] / .is-sel; CSS loops, no JS). */
+export const Halo = memo(function Halo({ n = 8, seed = 1, className = '' }) {
+  return (
+    <span className={cx('ew-halo', className)} aria-hidden="true">
+      {haloSpecs(n, seed).map((f, i) => (
+        <i
+          key={i}
+          style={{ left: `${f.x}%`, top: `${f.y}%`, '--hx': `${f.dx}em`, '--hs': f.s, animationDuration: `${f.dur}ms`, animationDelay: `${f.delay}ms` }}
+        />
+      ))}
+    </span>
+  );
+});
+
+/** A success beat inside a positioned parent: one leaf frame and flecks. Mount it keyed to the event (key changes replay it). */
+export function Success({ delay = 0, n = 9, seed = 1, x = '50%', y = '50%', dir = -90, arc = 160, spread = 3.2, leaf = true }) {
+  return (
+    <>
+      {leaf && <Leaf delay={delay} />}
+      <Flecks n={n} seed={seed} x={x} y={y} dir={dir} arc={arc} spread={spread} delay={delay} />
+    </>
+  );
+}
+
+/** The refusal on any element: a red flash + a small shake (CSS .ew-refuse, ~320 ms), replayed on each call. */
+export function refuse(el) {
+  if (!el?.classList) return;
+  el.classList.remove('ew-refuse');
+  void el.offsetWidth; // restart the animation
+  el.classList.add('ew-refuse');
+  clearTimeout(el.__ewRefuse);
+  el.__ewRefuse = setTimeout(() => el.classList.remove('ew-refuse'), 360);
+}
 
 // `corners` is kept for callers: the painted panel carries its own lotus corners.
 // eslint-disable-next-line no-unused-vars
@@ -30,13 +95,14 @@ export function Frame({ as: Tag = 'div', kind = 'panel', corners = true, crest =
 }
 
 export const Plate = forwardRef(function Plate(
-  { tone = 'primary', size = 'md', glyph = null, icon = null, className = '', children, ...rest },
+  { tone = 'primary', size = 'md', glyph = null, icon = null, halo = false, className = '', children, ...rest },
   ref,
 ) {
   return (
     <button ref={ref} type="button" className={cx('ew-plate', `is-${tone}`, `is-${size}`, className)} {...rest}>
       <span className="ew-plate-face" aria-hidden="true" />
       <span className="ew-plate-lotus" aria-hidden="true" />
+      {halo && <Halo n={6} seed={typeof halo === 'number' ? halo : 3} />}
       {icon}
       {children != null && <span className="ew-plate-label">{children}</span>}
       {glyph}
@@ -96,7 +162,10 @@ export function Slider({ id, label, value, onChange, step = 0.05 }) {
           onChange={(e) => onChange(Number(e.target.value))}
         />
       </span>
-      <span className="ew-field-val ew-num">{pct}</span>
+      {/* keyed: each step remounts the number, which snaps to 1.25x and settles (kit.css .is-pop) */}
+      <span key={pct} className="ew-field-val ew-num is-pop">
+        {pct}
+      </span>
     </label>
   );
 }
@@ -112,6 +181,7 @@ export function Toggle({ label, checked, onChange, onText = 'On', offText = 'Off
         className={cx('ew-toggle', checked && 'is-on')}
         onClick={() => onChange(!checked)}
         data-ui={ui}
+        data-sound="tick"
         aria-label={label}
       >
         <span className="ew-toggle-opt is-off">{offText}</span>
@@ -137,6 +207,7 @@ export function Segmented({ label, options, value, onChange, ui = 'seg' }) {
             className={cx('ew-seg-btn', value === o.id && 'is-on')}
             onClick={() => onChange(o.id)}
             data-ui={`${ui}-${o.id}`}
+            data-sound="tick"
           >
             {o.label}
           </button>

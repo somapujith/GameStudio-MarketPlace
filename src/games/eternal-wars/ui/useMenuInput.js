@@ -64,12 +64,24 @@ export function focusInitial(root) {
 
 const uiId = (el) => el?.getAttribute?.('data-ui') || el?.getAttribute?.('aria-label') || (el?.textContent || '').trim().slice(0, 40);
 
+/** Is a press `elapsed` ms after a menu opened too early (the menu's input is still closed)? Pure. */
+export const inputClosed = (elapsed, inputOpen) => inputOpen > 0 && elapsed >= 0 && elapsed < inputOpen;
+
+/** The pressed look for clicks that did not come from a pointer (Enter, Space, gamepad A): 90 ms in, then back. */
+function pressLook(el) {
+  el.classList.add('is-press');
+  clearTimeout(el.__ewPress);
+  el.__ewPress = setTimeout(() => el.classList.remove('is-press'), 110);
+}
+
 /**
  * opts: { game, menu (name for menu:back), rootRef, active = true, onBack?, onKey?(e) -> true when handled, onPad?(button) -> true when
  * handled, nav = true (arrows / d-pad move the focus; the first button is focused on open), onMove?(el) after a keyboard / pad move
- * (focus events do not fire while the window itself is unfocused, so a menu that follows the focus also listens here) }
+ * (focus events do not fire while the window itself is unfocused, so a menu that follows the focus also listens here),
+ * inputOpen = 0 (ms: button presses in the menu are dropped this long after it opens, so a held key cannot pick before the panel
+ * has landed; kit/MOTION.md BEAT.inputOpen. Back always works) }
  */
-export function useMenuInput({ game, menu, rootRef, active: activeProp = true, onBack, onKey, onPad, onMove, nav = true }) {
+export function useMenuInput({ game, menu, rootRef, active: activeProp = true, onBack, onKey, onPad, onMove, nav = true, inputOpen = 0 }) {
   const leaving = useContext(MenuLeaving);
   const active = activeProp && !leaving;
   const cb = useRef({});
@@ -79,6 +91,8 @@ export function useMenuInput({ game, menu, rootRef, active: activeProp = true, o
     if (!active || !game) return undefined;
     const root = rootRef.current;
     const ctx = game.ctx;
+    const openedAt = typeof performance !== 'undefined' ? performance.now() : 0;
+    const early = () => inputClosed(performance.now() - openedAt, inputOpen);
     uiSound(ctx, 'open', { menu });
     const back = () => {
       uiSound(ctx, 'back', { menu });
@@ -132,16 +146,30 @@ export function useMenuInput({ game, menu, rootRef, active: activeProp = true, o
     const onClick = (e) => {
       const el = e.target.closest?.('button');
       if (!el || !root.contains(el)) return;
+      if (!e.detail) pressLook(el); // keyboard / pad: no :active, so show the press
       const s = el.getAttribute('data-sound');
       if (s !== 'none') uiSound(ctx, s || 'confirm', { el: uiId(el), menu });
     };
+    // the input lock: a press before the panel has landed never reaches the button (capture, before React's handler)
+    const onClickEarly = (e) => {
+      if (!early() || !e.target.closest?.('button')) return;
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    // every focus change has a sound (Tab, a click, a menu moving the focus itself); the move / hover paths above already played it
+    // and the limiter in uiSound thins the duplicate. The first focus of an opening menu is silent (the open sound plays).
+    let lastFocus = null;
     const onFocusIn = (e) => {
       const el = e.target.closest?.(FOCUSABLE);
-      if (el && root.contains(el)) markCurrent(root, el);
+      if (!el || !root.contains(el)) return;
+      markCurrent(root, el);
+      if (lastFocus && el !== lastFocus) uiSound(ctx, 'hover', { el: uiId(el), menu });
+      lastFocus = el;
     };
     root?.addEventListener('focusin', onFocusIn);
     root?.addEventListener('pointerover', onOver);
     root?.addEventListener('click', onClick);
+    root?.addEventListener('click', onClickEarly, true);
 
     // gamepad
     let raf = 0;
@@ -209,6 +237,7 @@ export function useMenuInput({ game, menu, rootRef, active: activeProp = true, o
       root?.removeEventListener('pointerover', onOver);
       root?.removeEventListener('focusin', onFocusIn);
       root?.removeEventListener('click', onClick);
+      root?.removeEventListener('click', onClickEarly, true);
     };
-  }, [game, menu, rootRef, active, nav]);
+  }, [game, menu, rootRef, active, nav, inputOpen]);
 }

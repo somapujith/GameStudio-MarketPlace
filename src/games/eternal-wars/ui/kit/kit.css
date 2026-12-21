@@ -137,6 +137,10 @@
 .ew-menu-host.is-leaving {
   animation: ew-menu-exit 180ms ease-in forwards;
 }
+/* a menu that plays its own exit (ink backwards, the scrim fading; menus/*.css) keeps the host opaque */
+.ew-menu-host.is-leaving:has(> .ew-menu.is-inkexit) {
+  animation: none;
+}
 .ew-menu-host.is-leaving * {
   pointer-events: none !important;
 }
@@ -208,6 +212,8 @@
 
 /* ------------------------------------------------------------------ Plate: the button (painted plate, 9-slice) */
 .ew-plate {
+  --plate-b: calc(26 * var(--pk));
+  --plate-hover: 1.05;
   position: relative;
   isolation: isolate;
   display: inline-flex;
@@ -225,16 +231,186 @@
   letter-spacing: 0.01em;
   white-space: nowrap;
   text-shadow: 0 0.06em 0 var(--ew-ink);
-  transition: color 120ms;
+  transition:
+    color var(--ew-t-hover),
+    transform var(--ew-t-hover) var(--ew-ease-snap);
 }
 .ew-plate-face {
   position: absolute;
   inset: 0;
   z-index: -1;
   border-style: solid;
-  border-width: calc(26 * var(--pk));
-  border-image: url('/art/eternal-wars/ui/painted/plate.webp') 26 fill / calc(26 * var(--pk)) stretch;
+  border-width: var(--plate-b);
+  border-image: url('/art/eternal-wars/ui/painted/plate.webp') 26 fill / var(--plate-b) stretch;
   pointer-events: none;
+}
+/* ---- plate motion (MOTION.md rule 5): focus = 100 ms to 1.05x + a 3 px lift; press = 90 ms to 0.97x */
+.ew-plate:hover:not([disabled]),
+.ew-plate:focus:not([disabled]),
+.ew-plate[data-cur]:not([disabled]) {
+  transform: translateY(calc(-1 * var(--ew-lift))) scale(var(--plate-hover));
+}
+.ew-plate:active:not([disabled]),
+.ew-plate.is-press:not([disabled]) {
+  transform: scale(0.97);
+  transition-duration: var(--ew-t-press);
+}
+/* one white-hot frame of the lit plate the moment it is focused (painted light, then gone: no glow) */
+.ew-plate::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-style: solid;
+  border-width: var(--plate-b);
+  border-image: url('/art/eternal-wars/ui/painted/plate-hi.webp') 26 fill / var(--plate-b) stretch;
+  filter: var(--plate-fx, brightness(2.1) saturate(0.45));
+  opacity: 0;
+  pointer-events: none;
+}
+.ew-plate:focus:not([disabled])::before,
+.ew-plate[data-cur]:not([disabled])::before {
+  animation: ew-plate-hot 170ms steps(3, end) both;
+}
+@keyframes ew-plate-hot {
+  0% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* painted chevrons that snap in beside the focused plate (the crisp highlight frame) */
+.ew-plate-face::before,
+.ew-plate-face::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: calc(31 * var(--pk));
+  height: calc(45 * var(--pk));
+  margin-top: calc(-22.5 * var(--pk));
+  background: center / contain no-repeat;
+  opacity: 0;
+  transition:
+    opacity var(--ew-t-hover) step-end,
+    transform var(--ew-t-hover) var(--ew-ease-snap);
+}
+.ew-plate-face::before {
+  left: calc(-1 * var(--plate-b) - 34 * var(--pk));
+  background-image: url('/art/eternal-wars/ui/painted/chevron-r.webp');
+  transform: translateX(-0.45em);
+}
+.ew-plate-face::after {
+  right: calc(-1 * var(--plate-b) - 34 * var(--pk));
+  background-image: url('/art/eternal-wars/ui/painted/chevron-l.webp');
+  transform: translateX(0.45em);
+}
+.ew-plate.is-lg:focus .ew-plate-face::before,
+.ew-plate.is-lg:focus .ew-plate-face::after,
+.ew-plate.is-lg[data-cur] .ew-plate-face::before,
+.ew-plate.is-lg[data-cur] .ew-plate-face::after,
+.ew-plate.is-quiet:focus .ew-plate-face::before,
+.ew-plate.is-quiet:focus .ew-plate-face::after,
+.ew-plate.is-quiet[data-cur] .ew-plate-face::before,
+.ew-plate.is-quiet[data-cur] .ew-plate-face::after {
+  opacity: 1;
+  transform: none;
+  transition-timing-function: step-start, var(--ew-ease-snap);
+}
+/* the refusal (kit/Kit.jsx refuse(el)): one red flash and a 3-6 px shake; `translate` so a hover transform keeps its lift */
+.ew-refuse {
+  animation: ew-refuse-shake 300ms linear;
+}
+@keyframes ew-refuse-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  12% {
+    translate: -0.28em 0;
+  }
+  30% {
+    translate: 0.24em 0;
+  }
+  48% {
+    translate: -0.18em 0;
+  }
+  66% {
+    translate: 0.12em 0;
+  }
+  84% {
+    translate: -0.05em 0;
+  }
+}
+.ew-plate.ew-refuse {
+  --plate-fx: sepia(1) saturate(6) hue-rotate(-38deg) brightness(0.95);
+  animation:
+    ew-refuse-shake 300ms linear,
+    ew-refuse-c 300ms step-end;
+}
+.ew-plate.ew-refuse::before {
+  animation: ew-refuse-flash 300ms steps(4, end) both;
+}
+@keyframes ew-refuse-flash {
+  0% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ew-refuse-c {
+  0%,
+  60% {
+    color: #ffb3a1;
+  }
+}
+/* a rich row's halo (Kit.jsx <Halo/>): flecks drift up off its edges while it is the focused one */
+.ew-halo {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: none;
+  pointer-events: none;
+}
+:focus > .ew-halo,
+[data-cur] > .ew-halo,
+.is-sel > .ew-halo {
+  display: block;
+}
+.ew-halo > i {
+  position: absolute;
+  width: calc(var(--hs, 1) * 0.42em);
+  height: calc(var(--hs, 1) * 0.42em);
+  margin: calc(var(--hs, 1) * -0.21em);
+  background: linear-gradient(135deg, var(--ew-gold-0) 0 40%, var(--ew-gold-2) 40%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  opacity: 0;
+  animation: ew-halo-fleck 1500ms linear infinite;
+}
+@keyframes ew-halo-fleck {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--hx, 0), -1.4em) rotate(300deg);
+  }
+}
+.ew-ui.is-reduced .ew-halo {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-ui .ew-halo {
+    display: none !important;
+  }
 }
 .ew-plate-lotus {
   position: absolute;
@@ -311,9 +487,8 @@
   padding: 0.08em 0.95em 0;
   font-size: 0.8em;
 }
-.ew-plate.is-sm .ew-plate-face {
-  border-width: calc(22 * var(--pk));
-  border-image-width: calc(22 * var(--pk));
+.ew-plate.is-sm {
+  --plate-b: calc(22 * var(--pk));
 }
 .ew-plate.is-sm .ew-plate-lotus {
   display: none;
@@ -324,7 +499,13 @@
   font-size: 1.05em;
 }
 .ew-plate.is-wide {
+  --plate-hover: 1.025; /* a full-width row grows less; its halo carries the focus */
   width: 100%;
+}
+.ew-ui.is-reduced .ew-plate,
+.ew-ui.is-reduced .ew-plate-face::before,
+.ew-ui.is-reduced .ew-plate-face::after {
+  transform: none !important;
 }
 
 /* ------------------------------------------------------------------ Nameplate: the painted name tab */
@@ -469,6 +650,20 @@
   min-width: 2em;
   text-align: right;
 }
+/* a slider's number on each step: snaps to 1.25x in parchment-white and settles in 150 ms (pops are instant, settles slow) */
+.ew-field-val.is-pop {
+  transform-origin: 100% 60%;
+  animation: ew-val-pop 150ms var(--ew-ease-land) both;
+}
+@keyframes ew-val-pop {
+  from {
+    transform: scale(1.25);
+    color: #fff8ea;
+  }
+}
+.ew-ui.is-reduced .ew-field-val.is-pop {
+  animation: none;
+}
 .ew-slider-track {
   position: relative;
   display: block;
@@ -548,23 +743,65 @@
   height: calc(9 * var(--pk));
   background: url('/art/eternal-wars/ui/painted/underline.webp') center / 100% 100% no-repeat;
   opacity: 0;
-  transition: opacity 120ms;
+  transform: scaleX(0.35);
+  transition:
+    opacity var(--ew-t-hover) step-end,
+    transform var(--ew-t-hover) var(--ew-ease-snap);
 }
 .ew-toggle:not(.is-on) .ew-toggle-opt.is-off,
 .ew-toggle.is-on .ew-toggle-opt.is-on,
 .ew-seg-btn.is-on {
   color: #fff8ea;
 }
+/* the chosen word: the painted underline snaps open in 100 ms (the screen plays the tick) */
 .ew-toggle:not(.is-on) .ew-toggle-opt.is-off::after,
 .ew-toggle.is-on .ew-toggle-opt.is-on::after,
 .ew-seg-btn.is-on::after {
   opacity: 1;
+  transform: none;
+  transition-timing-function: step-start, var(--ew-ease-snap);
+}
+.ew-toggle-opt,
+.ew-seg-btn {
+  transition:
+    color var(--ew-t-hover),
+    transform var(--ew-t-hover) var(--ew-ease-snap);
 }
 .ew-seg-btn:hover,
 .ew-seg-btn:focus,
+.ew-seg-btn[data-cur],
 .ew-toggle:hover .ew-toggle-opt,
-.ew-toggle:focus .ew-toggle-opt {
+.ew-toggle:focus .ew-toggle-opt,
+.ew-toggle[data-cur] .ew-toggle-opt {
   color: var(--ew-parch);
+}
+/* the focused word lifts like a plate (smaller: it is a word, not a button) */
+.ew-seg-btn:focus,
+.ew-seg-btn[data-cur],
+.ew-toggle:focus .ew-toggle-opt.is-on,
+.ew-toggle[data-cur] .ew-toggle-opt.is-on {
+  transform: translateY(calc(-1 * var(--ew-lift))) scale(1.05);
+}
+.ew-toggle:not(.is-on):focus .ew-toggle-opt.is-on,
+.ew-toggle:not(.is-on)[data-cur] .ew-toggle-opt.is-on {
+  transform: none;
+}
+.ew-toggle:not(.is-on):focus .ew-toggle-opt.is-off,
+.ew-toggle:not(.is-on)[data-cur] .ew-toggle-opt.is-off {
+  transform: translateY(calc(-1 * var(--ew-lift))) scale(1.05);
+}
+.ew-seg-btn:active,
+.ew-seg-btn.is-press,
+.ew-toggle:active .ew-toggle-opt,
+.ew-toggle.is-press .ew-toggle-opt {
+  transform: scale(0.97);
+  transition-duration: var(--ew-t-press);
+}
+.ew-ui.is-reduced .ew-seg-btn,
+.ew-ui.is-reduced .ew-toggle-opt,
+.ew-ui.is-reduced .ew-toggle-opt::after,
+.ew-ui.is-reduced .ew-seg-btn::after {
+  transform: none !important;
 }
 .ew-toggle-bead {
   display: none;

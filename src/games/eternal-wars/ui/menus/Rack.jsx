@@ -4,15 +4,24 @@
 // Mayasura stands at the left; the panel holds six carved niches (painted weapons; locked ones are dark silhouettes with a price)
 // and the chosen weapon large on a sunburst, with its Devanagari name and meaning, what it does, a speed / reach / weight feel and
 // the action plate. Equipping stamps an "Equipped" seal; a price you cannot pay shakes and sounds 'error'.
-import { useRef, useState } from 'react';
+// Motion (kit/MOTION.md): Mayasura steps in from dark (150 ms, a 20 px slide) and breathes; the panel lands in ink from his side
+// (blot, reveal, leaf, flecks) with every niche in it (no stagger); embers rise from the forge behind it (one ambient canvas). A niche
+// you are on lifts 1.05x / 3 px with gold flecks drifting off its edges; the chosen weapon floats and sways on its sunburst; equipping
+// stamps the seal with one leaf frame in the weapon's own shape and flecks; a locked weapon refuses (red flash, shake, 'error').
+import { useContext, useRef, useState } from 'react';
 import { Icon } from '../Icons.jsx';
 import { Glyph } from '../Glyph.jsx';
 import { ART, paletteVars } from '../art.js';
 import { forgeView, fmtNum, weaponAction } from '../format.js';
 import { useMenuInput } from '../useMenuInput.js';
-import { ArtIcon, Divider, Frame, Pips, Plate } from '../kit/Kit.jsx';
+import { MenuLeaving } from '../menuExit.js';
+import { ArtIcon, Divider, Halo, Pips, Plate, idleStyle, refuse } from '../kit/Kit.jsx';
+import Ambient from '../kit/Ambient.jsx';
+import { Flecks, Leaf } from '../kit/ink.js';
+import { BEAT, useCountUp } from '../kit/motion.js';
 import { iconUrl } from '../kit/icons.js';
 import { uiSound } from '../kit/sound.js';
+import { InkPanel, motionEnv, useMenuSwap } from './Frame.jsx';
 import './rack.css';
 import './fit.css';
 
@@ -84,15 +93,26 @@ function ActionPlate({ w, act, ashtadhatu, onEquip, onUnlock, onShort }) {
   }
 }
 
+const PANEL_FLECKS = [
+  { n: 9, seed: 21, x: '3%', y: '4%', dir: -140 },
+  { n: 7, seed: 22, x: '97%', y: '96%', dir: 35 },
+];
+
 export default function Rack({ game, snap, device }) {
   const ctx = game.ctx;
   const root = useRef(null);
+  const actRow = useRef(null);
+  const bank = useRef(null);
+  const leaving = useContext(MenuLeaving);
+  const swap = useMenuSwap();
+  const { reduced, tier } = motionEnv(ctx);
   const { weapons, ashtadhatu } = forgeView(snap);
   const [selId, setSel] = useState(() => (weapons.find((w) => w.equipped) || weapons[0]).id);
   const [stamp, setStamp] = useState(null);
-  const [shake, setShake] = useState(0);
   const sel = weapons.find((w) => w.id === selId) || weapons[0];
   const act = weaponAction(sel, ashtadhatu);
+  // the bank counts down when a weapon is bought (not on open: it starts from what it shows)
+  useCountUp(bank, ashtadhatu, { from: ashtadhatu, reduced, fmt: fmtNum, onTick: () => uiSound(ctx, 'tick') });
   const close = () => {
     if (ctx.state?.menu === 'rack') ctx.closeMenu();
   };
@@ -101,6 +121,7 @@ export default function Rack({ game, snap, device }) {
     menu: 'rack',
     rootRef: root,
     onBack: close,
+    inputOpen: BEAT.inputOpen,
     onMove: (el) => {
       if (el.dataset.weapon) setSel(el.dataset.weapon);
     },
@@ -110,21 +131,43 @@ export default function Rack({ game, snap, device }) {
     ctx.run?.equip?.(w.id);
     ctx.emit?.('ui:equip', { id: w.id });
     uiSound(ctx, 'reward', { el: `equip-${w.id}` });
-    setStamp({ id: w.id, key: performance.now() });
+    setStamp({ id: w.id, key: performance.now(), word: 'Equipped' });
   };
   const unlock = (w) => {
     const ok = ctx.run?.unlock?.(w.id);
     ctx.emit?.('ui:unlock', { id: w.id, ok: ok !== false });
     uiSound(ctx, ok === false ? 'error' : 'reward', { el: `unlock-${w.id}` });
+    if (ok === false) refuse(actRow.current);
+    else setStamp({ id: w.id, key: performance.now(), word: 'Forged' });
   };
-  const short = () => setShake((n) => n + 1);
+  const short = () => refuse(actRow.current); // the plate itself sounds 'error' (data-sound)
+  const pickTile = (w, el) => {
+    // a second press on a weapon you cannot take yet refuses (the action plate below says why)
+    if (w.id === selId && !w.unlocked && !w.equipped) {
+      refuse(el);
+      uiSound(ctx, 'error', { el: `weapon-${w.id}` });
+    }
+    setSel(w.id);
+  };
+  const stamped = stamp?.id === sel.id ? stamp : null;
+  const art = iconUrl('weapons', sel.id);
 
   return (
-    <div className="ew-menu ew-rack" ref={root} style={paletteVars('mayasura')}>
+    <div className={`ew-menu ew-rack is-inkexit ${leaving ? 'is-leaving' : ''} ${swap ? 'is-swap' : ''}`} ref={root} style={paletteVars('mayasura')}>
       <div className="ew-scrim" />
       <div className="ew-rack-wash" aria-hidden="true" />
-      <img className="ew-rack-smith ew-anim" src={`${ART}/portraits/mayasura.webp`} alt="" draggable="false" />
-      <Frame className="ew-rack-panel ew-anim">
+      {!reduced && (
+        <div className="ew-rack-ambient">
+          <Ambient preset="menu" giver="mayasura" tier={tier} seed={13} />
+        </div>
+      )}
+      <div className="ew-rack-smithbox ew-anim">
+        <div className="ew-rack-smithbreath ew-anim-loop" style={idleStyle(17, 4600)}>
+          <img className="ew-rack-smith" src={`${ART}/portraits/mayasura.webp`} alt="" draggable="false" />
+          <img className="ew-rack-smith is-dark" src={`${ART}/portraits/mayasura.webp`} alt="" draggable="false" aria-hidden="true" />
+        </div>
+      </div>
+      <InkPanel kind="burst-l" boxClass="ew-rack-box" className="ew-rack-panel" flecks={PANEL_FLECKS}>
         <header className="ew-rack-head">
           <div className="ew-rack-titles">
             <h2 className="ew-h2 ew-gilded">The weapon rack</h2>
@@ -134,7 +177,7 @@ export default function Rack({ game, snap, device }) {
               <ArtIcon url={iconUrl('currency', 'ashtadhatu')} fallback={<Icon name="ashtadhatu" size="100%" />} />
             </span>
             <span>
-              <b>{fmtNum(ashtadhatu)}</b> Ashtadhatu
+              <b ref={bank}>{fmtNum(ashtadhatu)}</b> Ashtadhatu
             </span>
           </div>
           <Plate
@@ -165,7 +208,7 @@ export default function Rack({ game, snap, device }) {
                     className={`ew-wtile is-${a} ${w.id === sel.id ? 'is-sel' : ''}`}
                     style={{ '--i': i }}
                     onFocus={() => setSel(w.id)}
-                    onClick={() => setSel(w.id)}
+                    onClick={(e) => pickTile(w, e.currentTarget)}
                     data-autofocus={w.id === selId ? '' : undefined}
                     data-ui={`weapon-${w.id}`}
                     data-weapon={w.id}
@@ -179,6 +222,7 @@ export default function Rack({ game, snap, device }) {
                         </span>
                       )}
                     </span>
+                    <Halo n={8} seed={i + 5} />
                     <span className="ew-wtile-name">{w.name}</span>
                     <span className="ew-wtile-state">{w.unlocked || w.equipped ? STATE_LABEL[a] : <Price value={w.price} />}</span>
                   </button>
@@ -192,9 +236,22 @@ export default function Rack({ game, snap, device }) {
           </div>
           <div className="ew-rack-detail" aria-live="polite" key={sel.id}>
             <div className="ew-rack-stage">
-              <span className="ew-rack-big" key={stamp?.id === sel.id ? stamp.key : 'idle'}>
-                <WeaponArt id={sel.id} locked={!sel.unlocked && !sel.equipped} />
+              <span className="ew-rack-big" key={stamped ? stamped.key : 'idle'}>
+                <span className="ew-rack-float ew-anim-loop" style={idleStyle(sel.id.length + 3, 3800)}>
+                  <WeaponArt id={sel.id} locked={!sel.unlocked && !sel.equipped} />
+                  {stamped && (
+                    <span className="ew-rack-leafbox" style={{ WebkitMaskImage: `url(${art})`, maskImage: `url(${art})` }}>
+                      <Leaf delay={60} />
+                    </span>
+                  )}
+                </span>
               </span>
+              {stamped && (
+                <span className="ew-rack-stamp" key={stamped.key}>
+                  <span>{stamped.word}</span>
+                </span>
+              )}
+              {stamped && <Flecks key={`f${stamped.key}`} n={12} seed={Math.round(stamped.key) % 50} x="50%" y="55%" dir={-90} arc={220} spread={4.5} delay={60} />}
             </div>
             <p className="ew-rack-deva" lang="sa">
               {sel.deva}
@@ -220,12 +277,12 @@ export default function Rack({ game, snap, device }) {
               ))}
             </dl>
             {!sel.playable && <p className="ew-rack-soon">Mayasura is still forging this one.</p>}
-            <div className={`ew-rack-actrow ${shake ? 'is-shake' : ''}`} key={`a${shake}`}>
+            <div className="ew-rack-actrow" ref={actRow}>
               <ActionPlate w={sel} act={act} ashtadhatu={ashtadhatu} onEquip={equip} onUnlock={unlock} onShort={short} />
             </div>
           </div>
         </div>
-      </Frame>
+      </InkPanel>
     </div>
   );
 }

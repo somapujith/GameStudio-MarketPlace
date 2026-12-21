@@ -3,32 +3,63 @@
 .ew-rack-wash {
   display: none;
 }
-.ew-rack-smith {
+/* embers from the forge behind the panel (one ambient canvas) */
+.ew-rack-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: ew-fade-in 700ms ease-out 200ms both;
+}
+/* Mayasura: from dark to lit in 150 ms with a 20 px slide toward the panel, then he breathes (0.8 % over ~4.6 s) */
+.ew-rack-smithbox {
   position: absolute;
   left: 1.5vw; /* the figure rises from the bottom edge of the screen: its waist cut sits on the edge */
   bottom: 0;
   height: 88%;
+  width: 34%;
+  pointer-events: none;
+  animation: ew-rack-smith-in var(--ew-t-portrait) var(--ew-ease-out) both;
+}
+@keyframes ew-rack-smith-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--ew-s) * -13px));
+  }
+}
+.ew-rack-smithbreath {
+  position: absolute;
+  inset: 0;
+  transform-origin: 30% 100%;
+  animation: ew-rack-breathe 4600ms ease-in-out infinite alternate;
+}
+@keyframes ew-rack-breathe {
+  to {
+    transform: scale(1.008) translateY(-0.2%);
+  }
+}
+.ew-rack-smith {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 100%;
   width: auto;
-  max-width: 34%;
+  max-width: 100%;
   object-fit: contain;
   object-position: bottom left;
-  pointer-events: none;
-  animation: ew-portrait-in 340ms var(--ew-ease-out) both;
 }
-.ew-rack-panel.ew-frame {
+.ew-rack-smith.is-dark {
+  filter: brightness(0.06) sepia(1) hue-rotate(-30deg) saturate(2); /* static: only its opacity animates */
+  animation: ew-fade-out var(--ew-t-portrait) ease-out 40ms both;
+}
+.ew-rack-box {
   position: absolute;
   top: 50%;
   right: 3em;
   width: min(56em, calc(100vw - 6em));
   transform: translateY(-50%);
-  padding: 1.6em 2em 1.7em;
-  animation: ew-rack-in 260ms var(--ew-ease-out) both;
 }
-@keyframes ew-rack-in {
-  from {
-    opacity: 0;
-    transform: translateY(calc(-50% + 1.2em));
-  }
+.ew-rack-panel.ew-frame {
+  padding: 1.6em 2em 1.7em;
 }
 .ew-rack-head {
   display: flex;
@@ -83,8 +114,30 @@
   box-shadow: inset 0 0 0 0.05em rgba(201, 169, 106, 0.22);
   color: var(--ew-parch);
   cursor: pointer;
-  animation: ew-fade-in 220ms var(--ew-ease-out) both;
-  animation-delay: calc(80ms + var(--i, 0) * 40ms);
+  transition: transform var(--ew-t-hover) var(--ew-ease-snap);
+}
+/* the niche you are on lifts like a plate; its halo of flecks carries the rest (Kit.jsx <Halo/>) */
+.ew-wtile:hover,
+.ew-wtile:focus,
+.ew-wtile[data-cur] {
+  transform: translateY(calc(-1 * var(--ew-lift))) scale(1.05);
+  z-index: 1;
+}
+.ew-wtile:active,
+.ew-wtile.is-press {
+  transform: scale(0.97);
+  transition-duration: var(--ew-t-press);
+}
+/* the refusal on a niche: its painted frame flashes red with the shake */
+.ew-wtile.ew-refuse::before {
+  opacity: 1;
+  filter: sepia(1) saturate(6) hue-rotate(-38deg);
+}
+.ew-wtile.ew-refuse .ew-wtile-name {
+  color: #ffb3a1;
+}
+.ew-ui.is-reduced .ew-wtile {
+  transform: none !important;
 }
 .ew-wtile::before {
   content: '';
@@ -94,8 +147,7 @@
   border-style: solid;
   border-width: calc(26 * var(--pk));
   border-image: url('/art/eternal-wars/ui/painted/plate.webp') 26 / calc(26 * var(--pk)) stretch;
-  opacity: 0;
-  transition: opacity 120ms;
+  opacity: 0; /* the painted frame snaps on with the focus (crisp, no fade) */
 }
 .ew-wtile-niche {
   position: relative;
@@ -207,6 +259,69 @@
   width: 100%;
   height: 100%;
 }
+/* the chosen weapon floats on its sunburst and sways a little, out of step with everything else */
+.ew-rack-float {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: 50% 60%;
+  animation: ew-rack-float 3800ms ease-in-out infinite alternate;
+}
+@keyframes ew-rack-float {
+  from {
+    transform: translateY(0.18em) rotate(-1.4deg);
+  }
+  to {
+    transform: translateY(-0.3em) rotate(1.2deg);
+  }
+}
+/* equipping: one leaf frame in the weapon's own shape (the mask is the weapon's painting) */
+.ew-rack-leafbox {
+  position: absolute;
+  inset: 9%;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  pointer-events: none;
+}
+/* the seal: stamps from 1.6x in 120 ms, holds, then lifts away */
+.ew-rack-stamp {
+  position: absolute;
+  right: -1.2em;
+  bottom: 0.4em;
+  display: grid;
+  place-items: center;
+  width: calc(150 * var(--pk));
+  height: calc(145 * var(--pk));
+  background: url('/art/eternal-wars/ui/painted/seal.webp') center / contain no-repeat;
+  rotate: -12deg;
+  pointer-events: none;
+  animation:
+    ew-rack-stamp 120ms cubic-bezier(0.6, 0, 0.9, 0.4) both,
+    ew-fade-out 300ms ease-in 1400ms forwards;
+}
+.ew-rack-stamp > span {
+  font: 600 0.62em/1 var(--ew-font-text);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ead3a0;
+  text-shadow: 0 0.08em 0 var(--ew-ink);
+}
+@keyframes ew-rack-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  1% {
+    opacity: 1;
+  }
+}
+.ew-ui.is-reduced .ew-rack-stamp {
+  animation: ew-fade-out 300ms ease-in 1400ms forwards;
+}
 @keyframes ew-rack-big-in {
   from {
     opacity: 0;
@@ -287,26 +402,13 @@
 .ew-rack-actrow {
   margin-top: 1em;
 }
-.ew-rack-actrow.is-shake {
-  animation: ew-shake 320ms ease-out;
+/* the refusal (kit refuse()) on the row: the plate inside flashes red as the row shakes */
+.ew-rack-actrow.ew-refuse .ew-plate {
+  --plate-fx: sepia(1) saturate(6) hue-rotate(-38deg) brightness(0.95);
+  color: #ffb3a1;
 }
-@keyframes ew-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20% {
-    transform: translateX(-0.4em);
-  }
-  40% {
-    transform: translateX(0.35em);
-  }
-  60% {
-    transform: translateX(-0.25em);
-  }
-  80% {
-    transform: translateX(0.15em);
-  }
+.ew-rack-actrow.ew-refuse .ew-plate::before {
+  animation: ew-refuse-flash 300ms steps(4, end) both;
 }
 .ew-rack-more {
   font: 600 0.8em/1 var(--ew-font-text);
@@ -318,10 +420,10 @@
   width: 1.4em;
   height: 1.4em;
 }
-.ew-ui.is-compact .ew-rack-smith {
+.ew-ui.is-compact .ew-rack-smithbox {
   display: none;
 }
-.ew-ui.is-compact .ew-rack-panel.ew-frame {
+.ew-ui.is-compact .ew-rack-box {
   right: 50%;
   transform: translate(50%, -50%);
 }

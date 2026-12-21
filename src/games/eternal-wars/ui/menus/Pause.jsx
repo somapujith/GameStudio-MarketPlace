@@ -1,17 +1,19 @@
 // The pause menu (UI agent), menu 'pause'. Left: a painted panel with a quiet list (Resume, Settings, Return to the hall in a run
 // (asks once), Leave the game); the painted plate sits behind the item you are on. Right, during a run: the blessings the prince holds (painted icons in rarity frames, giver, level, what
 // they do) and the run so far. Esc / P / Start close it (the core); B closes it here.
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { Icon, castIcon } from '../Icons.jsx';
-import { SIDES, giverInfo, rarityInfo } from '../art.js';
+import { giverInfo, rarityInfo } from '../art.js';
 import { blessingElement, fmtNum, fmtTime, realmLabel } from '../format.js';
 import { useMenuInput } from '../useMenuInput.js';
-import { ArtIcon, Divider, Frame, IconFrame, Plate } from '../kit/Kit.jsx';
+import { MenuLeaving } from '../menuExit.js';
+import { ArtIcon, Divider, IconFrame, Plate, refuse } from '../kit/Kit.jsx';
 import { blessingIconUrl } from '../kit/icons.js';
-import { stagger } from '../kit/motion.js';
+import { BEAT } from '../kit/motion.js';
+import { uiSound } from '../kit/sound.js';
 import { cardTag } from './offer.js';
 import { RichText } from './Offer.jsx';
-import { MenuTitle, leaveGame } from './Frame.jsx';
+import { InkPanel, MenuTitle, leaveGame, useMenuSwap } from './Frame.jsx';
 
 export const inRun = (snap) => !!snap && !['title', 'hall'].includes(snap.phase) && !!snap.realm && snap.realm !== 'hall';
 
@@ -22,11 +24,11 @@ export function returnToHall(ctx) {
   else ctx.run?.toHall?.();
 }
 
-function BlessingRow({ b, i }) {
+function BlessingRow({ b }) {
   const giver = giverInfo(b.giver);
   const rar = rarityInfo(b.rarity);
   return (
-    <li className="ew-prow ew-anim" style={stagger(i, 120)}>
+    <li className="ew-prow">
       <IconFrame rarity={rar.id} className="ew-prow-icon">
         <ArtIcon url={blessingIconUrl(b)} fallback={<Icon name={castIcon(blessingElement(b))} size="62%" />} />
       </IconFrame>
@@ -55,13 +57,14 @@ function RunSide({ snap }) {
     ['Foes', fmtNum(snap.kills || 0)],
     ['Time', fmtTime(snap.time || 0)],
   ];
+  // the second panel: it comes from the right a beat after the menu (one hero per entrance: the menu's own panel has the crest)
   return (
-    <Frame className="ew-pause-side ew-anim" corners>
+    <InkPanel kind="burst-r" boxClass="ew-pause-sidebox" className="ew-pause-side" delay={SIDE_DELAY} flecks={SIDE_FLECKS}>
       <MenuTitle title="Blessings held" align="left" divider={false} />
       {list.length ? (
         <ul className="ew-plist">
           {list.slice(0, 8).map((b, i) => (
-            <BlessingRow key={b.id || i} b={b} i={i} />
+            <BlessingRow key={b.id || i} b={b} />
           ))}
         </ul>
       ) : (
@@ -76,61 +79,69 @@ function RunSide({ snap }) {
           </div>
         ))}
       </dl>
-    </Frame>
+    </InkPanel>
   );
 }
+
+const SIDE_DELAY = 90;
+const SIDE_FLECKS = [{ n: 8, seed: 12, x: '97%', y: '4%', dir: -50 }];
+const MAIN_FLECKS = [
+  { n: 9, seed: 4, x: '4%', y: '2%', dir: -130 },
+  { n: 6, seed: 7, x: '96%', y: '98%', dir: 40 },
+];
 
 export default function Pause({ game, snap, onSettings, onLeave = leaveGame }) {
   const ctx = game.ctx;
   const root = useRef(null);
   const [confirm, setConfirm] = useState(false);
+  const leaving = useContext(MenuLeaving);
+  const swap = useMenuSwap();
   const resume = () => {
     if (ctx.state?.menu === 'pause') ctx.closeMenu();
   };
-  useMenuInput({ game, menu: 'pause', rootRef: root, onBack: resume });
+  useMenuInput({ game, menu: 'pause', rootRef: root, onBack: resume, inputOpen: swap ? BEAT.inputOpen / 2 : BEAT.inputOpen });
   const where = realmLabel(snap);
   const run = inRun(snap);
-  let i = 0;
+  const abandon = (e) => {
+    if (confirm) return returnToHall(ctx);
+    setConfirm(true);
+    refuse(e.currentTarget); // asks again: the row shakes red once (the warning appears under the list)
+    uiSound(ctx, 'error', { menu: 'pause' });
+  };
+  // the rows arrive together with the panel (no stagger); the list is content, so it lands with the panel's ink
   return (
-    <div className={`ew-menu ew-pause ${run ? 'is-run' : ''}`} ref={root}>
+    <div className={`ew-menu ew-pause is-inkexit ${run ? 'is-run' : ''} ${leaving ? 'is-leaving' : ''} ${swap ? 'is-swap' : ''}`} ref={root}>
       <div className="ew-scrim" />
       <div className="ew-pause-row">
-      <Frame className="ew-pause-main ew-anim" crest>
-        <MenuTitle title="Paused" sub={[where.title, where.sub].filter(Boolean).join(', ')} />
-        <nav className="ew-pause-list">
-          <Plate
-            tone="quiet"
-            className="is-wide ew-anim"
-            style={stagger(i++, 80)}
-            onClick={resume}
-            data-autofocus
-            data-ui="resume"
-            data-sound="back"
-          >
-            Resume
-          </Plate>
-          <Plate tone="quiet" className="is-wide ew-anim" style={stagger(i++, 80)} onClick={onSettings} data-ui="settings">
-            Settings
-          </Plate>
-          {run && (
-            <Plate
-              tone={confirm ? 'danger' : 'quiet'}
-              className="is-wide ew-anim"
-              style={stagger(i++, 80)}
-              onClick={() => (confirm ? returnToHall(ctx) : setConfirm(true))}
-              onBlur={() => setConfirm(false)}
-              data-ui="return-hall"
-            >
-              {confirm ? 'Abandon this run? Again' : 'Return to the hall'}
+        <InkPanel kind="burst-l" boxClass="ew-pause-mainbox" className="ew-pause-main" crest flecks={MAIN_FLECKS}>
+          <MenuTitle title="Paused" sub={[where.title, where.sub].filter(Boolean).join(', ')} />
+          <nav className="ew-pause-list">
+            <Plate tone="quiet" className="is-wide" halo={1} onClick={resume} data-autofocus data-ui="resume" data-sound="back">
+              Resume
             </Plate>
-          )}
-          <Plate tone="quiet" className="is-wide ew-anim" style={stagger(i++, 80)} onClick={() => onLeave()} data-ui="leave">
-            Leave the game
-          </Plate>
-        </nav>
-        {confirm && <p className="ew-pause-warn">The blessings of this life are lost; what you earned is kept.</p>}
-      </Frame>
-      {run && <RunSide snap={snap} />}
+            <Plate tone="quiet" className="is-wide" halo={2} onClick={onSettings} data-ui="settings">
+              Settings
+            </Plate>
+            {run && (
+              <Plate
+                tone={confirm ? 'danger' : 'quiet'}
+                className="is-wide"
+                halo={3}
+                onClick={abandon}
+                onBlur={() => setConfirm(false)}
+                data-ui="return-hall"
+                data-sound={confirm ? undefined : 'none'}
+              >
+                {confirm ? 'Abandon this run? Again' : 'Return to the hall'}
+              </Plate>
+            )}
+            <Plate tone="quiet" className="is-wide" halo={4} onClick={() => onLeave()} data-ui="leave">
+              Leave the game
+            </Plate>
+          </nav>
+          {confirm && <p className="ew-pause-warn">The blessings of this life are lost; what you earned is kept.</p>}
+        </InkPanel>
+        {run && <RunSide snap={snap} />}
       </div>
     </div>
   );

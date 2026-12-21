@@ -1,4 +1,6 @@
-/* Transitions (UI agent): ink wipes and painted fades over everything, then the realm title card. */
+/* Transitions (UI agent; transition.js says which ink and when): the full-screen ink flood over everything, then the realm banner.
+   The flood is the kit's 'flood' sheet (kit/ink.css): it rises from the foot in 10 drawings and drains back down. A coloured edge
+   rides its front one drawing ahead (gold for a descent, vermilion for a rebirth, violet for a room). Flat paint, grain, no glow. */
 .ew-tr {
   position: absolute;
   inset: 0;
@@ -21,110 +23,181 @@
   animation: ew-tr-fade-in var(--tr-dur) ease-out both;
 }
 @keyframes ew-tr-fade-out {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 @keyframes ew-tr-fade-in {
-  from { opacity: 1; }
-  to { opacity: 0; }
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
-/* the ink sheet is 170vw wide: its solid middle covers the screen when it sits at -35vw */
-.ew-tr-ink {
+/* ---- the flood: a screen of wet ink (grain over a flat lacquer colour), revealed / eaten by the flood drawings */
+.ew-tr-flood {
   position: absolute;
-  top: -2vh;
-  bottom: -2vh;
-  left: 0;
-  width: 170vw;
-  will-change: transform;
-}
-.ew-tr-sheet {
-  width: 100%;
-  height: 100%;
+  inset: -2%;
   display: block;
+  background:
+    var(--ew-grain) center / 22em auto,
+    var(--flood-c, #0d0915);
+  background-blend-mode: multiply;
 }
-.ew-tr.is-ltr.is-out .ew-tr-ink {
-  animation: ew-wipe-ltr-out var(--tr-dur) cubic-bezier(0.45, 0.05, 0.3, 1) both;
+.ew-tr-flood.is-indigo {
+  --flood-c: #0c0814;
 }
-.ew-tr.is-ltr.is-in .ew-tr-ink {
-  animation: ew-wipe-ltr-in var(--tr-dur) cubic-bezier(0.45, 0.05, 0.3, 1) both;
+.ew-tr-flood.is-crimson {
+  --flood-c: #1c060d;
 }
-.ew-tr.is-rtl .ew-tr-sheet {
-  transform: scaleX(-1);
+.ew-tr-flood.is-edge {
+  --flood-c: #4b2f6b;
 }
-.ew-tr.is-rtl.is-out .ew-tr-ink {
-  animation: ew-wipe-rtl-out var(--tr-dur) cubic-bezier(0.45, 0.05, 0.3, 1) both;
+.ew-tr-flood.is-edge.is-gold {
+  --flood-c: #c08a36;
 }
-.ew-tr.is-rtl.is-in .ew-tr-ink {
-  animation: ew-wipe-rtl-in var(--tr-dur) cubic-bezier(0.45, 0.05, 0.3, 1) both;
+.ew-tr-flood.is-edge.is-vermilion {
+  --flood-c: #b1301f;
 }
-@keyframes ew-wipe-ltr-out {
-  from { transform: translateX(-172vw); }
-  to { transform: translateX(-35vw); }
-}
-@keyframes ew-wipe-ltr-in {
-  from { transform: translateX(-35vw); }
-  to { transform: translateX(102vw); }
-}
-@keyframes ew-wipe-rtl-out {
-  from { transform: translateX(102vw); }
-  to { transform: translateX(-35vw); }
-}
-@keyframes ew-wipe-rtl-in {
-  from { transform: translateX(-35vw); }
-  to { transform: translateX(-172vw); }
-}
+/* the drain ends on nothing (ew-ink-out fades its last drawing); the cover holds its solid last drawing until the phase swaps */
 
-/* the realm title card: the painted backdrop full-bleed, carved corners, gilded capitals; it holds, then dissolves */
+/* ---- the realm banner: a band of two brush strokes over the arriving scene, the panorama inside it */
 .ew-realmcard {
   position: absolute;
   inset: 0;
   z-index: 61;
   display: grid;
   place-items: center;
-  overflow: hidden;
   pointer-events: none;
-  background: var(--ew-lac-0);
-  animation: ew-card var(--card-ms, 3000ms) linear both;
 }
-.ew-realmcard-bg {
+.ew-realmcard-band {
+  position: relative;
+  width: min(92vw, 80em);
+  height: 12.5em;
+  margin-top: -16vh; /* above the middle, where the arriving prince is not */
+  display: grid;
+  place-items: center;
+  animation: ew-card-leave var(--card-out-ms, 500ms) var(--ew-ease-leave) var(--card-out, 3280ms) forwards;
+}
+@keyframes ew-card-leave {
+  to {
+    opacity: 0;
+  }
+}
+.ew-realmcard-half {
   position: absolute;
-  inset: -3%;
-  background-size: cover;
-  background-position: 50% 40%;
-  animation: ew-card-pan var(--card-ms, 3000ms) linear both;
+  top: 0;
+  bottom: 0;
 }
-@keyframes ew-card-pan {
-  from { transform: scale(1.06) translateX(1.5%); }
-  to { transform: scale(1.02) translateX(-1.5%); }
+.ew-realmcard-half.is-l {
+  left: 0;
+  right: 50%;
 }
-.ew-realmcard-shade {
+.ew-realmcard-half.is-r {
+  left: 50%;
+  right: 0;
+}
+.ew-realmcard-half > i {
   position: absolute;
   inset: 0;
-  background: rgba(7, 5, 11, 0.38);
+  overflow: hidden;
+  background: #120c18;
+}
+/* the panorama spans both halves (each shows its own side of one picture) and drifts slowly */
+.ew-realmcard-art {
+  position: absolute;
+  top: -6%;
+  bottom: -6%;
+  width: 204%;
+  background-size: cover;
+  background-position: 50% 42%;
+  animation: ew-card-pan 6000ms linear both;
+}
+.ew-realmcard-half.is-l .ew-realmcard-art {
+  left: -2%;
+}
+.ew-realmcard-half.is-r .ew-realmcard-art {
+  left: -102%;
+}
+@keyframes ew-card-pan {
+  from {
+    transform: translateX(1.2%) scale(1.04);
+  }
+  to {
+    transform: translateX(-1.2%) scale(1.04);
+  }
+}
+/* a flat lacquer shade over the picture so the words read (one hard band darker across the middle) */
+.ew-realmcard-half > i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, transparent 0 22%, rgba(7, 5, 11, 0.32) 22% 78%, transparent 78%),
+    rgba(7, 5, 11, 0.42);
+}
+.ew-realmcard-life {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  animation: ew-fade-in 600ms ease-out var(--card-done, 530ms) both;
+}
+.ew-realmcard-cap {
+  position: absolute;
+  top: 50%;
+  width: calc(62 * var(--pk));
+  height: calc(90 * var(--pk));
+  margin-top: calc(-45 * var(--pk));
+  background: center / contain no-repeat;
+  animation: ew-card-cap 120ms var(--ew-ease-snap) var(--card-done, 530ms) both;
+}
+.ew-realmcard-cap.is-l {
+  left: calc(-40 * var(--pk));
+  background-image: url('/art/eternal-wars/ui/painted/chevron-l.webp');
+  --cap-from: -1em;
+}
+.ew-realmcard-cap.is-r {
+  right: calc(-40 * var(--pk));
+  background-image: url('/art/eternal-wars/ui/painted/chevron-r.webp');
+  --cap-from: 1em;
+}
+@keyframes ew-card-cap {
+  from {
+    opacity: 0;
+    transform: translateX(var(--cap-from)) scale(1.3);
+  }
 }
 .ew-realmcard-text {
   position: relative;
   display: grid;
   justify-items: center;
   text-align: center;
-  animation: ew-card-text 900ms 150ms var(--ew-ease-out) backwards;
+  /* present from the first drawing (no letter reveal): it lands with the band at 1.2x -> 1 */
+  animation: ew-card-text 120ms var(--ew-ease-land) var(--card-done, 530ms) both;
 }
 @keyframes ew-card-text {
   from {
     opacity: 0;
-    transform: translateY(0.75em);
+    transform: scale(1.2);
+  }
+  1% {
+    opacity: 1;
   }
 }
 .ew-realmcard-deva {
-  font: 500 1.6em/1.2 var(--ew-font-text);
+  font: 500 1.4em/1.2 var(--ew-font-text);
   letter-spacing: 0.04em;
   color: #e3c27c;
   text-shadow: 0 0.06em 0 var(--ew-ink);
 }
 .ew-realmcard-title {
   white-space: nowrap;
-  font: 700 min(5em, 8vw)/1 var(--ew-font-display);
+  font: 700 min(4.4em, 7.5vw)/1 var(--ew-font-display);
   letter-spacing: 0.06em;
   margin-right: -0.06em;
   text-transform: uppercase;
@@ -134,22 +207,50 @@
     0 0.03em 0 #3a2410,
     0 0.05em 0 var(--ew-ink);
 }
+/* the slow creep while it holds (+6 %), and parchment -> vermilion as it leaves */
+.ew-realmcard-creep {
+  display: inline-block;
+  animation:
+    ew-card-creep var(--card-ms, 3780ms) linear both,
+    ew-card-tint var(--card-out-ms, 500ms) ease-in var(--card-out, 3280ms) forwards;
+}
+@keyframes ew-card-creep {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+@keyframes ew-card-tint {
+  to {
+    color: #e0543a;
+  }
+}
+.ew-realmcard-sub,
+.ew-realmcard-deva {
+  animation: ew-card-tint var(--card-out-ms, 500ms) ease-in var(--card-out, 3280ms) forwards;
+}
 .ew-realmcard-line {
-  margin-top: 0.5em;
+  margin-top: 0.4em;
 }
 .ew-realmcard-sub {
-  margin-top: 0.5em;
-  font: 400 1.35em/1.2 var(--ew-font-text);
+  margin-top: 0.35em;
+  font: 400 1.25em/1.2 var(--ew-font-text);
   color: var(--ew-parch);
   text-shadow: 0 0.06em 0 var(--ew-ink);
 }
-@keyframes ew-card {
-  0% { opacity: 0; }
-  10% { opacity: 1; }
-  78% { opacity: 1; }
-  100% { opacity: 0; }
+.ew-ui.is-compact .ew-realmcard-band {
+  height: 10em;
+  margin-top: -10vh;
 }
-.ew-realmcard.is-reduced .ew-realmcard-bg,
-.ew-realmcard.is-reduced .ew-realmcard-text {
+
+/* reduced motion: the band simply appears and fades; nothing pans or creeps */
+.ew-realmcard.is-reduced .ew-realmcard-art,
+.ew-realmcard.is-reduced .ew-realmcard-creep {
   animation: none;
+}
+.ew-realmcard.is-reduced .ew-realmcard-text,
+.ew-realmcard.is-reduced .ew-realmcard-cap {
+  animation: ew-fade-in 160ms ease-out both;
 }
