@@ -110,9 +110,9 @@ export default function chakra(L) {
     [1, null, smooth],
   ];
 
-  // strike3, the great throw: leaning back on the right leg, the chakra cocked behind the head on its edge and the left arm aimed at
-  // the target, then the whole body drives over the front leg and the arm whips over and out; after the release the throwing arm
-  // stays out toward the target and the left arm is flung back (w02 figure 4)
+  // strike3, the great throw: leaning back on the right leg, the chakra raised flat on the hand behind the head (spinning: it reads
+  // from above) and the left arm aimed at the target, then the whole body drives over the front leg and the arm whips over and out;
+  // after the release the throwing arm stays out toward the target and the left arm is flung back (w02 figure 4)
   const S3_WIND = P({ thighL: [-0.75, 0.1, 0.12], thighR: [0.2, -0.1, -0.12], _y: -0.15, spine: [-0.15, -0.35, 0], chest: [-0.08, -0.2, 0],
     head: [-0.05, 0.5, 0], hips: [0, -0.15, 0], uArmR: [-2.85, 0, -0.35], fArmR: [-1.6, 0, 0], _blade: -1.75, uArmL: [-1.55, -0.4, 0.05],
     fArmL: [-0.08, 0, 0] });
@@ -147,16 +147,18 @@ export default function chakra(L) {
   const release = P({ spine: [0.6, 0, 0], chest: [0.2, 0, 0], head: [-0.4, 0, 0], uArmR: [-1.2, 0.3, 0], fArmR: [-0.1, 0, 0], _blade: 0.2,
     uArmL: [-1.2, -0.3, 0], fArmL: [-0.1, 0, 0], thighL: [-1.0, 0.05, 0.15], thighR: [0.45, -0.05, -0.15], _y: -0.26 });
 
-  // ---- the sprint: the chakra carried low at the right hip, spinning (the arm swings a little with the stride)
+  // ---- the sprint: the chakra carried low at the right hip, spinning on the finger (the arm swings a little with the stride); every
+  // frame, so nothing is allocated
+  const UA = L.B.uArmR * 3;
+  const FA = L.B.fArmR * 3;
+  const HA = L.B.handR * 3;
   function carry(out, phase, a) {
-    const B = L.B;
-    const set = (i, v) => (out[i] += (v - out[i]) * a);
     const c = Math.cos(phase);
-    set(B.uArmR * 3, 0.25 - 0.12 * c);
-    set(B.uArmR * 3 + 1, 0);
-    set(B.uArmR * 3 + 2, -0.42);
-    set(B.fArmR * 3, -1.0 - 0.08 * c);
-    out[B.handR * 3] = 0.1 - out[B.uArmR * 3] - out[B.fArmR * 3];
+    out[UA] += (0.25 - 0.12 * c - out[UA]) * a;
+    out[UA + 1] -= out[UA + 1] * a;
+    out[UA + 2] += (-0.42 - out[UA + 2]) * a;
+    out[FA] += (-1.0 - 0.08 * c - out[FA]) * a;
+    out[HA] = 0.1 - out[UA] - out[FA];
   }
 
   return { stand, carry, strike1, strike2, strike3, swing: CHAKRA_SWING, dash, charge, release, heldUpdate };
