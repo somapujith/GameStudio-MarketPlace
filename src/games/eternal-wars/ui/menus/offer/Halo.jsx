@@ -58,7 +58,7 @@ export default function Halo({ active = false, reduced = false, n = 10 }) {
   }, [active, reduced]);
   if (reduced) return null;
   return (
-    <span ref={ref} className="ew-halo" aria-hidden="true">
+    <span ref={ref} className="ew-bhalo" aria-hidden="true">
       {Array.from({ length: n }, (_, i) => (
         <i key={i} />
       ))}

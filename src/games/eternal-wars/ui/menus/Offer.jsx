@@ -191,7 +191,7 @@ function PickStreaks({ seed }) {
   );
 }
 
-export function OfferCard({ card, index, device, onPick, onFocusCard, seen, state = null, focused = false, reduced = false }) {
+export function OfferCard({ card, index, device, onPick, onFocusCard, seen, state = null, focused = false, reduced = false, inkOut = true }) {
   const giver = giverInfo(card.giver);
   const side = SIDES[card.side] || SIDES[giver.side] || { id: card.side || 'forge', name: 'Forge' };
   const rarity = rarityInfo(card.rarity);
@@ -201,7 +201,7 @@ export function OfferCard({ card, index, device, onPick, onFocusCard, seen, stat
   const stat = cardStats(card, 1)[0];
   const statText = stat ? ` ${stat.label} ${stat.from != null ? `${stat.from} to ` : ''}${stat.to}${stat.unit ? ` ${stat.unit}` : ''}.` : '';
   const shine = useLoop('gs', 3800, 6200);
-  const out = state === 'dismissed';
+  const out = state === 'dismissed' && inkOut;
   return (
     <button
       type="button"
@@ -270,6 +270,9 @@ export function OfferCard({ card, index, device, onPick, onFocusCard, seen, stat
 
 // ------------------------------------------------------------------ the orb top-left: the hero of the choice's entrance
 const BEAMS = [-9, 5, 19, 33, 126];
+// painted stars as crossed flat bars inside ONE layer (no clip-path: a clipped, animated layer is costly to raster on an integrated GPU)
+const BURST = [1, 0.62, 0.86, 0.55, 1, 0.66, 0.8, 0.58]; // 16 points, every other one short
+const FLARE = [1, 0.74, 1, 0.74]; // 8 points
 function BoonOrb({ giver, live, reduced }) {
   const sigil =
     giver === 'soma' ? iconUrl('currency', 'soma') : giver === 'mayasura' ? iconUrl('weapons', 'khadga') : iconUrl('givers', giver);
@@ -287,7 +290,7 @@ function BoonOrb({ giver, live, reduced }) {
       <span className="ew-borb-pool">
         <i ref={pool} />
       </span>
-      {live && <Rays n={10} className="ew-borb-rays" life={[2400, 3400]} scale={[0.7, 1.15]} live={5} reduced={reduced} />}
+      {live && <Rays n={10} className="ew-borb-rays" life={[2400, 3400]} scale={[0.7, 1.15]} live={3} start={OFFER_T.orbAt + 180} reduced={reduced} />}
       <span className="ew-borb-beams">
         {BEAMS.map((a, i) => (
           <i key={i} style={{ '--a': `${a}deg`, '--b': i }}>
@@ -295,7 +298,11 @@ function BoonOrb({ giver, live, reduced }) {
           </i>
         ))}
       </span>
-      <span className="ew-borb-burst" />
+      <span className="ew-borb-burst">
+        {BURST.map((len, k) => (
+          <i key={k} style={{ '--k': k, '--len': len }} />
+        ))}
+      </span>
       <span className="ew-borb-streak" />
       <span className="ew-borb-rings">
         {[0, 1, 2].map((k) => (
@@ -309,6 +316,20 @@ function BoonOrb({ giver, live, reduced }) {
         <span className="ew-borb-hot" />
       </span>
     </div>
+  );
+}
+
+/**
+ * Decodes the exit's ink sheets at their exit sizes while the player chooses (an almost invisible ink block under the panel): an
+ * ink sheet used for the first time is not ready for a frame or two, and a masked element hides until it is (kit/ink.js).
+ */
+function ExitWarm() {
+  return (
+    <span className="ew-bwarm" aria-hidden="true">
+      <i className="is-tl" />
+      <i className="is-l" />
+      <i className="is-stroke" />
+    </span>
   );
 }
 
@@ -375,7 +396,7 @@ function Hero() {
   return (
     <div className="ew-bhero" aria-hidden="true" style={{ '--hero': `url('${src}')`, ...breath, ...rim }}>
       <span className="ew-bhero-fig">
-        <img className="ew-bhero-img" src={src} alt="" draggable="false" />
+        <img className="ew-bhero-img" src={src} alt="" draggable="false" decoding="sync" />
         <span className="ew-bhero-rim" />
         <span className="ew-bhero-dark" />
       </span>
@@ -413,12 +434,16 @@ function Greeting({ giver, line, device, leaving, onAdvance, reduced }) {
       style={{ '--gd': `${T.greetDelay}ms`, '--por': `url('${por}')` }}
     >
       <div className="ew-bgreet-por">
-        <span className="ew-bgreet-flare" aria-hidden="true" />
+        <span className="ew-bgreet-flare" aria-hidden="true">
+          {FLARE.map((len, k) => (
+            <i key={k} style={{ '--k': k, '--len': len }} />
+          ))}
+        </span>
         <span className="ew-bgreet-streak" aria-hidden="true" />
-        <Rays n={16} className="ew-bgreet-rays" reduced={reduced} />
+        <Rays n={14} className="ew-bgreet-rays" start={T.greetDelay + 120} reduced={reduced} />
         <span className="ew-bgreet-fig">
           <span className="ew-bgreet-breath" style={breath}>
-            <img className="ew-bgreet-img" src={por} alt="" draggable="false" />
+            <img className="ew-bgreet-img" src={por} alt="" draggable="false" decoding="sync" />
             <span className="ew-bgreet-hot" aria-hidden="true" />
             {leaving && <span className="ew-bgreet-dark" aria-hidden="true" />}
           </span>
@@ -609,16 +634,17 @@ function OfferScreen({ game, snap, device, reduced = false, offer, offerKey }) {
 
   const choosing = phase !== 'greet' && (!!chosen || leaving);
   const enter = phase === 'choose' && !choosing;
-  const phaseCls = leaving && phase !== 'greet' ? 'leave' : phase;
-  /** An element's ink: drawn in on the choice's entrance, played backwards on its exit, none before. */
+  const exiting = leaving && phase !== 'greet'; // the ink exits run on the leaving copy (the live one only flashes the pick first)
+  const phaseCls = exiting ? 'leave' : phase;
+  /** An element's ink: drawn in on the choice's entrance, played backwards on its exit (leaving copy), none before. */
   const ink = (k, ms, delay, outMs, outDelay) =>
-    choosing ? { className: inkClass(k, 'out'), style: exitInk(outMs, outDelay) } : enter ? { className: inkClass(k), style: inkStyle(ms, delay) } : { className: '', style: undefined };
+    exiting ? { className: inkClass(k, 'out'), style: exitInk(outMs, outDelay) } : enter ? { className: inkClass(k), style: inkStyle(ms, delay) } : { className: '', style: undefined };
   const panel = ink('burst-tl', BEAT.panelInk, OFFER_T.panelAt, OFFER_T.exitInk, 30);
   const banner = ink('stroke', BEAT.bannerIn - 60, 60, 200, 40);
   const focused = offer[Math.min(focus, offer.length - 1)] || null;
   return (
     <div
-      className={`ew-menu ew-offer is-${phaseCls} ${choosing ? 'is-choosing' : ''} ${speaks ? 'has-greet' : ''} ${ready ? 'is-ready' : ''}`}
+      className={`ew-menu ew-offer is-${phaseCls} ${choosing ? 'is-choosing' : ''} ${speaks ? 'has-greet' : ''} ${ready ? 'is-ready' : ''} ${leaving ? 'is-copy' : ''} is-inkexit`}
       ref={root}
       style={{ ...paletteVars(giver), '--light': GIVER_LIGHT[giver] || '#ffe998', '--xt': `${-xt}ms` }}
       data-giver={giver || undefined}
@@ -635,8 +661,9 @@ function OfferScreen({ game, snap, device, reduced = false, offer, offerKey }) {
         {giver && <BoonOrb giver={giver} live={enter} reduced={reduced} />}
         <div className="ew-bpanel">
           {enter && !reduced && <InkBlot kind="burst-tl" ms={BEAT.blotInk} hold={140} />}
+          {enter && ready && !reduced && <ExitWarm />}
           <section className={`ew-bframe ${enter ? panel.className : ''}`} style={enter ? panel.style : undefined}>
-            <span className={`ew-bframe-skin ${choosing ? panel.className : ''}`} style={choosing ? panel.style : undefined} aria-hidden="true">
+            <span className={`ew-bframe-skin ${exiting ? panel.className : ''}`} style={exiting ? panel.style : undefined} aria-hidden="true">
               <span className="ew-bframe-bg" />
               <FrameLines />
             </span>
@@ -657,6 +684,7 @@ function OfferScreen({ game, snap, device, reduced = false, offer, offerKey }) {
                     seen={seen}
                     focused={focusOn && focus === i && !choosing}
                     reduced={reduced}
+                    inkOut={exiting}
                     state={choosing ? (chosen === c.id ? 'chosen' : 'dismissed') : null}
                   />
                 ))

@@ -61,13 +61,14 @@
   height: var(--rt, 2em);
   transform-origin: 0 50%;
   opacity: 0;
-  /* a long wedge from the source: thin at the root, a cut tip */
-  clip-path: polygon(0 46%, 100% 0, 96% 50%, 100% 100%, 0 54%);
-  background: linear-gradient(to bottom, var(--ray-a) 0 30%, var(--ray-b) 30% 70%, var(--ray-a) 70%);
+  /* a flat bar of light in hard bands, starting a little out from the source (the figure covers the root anyway). No clip-path and
+     no mask: a clipped or masked animated layer costs a mask raster, and the GPU is busy with the world */
+  background: linear-gradient(to bottom, var(--ray-a) 0 30%, var(--ray-b) 30% 70%, var(--ray-a) 70%) right / 82% 100% no-repeat;
 }
 .ew-rays > i[data-t='1'] {
-  clip-path: polygon(0 48%, 100% 18%, 100% 82%, 0 52%);
-  background: linear-gradient(to bottom, var(--ray-a) 0 40%, var(--light) 40% 60%, var(--ray-a) 60%);
+  height: calc(var(--rt, 2em) * 0.55);
+  top: calc(var(--rt, 2em) * -0.275);
+  background: linear-gradient(to bottom, var(--ray-a) 0 30%, var(--light) 30% 70%, var(--ray-a) 70%) right / 82% 100% no-repeat;
 }
 @keyframes ew-rays-turn {
   to {
@@ -164,12 +165,32 @@
   width: 28em;
   height: 28em;
   margin: -14em 0 0 -14em;
-  clip-path: polygon(50% 0%, 54.6% 38.9%, 75.5% 24.5%, 61.1% 45.4%, 98% 50%, 61.1% 54.6%, 76.9% 76.9%, 54.6% 61.1%, 50% 100%, 45.4% 61.1%, 25.3% 74.7%, 38.9% 54.6%, 3% 50%, 38.9% 45.4%, 23.8% 23.8%, 45.4% 38.9%);
-  background: radial-gradient(circle, #fff 0 9%, var(--ray-b) 9% 20%, var(--ray-a) 20%);
   opacity: 0;
   animation: ew-bflare 800ms var(--gd) cubic-bezier(0.1, 0.8, 0.3, 1) both;
 }
-/* drawn at its largest size and only ever scaled down (raster once at 1x: a cheap layer on an integrated GPU) */
+/* crossed flat bars (Offer.jsx FLARE) in one layer, drawn at their largest size and only ever scaled down (raster once at 1x) */
+.ew-bgreet-flare > i,
+.ew-borb-burst > i {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  transform: rotate(calc(var(--k) * 45deg)) scaleX(var(--len, 1));
+}
+.ew-bgreet-flare > i {
+  height: 6%;
+  margin-top: -3%;
+  background: linear-gradient(
+    90deg,
+    transparent 0 3%,
+    var(--ray-a) 3% 20%,
+    var(--ray-b) 20% 38%,
+    #fff 38% 62%,
+    var(--ray-b) 62% 80%,
+    var(--ray-a) 80% 97%,
+    transparent 97%
+  );
+}
 @keyframes ew-bflare {
   0% {
     opacity: 1;
@@ -192,7 +213,6 @@
   height: 120vh;
   margin-left: -1.2em;
   transform-origin: 50% 100%;
-  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
   background: linear-gradient(90deg, var(--ray-a) 0 24%, #fff 24% 76%, var(--ray-a) 76%);
   opacity: 0;
   animation: ew-bcolumn 900ms var(--gd) cubic-bezier(0.2, 0.8, 0.3, 1) both;
@@ -519,9 +539,14 @@
 }
 .ew-borb-beams b {
   position: absolute;
-  inset: 0;
-  clip-path: polygon(0 26%, 100% 47%, 100% 53%, 0 74%);
-  background: linear-gradient(90deg, #fff 0 14%, var(--ray-b) 14% 48%, var(--ray-a) 48%);
+  inset: 22% 0;
+  background: linear-gradient(
+    90deg,
+    #fff 0 14%,
+    var(--ray-b) 14% 46%,
+    var(--ray-a) 46% 72%,
+    color-mix(in srgb, var(--ray-a) 45%, transparent) 72%
+  );
 }
 .ew-offer.is-choose .ew-borb-beams > i {
   animation: ew-borb-beam-in 200ms calc(var(--orb) + 50ms) var(--ew-ease-land) both;
@@ -537,9 +562,13 @@
   width: 24em;
   height: 24em;
   margin: -12em 0 0 -12em;
-  clip-path: polygon(53.5% 0.1%, 53.4% 37.5%, 63.8% 22.3%, 58% 39.7%, 84.7% 19.8%, 61.3% 43.5%, 75.6% 41.4%, 62.9% 48.4%, 98.9% 53.4%, 62.5% 53.4%, 80.4% 65.2%, 60.3% 58%, 77.6% 81.7%, 56.5% 61.3%, 59.2% 77.5%, 51.6% 62.9%, 46.5% 99.9%, 46.6% 62.5%, 35.7% 78.6%, 42% 60.3%, 16% 79.5%, 38.7% 56.5%, 25.3% 58.2%, 37.1% 51.6%, 2.1% 46.7%, 37.5% 46.6%, 18.7% 34.4%, 39.7% 42%, 23.1% 19.1%, 43.5% 38.7%, 41.1% 23.4%, 48.4% 37.1%);
-  background: radial-gradient(circle, #fff 0 34%, var(--ray-b) 34% 62%, var(--ray-a) 62%);
   opacity: 0;
+}
+.ew-borb-burst > i {
+  height: 4.5%;
+  margin-top: -2.25%;
+  transform: rotate(calc(4deg + var(--k) * 22.5deg)) scaleX(var(--len, 1));
+  background: linear-gradient(90deg, transparent 0 3%, var(--ray-a) 3% 14%, var(--ray-b) 14% 30%, #fff 30% 70%, var(--ray-b) 70% 86%, var(--ray-a) 86% 97%, transparent 97%);
 }
 .ew-offer.is-choose .ew-borb-burst {
   animation: ew-borb-burst 133ms steps(4, end) var(--orb) both;
@@ -565,7 +594,6 @@
   height: 1.5em;
   margin-top: -0.75em;
   transform-origin: 0 50%;
-  clip-path: polygon(0 0, 100% 44%, 100% 56%, 0 100%);
   background: linear-gradient(to bottom, var(--ray-a) 0 20%, #fff 20% 80%, var(--ray-a) 80%);
   opacity: 0;
 }
@@ -825,6 +853,38 @@
   top: 7.4em;
   bottom: 1.7em;
   z-index: 3;
+}
+/* the exit's ink sheets, decoded at their exit sizes while the player chooses (Offer.jsx ExitWarm): an almost invisible block under
+   the panel, painted once (static, no animation) */
+.ew-bwarm {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ew-bwarm > i {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0.004;
+  -webkit-mask: var(--warm) 100% 0 / 900% 100% no-repeat;
+  mask: var(--warm) 100% 0 / 900% 100% no-repeat;
+}
+.ew-bwarm > .is-tl {
+  --warm: url('/art/eternal-wars/ui/ink/burst-tl.webp');
+}
+.ew-bwarm > .is-l {
+  --warm: url('/art/eternal-wars/ui/ink/burst-l.webp');
+  inset: 3.5em auto auto 1.6em;
+  width: calc(100% - 3.2em);
+  height: 9.5em;
+}
+.ew-bwarm > .is-stroke {
+  --warm: url('/art/eternal-wars/ui/ink/stroke.webp');
+  inset: -6.5em auto auto -12em;
+  width: 68em;
+  height: 5.8em;
+  -webkit-mask-size: 800% 100%;
+  mask-size: 800% 100%;
 }
 .ew-bframe {
   position: absolute;
@@ -1338,13 +1398,13 @@
   opacity: 0.3;
 }
 /* the halo's flecks: hard painted diamonds of beaten gold (a few pale, a few in the giver's light) */
-.ew-halo {
+.ew-bhalo {
   position: absolute;
   inset: 0;
   z-index: 4;
   pointer-events: none;
 }
-.ew-halo > i {
+.ew-bhalo > i {
   position: absolute;
   left: 0;
   top: 0;
@@ -1355,10 +1415,10 @@
   background: linear-gradient(135deg, var(--ew-gold-0) 0 40%, var(--ew-gold-1) 40% 64%, var(--ew-gold-2) 64%);
   opacity: 0;
 }
-.ew-halo > i[data-t='pale'] {
+.ew-bhalo > i[data-t='pale'] {
   background: linear-gradient(135deg, #fffaf0 0 50%, var(--ew-gold-0) 50%);
 }
-.ew-halo > i[data-t='giver'] {
+.ew-bhalo > i[data-t='giver'] {
   background: linear-gradient(135deg, #fff 0 42%, var(--ray-b) 42%);
 }
 
@@ -1603,9 +1663,14 @@
     transform: translateX(var(--dx)) scaleX(1);
   }
 }
-/* the menu layer itself (kit.css fades a leaving menu in 180 ms): the pick's exit needs until ~420 ms */
-.ew-menu-host.is-leaving:has(> .ew-offer.is-leave) {
+/* the menu layer itself: kit.css leaves an .is-inkexit menu to its own exit; as a safety net the whole layer still fades out by
+   420 ms (EXIT_MS_BY_MENU.offer unmounts it at 440) */
+.ew-menu-host.is-leaving:has(> .ew-offer.is-copy) {
   animation: ew-menu-exit 120ms 300ms ease-in forwards;
+}
+/* closed while the giver was speaking: the giver leaves (above) and the scrim goes with them */
+.ew-offer.is-copy.is-greet .ew-offer-dim {
+  animation: ew-fade-out 160ms 60ms ease-in both;
 }
 
 /* ------------------------------------------------------------------ smaller screens */
@@ -1791,7 +1856,7 @@
 /* ------------------------------------------------------------------ reduced motion: plain fades, no particles, no loops
    (the kit already turns every ink reveal into a 160 ms fade and removes blots, leaf and flecks; Rays, Halo and Ambient render
    nothing for the player's setting and stop for the system's) */
-.ew-ui.is-reduced .ew-offer :is(.ew-rays, .ew-halo, .ew-bstreaks, .ew-bgreet-flare, .ew-bgreet-streak, .ew-bgreet-hot, .ew-borb-burst, .ew-borb-streak, .ew-borb-rings, .ew-borb-hot, .ew-card-wash, .ew-ambient) {
+.ew-ui.is-reduced .ew-offer :is(.ew-rays, .ew-bhalo, .ew-bstreaks, .ew-bgreet-flare, .ew-bgreet-streak, .ew-bgreet-hot, .ew-borb-burst, .ew-borb-streak, .ew-borb-rings, .ew-borb-hot, .ew-card-wash, .ew-ambient) {
   display: none !important;
 }
 .ew-ui.is-reduced .ew-offer :is(.ew-bgreet-fig, .ew-bhero, .ew-offer-vessel, .ew-borb-disc, .ew-borb-pool, .ew-borb-beams > i, .ew-bbanner-end, .ew-bframe-corner, .ew-offer-dim, .ew-bkey, .ew-bgreet-next) {
@@ -1809,7 +1874,7 @@
   animation: ew-fade-out 160ms ease-in both !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ew-ui .ew-offer :is(.ew-rays, .ew-halo, .ew-bstreaks, .ew-bgreet-flare, .ew-bgreet-streak, .ew-bgreet-hot, .ew-borb-burst, .ew-borb-streak, .ew-borb-rings, .ew-borb-hot, .ew-card-wash, .ew-ambient) {
+  .ew-ui .ew-offer :is(.ew-rays, .ew-bhalo, .ew-bstreaks, .ew-bgreet-flare, .ew-bgreet-streak, .ew-bgreet-hot, .ew-borb-burst, .ew-borb-streak, .ew-borb-rings, .ew-borb-hot, .ew-card-wash, .ew-ambient) {
     display: none !important;
   }
   .ew-ui .ew-offer :is(.ew-bgreet-fig, .ew-bhero, .ew-offer-vessel, .ew-borb-disc, .ew-borb-pool, .ew-borb-beams > i, .ew-bbanner-end, .ew-bframe-corner, .ew-offer-dim, .ew-bkey, .ew-bgreet-next) {
