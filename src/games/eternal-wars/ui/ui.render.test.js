@@ -174,6 +174,32 @@ describe('dialogue box', () => {
     expect(h).toContain('2 / 7');
     expect(h).toContain('ew-letterbox is-top');
   });
+  it('lands the whole line inside a brush stroke, a divine speaker with painted rays and their own particles', () => {
+    const h = html(Dialogue, { game: makeGame(), snap, device: 'kb', reduced: false });
+    expect(h).not.toContain('is-typing'); // no typewriter: the line is all there, uncovered by the stroke
+    expect(h).toMatch(/class="ew-frame is-panel ew-dlg-box ew-ink ew-ink--stroke"/);
+    expect(h).toMatch(/ew-dlg-name ew-ink ew-ink--stroke/);
+    expect(h).toContain('ew-ink-blot ew-ink--stroke');
+    expect(h).toContain('ew-dlg-edge');
+    expect(h).toContain('ew-flecks');
+    expect(h).toContain('ew-dlg-por is-left is-divine');
+    expect((h.match(/class="ew-dlg-ray /g) || []).length).toBe(20); // medium tier
+    expect(h).toContain('ew-dlg-flare');
+    expect(h).toContain('ew-ambient');
+    expect(h).toContain('--rev:340ms');
+    const r = html(Dialogue, { game: makeGame(), snap, device: 'kb', reduced: true });
+    expect(r).toContain('So Yama sends us a prince.');
+    expect(r).not.toContain('ew-dlg-ray');
+    expect(r).not.toContain('ew-ambient');
+    expect(r).not.toContain('ew-dlg-edge');
+  });
+  it('the prince is mortal: no white-hot arrival, no rays; his box strokes in from his side', () => {
+    const h = html(Dialogue, { game: makeGame(), snap: { ...snap, ...SAMPLE['dialogue-prince'] }, device: 'kb' });
+    expect(h).toContain('ew-dlg-por is-right');
+    expect(h).not.toContain('is-divine');
+    expect(h).not.toContain('ew-dlg-ray');
+    expect(h).toContain('ew-ink--stroke-r');
+  });
   it('puts the prince on the right and falls back to a name plate without art', () => {
     expect(
       html(Dialogue, {
@@ -187,7 +213,7 @@ describe('dialogue box', () => {
       snap: { ...snap, ...SAMPLE['dialogue-stranger'] },
       device: 'kb',
     });
-    expect(h).toContain('no-portrait');
+    expect(h).toContain('ew-dlg-line is-solo');
     expect(h).not.toContain('<img');
     expect(h).toContain('The Gatekeeper');
   });

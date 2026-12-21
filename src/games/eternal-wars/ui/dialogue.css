@@ -1,11 +1,52 @@
-/* The dialogue (UI agent): plain ink letterbox, the painted portrait, the painted oxblood dialogue box (9-slice, lotus corners) with
-   the painted name tab over its top edge, typewriter text, a painted chevron when the line is done, Skip. */
+/* The dialogue (UI agent; motion per kit/MOTION.md rule 8, beats in kit/motion.js BEAT): a dark scrim over the living world, the
+   speaker's own particles, ink letterbox bars, the painted portrait (white-hot + painted light rays for a divine speaker), the
+   painted oxblood box revealed by one brush stroke with the whole line inside it, gold streaks on the stroke's leading edge, flecks,
+   the name tab's own stroke, a continue mark that bobs once a second, Skip.
+   Hard paint, no glow: every light here is a flat shape in hard bands (no blur, no soft shadow, no bloom). Only transform, opacity,
+   stepped mask-position and colour animate. */
 .ew-dlg {
   position: absolute;
   inset: 0;
   z-index: 40;
   pointer-events: auto;
 }
+
+/* ---- the scrim (the world keeps living behind it) and the speaker's particles */
+.ew-dlg-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 5, 11, 0.46);
+  animation: ew-fade-in 200ms ease-out both;
+}
+/* the speaker's particles live on their side of the screen, in front of their portrait and behind the box (Hades's giver particles
+   float around the giver); a speaker without art gets the whole screen */
+.ew-dlg-amb {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 64%;
+  pointer-events: none;
+  animation: ew-fade-in 300ms ease-out both;
+}
+.ew-dlg-amb.is-right {
+  left: auto;
+  right: 0;
+}
+.ew-dlg-amb.is-solo {
+  width: 100%;
+}
+.ew-dlg-amb.is-out {
+  animation: ew-fade-out 150ms ease-in forwards;
+}
+.ew-dlg.is-leaving .ew-dlg-scrim {
+  animation: ew-fade-out 100ms ease-in 170ms both;
+}
+.ew-dlg.is-leaving .ew-dlg-amb {
+  animation: ew-fade-out 120ms ease-in 150ms both;
+}
+
 .ew-letterbox {
   position: absolute;
   left: 0;
@@ -23,7 +64,7 @@
   transform-origin: bottom;
 }
 .ew-dlg.is-leaving .ew-letterbox {
-  animation: ew-bar-out 260ms ease-in both;
+  animation: ew-bar-out 200ms ease-in 100ms both;
 }
 @keyframes ew-bar-in {
   from {
@@ -35,67 +76,115 @@
     transform: scaleY(0);
   }
 }
-.ew-dlg.is-leaving .ew-dlg-por,
-.ew-dlg.is-leaving .ew-dlg-box,
-.ew-dlg.is-leaving .ew-dlg-skip {
-  animation: ew-fade-out 220ms ease-in both;
-}
 
+/* ---- Skip: the standard response (100 ms, 1.05x, a 3 px lift; press 90 ms to 0.97x); hover / back sounds come from useMenuInput */
 .ew-dlg-skip.ew-plate {
   position: absolute;
   top: calc(3.5vh - 0.98em);
   right: 1.5em;
-  z-index: 3;
-  animation: ew-fade-in 300ms 200ms ease-out both;
+  z-index: 7;
+  animation: ew-fade-in 200ms 150ms ease-out both;
+  transition:
+    transform var(--ew-t-hover, 100ms) var(--ew-ease-snap),
+    color var(--ew-t-hover, 100ms);
+}
+.ew-dlg-skip.ew-plate:hover,
+.ew-dlg-skip.ew-plate:focus-visible,
+.ew-dlg-skip.ew-plate[data-cur] {
+  transform: translateY(calc(-1 * var(--ew-lift, 2px))) scale(1.05);
+}
+.ew-dlg-skip.ew-plate:active {
+  transform: scale(0.97);
+  transition-duration: var(--ew-t-press, 90ms);
+}
+.ew-dlg.is-leaving .ew-dlg-skip {
+  animation: ew-fade-out 100ms ease-in both;
 }
 
+/* ---- the portrait: enters in 150 ms from dark (a divine speaker from white-hot, cooling over 300 ms) sliding 20 px (at 1080p) toward
+   the box, breathes, leaves in 150 ms still sliding the same way. --pd: its delay (a swap waits for the old speaker to go). */
 .ew-dlg-por {
+  --slide: calc(var(--ew-s, 1) * 13.33px);
   position: absolute;
   bottom: -0.8em; /* the painted cut (a ragged hem on some figures) hangs just past the bottom edge */
   left: 1.5vw;
-  z-index: 1;
+  z-index: 2;
   height: min(90vh, 52em);
   width: min(40vw, 34.7em);
   pointer-events: none;
-  transform-origin: 50% 100%;
-  animation: ew-dlg-portrait-in 420ms var(--ew-ease-out) both;
 }
-.ew-dlg.is-right .ew-dlg-por {
+.ew-dlg-por.is-right {
   left: auto;
   right: 0.5vw;
-  animation-name: ew-dlg-portrait-in-r;
 }
-/* the speaker's colour behind the figure: a flash as they arrive, then it breathes */
-.ew-dlg-light {
+.ew-dlg-fig {
   position: absolute;
-  inset: 0 -15% 0 -10%;
-  background: radial-gradient(ellipse 48% 40% at 46% 36%, color-mix(in srgb, var(--g-1, #f3d48a) 38%, transparent), transparent 70%);
-  mix-blend-mode: screen;
-  animation:
-    ew-dlg-flash 700ms ease-out both,
-    ew-dlg-glow 4s 900ms ease-in-out infinite;
+  inset: 0;
+  z-index: 1;
+  animation: ew-dlg-fig-in var(--ew-t-portrait, 150ms) var(--ew-ease-out) var(--pd, 0ms) both;
 }
-@keyframes ew-dlg-flash {
-  0% {
+.ew-dlg-por.is-right .ew-dlg-fig {
+  animation-name: ew-dlg-fig-in-r;
+}
+.ew-dlg-por.is-out .ew-dlg-fig {
+  animation: ew-dlg-fig-out var(--ew-t-portrait, 150ms) ease-in forwards;
+}
+.ew-dlg-por.is-right.is-out .ew-dlg-fig {
+  animation-name: ew-dlg-fig-out-r;
+}
+@keyframes ew-dlg-fig-in {
+  from {
     opacity: 0;
-    transform: scale(0.6);
-  }
-  30% {
-    opacity: 1;
-    transform: scale(1.12);
-  }
-  100% {
-    opacity: 0.7;
-    transform: scale(1);
+    transform: translateX(calc(-1 * var(--slide)));
   }
 }
-@keyframes ew-dlg-glow {
+@keyframes ew-dlg-fig-in-r {
+  from {
+    opacity: 0;
+    transform: translateX(var(--slide));
+  }
+}
+@keyframes ew-dlg-fig-out {
+  to {
+    opacity: 0;
+    transform: translateX(var(--slide));
+  }
+}
+@keyframes ew-dlg-fig-out-r {
+  to {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--slide)));
+  }
+}
+/* idle: the figure breathes about its waist (the cut never leaves the edge); 3-5 s and a negative start per portrait (breathOf) */
+.ew-dlg-breath {
+  position: absolute;
+  inset: 0;
+  transform-origin: 40% 100%;
+  animation: ew-dlg-breathe 4s ease-in-out infinite;
+}
+.ew-dlg-por.is-right .ew-dlg-breath {
+  transform-origin: 60% 100%;
+}
+.ew-dlg-breath.is-deep {
+  animation-name: ew-dlg-breathe-deep;
+}
+@keyframes ew-dlg-breathe {
   0%,
   100% {
-    opacity: 0.7;
+    transform: scale(1);
   }
   50% {
-    opacity: 0.45;
+    transform: scale(1.004, 1.006);
+  }
+}
+@keyframes ew-dlg-breathe-deep {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.006, 1.01);
   }
 }
 .ew-dlg-portrait {
@@ -105,96 +194,235 @@
   height: 100%;
   object-fit: contain;
   object-position: bottom left;
-  transform-origin: 40% 100%; /* the figure rises from the bottom edge of the screen: its waist cut sits on the edge */
-  animation: ew-dlg-breathe 4.8s 500ms ease-in-out infinite; /* idle: the figure breathes about its waist (the cut never leaves the edge) */
 }
-.ew-dlg.is-right .ew-dlg-portrait {
+.ew-dlg-por.is-right .ew-dlg-portrait {
   object-position: bottom right;
-  transform-origin: 60% 100%;
 }
-@keyframes ew-dlg-breathe {
-  0%,
+/* the figure's own silhouette in one flat colour over it (masked by the portrait): ink as it arrives and leaves, white-hot for a god */
+.ew-dlg-tone {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--ew-ink);
+  -webkit-mask: var(--src) left bottom / contain no-repeat;
+  mask: var(--src) left bottom / contain no-repeat;
+  opacity: 0;
+  animation: ew-dlg-dark-in var(--ew-t-portrait, 150ms) ease-out var(--pd, 0ms) both;
+}
+.ew-dlg-por.is-right .ew-dlg-tone {
+  -webkit-mask-position: right bottom;
+  mask-position: right bottom;
+}
+.ew-dlg-por.is-divine .ew-dlg-tone {
+  animation: ew-dlg-hot var(--ew-t-cool, 300ms) linear var(--pd, 0ms) both;
+}
+.ew-dlg-por.is-out .ew-dlg-tone {
+  animation: ew-dlg-dark-out var(--ew-t-portrait, 150ms) ease-in forwards;
+}
+@keyframes ew-dlg-dark-in {
+  from {
+    opacity: 0.92;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes ew-dlg-dark-out {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.92;
+  }
+}
+@keyframes ew-dlg-hot {
+  0% {
+    opacity: 0.86;
+    background-color: #fffaf0;
+  }
+  40% {
+    opacity: 0.66;
+    background-color: color-mix(in srgb, var(--g-1, #f3d48a) 45%, #fff4dc);
+  }
   100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.012, 1.016);
-  }
-}
-@keyframes ew-dlg-portrait-in {
-  from {
     opacity: 0;
-    transform: translateX(-3em) scale(0.98);
-  }
-}
-@keyframes ew-dlg-portrait-in-r {
-  from {
-    opacity: 0;
-    transform: translateX(3em) scale(0.98);
+    background-color: var(--g-1, #f3d48a);
   }
 }
 
-/* ---- the painted box */
-.ew-dlg-box.ew-frame {
+/* ---- a divine speaker's painted light: a hard star flare and a streak at the arrival, then light-ray shards that keep being born
+   (raySpecs: one every 200-250 ms, each living 3-4 s at its own angle, growing long and thin as it fades) on a ring turning slowly */
+.ew-dlg-rays {
   position: absolute;
-  z-index: 2;
-  bottom: calc(7vh + 1em);
-  left: max(25em, 31vw);
-  right: 3em;
-  min-height: 8.5em;
-  max-width: 46em;
-  padding: 2em 2.5em 1.25em;
-  cursor: pointer;
-  animation: ew-dlg-box-in 380ms 80ms var(--ew-ease-out) both;
+  left: 42%;
+  top: 30%;
+  width: 0;
+  height: 0;
+  z-index: 0;
+  animation: ew-fade-in var(--ew-t-cool, 300ms) ease-out var(--pd, 0ms) both;
 }
-.ew-dlg-box .ew-frame-bg {
-  border-width: calc(70 * var(--pk));
-  border-image: url('/art/eternal-wars/ui/painted/dialogue.webp') 70 fill / calc(70 * var(--pk)) stretch;
+.ew-dlg-por.is-right .ew-dlg-rays {
+  left: 58%;
 }
-.ew-dlg.is-right .ew-dlg-box.ew-frame {
-  left: 3em;
-  right: max(25em, 31vw);
-  margin-left: auto;
+.ew-dlg-por.is-out .ew-dlg-rays {
+  animation: ew-fade-out var(--ew-t-portrait, 150ms) ease-in forwards;
 }
-.ew-dlg.no-portrait .ew-dlg-box.ew-frame {
-  left: 50%;
-  right: auto;
-  width: min(46em, calc(100vw - 6em));
-  transform: translateX(-50%);
-  animation-name: ew-fade-in;
+.ew-dlg-rays-turn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  animation: ew-dlg-turn 110s linear infinite;
 }
-@keyframes ew-dlg-box-in {
+@keyframes ew-dlg-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ew-dlg-ray {
+  position: absolute;
+  left: 0;
+  top: -1.7em;
+  width: min(62vh, 36em);
+  height: 3.4em;
+  transform-origin: 0 50%;
+}
+.ew-dlg-ray > b {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  opacity: 0;
+  background: linear-gradient(90deg, var(--g-1, #f3d48a) 0 62%, var(--g-2, #d6a54e) 62% 100%);
+  clip-path: polygon(14% 50%, 100% 6%, 91% 50%, 100% 94%);
+  animation-name: ew-dlg-ray;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.ew-dlg-ray.is-t1 > b {
+  background: linear-gradient(90deg, var(--g-2, #d6a54e) 0 54%, var(--g-1, #f3d48a) 54% 100%);
+  clip-path: polygon(20% 50%, 100% 22%, 100% 78%);
+}
+.ew-dlg-ray.is-t2 > b {
+  background: #fff4dc;
+  clip-path: polygon(24% 50%, 100% 30%, 96% 50%, 100% 70%);
+}
+@keyframes ew-dlg-ray {
   0% {
     opacity: 0;
-    clip-path: inset(0 48% 0 48%);
-    transform: translateY(0.8em);
+    transform: scale(0.25, 1.8);
   }
   40% {
     opacity: 1;
   }
   100% {
-    clip-path: inset(-3em -1em -1em -1em);
+    opacity: 0;
+    transform: scale(1.2, 0.1);
   }
+}
+.ew-dlg-flare {
+  --fs: min(100vh, 58em);
+  position: absolute;
+  left: calc(42% - var(--fs) / 2);
+  top: calc(30% - var(--fs) / 2);
+  width: var(--fs);
+  height: var(--fs);
+  z-index: 0;
+  background: var(--g-1, #f3d48a);
+  clip-path: var(--star);
+  opacity: 0;
+  animation: ew-dlg-flare 640ms cubic-bezier(0.1, 0.7, 0.3, 1) var(--pd, 0ms) forwards;
+}
+.ew-dlg-flare::after {
+  content: '';
+  position: absolute;
+  inset: 24%;
+  background: #fff6e2;
+  clip-path: var(--star);
+}
+.ew-dlg-por.is-right .ew-dlg-flare {
+  left: calc(58% - var(--fs) / 2);
+}
+@keyframes ew-dlg-flare {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.3) rotate(-6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25) rotate(10deg);
+  }
+}
+.ew-dlg-streak {
+  position: absolute;
+  left: calc(42% - 0.4em);
+  top: 0;
+  width: 0.8em;
+  height: 75%;
+  z-index: 0;
+  background: linear-gradient(90deg, var(--g-1, #f3d48a) 0 28%, #fff6e2 28% 72%, var(--g-1, #f3d48a) 72%);
+  clip-path: polygon(50% 0, 100% 10%, 62% 100%, 38% 100%, 0 10%);
+  opacity: 0;
+  animation: ew-dlg-streak 720ms cubic-bezier(0.35, 0, 0.6, 1) var(--pd, 0ms) forwards;
+}
+.ew-dlg-por.is-right .ew-dlg-streak {
+  left: calc(58% - 0.4em);
+}
+@keyframes ew-dlg-streak {
+  0% {
+    opacity: 1;
+    transform: translateY(25%) scaleY(0.3);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-150%) scaleY(1);
+  }
+}
+
+/* ---- one line: the box (revealed by the stroke kit/ink.css drives), its name tab, the leading-edge streaks, the flecks */
+.ew-dlg-line {
+  position: absolute;
+  z-index: 5;
+  bottom: calc(7vh + 1em);
+  left: max(25em, 31vw);
+  right: 3em;
+  max-width: 46em;
+}
+.ew-dlg-line.is-right {
+  left: 3em;
+  right: max(25em, 31vw);
+  margin-left: auto;
+}
+.ew-dlg-line.is-solo {
+  left: 50%;
+  right: auto;
+  width: min(46em, calc(100vw - 6em));
+  transform: translateX(-50%);
+}
+.ew-dlg-line.is-out {
+  z-index: 4;
+  pointer-events: none;
+}
+.ew-dlg-line > .ew-ink-blot {
+  z-index: 0;
+}
+.ew-dlg-box.ew-frame {
+  min-height: 8.5em;
+  padding: 2em 2.5em 1.25em;
+  cursor: pointer;
+}
+.ew-dlg-box .ew-frame-bg {
+  border-width: calc(70 * var(--pk));
+  border-image: url('/art/eternal-wars/ui/painted/dialogue.webp') 70 fill / calc(70 * var(--pk)) stretch;
 }
 .ew-dlg-name.ew-nameplate {
   position: absolute;
   top: -1.25em;
   left: 2.5em;
   z-index: 4;
-  animation: ew-dlg-name-in 340ms 240ms var(--ew-ease-out) both;
 }
-@keyframes ew-dlg-name-in {
-  from {
-    opacity: 0;
-    clip-path: inset(0 100% 0 0);
-    transform: translateX(-0.6em);
-  }
-  to {
-    opacity: 1;
-    clip-path: inset(-1em -1em -1em -1em);
-  }
-}
-.ew-dlg.is-right .ew-dlg-name.ew-nameplate {
+.ew-dlg-line.is-right .ew-dlg-name.ew-nameplate {
   left: auto;
   right: 2.5em;
 }
@@ -206,27 +434,158 @@
   text-shadow: 0 0.05em 0 var(--ew-ink);
   text-wrap: pretty;
 }
+/* the offer screen's greeting (menus/Offer.jsx) still splits its line into shown / rest spans */
 .ew-dlg-rest {
   visibility: hidden;
 }
-/* a small glowing lozenge rides the end of the typed text while it is still being written */
-.ew-dlg-text.is-typing .ew-dlg-shown::after,
-.ew-bgreet-text.is-typing .ew-dlg-shown::after {
-  content: '';
-  display: inline-block;
-  width: 0.36em;
-  height: 0.36em;
-  margin: 0 0.12em 0.08em 0.14em;
-  background: var(--g-1, var(--ew-gold-1));
-  box-shadow: 0 0 0.35em var(--g-1, var(--ew-gold-1));
-  transform: rotate(45deg);
-  animation: ew-dlg-caret 0.5s ease-in-out infinite alternate;
+
+/* gold spark streaks riding the stroke's leading edge: the strip is as wide as the box and steps with the ink's 8 frames (the edge
+   of kit's stroke sheet sits at about 2, 36, 60, 79, 92 and 100 % of the width), then it is gone */
+.ew-dlg-edge {
+  position: absolute;
+  z-index: 5;
+  top: -14%;
+  bottom: -14%;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  opacity: 0;
+  animation: ew-dlg-edge var(--ew-t-bubble, 280ms) step-end forwards;
 }
-@keyframes ew-dlg-caret {
-  to {
-    opacity: 0.35;
+.ew-dlg-line.is-right .ew-dlg-edge {
+  animation-name: ew-dlg-edge-r;
+}
+@keyframes ew-dlg-edge {
+  0% {
+    opacity: 1;
+    transform: translateX(-98%);
+  }
+  12.5% {
+    transform: translateX(-64%);
+  }
+  25% {
+    transform: translateX(-40%);
+  }
+  37.5% {
+    transform: translateX(-21%);
+  }
+  50% {
+    transform: translateX(-8%);
+  }
+  62.5% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  75%,
+  100% {
+    opacity: 0;
+    transform: translateX(0);
   }
 }
+@keyframes ew-dlg-edge-r {
+  0% {
+    opacity: 1;
+    transform: translateX(98%);
+  }
+  12.5% {
+    transform: translateX(64%);
+  }
+  25% {
+    transform: translateX(40%);
+  }
+  37.5% {
+    transform: translateX(21%);
+  }
+  50% {
+    transform: translateX(8%);
+  }
+  62.5% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  75%,
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+}
+.ew-dlg-edge > i {
+  position: absolute;
+  right: 0;
+  width: 0.34em;
+  background: linear-gradient(90deg, var(--ew-gold-1) 0 30%, #fff6dc 30% 70%, var(--ew-gold-1) 70%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  transform: skewX(-26deg);
+}
+.ew-dlg-edge > i:nth-child(1) {
+  top: 2%;
+  height: 40%;
+  right: 0.15em;
+}
+.ew-dlg-edge > i:nth-child(2) {
+  top: 28%;
+  height: 50%;
+  right: -0.55em;
+  width: 0.46em;
+}
+.ew-dlg-edge > i:nth-child(3) {
+  top: 64%;
+  height: 32%;
+  right: 0.7em;
+}
+/* two speed streaks trailing behind the edge */
+.ew-dlg-edge > i:nth-child(4),
+.ew-dlg-edge > i:nth-child(5) {
+  height: 0.16em;
+  width: 3.6em;
+  right: 0.5em;
+  top: 21%;
+  background: var(--ew-gold-1);
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+  transform: none;
+}
+.ew-dlg-edge > i:nth-child(5) {
+  width: 2.2em;
+  top: 71%;
+  right: 0.9em;
+  background: #fff6dc;
+}
+.ew-dlg-edge > i:nth-child(6) {
+  top: 44%;
+  height: 24%;
+  right: 1.5em;
+  width: 0.22em;
+}
+.ew-dlg-edge > i:nth-child(7) {
+  top: 80%;
+  height: 26%;
+  right: -0.2em;
+  width: 0.28em;
+}
+.ew-dlg-line.is-right .ew-dlg-edge > i:nth-child(6) {
+  left: 1.5em;
+}
+.ew-dlg-line.is-right .ew-dlg-edge > i:nth-child(7) {
+  left: -0.2em;
+}
+.ew-dlg-line.is-right .ew-dlg-edge > i {
+  right: auto;
+  left: 0.15em;
+  transform: skewX(26deg);
+}
+.ew-dlg-line.is-right .ew-dlg-edge > i:nth-child(2) {
+  left: -0.55em;
+}
+.ew-dlg-line.is-right .ew-dlg-edge > i:nth-child(3) {
+  left: 0.7em;
+}
+.ew-dlg-line.is-right .ew-dlg-edge > i:nth-child(4),
+.ew-dlg-line.is-right .ew-dlg-edge > i:nth-child(5) {
+  left: 0.5em;
+  transform: scaleX(-1);
+}
+
+/* ---- the continue mark: appears when the reveal ends (--rev), then bobs 6 px (at 1080p) once a second */
 .ew-dlg-foot {
   display: flex;
   align-items: center;
@@ -248,16 +607,16 @@
   font: 500 0.9em/1 var(--ew-font-text);
   cursor: pointer;
   opacity: 0.45;
-  transition:
-    opacity 160ms,
-    color 160ms;
+  animation: ew-dlg-ready 120ms ease-out var(--rev, 340ms) forwards;
+}
+@keyframes ew-dlg-ready {
+  to {
+    opacity: 1;
+    color: var(--ew-parch);
+  }
 }
 .ew-dlg-next-label {
   padding-top: 0.1em;
-}
-.ew-dlg-next.is-ready {
-  opacity: 1;
-  color: var(--ew-parch);
 }
 .ew-dlg-chev {
   position: absolute;
@@ -268,28 +627,69 @@
   margin-top: calc(-22.5 * var(--pk));
   background: url('/art/eternal-wars/ui/painted/chevron-r.webp') center / contain no-repeat;
   opacity: 0;
+  animation:
+    ew-dlg-chev-in 160ms ease-out var(--rev, 340ms) forwards,
+    ew-dlg-bob var(--ew-t-arrow, 1000ms) cubic-bezier(0.45, 0, 0.55, 1) var(--rev, 340ms) infinite;
 }
-.ew-dlg-next.is-ready .ew-dlg-chev {
-  opacity: 1;
-  animation: ew-chev 1.2s ease-in-out infinite;
+@keyframes ew-dlg-chev-in {
+  to {
+    opacity: 1;
+  }
 }
-@keyframes ew-chev {
+@keyframes ew-dlg-bob {
   0%,
   100% {
     transform: translateX(0);
   }
   50% {
-    transform: translateX(0.2em);
+    transform: translateX(calc(var(--ew-s, 1) * 4px));
   }
 }
-.ew-ui.is-reduced .ew-dlg-next.is-ready .ew-dlg-chev {
-  animation: none;
+
+/* ---- reduced motion: plain fades, no particles, no rays / flare / streaks (kit/ink.css fades the strokes, drops blots and flecks) */
+.ew-ui.is-reduced .ew-dlg-fig {
+  animation: ew-fade-in 160ms ease-out var(--pd, 0ms) both !important;
+}
+.ew-ui.is-reduced .ew-dlg-por.is-out .ew-dlg-fig {
+  animation: ew-fade-out 160ms ease-in forwards !important;
+}
+.ew-ui.is-reduced .ew-dlg-tone,
+.ew-ui.is-reduced .ew-dlg-edge {
+  display: none;
+}
+.ew-ui.is-reduced .ew-letterbox {
+  animation: ew-fade-in 160ms ease-out both;
+}
+.ew-ui.is-reduced .ew-dlg.is-leaving .ew-letterbox {
+  animation: ew-fade-out 160ms ease-in both;
+}
+.ew-ui.is-reduced .ew-dlg-next,
+.ew-ui.is-reduced .ew-dlg-chev {
+  animation: none !important;
+  opacity: 1;
+  color: var(--ew-parch);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-dlg-rays,
+  .ew-dlg-flare,
+  .ew-dlg-streak,
+  .ew-dlg-edge {
+    display: none;
+  }
+  .ew-dlg-chev {
+    opacity: 1;
+  }
 }
 
-.ew-ui.is-compact .ew-dlg-box.ew-frame {
+/* ---- small screens */
+.ew-ui.is-compact .ew-dlg-line,
+.ew-ui.is-compact .ew-dlg-line.is-right,
+.ew-ui.is-compact .ew-dlg-line.is-solo {
   left: 1em;
   right: 1em;
   bottom: 1em;
+  width: auto;
+  transform: none;
 }
 .ew-ui.is-compact .ew-dlg-por {
   opacity: 0.4;
