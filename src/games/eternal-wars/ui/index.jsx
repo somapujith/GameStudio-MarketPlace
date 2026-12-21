@@ -6,7 +6,7 @@
 // conversation does not also press E in the world.
 import './ew.css'; // first: the component sheets below override these base rules
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { EXIT_MS, MenuLeaving } from './menuExit.js';
+import { MenuLeaving, exitMsFor } from './menuExit.js';
 import { useTouchDevice, useViewport } from '@/lib/mobile.js';
 import Title from './Title.jsx';
 import Hud from './Hud.jsx';
@@ -90,7 +90,7 @@ export default function UiRoot({ game, snap: liveSnap }) {
   if (snap?.dialogue) lastDialogue.current = snap.dialogue;
   const dlg = useLinger(menu === 'dialogue', 320);
 
-  // menus fade out: the closed menu stays mounted EXIT_MS with the data it last showed (menuExit.js)
+  // menus play their exit: the closed menu stays mounted exitMsFor(menu) with the data it last showed (menuExit.js)
   const liveMenu = menu && menu !== 'dialogue' && !(title && menu === 'pause') ? menu : null;
   const frozen = useRef(null);
   if (liveMenu) frozen.current = { menu: liveMenu, snap };
@@ -101,7 +101,7 @@ export default function UiRoot({ game, snap: liveSnap }) {
     prevMenu.current = liveMenu;
     if (prev && !liveMenu && frozen.current?.menu === prev) {
       setLeaving(frozen.current);
-      const t = setTimeout(() => setLeaving(null), EXIT_MS);
+      const t = setTimeout(() => setLeaving(null), exitMsFor(prev));
       return () => clearTimeout(t);
     }
     setLeaving(null);
