@@ -179,7 +179,7 @@ const GRIPS = Object.freeze({
 const GRIP_OF = Object.freeze({ idle: GRIPS.finger, run: GRIPS.carry, strike1: GRIPS.rim, strike2: GRIPS.rim, strike3: GRIPS.raised,
   dash: GRIPS.dash, special: GRIPS.over, release: GRIPS.over });
 // the spin, in teeth per drawn frame (frame-based so a slow frame never strobes the rim backward; a half tooth strobes into a blur)
-const SPIN = Object.freeze({ idle: 0.3, run: 0.34, dash: 0.5, special: 0.42, release: 0.5, strike1: 0.45, strike2: 0.45, strike3: 0.45 });
+const SPIN = Object.freeze({ idle: 0.42, run: 0.45, dash: 0.5, special: 0.5, release: 0.5, strike1: 0.45, strike2: 0.45, strike3: 0.45 });
 const CATCH = 0.2; // s: the pop of a catch
 const SUMMON = 0.06; // s: a fresh chakra gathering in the hand for a throw while the last one is still out
 // 1/s: how fast the hold follows a clip change (a strike snaps; the dash and the wheel's lift are quick)
@@ -243,7 +243,7 @@ export function heldUpdate(held, ctx) {
   s.z += (grip.z - s.z) * f;
   s.rx += (grip.rx - s.rx) * f;
   s.rz += (grip.rz - s.rz) * f;
-  if (dt > 0) s.spin = (s.spin + (dashStrike ? 0.5 : SPIN[clip] ?? 0.3) * TOOTH) % TAU;
+  if (dt > 0) s.spin = (s.spin + (dashStrike ? 0.5 : SPIN[clip] ?? 0.42) * TOOTH) % TAU;
   // a catch pops it in from ahead with a burst of size; a fresh one for a throw grows in the hand
   if (s.catchT < 1) s.catchT = Math.min(1, s.catchT + dt / CATCH);
   if (s.summonT < 1) s.summonT = Math.min(1, s.summonT + dt / SUMMON);
