@@ -19,46 +19,48 @@
   inset: 0;
   background: var(--end-wash);
 }
-/* the pool where the prince fell: dark red ink spreading slowly (the burst sheet's drawings on twos), then it stays */
+/* the pool where the prince fell: dark red ink spreading slowly (the burst sheet's first drawings, on twos: a splash, never its
+   solid block), held while the banner lands, then it soaks away to a stain as the ledger is read */
 .ew-end-pool {
   position: absolute;
   left: 50%;
-  top: 60%;
-  width: 46vw;
-  height: 24vw;
+  top: 62%;
+  width: 40vw;
+  height: 22vw;
   translate: -50% -50%;
   background:
     var(--ew-grain) center / 18em auto,
-    #4a0c15;
+    #3a0911;
   background-blend-mode: multiply;
   -webkit-mask: url('/art/eternal-wars/ui/ink/burst-c.webp') 0 0 / 900% 100% no-repeat;
   mask: url('/art/eternal-wars/ui/ink/burst-c.webp') 0 0 / 900% 100% no-repeat;
-  opacity: 0.85;
-  animation: ew-end-pool 900ms step-end var(--t-pool, 0ms) both;
+  animation:
+    ew-end-pool 700ms step-end var(--t-pool, 0ms) both,
+    ew-end-soak 1600ms ease-in-out var(--t-ledger, 2000ms) forwards;
 }
 .ew-end.is-gold .ew-end-pool {
   display: none;
 }
 @keyframes ew-end-pool {
   0% {
+    opacity: 0.9;
     -webkit-mask-position: 0% 0;
     mask-position: 0% 0;
   }
-  15% {
+  30% {
     -webkit-mask-position: 12.5% 0;
     mask-position: 12.5% 0;
   }
-  35% {
+  70%,
+  100% {
+    opacity: 0.9;
     -webkit-mask-position: 25% 0;
     mask-position: 25% 0;
   }
-  60% {
-    -webkit-mask-position: 37.5% 0;
-    mask-position: 37.5% 0;
-  }
-  100% {
-    -webkit-mask-position: 50% 0;
-    mask-position: 50% 0;
+}
+@keyframes ew-end-soak {
+  to {
+    opacity: 0.4;
   }
 }
 .ew-end-ambient {
@@ -371,6 +373,7 @@
 }
 .ew-ui.is-reduced .ew-end-pool {
   animation: none;
-  -webkit-mask-position: 50% 0;
-  mask-position: 50% 0;
+  opacity: 0.6;
+  -webkit-mask-position: 25% 0;
+  mask-position: 25% 0;
 }

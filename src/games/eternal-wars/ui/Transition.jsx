@@ -13,14 +13,14 @@ import { uiSound } from './kit/sound.js';
 import { bandPolygon } from './menus/endBeat.js';
 import './transition.css';
 
-/** The flood: a coloured edge riding the front of the ink (cover: it leads; drain: it trails). */
+/** The flood: the ink, and under it the same drawings in a colour, raised a little, so a thin band of colour rides its front. */
 const Flood = memo(function Flood({ kind, phase, duration, tone, edge }) {
   const t = floodTiming(kind, phase, duration);
   const mode = phase === 'in' ? 'out' : 'in';
   return (
     <>
-      <i className={`ew-tr-flood is-edge is-${edge} ${inkClass('flood', mode)}`} style={inkStyle(t.edge.ms, t.edge.delay)} />
-      <i className={`ew-tr-flood is-${tone} ${inkClass('flood', mode)}`} style={inkStyle(t.ink.ms, t.ink.delay)} />
+      <i className={`ew-tr-flood is-edge is-${edge} ${inkClass('flood', mode)}`} style={inkStyle(t.ms, t.delay)} />
+      <i className={`ew-tr-flood is-${tone} ${inkClass('flood', mode)}`} style={inkStyle(t.ms, t.delay)} />
     </>
   );
 });

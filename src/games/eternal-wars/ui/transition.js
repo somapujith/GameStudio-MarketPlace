@@ -1,8 +1,8 @@
 // Scene transitions (UI agent): what to draw for `transition {kind, phase, duration}` (Game.js ctx.transition). Pure; layout.test.js
 // and ui.render.test.js. Every move is the full-screen ink FLOOD (kit/ink.js 'flood', 10 drawings): it rises over the screen as a
 // phase 'out' ends and drains (the same drawings backwards) as phase 'in' begins, ~667 ms each way (the motion study's room wipe).
-//   descent (hall -> Paataala): indigo ink with a gold leading edge, timed to cover at the END of the camera's push (it is seen
-//                               first), then the realm's banner over the arrival
+//   descent (hall -> Paataala): indigo ink with a gold edge on its front, timed to cover at the END of the camera's push (the push
+//                               is seen first); it holds a beat while the realm is built, drains, and the realm's banner arrives
 //   rebirth (death -> hall):    crimson ink with a vermilion edge, rising at once over the death screen
 //   chamber (door -> next):     the room wipe: lacquer ink with a violet edge, as long as the phase allows (0.45 s)
 //   slice-end:                  as chamber, slower
@@ -30,18 +30,21 @@ export function transitionLook(kind, reduced = false) {
 }
 
 /**
- * When the flood plays inside a phase of `duration` s: { ink: { ms, delay }, edge: { ms, delay } } in ms. The coloured edge leads the
- * ink by one drawing (cover) or trails it (drain), so a band of colour rides the ink's front. Out: the ink is whole exactly as the
- * phase ends (a rebirth starts at once, over the death screen); in: it drains from the start and is gone before the phase ends.
+ * When the flood plays inside a phase of `duration` s: { ms, delay } in ms. Out: the ink is whole exactly as the phase ends (a
+ * rebirth starts at once, over the death screen). In: it drains from the start, or, for the two story moves whose new scene is heavy
+ * to build, after a short held beat (still inside the phase), so the first frames of the new scene are drawn under the ink.
  */
 export function floodTiming(kind, phase, duration) {
   const d = Math.max(0, (Number(duration) || 0) * 1000) || FLOOD_MS;
-  const lead = Math.round(Math.min(FLOOD_MS, d) / 10);
-  const ms = Math.round(Math.min(FLOOD_MS, d - lead));
-  if (phase === 'in') return { ink: { ms, delay: 0 }, edge: { ms, delay: lead } };
-  const delay = kind === 'rebirth' ? lead : Math.round(d - ms);
-  return { ink: { ms, delay }, edge: { ms, delay: delay - lead } };
+  const ms = Math.round(Math.min(FLOOD_MS, d));
+  if (phase === 'in') {
+    const story = kind === 'descent' || kind === 'rebirth';
+    return { ms, delay: story ? Math.max(0, Math.min(FLOOD_HOLD_MS, Math.round(d - ms - 60))) : 0 };
+  }
+  return { ms, delay: kind === 'rebirth' ? 0 : Math.round(d - ms) };
 }
+/** The held beat under full ink before a descent / rebirth drains (ms). */
+export const FLOOD_HOLD_MS = 300;
 
 /** The title card shown as a realm appears (descent only), or null. */
 export function realmCard(kind, realm) {

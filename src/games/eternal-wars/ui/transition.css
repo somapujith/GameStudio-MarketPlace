@@ -1,6 +1,7 @@
 /* Transitions (UI agent; transition.js says which ink and when): the full-screen ink flood over everything, then the realm banner.
-   The flood is the kit's 'flood' sheet (kit/ink.css): it rises from the foot in 10 drawings and drains back down. A coloured edge
-   rides its front one drawing ahead (gold for a descent, vermilion for a rebirth, violet for a room). Flat paint, grain, no glow. */
+   The flood is the kit's 'flood' sheet (kit/ink.css): it rises from the foot in 10 drawings and drains back down. A thin band of
+   colour rides its front (the same drawings, raised: gold for a descent, vermilion for a rebirth, violet for a room). Flat paint,
+   grain, no glow. */
 .ew-tr {
   position: absolute;
   inset: 0;
@@ -57,12 +58,14 @@
 }
 .ew-tr-flood.is-edge {
   --flood-c: #4b2f6b;
+  inset: -2% -2% -1%;
+  translate: 0 -2.6%; /* the band: the edge's front sits this far above the ink's */
 }
 .ew-tr-flood.is-edge.is-gold {
-  --flood-c: #c08a36;
+  --flood-c: #b8842f;
 }
 .ew-tr-flood.is-edge.is-vermilion {
-  --flood-c: #b1301f;
+  --flood-c: #a52c1d;
 }
 /* the drain ends on nothing (ew-ink-out fades its last drawing); the cover holds its solid last drawing until the phase swaps */
 
