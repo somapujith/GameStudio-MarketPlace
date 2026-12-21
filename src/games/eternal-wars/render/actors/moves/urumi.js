@@ -43,7 +43,7 @@ const STRIKE2 = bladeTrack([
   [0, { yaw: 1.6, lag: -0.3, pitch: -0.45, droop: -0.3, k: 7, fb: 0 }],
   [0.13, { yaw: 2.1, lag: -0.15, pitch: 0.2, droop: -0.25, k: 14 }, 'out'],
   [0.25, { yaw: 1.15, lag: -1.05, pitch: 0.06, droop: -0.14, k: 24 }, 'in'],
-  [H1, { yaw: -0.28, lag: -0.3, pitch: -0.04, droop: -0.1, stretch: 1.12, k: 55 }, 'in'],
+  [H1, { yaw: -0.45, lag: -0.28, pitch: -0.04, droop: -0.1, stretch: 1.18, k: 65 }, 'in'],
   [0.43, { yaw: -1.15, lag: 0.4, pitch: -0.1, droop: -0.2, stretch: 1.04, k: 30 }, 'out'],
   [0.62, { yaw: -1.85, lag: -0.35, pitch: -0.4, droop: -0.4, stretch: 1, k: 10 }],
   [1, { yaw: -2.2, lag: -0.2, pitch: -0.6, droop: -0.3, k: 5, fb: 0.6 }],
