@@ -3,7 +3,8 @@
 // A clip: { name, setup?: JS run first (not recorded), settle?: ms after setup, eval: JS that starts the beat, rec: ms to record,
 //           cols?: sheet columns, every?: keep one frame in N, crop?: [x, y, w, h] in CSS px (a part of the screen only) }.
 // --rate slows every CSS / Web Animations animation (Animation.setPlaybackRate), so 0.25 records a beat 4x slower; the labels
-// are in ANIMATION time (real ms * rate). JS-driven motion (typing, count-ups, the 3D world) is not slowed.
+// are in ANIMATION time (real ms * rate). In Chrome it also slows the page's animation clock (requestAnimationFrame timestamps),
+// so rAF-driven beats slow down with it; setTimeout timers do not. Don't stack another slow-motion switch on top of it.
 // Output: <out>/<name>/NNNN.jpg plus <out>/<name>.jpg (the sheet, each frame labelled with its ms after `eval`).
 import fs from 'node:fs';
 import path from 'node:path';
