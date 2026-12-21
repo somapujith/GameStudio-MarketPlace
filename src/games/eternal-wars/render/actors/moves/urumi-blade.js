@@ -464,10 +464,12 @@ export function bladeTip(b, out) {
 }
 
 // ------------------------------------------------------------------ the mesh
-const STEEL = new THREE.Color('#dfe6f0'); // the face toward +b
-const STEEL_BACK = new THREE.Color('#a4adbf'); // the other face: a ribbon turning over reads light / dark like the drawing
-const STEEL_EDGE = new THREE.Color('#f7f9fc'); // the honed edges
-const STEEL_ROOT = new THREE.Color('#9aa2b2');
+// cool grey steel like the Khadga's painted blade (pure white read as cloth): a bright honed line along both edges, the flat faces
+// darker, one face darker again so a ribbon turning over flickers light / dark like the drawing
+const STEEL = new THREE.Color('#bfc7d4');
+const STEEL_BACK = new THREE.Color('#8a93a6');
+const STEEL_EDGE = new THREE.Color('#f2f5fa');
+const STEEL_ROOT = new THREE.Color('#7f8798');
 const GOLD = '#e2a632';
 const GOLD_DARK = '#b97a1c';
 const LEATHER = '#6a2c1e';
