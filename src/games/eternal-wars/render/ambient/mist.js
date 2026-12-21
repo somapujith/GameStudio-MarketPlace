@@ -26,11 +26,11 @@ export function mistSheets(ch, count, { realm = 'hall', arrival = false } = {}) 
         x: p.x + run.nx * o,
         z: p.z + run.nz * o,
         y: hall ? -1.12 + 0.18 + r() * 0.25 : -1.7 - r() * 0.8,
-        w: hall ? 10 + r() * 4 : 9 + r() * 4,
-        d: hall ? 3.6 + r() * 1.6 : 4.5 + r() * 2,
+        w: hall ? 10 + r() * 4 : 8 + r() * 3,
+        d: hall ? 3.6 + r() * 1.6 : 3.8 + r() * 1.6,
         ang: Math.atan2(-(run.z1 - run.z0), run.x1 - run.x0),
         seed: r(),
-        alpha: 0.8 + r() * 0.3,
+        alpha: (0.8 + r() * 0.3) * (hall ? 1 : 0.7), // the abyss is darker: the same mist would read as a cloud
       });
     }
   }
@@ -79,8 +79,9 @@ varying vec2 vP;
 void main() {
   float t = mod(uTime, 2000.0);
   float seed = vI.x;
-  // the sheet's outline: an ellipse eaten by slow noise
+  // the sheet's outline: an ellipse eaten by slow noise (nothing to paint well outside it: leave before any texture fetch)
   vec2 e = (vUv - 0.5) * 2.0;
+  if (dot(e, e) > 1.6) discard;
   float rim = texture2D(uNoise, (vP * 0.45 + vec2(seed * 31.0, t * 0.05)) / 8.0).r;
   float r = length(e) + (rim - 0.5) * 0.55;
   // drifting density, breathing on its loop (a slow swell and ebb)

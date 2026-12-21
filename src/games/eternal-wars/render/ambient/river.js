@@ -140,7 +140,7 @@ export function buildRiver(ch, { materials, cfg = {}, lamps = [] } = {}) {
   if (detail > 0) {
     const line = riverLine(ch.floor);
     if (line.length >= 2) {
-      const width = 7.0;
+      const width = 6.0;
       const path = smoothPath(line, 0.8);
       const geo = ribbon(path, width, RIVER_Y + 0.015);
       const mat = new THREE.ShaderMaterial({
