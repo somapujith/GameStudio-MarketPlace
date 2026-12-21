@@ -1,5 +1,6 @@
-/* The title screen (UI agent): the painted key art full-bleed with a slow push-in, darkened at the foot so the type reads, the
-   wordmark in flat warm gold with an ink edge (no gradient text, no glow), a painted divider, two plates. */
+/* The title screen (UI agent; the beats are listed in Title.jsx). The painted key art full-bleed and alive, darkened at the left so
+   the type reads, the wordmark, a painted divider, two plates. Motion is transform / opacity / stepped masks only; the light on the
+   painting is flat hard-edged shapes, screen-blended (painted light, never a blur or a glow). */
 .ew-title {
   position: absolute;
   inset: 0;
@@ -10,33 +11,232 @@
   justify-items: center;
   background: var(--ew-lac-0);
   overflow: hidden;
-  animation: ew-fade-in 600ms ease-out both;
 }
-.ew-title-bg {
+
+/* ---- the key art: floods in through the ink, then a slow push-in toward the prince (a transform: cheap on any GPU) */
+.ew-title-art {
   position: absolute;
   inset: 0;
-  background-size: cover;
-  background-position: 50% 28%;
-  animation: ew-title-drift 30s ease-in-out infinite alternate;
+  overflow: hidden;
 }
-@keyframes ew-title-drift {
+/* the box keeps the painting's shape (1920 x 1081) and covers the screen like background-size: cover at 50% 28% */
+.ew-title-bg {
+  position: absolute;
+  left: 50%;
+  top: 28%;
+  width: max(100%, 177.6vh);
+  aspect-ratio: 1920 / 1081;
+  translate: -50% -28%;
+  background-size: 100% 100%;
+  transform-origin: 68% 30%;
+  animation: ew-title-push 26s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+@keyframes ew-title-push {
   from {
-    transform: scale(1.03);
+    transform: scale(1.005);
   }
   to {
-    transform: scale(1.08) translateY(-1%);
+    transform: scale(1.035) translate(-0.4%, 0.5%);
   }
 }
-.ew-ui.is-reduced .ew-title-bg {
-  animation: none;
-  transform: none;
+
+/* ---- painted light on the painting, in its own pixels (% of 1920 x 1081) */
+.ew-title-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
-/* the foot of the painting darkens like a stage: one fade, nothing else */
+.ew-title-light > i,
+.ew-tl-blade {
+  position: absolute;
+  display: block;
+  mix-blend-mode: screen;
+}
+/* the fire below the frame: three hard bands climbing the cloth and the arm, each flickering on its own beat */
+.ew-tl-fire {
+  left: 18%;
+  right: 0;
+  bottom: 0;
+  height: 34%;
+  background: #ff7a26;
+  animation: ew-tl-flicker 2300ms ease-in-out infinite;
+}
+.ew-tl-fire.is-0 {
+  clip-path: polygon(0 100%, 6% 86%, 14% 90%, 23% 74%, 31% 80%, 40% 62%, 47% 70%, 55% 55%, 63% 63%, 70% 44%, 78% 52%, 86% 30%, 93% 38%, 100% 18%, 100% 100%);
+  --fl-lo: 0.1;
+  --fl-hi: 0.2;
+}
+.ew-tl-fire.is-1 {
+  clip-path: polygon(0 100%, 9% 93%, 18% 95%, 27% 85%, 36% 89%, 45% 76%, 53% 82%, 62% 70%, 70% 75%, 79% 60%, 88% 64%, 95% 48%, 100% 44%, 100% 100%);
+  background: #ff9a3a;
+  --fl-lo: 0.08;
+  --fl-hi: 0.18;
+}
+.ew-tl-fire.is-2 {
+  clip-path: polygon(0 100%, 12% 97%, 24% 98%, 35% 92%, 46% 94%, 57% 86%, 66% 89%, 76% 80%, 86% 82%, 94% 70%, 100% 68%, 100% 100%);
+  background: #ffc35c;
+  --fl-lo: 0.06;
+  --fl-hi: 0.16;
+}
+/* light flicker (alpha 0.5 <-> 1 of the band's strength at irregular steps) */
+@keyframes ew-tl-flicker {
+  0%,
+  100% {
+    opacity: var(--fl-lo, 0.1);
+  }
+  14% {
+    opacity: var(--fl-hi, 0.2);
+  }
+  27% {
+    opacity: calc(var(--fl-lo, 0.1) * 1.3);
+  }
+  41% {
+    opacity: var(--fl-hi, 0.2);
+  }
+  52% {
+    opacity: calc(var(--fl-hi, 0.2) * 0.8);
+  }
+  68% {
+    opacity: var(--fl-lo, 0.1);
+  }
+  83% {
+    opacity: calc(var(--fl-hi, 0.2) * 0.9);
+  }
+}
+/* the god's eyes: the painted gold almonds smoulder brighter and dimmer, slowly */
+.ew-tl-eye {
+  background: #ffd36a;
+  animation: ew-tl-eye 5200ms ease-in-out infinite;
+}
+.ew-tl-eye.is-l {
+  left: 44.4%;
+  top: 22.9%;
+  width: 3.3%;
+  height: 1.6%;
+  clip-path: polygon(0 100%, 30% 25%, 62% 0, 100% 20%, 74% 62%, 34% 92%);
+}
+.ew-tl-eye.is-r {
+  left: 52.8%;
+  top: 22%;
+  width: 3.1%;
+  height: 1.3%;
+  clip-path: polygon(0 70%, 34% 10%, 72% 0, 100% 75%, 62% 66%, 26% 92%);
+}
+@keyframes ew-tl-eye {
+  0%,
+  100% {
+    opacity: 0.05;
+  }
+  45% {
+    opacity: 0.55;
+  }
+  60% {
+    opacity: 0.4;
+  }
+}
+/* the bells: a hard crescent of firelight on the lower lip, flickering with the fire */
+.ew-tl-bell {
+  background: #fff0b8;
+  animation: ew-tl-flicker 1900ms steps(6, jump-none) infinite;
+  --fl-lo: 0.08;
+  --fl-hi: 0.42;
+}
+.ew-tl-bell.is-s {
+  left: 79.2%;
+  top: 14.6%;
+  width: 3.6%;
+  height: 3.4%;
+  clip-path: polygon(0 40%, 18% 70%, 50% 86%, 82% 70%, 100% 40%, 84% 100%, 50% 100%, 16% 100%);
+}
+.ew-tl-bell.is-b {
+  left: 86.6%;
+  top: 13.4%;
+  width: 7%;
+  height: 5.6%;
+  clip-path: polygon(0 30%, 16% 64%, 50% 82%, 84% 64%, 100% 30%, 88% 100%, 50% 100%, 12% 100%);
+}
+/* the blade: a hard white-gold band runs from the guard to the hand, then the steel rests (7 s) */
+.ew-tl-blade {
+  inset: 0;
+  overflow: hidden;
+  clip-path: polygon(55.2% 78.8%, 80% 54.1%, 80% 57.6%, 55.2% 82.3%);
+}
+.ew-tl-blade > i {
+  position: absolute;
+  left: 52%;
+  top: 0;
+  width: 2.2%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent 0 20%, #fff7da 20% 58%, #ffe08a 58% 80%, transparent 80%);
+  transform: translateX(0) skewX(-30deg);
+  opacity: 0;
+  animation: ew-tl-glint 7000ms linear infinite;
+  animation-delay: -4500ms;
+}
+@keyframes ew-tl-glint {
+  0%,
+  78% {
+    opacity: 0;
+    transform: translateX(0) skewX(-30deg);
+  }
+  79% {
+    opacity: 0.85;
+  }
+  90% {
+    opacity: 0.85;
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translateX(1300%) skewX(-30deg);
+  }
+}
+
+/* the left of the painting darkens like a stage so the type reads */
 .ew-title-scrim {
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, rgba(9, 6, 14, 0.86) 0%, rgba(9, 6, 14, 0.6) 30%, transparent 55%);
+  pointer-events: none;
 }
+
+/* smoke along the foot, behind the type (not over the prince): two copies of one strip slide left forever (seamless) */
+.ew-title-smoke-clip {
+  position: absolute;
+  left: 0;
+  bottom: -1vh;
+  width: 64vw;
+  height: 24vh;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 0 62%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0 62%, transparent 100%);
+}
+.ew-title-smoke {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 200vw;
+  display: flex;
+  animation: ew-title-smoke 64s linear infinite;
+}
+.ew-title-smoke svg {
+  flex: none;
+  width: 100vw;
+  height: 100%;
+}
+@keyframes ew-title-smoke {
+  to {
+    transform: translateX(-100vw);
+  }
+}
+.ew-title-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: ew-fade-in 900ms 300ms ease-out both;
+}
+
+/* ---- the wordmark, the line, the plates */
 .ew-title-main {
   position: absolute;
   left: 5vw;
@@ -46,43 +246,122 @@
   gap: 0.25em;
   text-align: center;
 }
+.ew-title-logo {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+/* the splash behind the wordmark: the burst sheet's first drawings only (a ragged splash, never the solid block), held, then it
+   dries in three hard steps */
+.ew-title-splash {
+  position: absolute;
+  inset: -6% -2%;
+  pointer-events: none;
+  background:
+    var(--ew-grain) center / 18em auto,
+    var(--ew-maroon);
+  background-blend-mode: multiply;
+  -webkit-mask: url('/art/eternal-wars/ui/ink/burst-c.webp') 0 0 / 900% 100% no-repeat;
+  mask: url('/art/eternal-wars/ui/ink/burst-c.webp') 0 0 / 900% 100% no-repeat;
+  opacity: 0;
+  animation: ew-title-splash 640ms step-end 420ms both;
+}
+@keyframes ew-title-splash {
+  0% {
+    opacity: 1;
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+  }
+  9% {
+    -webkit-mask-position: 12.5% 0;
+    mask-position: 12.5% 0;
+  }
+  18% {
+    -webkit-mask-position: 25% 0;
+    mask-position: 25% 0;
+  }
+  27% {
+    opacity: 1;
+    -webkit-mask-position: 37.5% 0;
+    mask-position: 37.5% 0;
+  }
+  70% {
+    opacity: 0.6;
+  }
+  80% {
+    opacity: 0.3;
+  }
+  90%,
+  100% {
+    opacity: 0;
+    visibility: hidden;
+    -webkit-mask-position: 37.5% 0;
+    mask-position: 37.5% 0;
+  }
+}
+.ew-ui.is-reduced .ew-title-splash {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-ui .ew-title-splash {
+    display: none;
+  }
+}
 .ew-wordmark {
   position: relative;
   display: grid;
   justify-items: center;
   margin: 0;
-  animation: ew-fade-in 700ms 150ms var(--ew-ease-out) backwards;
 }
-.ew-wordmark-deva {
-  font: 500 1.5em/1.3 var(--ew-font-text);
-  letter-spacing: 0.06em;
-  color: #e3c27c;
-  text-shadow: 0 0.06em 0 var(--ew-ink);
+.ew-wordmark.is-painted {
+  margin: 0;
+  line-height: 0;
 }
-.ew-wordmark-a {
-  font: 600 1.6em/1 var(--ew-font-display);
-  letter-spacing: 0.32em;
-  margin-right: -0.32em;
-  text-transform: uppercase;
-  color: #e9d3a0;
-  text-shadow: 0 0.06em 0 var(--ew-ink);
+.ew-wordmark-img {
+  display: block;
+  width: auto;
+  max-width: min(46vw, 40em);
+  max-height: 40vh;
+  height: auto;
+  filter: drop-shadow(0 0.16em 0 rgba(4, 2, 8, 0.6)); /* a hard ink shadow, no blur */
+  pointer-events: none;
+  user-select: none;
+  transform-origin: 50% 60%;
 }
-.ew-wordmark-b {
-  font: 700 5.6em/0.9 var(--ew-font-display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: #ecd29a;
-  text-shadow: 0 0.04em 0 var(--ew-ink);
+/* the leaf frame takes the wordmark's own shape (a rectangle of leaf over a cut-out logo would show its box) */
+.ew-wordmark-leaf {
+  -webkit-mask: url('/art/eternal-wars/logo.webp') center / contain no-repeat;
+  mask: url('/art/eternal-wars/logo.webp') center / contain no-repeat;
+}
+/* the line and the words under the wordmark creep, slowly (title text creep, MOTION.md rule 11) */
+.ew-title-sub {
+  display: grid;
+  justify-items: center;
+}
+.ew-title-creep {
+  display: grid;
+  justify-items: center;
+  gap: 0.25em;
+  animation: ew-title-creep 9000ms ease-in-out infinite alternate;
+}
+.ew-title-logo .ew-wordmark-img {
+  animation: ew-title-creep 9400ms ease-in-out -2600ms infinite alternate;
+}
+@keyframes ew-title-creep {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.03);
+  }
 }
 .ew-title-div {
   margin-top: 0.5em;
-  animation: ew-fade-in 400ms 500ms ease-out backwards;
 }
 .ew-title-kicker {
   font: 400 1.05em/1.3 var(--ew-font-text);
   color: var(--ew-parch);
   text-shadow: 0 0.06em 0 var(--ew-ink);
-  animation: ew-fade-in 400ms 600ms ease-out backwards;
 }
 .ew-title-actions {
   display: flex;
@@ -90,15 +369,7 @@
   justify-content: center;
   gap: 1.5em;
   margin-top: 1.5em;
-}
-.ew-title-actions .ew-plate {
-  animation: ew-fade-in 260ms var(--ew-ease-out) backwards;
-}
-.ew-title-begin {
-  animation-delay: 700ms !important;
-}
-.ew-title-settings {
-  animation-delay: 780ms !important;
+  padding: 0.6em 2.2em; /* room for the hover lift and the chevrons inside the stroke's mask */
 }
 .ew-title-foot {
   position: absolute;
@@ -108,16 +379,30 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ew-parch-faint);
-}
-.ew-ui.is-compact .ew-wordmark-b {
-  font-size: 4.5em;
+  animation: ew-fade-in 400ms 1200ms ease-out both;
 }
 .ew-ui.is-compact .ew-title-main {
   left: 50%;
   transform: translateX(-50%);
 }
+.ew-ui.is-compact .ew-wordmark-img {
+  max-width: min(78vw, 26em);
+  max-height: 36vh;
+}
 
-/* the painted logo replaces the typeset wordmark */
-.ew-wordmark.is-painted { margin: 0; line-height: 0; }
-.ew-wordmark-img { display: block; width: auto; max-width: min(46vw, 40em); max-height: 40vh; height: auto; filter: drop-shadow(0 0.4em 0.6em rgba(0, 0, 0, 0.55)); pointer-events: none; user-select: none; }
-.ew-ui.is-compact .ew-wordmark-img { max-width: min(78vw, 26em); max-height: 36vh; }
+/* ---- reduced motion: the painting still, the type fades in (ink.css turns the reveals into fades) */
+.ew-ui.is-reduced .ew-title-bg {
+  animation: none;
+  transform: none;
+}
+.ew-ui.is-reduced .ew-title-logo .ew-wordmark-img,
+.ew-ui.is-reduced .ew-title-creep {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-ui .ew-title-logo .ew-wordmark-img,
+  .ew-ui .ew-title-creep,
+  .ew-ui .ew-title-bg {
+    animation: none;
+  }
+}

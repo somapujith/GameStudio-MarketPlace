@@ -207,3 +207,43 @@ describe('ambient field', () => {
     }
   });
 });
+
+// ---- the controls' motion helpers (Kit.jsx): desynchronised loops, the focus halo, the refusal
+describe('control motion helpers', () => {
+  it('desynchronises loops: a seeded duration within +-spread and a negative delay inside it', async () => {
+    const { idleStyle } = await import('./Kit.jsx');
+    const a = idleStyle(3, 4000);
+    expect(a).toEqual(idleStyle(3, 4000));
+    const dur = parseInt(a.animationDuration, 10);
+    expect(dur).toBeGreaterThanOrEqual(2800);
+    expect(dur).toBeLessThanOrEqual(5200);
+    const delay = parseInt(a.animationDelay, 10);
+    expect(delay).toBeLessThanOrEqual(0);
+    expect(-delay).toBeLessThanOrEqual(dur);
+    const durs = new Set([1, 2, 3, 4, 5, 6].map((s) => idleStyle(s, 4000).animationDuration));
+    expect(durs.size).toBeGreaterThan(3); // copies do not pulse together
+  });
+  it('spreads the halo flecks over all four edges, each living 1-2 s', async () => {
+    const { haloSpecs } = await import('./Kit.jsx');
+    const h = haloSpecs(8, 2);
+    expect(h).toHaveLength(8);
+    expect(h.some((f) => f.y === 0) && h.some((f) => f.x === 100) && h.some((f) => f.y === 100) && h.some((f) => f.x === 0)).toBe(true);
+    for (const f of h) {
+      expect(f.dur).toBeGreaterThanOrEqual(1000);
+      expect(f.dur).toBeLessThanOrEqual(2000);
+      expect(f.delay).toBeLessThanOrEqual(0);
+    }
+  });
+  it('refuse() restarts the shake class and ignores a missing element', async () => {
+    const { refuse } = await import('./Kit.jsx');
+    expect(() => refuse(null)).not.toThrow();
+    const cls = new Set();
+    const el = { classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c) }, offsetWidth: 1 };
+    vi.useFakeTimers();
+    refuse(el);
+    expect(cls.has('ew-refuse')).toBe(true);
+    vi.advanceTimersByTime(400);
+    expect(cls.has('ew-refuse')).toBe(false);
+    vi.useRealTimers();
+  });
+});

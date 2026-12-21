@@ -1,12 +1,15 @@
 // Settings (UI agent), menu 'settings' (from the title or the pause menu): graphics quality, master / music / effects volume, reduced
 // motion, and the controls with glyph plates for keyboard, gamepad and touch. Saved in ctx.save 'settings' and announced as a
 // `settings` event (settings.js). Esc / B goes back. Every control is the kit's (Segmented, Slider, Toggle), not a web form.
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { CONTROLS, QUALITY_TIERS } from '../settings.js';
 import { useMenuInput } from '../useMenuInput.js';
-import { Frame, Segmented, Slider, Toggle } from '../kit/Kit.jsx';
+import { MenuLeaving } from '../menuExit.js';
+import { Segmented, Slider, Toggle } from '../kit/Kit.jsx';
+import { BEAT } from '../kit/motion.js';
 import { uiSound } from '../kit/sound.js';
-import { CloseButton, MenuTitle } from './Frame.jsx';
+import Ambient from '../kit/Ambient.jsx';
+import { CloseButton, InkPanel, MenuTitle, motionEnv, useMenuSwap } from './Frame.jsx';
 
 const QUALITY = QUALITY_TIERS.map((q) => ({
   id: q,
@@ -71,16 +74,25 @@ export default function Settings({ game, device, settings, onChange, onBack, tou
   const ctx = game.ctx;
   const root = useRef(null);
   const [tab, setTab] = useState('game');
-  useMenuInput({ game, menu: 'settings', rootRef: root, onBack });
+  const leaving = useContext(MenuLeaving);
+  const swap = useMenuSwap();
+  const { reduced, tier } = motionEnv(ctx);
+  const overTitle = ctx.run?.state?.phase === 'title'; // the title's own ambient layer is alive behind (one canvas per screen)
+  useMenuInput({ game, menu: 'settings', rootRef: root, onBack, inputOpen: swap ? BEAT.inputOpen / 2 : BEAT.inputOpen });
   const s = settings;
   const change = (patch) => {
     uiSound(ctx, 'tick');
     onChange(patch);
   };
   return (
-    <div className="ew-menu ew-settings" ref={root}>
+    <div className={`ew-menu ew-settings is-inkexit ${leaving ? 'is-leaving' : ''} ${swap ? 'is-swap' : ''}`} ref={root}>
       <div className="ew-scrim" />
-      <Frame className="ew-settings-panel ew-anim">
+      {!reduced && !overTitle && (
+        <div className="ew-menu-ambient">
+          <Ambient preset="menu" tier={tier} seed={23} />
+        </div>
+      )}
+      <InkPanel kind="burst-c" boxClass="ew-settings-box" className="ew-settings-panel">
         <div className="ew-settings-head">
           <MenuTitle title="Settings" align="left" divider={false} />
           <div className="ew-seg ew-tabs" role="tablist">
@@ -92,6 +104,7 @@ export default function Settings({ game, device, settings, onChange, onBack, tou
                 aria-selected={tab === t}
                 className={`ew-seg-btn ew-tab ${tab === t ? 'is-on' : ''}`}
                 onClick={() => setTab(t)}
+                data-sound="tick"
                 data-autofocus={t === 'game' ? '' : undefined}
                 data-ui={`tab-${t}`}
               >
@@ -126,8 +139,8 @@ export default function Settings({ game, device, settings, onChange, onBack, tou
               </tr>
             </thead>
             <tbody>
-              {CONTROLS.map((c, i) => (
-                <tr key={c.action} className="ew-anim" style={{ animationDelay: `${i * 30}ms` }}>
+              {CONTROLS.map((c) => (
+                <tr key={c.action}>
                   <th scope="row">{c.action}</th>
                   <td>
                     <Binding text={c.keys} />
@@ -141,7 +154,7 @@ export default function Settings({ game, device, settings, onChange, onBack, tou
             </tbody>
           </table>
         )}
-      </Frame>
+      </InkPanel>
     </div>
   );
 }
