@@ -39,10 +39,10 @@ export function mix(a, b, t) {
 const BODY_KEYS = {
   // the idle: the weight low and a little side-on, the bow held low and forward in the left hand, the right hand by the hip (the quiver)
   STAND: {
-    hips: [0, -0.25, 0], spine: [0.14, -0.2, 0], chest: [0.04, -0.15, 0], head: [-0.12, 0.5, 0],
-    uArmL: [-0.45, 0.3, 0.2], fArmL: [-0.6, 0, 0], handL: [0, 0, 0.17], _shield: -0.95,
-    uArmR: [0.18, 0, -0.24], fArmR: [-0.5, 0, 0], handR: [0.15, 0, 0],
-    thighL: [-0.6, 0.1, 0.14], shinL: [0.8, 0, 0], thighR: [0.12, -0.1, -0.13], shinR: [0.48, 0, 0], _y: -0.09,
+    hips: [0, -0.35, 0], spine: [0.18, -0.25, 0], chest: [0.06, -0.2, 0], head: [-0.14, 0.7, 0],
+    uArmL: [-0.55, 0.45, 0.25], fArmL: [-0.7, 0, 0], handL: [0, 0, 0.17], _shield: -1.05,
+    uArmR: [0.3, 0, -0.32], fArmR: [-0.9, 0, 0], handR: [0.3, 0, 0],
+    thighL: [-0.7, 0.1, 0.16], shinL: [0.95, 0, 0], thighR: [0.08, -0.1, -0.15], shinR: [0.6, 0, 0], _y: -0.125,
   },
   // the nock: the bow raised in front, its arm still bent, the body turning; the right hand takes the string
   NOCK: { hips: [0, -0.2, 0], spine: [0.1, -0.15, 0], chest: [0.02, -0.1, 0], head: [-0.05, 0.4, 0], uArmL: [-0.95, -0.1, 0], fArmL: [-1.25, 0, 0], handL: [0, 0, 0.17], _shield: -HALF_PI, ...SIDE_LEGS },
@@ -69,9 +69,9 @@ export const BODY = {
   FULL_HALF: mix(BODY_KEYS.NOCK, BODY_KEYS.FULL, 0.5),
 };
 
-// where the right hand's string contact goes for each key (the bow's socket frame) and where its elbow should sit (elbowRel: metres from
-// the right shoulder, world axes with the shot along +z: x toward the back, y up); the pose tools solve RA from these, each key seeded
-// from `seed` so neighbouring keys blend cleanly
+// where the right hand's string contact goes for each key (hand: the bow's socket frame; handRel: metres from the right shoulder, world
+// axes with the shot along +z, x toward the back, y up: the follow-throughs, the hand flung back beside the neck) and where its elbow
+// should sit (elbowRel, the same axes); the pose tools solve RA from these, each key seeded from `seed`
 export const HAND = {
   NOCK: { hand: [0, BRACE + 0.06, 0.03], elbowRel: [-0.12, -0.16, 0.12] },
   NOCK2: { hand: [0, BRACE + 0.06, 0.03], elbowRel: [-0.12, -0.16, 0.12], seed: 'NOCK' },
@@ -79,14 +79,16 @@ export const HAND = {
   CANT_HALF: { hand: [0, BRACE + 0.34, 0.05], elbowRel: [-0.14, -0.04, 0], seed: 'NOCK2' },
   FULL_HALF: { hand: [0, BRACE + 0.4, 0.05], elbowRel: [-0.12, 0, -0.04], seed: 'NOCK' },
   QUICK: { hand: [0, BRACE + 0.66, 0.05], elbowRel: [-0.08, 0.1, -0.15], seed: 'NOCK' },
-  QUICK_LOOSE: { hand: [-0.06, BRACE + 0.8, -0.07], elbowRel: [-0.02, 0, -0.26], seed: 'QUICK' },
+  QUICK_LOOSE: { handRel: [-0.09, 0.05, 0.1], elbowRel: [-0.05, -0.12, -0.2], seed: 'QUICK' },
   CANT: { hand: [0, BRACE + 0.66, 0.05], elbowRel: [-0.08, 0.1, -0.15], seed: 'QUICK' },
-  CANT_LOOSE: { hand: [-0.06, BRACE + 0.8, -0.07], elbowRel: [-0.02, 0, -0.26], seed: 'CANT' },
+  CANT_LOOSE: { handRel: [-0.09, 0.05, 0.1], elbowRel: [-0.05, -0.12, -0.2], seed: 'CANT' },
   AIM: { hand: [-0.1, BRACE + 0.5, -0.12], elbowRel: [-0.1, -0.15, -0.05], seed: 'QUICK' },
   FULL: { hand: [0, BRACE + 0.79, 0.05], elbowRel: [0, 0.17, -0.2], seed: 'QUICK' },
-  FULL_LOOSE: { hand: [-0.06, BRACE + 0.92, -0.1], elbowRel: [0.02, -0.02, -0.28], seed: 'FULL' },
-  CHARGE: { hand: [0, BRACE + 0.79, 0.05], elbowRel: [0, 0.17, -0.2], seed: 'FULL' },
-  RELEASE: { hand: [-0.1, BRACE + 0.92, -0.06], elbowRel: [0.02, 0.02, -0.28], seed: 'CHARGE' },
+  FULL_LOOSE: { handRel: [-0.1, 0.03, 0.06], elbowRel: [-0.04, -0.14, -0.22], seed: 'FULL' },
+  // (the charge's hand a little across the bow: pose.js blends the stance into it by 84..100% through the charge, and this keeps the
+  // whole blend within 10 cm of the string's plane, the draw deepening as it charges)
+  CHARGE: { hand: [0.05, BRACE + 0.79, 0.05], elbowRel: [0, 0.17, -0.2], seed: 'FULL' },
+  RELEASE: { handRel: [-0.1, 0.06, 0.06], elbowRel: [-0.04, -0.1, -0.22], seed: 'CHARGE' },
 };
 
 // the drawing arm of each key: [uArmR x, y, z, fArmR x], solved by forward kinematics on the stand-in skeleton from HAND (the string
@@ -94,18 +96,18 @@ export const HAND = {
 const RA = {
   NOCK: [-0.768, 2.278, -1.226, -0.623],
   NOCK2: [-0.605, 2.265, -1.279, -0.701],
-  QUICK_HALF: [-0.275, 2.741, -1.711, -0.616],
+  QUICK_HALF: [-0.278, 2.742, -1.71, -0.616],
   CANT_HALF: [-0.269, 2.415, -1.621, -0.953],
   FULL_HALF: [0.027, 2.632, -1.852, -0.843],
   QUICK: [-0.124, 1.704, -2.759, -1.755],
-  QUICK_LOOSE: [-0.676, 1.298, -2.762, -2.118],
+  QUICK_LOOSE: [-0.358, 0.56, -1.183, -2.609],
   CANT: [0.022, 1.408, -2.45, -1.78],
-  CANT_LOOSE: [-0.296, 0.935, -1.949, -2.063],
+  CANT_LOOSE: [-0.354, 0.555, -1.17, -2.609],
   AIM: [-0.708, 2.034, -1.196, -1.293],
   FULL: [-0.538, 1.448, -3.135, -2.106],
-  FULL_LOOSE: [-0.9, 1.062, -2.714, -2.122],
-  CHARGE: [0.92, 1.845, -2.014, -1.936],
-  RELEASE: [0.293, 1.28, -0.693, -1.543],
+  FULL_LOOSE: [-0.133, 0.331, -1.108, -2.613],
+  CHARGE: [1.003, 1.399, -3.444, -2.014],
+  RELEASE: [-0.299, 0.255, -1.356, -2.61],
 };
 
 /** When the right hand holds the string, per strike clip, in the clip's u (the swing map's u: `hit` is the release). */
@@ -128,11 +130,12 @@ export default function dhanush(L) {
     if (!d.handR) d.handR = [0.25, 0, 0];
     return P(d);
   };
-  // the held anchor: the body sinks a little deeper into the draw (the string stays on the hand: heldUpdate measures it)
-  const settle = (p, k = 0.015) => {
+  // the held anchor: the body leans a little deeper into the draw, the head settles onto the string (the string stays on the hand:
+  // heldUpdate measures it)
+  const settle = (p, k = 0.03) => {
     const out = Float32Array.from(p);
-    out[L.R_Y] -= k;
     out[B.spine * 3] += k;
+    out[B.head * 3 + 2] -= k;
     return out;
   };
   const stand = pose('STAND');
@@ -176,9 +179,9 @@ export default function dhanush(L) {
       [0.1, nock, easeOut],
       [0.19, fullHalf, smooth],
       [0.3, full, easeOut],
-      [0.46, settle(full, 0.025), smooth],
+      [0.46, settle(full, 0.05), smooth],
       [0.53, fullLoose, easeOut],
-      [0.78, P({ _y: fullLoose[L.R_Y] + 0.02 }, fullLoose), smooth],
+      [0.78, P({ spine: [0.02, -0.47, 0], head: [-0.06, 1.2, -0.02] }, fullLoose), smooth],
       [1, null, smooth],
     ],
     swing: {

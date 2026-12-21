@@ -3,7 +3,8 @@
 // The string runs from the upper limb's notch to the middle (the nock point) to the lower limb's notch; while the right hand holds it
 // the middle sits on the hand's string contact (the wrist + 0.27 of the forearm on), measured live from the model's bones in the bow's
 // socket frame, so it follows whatever the pose does; let go, it twangs back to rest (an under-damped spring). The arrows lie from the
-// nock over the grip; the volley's charge holds three in a fan.
+// nock over the grip; the volley's charge holds three in a fan. The painted bow's limbs flex with the draw (its vertices bent in place
+// from a rest copy, the ink hull shares the geometry) and the notches ride the limb tips.
 // No three import (pose.js, which builds the moves, stays free of it): the mesh is made from the held mesh's own constructors, once,
 // and moved between held slots when the bow is re-attached. Nothing is allocated per frame.
 const RINGS = 3; // string: top notch, nock point, bottom notch
@@ -27,6 +28,10 @@ const FAN = 0.17; // rad between the volley's arrows
 const STRING_COLOR = '#f1dfa8'; // the drawing's gilt gut
 const CORE_SHARE = 0.45; // the light core's push, a share of the ink's
 const SNAP = 0.07; // the string's overshoot past rest on the loose, a share of the draw
+const RISER = 0.13; // the rigid riser around the grip (|z| < RISER, m); the limbs bend beyond it
+const FLEX = 0.15; // the limb tips' travel toward the string at the full draw (m)
+const SHORTEN = 1.2; // the tips' pull along the limbs per squared metre of flex (the limb keeps its length)
+const restCopies = new WeakMap(); // geometry -> its rest positions
 
 /** The triangle list (outward winding) of the string + arrows mesh. Pure. */
 export function stringIndex() {
@@ -53,12 +58,14 @@ export function stringIndex() {
 
 /**
  * The string's pull this frame: does the hand hold it? hold = { clip: [u from, u to] } for the strikes (the swing map's u, its `hit`
- * the release); the special's charge holds once the bow is up; its release lets go as the volley flies (u 0.11 of the release clip).
+ * the release); the special holds once the bow is gathered up; its release lets go as the volley flies (u 0.11 of the release clip).
  */
 export function holdsString(hold, clip, u, t) {
   const w = hold[clip];
   if (w) return u >= w[0] && u < w[1];
-  if (clip === 'special') return t > 0.06;
+  // the charge pose is blended in by the gather (0.1 s) and the charge (pose.js clipPose): the hand is on the string once gathered, and
+  // the charge deepens the draw (moves/dhanush.js aims its charge pose so the whole blend keeps the hand within reach of the string)
+  if (clip === 'special') return t > 0.1;
   if (clip === 'release') return u < 0.11;
   return false;
 }
@@ -67,11 +74,11 @@ export function holdsString(hold, clip, u, t) {
  * heldUpdate for the bow: { brace (string's rest distance from the grip, m), top / bottom (the notches' z, m), hold (holdsString's
  * windows), maxDraw (m) } -> (held, ctx) => void.
  */
-export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8, fallback = null }) {
+export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8 }) {
   let rig = null; // { mesh, pos, nor, handR, fArmR, slot, v: temps }
   // the string's middle (socket frame) and its velocity; raw = the hand's contact before clamping (debug: heldUpdate.state)
   const mid = { x: 0, y: brace, z: 0, vx: 0, vy: 0, vz: 0, held: false, rx: 0, ry: 0, rz: 0 };
-  const k = { top, bottom, brace };
+  const k = { top, bottom, brace, tipY: 0, tipZ: 0, flex: 0 };
 
   function build(h) {
     const src = h.inkMesh;
@@ -149,15 +156,18 @@ export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8, fallb
     const { pos, nor } = rig;
     // the segment directions (top -> mid, mid -> bottom) and the middle's average
     let ux = mid.x;
-    let uy = mid.y - k.brace;
-    let uz = mid.z - k.top;
+    const ny0 = k.brace + k.tipY;
+    const zt = k.top - k.tipZ;
+    const zb = k.bottom + k.tipZ;
+    let uy = mid.y - ny0;
+    let uz = mid.z - zt;
     let n = Math.hypot(ux, uy, uz) || 1;
     ux /= n;
     uy /= n;
     uz /= n;
     let dx = -mid.x;
-    let dy = k.brace - mid.y;
-    let dz = k.bottom - mid.z;
+    let dy = ny0 - mid.y;
+    let dz = zb - mid.z;
     n = Math.hypot(dx, dy, dz) || 1;
     dx /= n;
     dy /= n;
@@ -166,9 +176,41 @@ export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8, fallb
     let my = uy + dy;
     let mz = uz + dz;
     n = Math.hypot(mx, my, mz) || 1;
-    ring(pos, nor, 0, 0, k.brace, k.top, ux, uy, uz, R_STRING);
+    ring(pos, nor, 0, 0, ny0, zt, ux, uy, uz, R_STRING);
     ring(pos, nor, SIDES, mid.x, mid.y, mid.z, mx / n, my / n, mz / n, R_STRING);
-    ring(pos, nor, 2 * SIDES, 0, k.brace, k.bottom, dx, dy, dz, R_STRING);
+    ring(pos, nor, 2 * SIDES, 0, ny0, zb, dx, dy, dz, R_STRING);
+  }
+
+  // the limbs bent toward the string by d (the share of the full draw; a little negative while the string rings out). Mesh frame (before
+  // the quarter turn): z along the limbs, +x toward the string. A parabola from the riser to the notch, straight on through the tip.
+  function flexBow(h, d) {
+    const geo = h.mesh.geometry;
+    const attr = geo.attributes.position;
+    let rest = restCopies.get(geo);
+    if (!rest) {
+      rest = Float32Array.from(attr.array);
+      restCopies.set(geo, rest);
+    }
+    const a = attr.array;
+    const f = FLEX * d;
+    for (let i = 0; i < a.length; i += 3) {
+      const z = rest[i + 2];
+      const az = z < 0 ? -z : z;
+      if (az <= RISER) {
+        a[i] = rest[i];
+        a[i + 2] = z;
+        continue;
+      }
+      const span = (z < 0 ? -k.bottom : k.top) - RISER;
+      const t = (az - RISER) / span;
+      const dx = f * (t <= 1 ? t * t : 2 * t - 1);
+      a[i] = rest[i] + dx;
+      a[i + 2] = z - (z < 0 ? -1 : 1) * SHORTEN * dx * dx;
+    }
+    attr.needsUpdate = true;
+    k.tipY = f;
+    k.tipZ = SHORTEN * f * f;
+    k.flex = d;
   }
 
   // the arrows from the nock (the string's middle) over the arrow rest above the grip; count 0 hides them (collapsed to the nock).
@@ -233,13 +275,13 @@ export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8, fallb
     }
     if (rig.painted !== h.painted) {
       rig.painted = h.painted;
-      // the painted bow: its drawing's string side (+x of the mesh) turned to +y; the procedural fallback has its own straight string
-      const spec = h.painted ? null : fallback;
+      // the painted bow: its drawing's string side (+x of the mesh) turned to +y; the procedural fallback (built string side +y) keeps its
+      // own straight string and no live one
       h.inner.rotation.z = h.painted ? Math.PI / 2 : 0;
-      k.top = spec ? spec.top : top;
-      k.bottom = spec ? spec.bottom : bottom;
-      k.brace = spec ? spec.brace : brace;
       rig.mesh.visible = rig.core.visible = !!h.painted;
+      k.flex = 0;
+      k.tipY = k.tipZ = 0;
+      rig.still = false;
     }
     if (!rig.mesh.visible) return;
     const holding = !!rig.handR && holdsString(hold, ctx.clip, ctx.u, ctx.t);
@@ -285,6 +327,12 @@ export function createStringRig({ brace, top, bottom, hold, maxDraw = 0.8, fallb
       }
       mid.held = false;
     }
+    // the limbs follow the string's pull (and its ring-out); nothing is rewritten while the bow rests
+    const d = (mid.y - k.brace) / maxDraw;
+    const still = !holding && Math.abs(d) < 2e-4 && Math.abs(mid.vy) < 1e-3;
+    if (still && rig.still) return;
+    rig.still = still;
+    if (Math.abs(d - k.flex) > 1e-4 || still) flexBow(h, still ? 0 : d);
     writeString();
     // the world's up in the socket frame (the group's world matrix: its rows' y parts), for the volley's fan
     const e = h.group.matrixWorld.elements;
