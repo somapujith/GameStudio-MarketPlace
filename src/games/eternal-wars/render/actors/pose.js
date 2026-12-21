@@ -484,6 +484,8 @@ export function clipPose(out, family, clip, t, ex = {}) {
       if (set.windup) return out.set(set.windup), out;
       break;
     case 'release':
+      // a release in several beats (the katar's three-hit burst) when the set has a track, else its one blow pose
+      if (set.releaseTrack) return track(set.releaseTrack);
       if (set.release) {
         if (u < 0.25) return blendPose(out, set.charge, set.release, easeIn(u / 0.25));
         out.set(set.release);
@@ -560,8 +562,14 @@ export function clipPose(out, family, clip, t, ex = {}) {
 export function addLayers(out, family, clip, { phase = 0, amount = 0, time = 0, talk = 0, hurt = 0, stop = 0, weapon = null } = {}) {
   if (family === 'hero' && (clip === 'run' || clip === 'idle')) {
     if (clip === 'run') heroRun(out, phase, amount, weapon);
-    // the stop: the lead foot plants, the body rocks back over it and the blade swings through to guard (stop 1 -> 0 over the settle)
-    if (stop > 0.001) {
+    // the weapon's own life in its stance (the katar's bounce on the toes, ...): moves/<id>.js idle(out, time, a)
+    if (clip === 'idle' && weapon && weapon !== 'khadga') {
+      const il = heroSet(weapon).idle;
+      if (il) il(out, time, 1 - stop);
+    }
+    // the stop: the lead foot plants, the body rocks back over it and the blade swings through to guard (stop 1 -> 0 over the settle);
+    // the Khadga's only: another weapon has its own stance and grip (the gada's fists would slide off its haft)
+    if (stop > 0.001 && (!weapon || weapon === 'khadga')) {
       const k = Math.sin(stop * Math.PI) * 0.6 + stop * 0.4;
       out[B.thighL * 3] -= 0.32 * k;
       out[B.shinL * 3] += 0.22 * k;

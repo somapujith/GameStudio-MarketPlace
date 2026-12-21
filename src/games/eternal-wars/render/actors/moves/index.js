@@ -12,7 +12,9 @@
 //                    (u0: the anticipation before it is skipped for responsiveness); the actors remap the sim's clock so the track reaches
 //                    `hit` exactly on the stage's active frame (sim/weapons.js hitAt). Without it a track runs on the sim clock (u = t/dur).
 //   dash             the dash's pose (one pose, held), dashStrike rides the strike clips
-//   charge, release  the special: charge = the held wind-up (blended in by the gather and the charge), release = the blow
+//   charge, release  the special: charge = the held wind-up (blended in by the gather and the charge), release = the blow;
+//   releaseTrack     instead of release: the blow in several beats ([[u, pose|null, ease?], ...] over the release's duration)
+//   idle(out, time, a)  the weapon's own life in its stance, layered on the stand every frame (a = 0..1, less while the stop settles)
 //   cast             the divine cast track
 //   arms             how the weapon is held: [{ hand: 'L'|'R', id, at?, rot?, mirror?, scale? }] (held.js HERO_ARMS is the default;
 //                    the first entry is the main weapon, its tip the one exposed to the slash arcs)

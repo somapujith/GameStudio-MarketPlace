@@ -228,7 +228,40 @@ export function createPaintedFx({ root, ctx }) {
   const lastSwing = { combo: 1, heavy: false, x: 0, z: 0, fx: 0, fz: 1, t: -9 };
   let clock = 0;
   const SL = { combo1: [0, 0, 6], combo2: [1, 2, 0], heavy: [5, 7] };
+  // each weapon's own blow: the big crescent belongs to the blades (the khadga, the gada's swings, the urumi's lashes); a shot or a throw
+  // (the dhanush, the chakra) is its projectile and nothing more; a short thrust (the katar's jabs) is a quick streak off the knuckles; a
+  // blow that lands as a circle (the gada's smash, the urumi's spin) is a ring on the floor
   function strike(d) {
+    const wpn = d.weapon || 'khadga';
+    if (d.shape === 'proj') return;
+    if (wpn === 'urumi' && d.shape === 'arc') return; // the urumi's own steel ribbons ARE its lash (moves/urumi-blade.js); a crescent hid them
+    if (wpn !== 'khadga' && d.shape === 'rect' && !d.dash) return jab(d);
+    if (wpn !== 'khadga' && d.shape === 'circle') return ringBlow(d, wpn);
+    return blade(d);
+  }
+  function jab(d) {
+    const fx = d.fx || 0;
+    const fz = d.fz ?? 1;
+    const a = ang(fx, fz);
+    const reach = d.range || 1.6;
+    const j = A(idOf('slash', 4), d.x + fx * reach * 0.6, 1.05, d.z + fz * reach * 0.6, reach * 0.85, 0.12, E.slash, a, 1.3);
+    aim(pa, j, a);
+    pa.wipe[j] = 0.85;
+    air.ramp('air', j, giverRamp(strikeGiver()));
+  }
+  function ringBlow(d, wpn) {
+    const fx = d.fx || 0;
+    const fz = d.fz ?? 1;
+    const ahead = d.ahead || 0;
+    const r = d.r || 2;
+    const cx = d.x + fx * ahead;
+    const cz = d.z + fz * ahead;
+    if (wpn === 'gada') return bruteSlam({ x: cx, z: cz, r }); // the mace meets the stone: the same crushing blow as the brute's
+    // a spin: a ring of the blade's light around him (not the urumi's: its whirling ribbons draw the circle), glints flung out along it
+    if (wpn !== 'urumi') F(idOf('impact', 4), cx, cz, r * 2.1, 0.3, E.ring, { mode: MODE.FLOORCAM });
+    particles('twinkle', cnt(6), cx, 1.0, cz, R.spark, { speed: 5, up: 0.5, grav: 0, drag: 3, life: 0.25, size: 0.36 });
+  }
+  function blade(d) {
     const heavy = !!d.heavy || (d.combo || 1) >= 3;
     let fx = d.fx || 0;
     let fz = d.fz ?? 1;
@@ -566,6 +599,24 @@ export function createPaintedFx({ root, ctx }) {
     const fx = d.fx || 0;
     const fz = d.fz ?? 1;
     const a = ang(fx, fz);
+    // each special its own way: the slam's lunge (the khadga, the gada) below; a burst is a ring of glints round the prince; a volley or a
+    // thrown wheel is the flash of the release (their arrows and wheel are projectiles)
+    if (d.kind === 'burst') {
+      F(idOf('impact', 4), d.x, d.z, 4.6, 0.32, E.ring, { mode: MODE.FLOORCAM });
+      for (let k = 0; k < 6; k++) {
+        const b = a + (k / 6) * TAU;
+        const j = A(idOf('slash', 4), d.x + Math.sin(b) * 1.1, 1.0, d.z + Math.cos(b) * 1.1, 1.3, 0.14, E.slash, b, 1.3);
+        aim(pa, j, b);
+        pa.wipe[j] = 0.85;
+        air.ramp('air', j, giverRamp(strikeGiver()));
+      }
+      return;
+    }
+    if (d.kind === 'volley' || d.kind === 'wheel') {
+      const c = A(idOf('impact', 7), d.x + fx * 0.8, 1.2, d.z + fz * 0.8, 0.9, 0.12, E.pop, rand() * TAU, 1.6);
+      air.ramp('air', c, giverRamp(strikeGiver()));
+      return;
+    }
     const i = A(idOf('slash', 4), d.x + fx * 1.4, 0.9, d.z + fz * 1.4, 3.2, 0.26, E.slash, a, 1.4);
     aim(pa, i, a);
     pa.wipe[i] = 0.8;

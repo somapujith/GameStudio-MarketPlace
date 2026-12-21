@@ -1,0 +1,16 @@
+{
+  "dhanush": {
+    "sheet": "characters/final/w01-weapons.png",
+    "box": [995, 0, 1190, 505],
+    "patch": {"rows": [168, 172], "from": 173, "x": [15, 115]},
+    "cut": [[160, 100, 195, 505]],
+    "axis": [[42.5, 488.5], [97.5, 1.5]],
+    "grip": 0.5025,
+    "length": 1.5,
+    "round": 0.6,
+    "steelSat": 0,
+    "open": 5,
+    "upscale": 2,
+    "tris": 1800
+  }
+}
