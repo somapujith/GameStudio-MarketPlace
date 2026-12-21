@@ -1,4 +1,183 @@
-// The Dhanush (moves/index.js describes what a builder may return). Until its own clips are authored it moves with the Khadga's.
-export default function dhanush() {
-  return {};
+// The Dhanush (moves/index.js describes what a builder may return): the prince as an archer, the bow in his LEFT hand.
+// Every shot reads in the archer's beats: NOCK (the bow comes up in front, the right hand takes the string), DRAW (side-on: the bow arm
+// pushes out at the target while the right hand pulls back, the elbow high behind), RELEASE on the sim's active frame (the swing map
+// below puts it there exactly), FOLLOW-THROUGH (the string hand flies back past the ear and opens, the bow rolls forward in the hand).
+// The two quick shots snap to the chin; the third is the art's pose (w02-weapon-poses.png, figure 3): a deep draw held to the cheek,
+// then loosed with a recoil step. The volley (the special) raises and cants the bow for a wide draw and looses the fan.
+// The bowstring and the nocked arrow live in heldUpdate (dhanush-string.js): the string's middle follows the drawing hand while it holds
+// the string and twangs back to rest when it lets go; the arrow sits on the string from the nock to the release.
+import { createStringRig } from './dhanush-string.js';
+
+const HALF_PI = Math.PI / 2;
+// the painted bow in the hand's socket frame (held.js; the mesh turned a quarter about its limbs so its string side is +y): the grip at
+// the origin, the upper limb along +z, the string BRACE m from the grip at rest between the notches at STRING_TOP / STRING_BOTTOM (z)
+export const BRACE = 0.194;
+const STRING_TOP = 0.619;
+const STRING_BOTTOM = -0.631;
+
+// ---- the bodies (sparse poses, the bow arm included; the drawing arm comes from RA below). Exported for the pose tools.
+// side-on: the hips, spine and chest turn the chest ~83 deg to the right so the left shoulder points at the target, the head turns back
+const SIDE = { hips: [0, -0.55, 0], spine: [0.08, -0.45, 0], chest: [0, -0.45, 0], head: [-0.05, 1.25, 0] };
+// the archer's feet: across the line of the shot (the left foot toward the target), knees soft
+const SIDE_LEGS = { thighL: [-0.5, 0, 0.14], shinL: [0.6, 0, 0], thighR: [0.2, 0, -0.16], shinR: [0.3, 0, 0], _y: -0.07 };
+const DEEP_LEGS = { thighL: [-0.55, 0, 0.27], shinL: [0.75, 0, 0], thighR: [0.2, 0, -0.3], shinR: [0.36, 0, 0], _y: -0.11 };
+// the bow arm out at the target, the bow upright, its string side square to the shot
+const BOW_UP = { uArmL: [-1.92, 1.275, 0], fArmL: [-0.05, 0, 0], handL: [0, 0, 0.17], _shield: -HALF_PI };
+const VOLLEY_LEGS = DEEP_LEGS;
+
+export const BODY = {
+  // the idle: the weight low and a little side-on, the bow held low and forward in the left hand, the right hand by the hip (the quiver)
+  STAND: {
+    hips: [0, -0.25, 0], spine: [0.14, -0.2, 0], chest: [0.04, -0.15, 0], head: [-0.12, 0.5, 0],
+    uArmL: [-0.45, 0.3, 0.2], fArmL: [-0.6, 0, 0], handL: [0, 0, 0.17], _shield: -0.95,
+    uArmR: [0.18, 0, -0.24], fArmR: [-0.5, 0, 0], handR: [0.15, 0, 0],
+    thighL: [-0.6, 0.1, 0.14], shinL: [0.8, 0, 0], thighR: [0.12, -0.1, -0.13], shinR: [0.48, 0, 0], _y: -0.09,
+  },
+  // the nock: the bow raised in front, its arm still bent, the body turning; the right hand takes the string
+  NOCK: { hips: [0, -0.2, 0], spine: [0.1, -0.15, 0], chest: [0.02, -0.1, 0], head: [-0.05, 0.4, 0], uArmL: [-0.95, -0.1, 0], fArmL: [-1.25, 0, 0], handL: [0, 0, 0.17], _shield: -HALF_PI, ...SIDE_LEGS },
+  QUICK: { ...SIDE, ...BOW_UP, ...SIDE_LEGS },
+  QUICK_LOOSE: { ...SIDE, ...BOW_UP, _shield: -1.42, ...SIDE_LEGS },
+  // the second quick shot canted (the bow tilted across the shot): the same draw, another silhouette
+  CANT: { ...SIDE, ...BOW_UP, handL: [0, -0.45, 0.17], ...SIDE_LEGS },
+  CANT_LOOSE: { ...SIDE, ...BOW_UP, handL: [0, -0.45, 0.17], _shield: -1.42, ...SIDE_LEGS },
+  AIM: { ...SIDE, ...BOW_UP, _shield: -1.5, ...SIDE_LEGS },
+  // the full draw (the art's pose): lower and wider, the head tipped to the string
+  FULL: { ...SIDE, spine: [0.04, -0.47, 0], head: [-0.02, 1.25, -0.08], ...BOW_UP, ...DEEP_LEGS },
+  FULL_LOOSE: { ...SIDE, spine: [-0.06, -0.47, 0], head: [-0.1, 1.2, -0.04], ...BOW_UP, uArmL: [-1.75, 1.3, 0], _shield: -1.3, ...DEEP_LEGS },
+  // the volley: the bow raised and canted, a wide draw; then loosed, the bow arm sweeping across the fan
+  CHARGE: { ...SIDE, spine: [-0.06, -0.45, 0], head: [-0.2, 1.2, 0], uArmL: [-2.02, 1.275, 0], fArmL: [-0.05, 0, 0], handL: [0, -0.5, 0.17], _shield: -2.07, ...VOLLEY_LEGS },
+  RELEASE: { ...SIDE, spine: [-0.12, -0.4, 0], head: [-0.24, 1.1, 0], uArmL: [-1.95, 1.55, 0], fArmL: [-0.05, 0, 0], handL: [0, -0.5, 0.17], _shield: -1.9, ...VOLLEY_LEGS },
+};
+
+// where the right hand's string contact goes for each key (the bow's socket frame) and where its elbow should sit (elbowRel: metres from
+// the right shoulder, world axes with the shot along +z: x toward the back, y up); the pose tools solve RA from these, each key seeded
+// from `seed` so neighbouring keys blend cleanly
+export const HAND = {
+  NOCK: { hand: [0, BRACE + 0.06, 0.03], elbowRel: [-0.12, -0.16, 0.12] },
+  QUICK: { hand: [0, BRACE + 0.66, 0.05], elbowRel: [-0.08, 0.1, -0.15], seed: 'NOCK' },
+  QUICK_LOOSE: { hand: [-0.08, BRACE + 0.76, 0.04], elbowRel: [-0.04, 0.08, -0.24], seed: 'QUICK' },
+  CANT: { hand: [0, BRACE + 0.66, 0.05], elbowRel: [-0.08, 0.1, -0.15], seed: 'QUICK' },
+  CANT_LOOSE: { hand: [-0.08, BRACE + 0.76, 0.04], elbowRel: [-0.04, 0.08, -0.24], seed: 'CANT' },
+  AIM: { hand: [-0.1, BRACE + 0.5, -0.12], elbowRel: [-0.1, -0.15, -0.05], seed: 'QUICK' },
+  FULL: { hand: [0, BRACE + 0.79, 0.05], elbowRel: [0, 0.17, -0.2], seed: 'QUICK' },
+  FULL_LOOSE: { hand: [-0.08, BRACE + 0.9, 0.03], elbowRel: [0, 0.1, -0.28], seed: 'FULL' },
+  CHARGE: { hand: [0, BRACE + 0.79, 0.05], elbowRel: [0, 0.17, -0.2], seed: 'FULL' },
+  RELEASE: { hand: [-0.12, BRACE + 0.9, 0.06], elbowRel: [0, 0.12, -0.27], seed: 'CHARGE' },
+};
+
+// the drawing arm of each key: [uArmR x, y, z, fArmR x], solved by forward kinematics on the stand-in skeleton from HAND (the string
+// contact = the wrist + 0.27 of the forearm on)
+const RA = {
+  NOCK: [-0.767, 2.278, -1.227, -0.623],
+  QUICK: [-0.124, 1.704, -2.759, -1.755],
+  QUICK_LOOSE: [-0.363, 1.412, -2.85, -1.606],
+  CANT: [0.022, 1.408, -2.45, -1.78],
+  CANT_LOOSE: [-0.112, 1.155, -2.321, -1.592],
+  AIM: [-0.708, 2.034, -1.196, -1.293],
+  FULL: [-0.538, 1.448, -3.135, -2.106],
+  FULL_LOOSE: [-0.517, 1.258, -2.868, -1.555],
+  CHARGE: [0.92, 1.845, -2.014, -1.936],
+  RELEASE: [0.536, 1.274, -1.441, -1.631],
+};
+
+/** When the right hand holds the string, per strike clip, in the clip's u (the swing map's u: `hit` is the release). */
+export const HOLD = Object.freeze({
+  strike1: [0.18, 0.42],
+  strike2: [0.16, 0.42],
+  strike3: [0.1, 0.46],
+});
+
+export default function dhanush(L) {
+  const { P, B, easeIn, easeOut, smooth } = L;
+  const pose = (name, extra = {}) => {
+    const d = { ...BODY[name], ...extra };
+    const ra = RA[name];
+    if (ra && !('uArmR' in extra)) {
+      d.uArmR = [ra[0], ra[1], ra[2]];
+      d.fArmR = [ra[3], 0, 0];
+    }
+    // the drawing hand in line with its forearm, the fingers hooked on the string
+    if (!d.handR) d.handR = [0.25, 0, 0];
+    return P(d);
+  };
+  // the held anchor: the body sinks a little deeper into the draw (the string stays on the hand: heldUpdate measures it)
+  const settle = (p, k = 0.015) => {
+    const out = Float32Array.from(p);
+    out[L.R_Y] -= k;
+    out[B.spine * 3] += k;
+    return out;
+  };
+  const stand = pose('STAND');
+  const nock = pose('NOCK');
+  const quick = pose('QUICK');
+  const quickLoose = pose('QUICK_LOOSE');
+  const cant = pose('CANT');
+  const cantLoose = pose('CANT_LOOSE');
+  const aim = pose('AIM');
+  const full = pose('FULL');
+  const fullLoose = pose('FULL_LOOSE');
+
+  return {
+    stand,
+    // the quick shots: the bow up and the string taken in ~2 frames, the anchor reached and held a beat, loosed on the active frame
+    strike1: [
+      [0, null],
+      [0.18, nock, easeOut],
+      [0.34, quick, easeOut],
+      [0.42, settle(quick), smooth],
+      [0.5, quickLoose, easeOut],
+      [1, aim, smooth],
+    ],
+    strike2: [
+      [0, aim],
+      [0.16, P({ handL: [0, -0.2, 0.17] }, nock), easeOut],
+      [0.34, cant, easeOut],
+      [0.42, settle(cant), smooth],
+      [0.5, cantLoose, easeOut],
+      [1, aim, smooth],
+    ],
+    // the full draw: nocked, drawn deep to the cheek, held (the body sinks into it), loosed with a recoil, the follow-through held
+    strike3: [
+      [0, aim],
+      [0.1, nock, easeOut],
+      [0.3, full, easeOut],
+      [0.46, settle(full, 0.025), smooth],
+      [0.53, fullLoose, easeOut],
+      [0.78, P({ _y: fullLoose[L.R_Y] + 0.02 }, fullLoose), smooth],
+      [1, null, smooth],
+    ],
+    swing: {
+      strike1: { u0: 0.08, hit: 0.42 },
+      strike2: { u0: 0.06, hit: 0.42 },
+      strike3: { u0: 0, hit: 0.46 },
+    },
+    dash: P({
+      hips: [0, -0.3, 0], spine: [0.6, -0.2, 0], chest: [0.15, -0.1, 0], head: [-0.45, 0.3, 0],
+      uArmL: [-0.9, 0.4, 0.3], fArmL: [-0.3, 0, 0], handL: [0, 0, 0.17], _shield: -0.6,
+      uArmR: [0.7, 0, -0.35], fArmR: [-0.4, 0, 0],
+      thighL: [-1.0, 0, 0.05], shinL: [1.0, 0, 0], thighR: [0.65, 0, -0.05], shinR: [0.6, 0, 0], _s: 1.1, _y: 0.02,
+    }),
+    charge: pose('CHARGE'),
+    release: pose('RELEASE'),
+    // the bow carried low in the left hand along the run (its string up), the right arm pumping against the right leg
+    carry(out, phase, a) {
+      const set = (i, v) => (out[i] += (v - out[i]) * a);
+      const c = Math.cos(phase);
+      set(B.uArmR * 3, -0.7 * c);
+      set(B.uArmR * 3 + 1, 0);
+      set(B.uArmR * 3 + 2, -0.16);
+      set(B.fArmR * 3, -1.3 + 0.25 * c);
+      set(B.handR * 3, 0.1);
+      set(B.uArmL * 3, 0.12 + 0.22 * c);
+      set(B.uArmL * 3 + 1, 0);
+      set(B.uArmL * 3 + 2, 0.2);
+      set(B.fArmL * 3, -0.45);
+      set(B.handL * 3 + 2, 0.17);
+      // the bow level along the run in the world (the sprint leans the chest ~0.4 rad forward)
+      set(B.handL * 3, -0.4 - out[B.uArmL * 3] - out[B.fArmL * 3]);
+    },
+    // the painted bow's string side turned to the hand's +y (the fallback is built that way; the string rig turns it back)
+    arms: [{ hand: 'L', id: 'dhanush', rot: [0, 0, HALF_PI] }],
+    heldUpdate: createStringRig({ brace: BRACE, top: STRING_TOP, bottom: STRING_BOTTOM, hold: HOLD, maxDraw: 0.84 }),
+  };
 }
