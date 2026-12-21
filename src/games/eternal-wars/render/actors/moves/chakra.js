@@ -75,17 +75,17 @@ export default function chakra(L) {
   // ---- the strikes. Legs: the left foot steps into a right-handed throw (forehand, overhand), the right into the backhand
   const stepL = { thighL: [-0.62, 0.05, 0.1], thighR: [0.42, -0.05, -0.1], _y: -0.1 };
   const stepR = { thighR: [-0.62, -0.05, -0.1], thighL: [0.42, 0.05, 0.1], _y: -0.1 };
-  const loadR = { thighL: [-0.5, 0.1, 0.12], shinL: [0.1, 0, 0], thighR: [0.15, -0.1, -0.12], _y: -0.14 };
-  const loadL = { thighR: [-0.5, -0.1, -0.12], shinR: [0.1, 0, 0], thighL: [0.15, 0.1, 0.12], _y: -0.14 };
+  const loadR = { thighL: [-0.5, 0.1, 0.12], thighR: [0.15, -0.1, -0.12], _y: -0.14 };
+  const loadL = { thighR: [-0.5, -0.1, -0.12], thighL: [0.15, 0.1, 0.12], _y: -0.14 };
 
   // strike1, the side-arm whip: coiled to the right with the arm cocked back at hip height, the hips and shoulders unwind and the arm
   // whips flat across the front, letting go straight ahead; it follows through across the body to the left
-  const S1_COIL = P({ ...loadR, spine: [0.12, -0.55, 0], chest: [0.04, -0.4, 0], head: [-0.12, 0.75, 0], hips: [0, -0.25, 0],
-    uArmR: [-1.15, -1.3, 0], fArmR: [-0.5, 0, 0], _blade: -0.12, uArmL: [-1.2, -0.5, 0.1], fArmL: [-0.5, 0, 0] });
+  const S1_COIL = P({ ...loadR, _y: -0.16, spine: [0.18, -0.65, 0], chest: [0.06, -0.45, 0], head: [-0.15, 0.9, 0], hips: [0, -0.3, 0],
+    uArmR: [-1.05, -1.65, 0], fArmR: [-0.35, 0, 0], _blade: -0.2, uArmL: [-1.35, -0.6, 0.1], fArmL: [-0.35, 0, 0] });
   const S1_REL = P({ ...stepL, spine: [0.22, 0.12, 0], chest: [0.06, 0.18, 0], head: [-0.2, -0.25, 0], hips: [0, 0.15, 0],
     uArmR: [-1.45, 0, 0], fArmR: [-0.08, 0, 0], _blade: -0.28, uArmL: [0.1, -0.2, 0.45], fArmL: [-0.6, 0, 0] });
-  const S1_FOLLOW = P({ ...stepL, spine: [0.26, 0.42, 0], chest: [0.08, 0.32, 0], head: [-0.22, -0.6, 0], hips: [0, 0.3, 0],
-    uArmR: [-1.3, 0.95, 0], fArmR: [-0.45, 0, 0], _blade: 0, uArmL: [0.45, 0, 0.5], fArmL: [-0.5, 0, 0] });
+  const S1_FOLLOW = P({ ...stepL, spine: [0.28, 0.5, 0], chest: [0.08, 0.38, 0], head: [-0.22, -0.65, 0], hips: [0, 0.32, 0],
+    uArmR: [-1.2, 1.15, 0], fArmR: [-0.55, 0, 0], _blade: 0, uArmL: [0.5, 0, 0.5], fArmL: [-0.5, 0, 0] });
   const strike1 = [
     [0, null],
     [0.12, S1_COIL, easeOut],
@@ -172,11 +172,11 @@ const GRIPS = Object.freeze({
   finger: G(-0.052, 0.028, 0.058, -0.11, 0.584), // the stance: flat over the fist (the fist in its hole), tipped a little out and forward
   carry: G(-0.05, 0.054, 0.013, -0.543, 0.262), // the sprint: flat at the hip
   rim: G(0, 0, 0.17, 0, 0), // strike1 / 2: flat, held at the rim (a frisbee)
-  edge: G(0, 0, 0.17, 0, Math.PI / 2), // strike3: on its edge in the plane of the overhand throw
+  raised: G(0.011, -0.046, 0.14, 1.856, -0.278), // strike3: raised flat over the hand behind the head (solved at the wind-up)
   dash: G(-0.017, -0.132, 0.145, 0.296, 0.612), // the dash: flat, out past the hand at arm's length
   over: G(0.188, -0.129, 0.118, 2.073, 0.14), // the wheel: flat over the head between the hands, tipped toward his front
 });
-const GRIP_OF = Object.freeze({ idle: GRIPS.finger, run: GRIPS.carry, strike1: GRIPS.rim, strike2: GRIPS.rim, strike3: GRIPS.edge,
+const GRIP_OF = Object.freeze({ idle: GRIPS.finger, run: GRIPS.carry, strike1: GRIPS.rim, strike2: GRIPS.rim, strike3: GRIPS.raised,
   dash: GRIPS.dash, special: GRIPS.over, release: GRIPS.over });
 // the spin, in teeth per drawn frame (frame-based so a slow frame never strobes the rim backward; a half tooth strobes into a blur)
 const SPIN = Object.freeze({ idle: 0.3, run: 0.34, dash: 0.5, special: 0.42, release: 0.5, strike1: 0.45, strike2: 0.45, strike3: 0.45 });
@@ -228,6 +228,7 @@ export function heldUpdate(held, ctx) {
   const inHand = (throwing && !s.thrown) || s.away <= 0;
   if (!inHand) {
     h.group.visible = false;
+    s.fresh = true; // it comes back straight into the hold of whatever he is doing then
     return;
   }
   // the hold follows the clip's grip
