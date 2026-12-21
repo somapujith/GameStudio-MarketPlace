@@ -36,6 +36,8 @@ for (const id of ids) {
   for (const line of log.split('\n')) if (/^WEAPON/.test(line)) console.log(`  ${line.trim()}`);
   const out = path.join(outDir, `${id}.glb`);
   execFileSync('npx', ['-y', '@gltf-transform/cli@4.5.1', 'meshopt', mid, out, '--level', 'medium'], { stdio: 'inherit', shell: true });
+  // the site's CSP refuses meshopt's WebAssembly: keep the quantisation and reordering, undo the compression (lossless)
+  execFileSync('node', [path.join(process.cwd(), 'scripts/ew/models/unmeshopt.mjs'), out], { stdio: 'inherit' });
   console.log(`  ${id}: ${(fs.statSync(out).size / 1024).toFixed(1)} KiB`);
 }
 fs.rmSync(tmp, { recursive: true, force: true });

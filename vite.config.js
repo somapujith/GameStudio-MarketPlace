@@ -78,7 +78,9 @@ const TIFFIN_CHUNKS = [
   { name: 'hub-sound', test: /[\\/]src[\\/]lib[\\/](soundscape[\\/]|sfx\.js|haptics\.js|storage\.js)/, priority: 55 },
   // the game card (manifest) needs the small catalogue on every page: keep it out of the heavy chunks
   { name: 'tiffin-catalog', test: /[\\/]shared[\\/]tiffin-centre[\\/]catalog\.js/, priority: 56 },
-  { name: 'tiffin-three', test: /[\\/]node_modules[\\/]three[\\/]/, priority: 50 },
+  // (not the meshopt decoder: grouped here it ran at chunk load and its WebAssembly broke the site's CSP on every 3D page; left out, it stays
+  // a lazy chunk that only a meshopt file would ever import)
+  { name: 'tiffin-three', test: /[\\/]node_modules[\\/]three[\\/](?!examples[\\/]jsm[\\/]libs[\\/]meshopt_decoder)/, priority: 50 },
   { name: 'tiffin-audio', test: /[\\/]src[\\/]games[\\/]tiffin-centre[\\/]audio[\\/]/, priority: 40 },
   { name: 'tiffin-dialogue', test: /[\\/]shared[\\/]tiffin-centre[\\/]dialogue[\\/]/, priority: 40 },
   { name: 'tiffin-people', test: /[\\/]tiffin-centre[\\/]models[\\/](face|facegen|hair|skin|bodies|limbs|clothes|customers|avatar|person|viewmodel|expressions|fabric|characters-index|charquality|baked|merge)[^\\/]*$/, priority: 30 },

@@ -34,7 +34,8 @@ let loaderPromise = null;
 
 async function getLoader() {
   if (loader) return loader;
-  if (!loaderPromise) loaderPromise = import('three/addons/loaders/GLTFLoader.js').then((m) => (loader = new m.GLTFLoader()));
+  // the CSP-safe texture path: GLTFLoader's own fetch(blob:) is refused by the site's connect-src, which drew the props untextured
+  if (!loaderPromise) loaderPromise = Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('../../../../platform/gfx/gltf-blob-images.js')]).then(([m, b]) => (loader = b.registerBlobImages(new m.GLTFLoader())));
   return loaderPromise;
 }
 

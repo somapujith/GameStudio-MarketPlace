@@ -41,6 +41,8 @@ for (const kind of kinds) {
   for (const line of log.split('\n')) if (/^(TEXTURE|EXPORTED|Error|Traceback)/.test(line)) console.log(`  ${kind}: ${line.trim()}`);
   if (!fs.existsSync(mid)) throw new Error(`${kind}: blender wrote no glb\n${log.slice(-3000)}`);
   execFileSync('npx', ['-y', '@gltf-transform/cli@4.5.1', 'meshopt', mid, dst, '--level', 'medium'], { stdio: 'inherit', shell: true });
+  // the site's CSP refuses meshopt's WebAssembly: keep the quantisation and reordering, undo the compression (lossless)
+  execFileSync('node', [path.join(process.cwd(), 'scripts/ew/models/unmeshopt.mjs'), dst], { stdio: 'inherit' });
   console.log(execFileSync('node', [path.join(here, '../models/inspect-glb.mjs'), dst], { encoding: 'utf8' }).split('\n').filter((l) => /KiB|mesh |skin/.test(l)).join('\n'));
 }
 fs.rmSync(tmp, { recursive: true, force: true });

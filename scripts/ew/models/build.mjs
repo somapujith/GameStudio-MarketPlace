@@ -40,6 +40,8 @@ for (const kind of kinds) {
   const log = execFileSync(blender, ['-b', '-P', path.join(here, 'bl_web.py'), '--', input, mid, cfgPath, kind, debug || '-', ...paint], { encoding: 'utf8', maxBuffer: 64 << 20 });
   for (const line of log.split('\n')) if (/^(WELD|DECIMATE|PROP|CLEAN|STRETCH|TEXTURE|PAINTED|EXPORTED|EXPORT option)/.test(line)) console.log(`  ${kind}: ${line.trim()}`);
   execFileSync('npx', ['-y', '@gltf-transform/cli@4.5.1', 'meshopt', mid, out, '--level', 'medium'], { stdio: 'inherit', shell: true });
+  // the site's CSP refuses meshopt's WebAssembly: keep the quantisation and reordering, undo the compression (lossless)
+  execFileSync('node', [path.join(process.cwd(), 'scripts/ew/models/unmeshopt.mjs'), out], { stdio: 'inherit' });
   console.log(execFileSync('node', [path.join(here, 'inspect-glb.mjs'), out], { encoding: 'utf8' }).split('\n').filter((l) => /KiB|mesh /.test(l)).join('\n'));
 }
 fs.rmSync(tmp, { recursive: true, force: true });

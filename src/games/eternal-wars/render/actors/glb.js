@@ -8,6 +8,7 @@
 //     hull, the flash shells and the dash ghosts push along the normals by a width in metres;
 //   - the rest skeleton gives the sockets (a hand frame matching the stand-in's, so a held blade sits where the stand-in's does).
 import * as THREE from 'three';
+import { parseGlb } from '../../../../platform/gfx/gltf-blob-images.js';
 import { chooseClip, ONE_SHOT } from './clips.js';
 
 const BASE = '/models/eternal-wars/';
@@ -32,13 +33,8 @@ async function fetchModel(kind) {
   const buf = await fetchBytes(kind);
   if (!buf) return null;
   try {
-    const [{ GLTFLoader }, SkeletonUtils, { MeshoptDecoder }] = await Promise.all([
-      import('three/addons/loaders/GLTFLoader.js'),
-      import('three/addons/utils/SkeletonUtils.js'),
-      import('three/addons/libs/meshopt_decoder.module.js'),
-    ]);
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const gltf = await new Promise((resolve) => loader.parse(buf, BASE, resolve, () => resolve(null)));
+    // the CSP-safe path: textures through createImageBitmap, meshopt only for a file that still uses it (the site forbids its WebAssembly)
+    const [SkeletonUtils, gltf] = await Promise.all([import('three/addons/utils/SkeletonUtils.js'), parseGlb(buf, BASE)]);
     return gltf ? prepareModel({ gltf, SkeletonUtils, kind }) : null;
   } catch (err) {
     console.warn(`[eternal-wars] model ${kind} failed to load, keeping the stand-in`, err);
@@ -95,7 +91,16 @@ export function prepareModel(model) {
       if (node === 'root' || (prop !== 'position' && prop !== 'scale')) return true;
       return !constantTrack(tr);
     });
-    if (t0 > 0 && t0 < Infinity) for (const tr of clip.tracks) for (let i = 0; i < tr.times.length; i++) tr.times[i] -= t0;
+    // the tracks of a clip share their times arrays (glTF channels share one input accessor): shift each array ONCE, or a shared one is
+    // shifted once per track and the clip's keys pile up before 0 (most of the clip then plays as one frozen pose)
+    if (t0 > 0 && t0 < Infinity) {
+      const shifted = new Set();
+      for (const tr of clip.tracks) {
+        if (shifted.has(tr.times)) continue;
+        shifted.add(tr.times);
+        for (let i = 0; i < tr.times.length; i++) tr.times[i] -= t0;
+      }
+    }
     clip.resetDuration();
   }
   // rest pose world matrices (the nodes' own TRS is the bind pose)

@@ -18,6 +18,40 @@ function fakeModel() {
   return { gltf: { scene, animations: [track('idle', 0.1), track('run', 0.5), track('strike1', 1)] }, SkeletonUtils };
 }
 
+describe('clip times', () => {
+  it('shifts a times array shared by several tracks only once (glTF channels share one input accessor)', () => {
+    const model = fakeModel();
+    const times = new Float32Array([0.25, 0.5, 0.75]); // keys start at the first baked frame, not 0
+    const clip = new THREE.AnimationClip('run', -1, [
+      new THREE.NumberKeyframeTrack('hips.position[x]', times, [0, 1, 0]),
+      new THREE.NumberKeyframeTrack('hips.position[z]', times, [0, -1, 0]),
+      new THREE.NumberKeyframeTrack('hips.position[y]', times, [0, 2, 0]),
+    ]);
+    for (const tr of clip.tracks) tr.times = times; // as GLTFLoader leaves them: one array
+    model.gltf.animations = [clip];
+    prepareModel(model);
+    expect([...clip.tracks[0].times]).toEqual([0, 0.25, 0.5]);
+    expect(clip.duration).toBeCloseTo(0.5, 6);
+  });
+});
+
+describe('shipped models', () => {
+  it('none uses meshopt compression (the site CSP refuses its WebAssembly; scripts/ew/models/unmeshopt.mjs undoes it)', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const root = path.resolve(__dirname, '../../../../../public/models/eternal-wars');
+    const files = [];
+    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.glb') && files.push(path.join(d, e.name))));
+    walk(root);
+    expect(files.length).toBeGreaterThan(10);
+    const bad = files.filter((f) => {
+      const b = fs.readFileSync(f);
+      return b.subarray(20, 20 + b.readUInt32LE(12)).toString().includes('EXT_meshopt_compression');
+    });
+    expect(bad.map((f) => path.basename(f))).toEqual([]);
+  });
+});
+
 describe('the 3D model swap', () => {
   it('clones the skinned model per actor and cross-fades clips chosen from the sim state', () => {
     const model = fakeModel();

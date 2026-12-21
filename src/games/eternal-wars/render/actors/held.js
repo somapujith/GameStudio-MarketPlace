@@ -6,6 +6,7 @@
 // it is missing) the prince keeps a procedural Khadga. Each held weapon: a painted toon mesh + its own thin ink hull (2 draw calls).
 // The tip of the main weapon is exposed (actors.weaponTip(id), shared.weaponTip) so slash arcs and reach can follow the visible blade.
 import * as THREE from 'three';
+import { parseGlb } from '../../../../platform/gfx/gltf-blob-images.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { xform } from './rig.js';
 
@@ -74,9 +75,7 @@ async function fetchWeapon(id) {
     if (!res.ok || (res.headers.get('content-type') || '').includes('text/html')) return null;
     const buf = await res.arrayBuffer();
     if (buf.byteLength < 20 || new DataView(buf).getUint32(0, true) !== GLB_MAGIC) return null;
-    const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const gltf = await new Promise((resolve) => loader.parse(buf, BASE, resolve, () => resolve(null)));
+    const gltf = await parseGlb(buf, BASE); // the CSP-safe path (textures through createImageBitmap, meshopt only if the file uses it)
     if (!gltf) return null;
     let mesh = null;
     gltf.scene.updateMatrixWorld(true);
