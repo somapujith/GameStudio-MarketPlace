@@ -204,12 +204,17 @@ export function heldUpdate(held, ctx) {
   // a new action (or the same strike again: its clock went back)
   if (clip !== s.clip || ctx.u < s.u - 0.02) {
     s.thrown = false;
-    if (throwing && s.away > 0) s.summonT = 0;
     if (strike) s.fresh = true; // the strikes are 5 frames from the press to the release: straight into the throwing grip
   }
   s.clip = clip;
   s.u = ctx.u;
   const dt = ctx.dt > 0 ? Math.min(ctx.dt, 0.1) : 0;
+  // a move that needs it in the hand while the last one is still out (a throw, the dash-strike, the wheel) gathers a fresh one there
+  const needs = dashStrike || ((throwing || clip === 'special' || clip === 'release') && !s.thrown);
+  if (needs && s.away > 0) {
+    s.away = 0;
+    s.summonT = 0;
+  }
   // the throw leaves the hand on the strike's active frame; the wheel early in the release
   if (throwing && !s.thrown && ctx.u >= CHAKRA_SWING[clip].hit - 1e-4) {
     s.thrown = true;
@@ -225,8 +230,7 @@ export function heldUpdate(held, ctx) {
       s.catchT = 0; // back: caught
     }
   }
-  const inHand = (throwing && !s.thrown) || s.away <= 0;
-  if (!inHand) {
+  if (s.away > 0) {
     h.group.visible = false;
     s.fresh = true; // it comes back straight into the hold of whatever he is doing then
     return;

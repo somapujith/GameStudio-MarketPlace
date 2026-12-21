@@ -145,6 +145,16 @@ describe('the Chakra in the hand', () => {
     expect(held[0].group.visible).toBe(false);
   });
 
+  it('the wheel, called while a thrown disc is still out, gathers a fresh chakra over the head', () => {
+    const held = [slot()];
+    const s = CK.strikes[2];
+    for (let i = 0; i <= 16; i++) frame(held, 'strike3', heroSwingU('strike3', i / 60, s.hitAt, s.dur, CHAKRA_SWING) * s.dur, s.dur);
+    expect(held[0].group.visible).toBe(false);
+    expect(frame(held, 'special', 0, 1)).toBe(true);
+    for (let i = 1; i < 8; i++) frame(held, 'special', i / 60, 1);
+    expect(held[0].inner.scale.x).toBeCloseTo(1, 3);
+  });
+
   it('the wheel leaves the hands early in the release and comes back after it has ground', () => {
     const held = [slot()];
     for (let i = 0; i < 20; i++) frame(held, 'special', i / 60, 1);
