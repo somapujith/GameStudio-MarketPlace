@@ -55,7 +55,7 @@ describe('the painted fire', () => {
     expect(b.counts.coals).toBe(1);
     expect(b.counts.pool).toBe(1);
     expect(b.counts.smoke).toBe(BRAZIER_PARTS.smoke.length);
-    expect(b.counts.ember).toBe(BRAZIER_PARTS.embers.length);
+    expect(b.counts.ember).toBe(BRAZIER_PARTS.embers.length + BRAZIER_PARTS.after.length); // the embers and their after-sparks
     expect(b.counts.spark).toBe(BRAZIER_PARTS.sparks.length);
     const l = flameInstances([{ x: 1, y: 0.7, z: 2, s: 0.2, tone: 'candle' }]);
     expect(l.counts.flame).toBe(1);
@@ -72,6 +72,19 @@ describe('the painted fire', () => {
     const t = typesOf(flameInstances(list));
     const rank = { [FLAME_TYPE.pool]: 0, [FLAME_TYPE.coals]: 1, [FLAME_TYPE.halo]: 2, [FLAME_TYPE.smoke]: 3, [FLAME_TYPE.flame]: 4, [FLAME_TYPE.ember]: 5, [FLAME_TYPE.spark]: 5 };
     for (let i = 1; i < t.length; i++) expect(rank[t[i]]).toBeGreaterThanOrEqual(rank[t[i - 1]]);
+  });
+  it('a brazier has one heat column, and every after-spark follows a real ember', () => {
+    const { arr, count } = flameInstances([{ x: 6, y: 1.6, z: -7, s: 0.85, floor: 0 }]);
+    const rows = Array.from({ length: count }, (_, i) => Array.from(arr.slice(i * STRIDE, i * STRIDE + STRIDE)));
+    const smoke = rows.filter((r) => r[6] === FLAME_TYPE.smoke);
+    expect(smoke.filter((r) => r[9] === 1).length).toBe(1);
+    const embers = rows.filter((r) => r[6] === FLAME_TYPE.ember && r[9] === 0);
+    const after = rows.filter((r) => r[6] === FLAME_TYPE.ember && r[9] > 0);
+    expect(after.length).toBe(BRAZIER_PARTS.after.length);
+    for (const a of after) {
+      expect([1, 2]).toContain(a[9]);
+      expect(embers.some((e) => Math.abs(e[4] - a[4]) < 1e-6 && e[10] === a[10])).toBe(true);
+    }
   });
   it('the low tier draws a brazier with far fewer parts', () => {
     const { arr, count } = flameInstances([{ x: 6, y: 1.6, z: -7, s: 0.85, floor: 0 }]);
