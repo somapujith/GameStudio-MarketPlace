@@ -134,8 +134,10 @@ describe('poses', () => {
   });
   it('layers the run cycle with opposite legs and keeps feet planted to speed', () => {
     const out = compilePose({});
-    addLayers(out, 'hero', 'run', { phase: Math.PI / 2, amount: 1 });
-    expect(Math.sign(out[B.thighL * 3])).toBe(-Math.sign(out[B.thighR * 3]));
+    addLayers(out, 'hero', 'run', { phase: 0, amount: 1 }); // the left foot's contact: left leg forward, right leg back
+    expect(out[B.thighL * 3]).toBeLessThan(0);
+    expect(out[B.thighR * 3]).toBeGreaterThan(0);
+    expect(runPhaseRate(6.5, 1, 'hero')).toBeCloseTo((6.5 / 2.6) * Math.PI * 2); // the sprint's 2.6 m stride
     expect(runPhaseRate(6.8)).toBeCloseTo((6.8 / 1.7) * Math.PI * 2);
   });
 });

@@ -15,7 +15,8 @@ import { DUR, HERO_SPECIAL_WINDUP, HERO_SWING, PL, R_P, R_ROLL, R_S, R_Y, R_YAW,
 import { createFlash, createInk, createInkLevels, createShadows, createShellLevels, recoilAt, shellLevel } from './shells.js';
 import { createGhosts } from './ghosts.js';
 import { createGallery } from './gallery.js';
-import { instantiateModel, modelNow, preloadModels } from './glb.js';
+import { HOLD, instantiateModel, modelNow, preloadModels } from './glb.js';
+import { createLivePose } from './livepose.js';
 import { ARMS, attachHeld, disposeHeld, heldShown, heldTip, loadWeapon, setHeldModel, weaponNow } from './held.js';
 import { createToonKit } from './toon.js';
 import { createLean, updateLean } from './lean.js';
@@ -48,6 +49,9 @@ const CHAIN = {
 // texture gain / chroma in toon.js LOOK so the prince pops off the plates and Yama stays dark
 // a model's size over its stand-in's (the models are built at the sheets' heights; Yama fills his giant's throne)
 const GLB_SCALE = { yama: 1.25 };
+// LIVE: the painted models are posed every frame by the same pose code as the stand-ins (livepose.js, the runtime twin of the Blender bake),
+// with the lean, the cloth / hair follow-through and every procedural layer on top; false plays the baked clips (debug.actors.live(false))
+let LIVE = true;
 // the ink outlines, in screen pixels at 1080p (the hull is pushed by the width in metres that the orthographic view's zoom gives those
 // pixels, every frame, so the line holds at every zoom and resolution): the prince boldest, the weapons thin (a blade is 2 cm thick)
 const INK_PX = { hero: 2.6, model: 2.2, standin: 2.0, held: 1.4 };
@@ -146,7 +150,8 @@ export function createActors({ scene, materials, ctx }) {
   const recoil = { along: 0, across: 0 };
   const spawnLv = createShellLevels('#7a4cc0', 4);
   const shadows = createShadows(scene);
-  const ghosts = createGhosts({ scene, materials });
+  // the dash's afterimages in the prince's own saffron (they were a hot pink that read as a foreign effect)
+  const ghosts = createGhosts({ scene, materials, color: '#ffc26b' });
   const gallery = createGallery({ ctx, shared, emitFx: (type, data) => shared.fx?.(type, { ...data, gallery: true }) });
   const actors = new Map();
   const rack = createRack({ scene, material: lib.vertexMaterial() });
@@ -299,6 +304,8 @@ export function createActors({ scene, materials, ctx }) {
       for (const m of [...a.meshes, a.inkMesh, a.shell]) a.body.remove(m);
       a.body.add(glb.root);
       a.glb = glb;
+      a.live = createLivePose(model, glb.bones, HOLD[a.dk] || []);
+      a.liveOut = new Float32Array(PL);
       a.meshes = glb.skinned;
       a.inkMesh = twin(src, a.dk === 'prince' ? inkHero : inkGlb);
       a.shell = twin(src, flashLv[0]);
@@ -428,6 +435,9 @@ export function createActors({ scene, materials, ctx }) {
     const serial = simT ? a.swingN || 0 : local?.n || 0;
     const key = (CLIP_ID[clip] || 0) * 1e6 + (clip === 'strike1' || clip === 'strike2' || clip === 'strike3' ? (e.combo || 0) * 1000 + (serial % 1000) : 0);
     if (key !== a.key) {
+      // the prince stopping from a run plants and settles (pose.js addLayers `stop`) instead of snapping to his stance
+      if (a.family === 'hero' && a.clip === 'run' && clip === 'idle') a.stopT = 1;
+      else if (clip !== 'idle') a.stopT = 0;
       a.from.set(a.out);
       a.fade = a.key === -1 ? 1 : 0;
       a.fadeDur = FADE[clip] || 0.12;
@@ -450,8 +460,8 @@ export function createActors({ scene, materials, ctx }) {
     // GLB: the model's own clips (the stand-in's animation, baked). One-shots are placed on the sim's clock (the same t the stand-in
     // poses from), the run on its stride phase (no skating at any speed); idle / talk / holds loop on their own. Only the sink and
     // shrink of dying and the hit recoil stay procedural (finishActor).
-    if (a.glb) {
-      a.phase = (a.phase + runPhaseRate(speed, a.scale) * dt) % TAU;
+    if (a.glb && !(LIVE && a.live)) {
+      a.phase = (a.phase + runPhaseRate(speed, a.scale, a.family) * dt) % TAU;
       if (!Number.isFinite(a.phase)) a.phase = 0;
       a.glb.play(clip, key, FADE[clip] || 0.12);
       // bones turned after the mixer last frame (lean, look) go back first: a clip that does not key a bone (its channel was
@@ -486,7 +496,7 @@ export function createActors({ scene, materials, ctx }) {
     a.target[R_YAW] = wrap(a.target[R_YAW]);
     const moving = clip === 'run' || clip === 'idle' || clip === 'talk' || clip === 'cast';
     const amount = moving ? clamp01(speed / (3.0 * a.scale)) : 0;
-    a.phase = (a.phase + runPhaseRate(speed, a.scale) * dt) % TAU;
+    a.phase = (a.phase + runPhaseRate(speed, a.scale, a.family) * dt) % TAU;
     if (!Number.isFinite(a.phase)) a.phase = 0;
     const hurtExtra = Math.max(clip === 'hurt' || clip === 'stagger' ? 0 : a.kick * 0.8, 0);
     layerOpts.phase = a.phase;
@@ -494,6 +504,8 @@ export function createActors({ scene, materials, ctx }) {
     layerOpts.time = a.time;
     layerOpts.talk = a.talkW;
     layerOpts.hurt = hurtExtra;
+    a.stopT = Math.max(0, (a.stopT || 0) - dt / 0.3);
+    layerOpts.stop = a.stopT;
     addLayers(a.target, a.family, clip, layerOpts);
 
     // NPCs (and the prince while he talks) turn their heads toward whoever is near
@@ -512,8 +524,9 @@ export function createActors({ scene, materials, ctx }) {
     o[B.spine * 3 + 2] += ln.bank * 0.3;
     o[B.chest * 3 + 2] += ln.bank * 0.2;
     o[R_ROLL] += ln.bank * 0.5;
+    const live = a.glb && LIVE && a.live;
     const bones = a.bones;
-    for (let i = 1; i < NB; i++) bones[i].rotation.set(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]);
+    if (!live) for (let i = 1; i < NB; i++) bones[i].rotation.set(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]);
     // cloth: velocity in the actor's local frame
     const cy = Math.cos(a.yaw);
     const sy = Math.sin(a.yaw);
@@ -523,13 +536,26 @@ export function createActors({ scene, materials, ctx }) {
     const ch = updateChain(a.chain, lvx, lvz, a.turn, Math.min(dt, 0.05), a.time, cc);
     let comp = o[R_P];
     for (const bi of cc.comp) comp += o[bi * 3];
-    bones[B.tail0].rotation.x = o[B.tail0 * 3] + ch[0] - comp * 0.85;
-    bones[B.tail0].rotation.z = o[B.tail0 * 3 + 2] + ch[1];
-    bones[B.tail1].rotation.x = o[B.tail1 * 3] + ch[2];
-    bones[B.tail1].rotation.z = o[B.tail1 * 3 + 2] + ch[3];
-    bones[B.tail2].rotation.x = o[B.tail2 * 3] + ch[4];
-    bones[B.tail2].rotation.z = o[B.tail2 * 3 + 2] + ch[5];
-    bones[B.hair].rotation.x = o[B.hair * 3] + ch[6] - (o[B.spine * 3] + o[B.chest * 3] + o[B.head * 3]) * 0.5;
+    const lo = live ? a.liveOut : null;
+    if (lo) {
+      // the model: the pose with the follow-through folded in, written onto its bones by livePose (below, after the dummy's wobble)
+      lo.set(o);
+      lo[B.tail0 * 3] += ch[0] - comp * 0.85;
+      lo[B.tail0 * 3 + 2] += ch[1];
+      lo[B.tail1 * 3] += ch[2];
+      lo[B.tail1 * 3 + 2] += ch[3];
+      lo[B.tail2 * 3] += ch[4];
+      lo[B.tail2 * 3 + 2] += ch[5];
+      lo[B.hair * 3] += ch[6] - (o[B.spine * 3] + o[B.chest * 3] + o[B.head * 3]) * 0.5;
+    } else {
+      bones[B.tail0].rotation.x = o[B.tail0 * 3] + ch[0] - comp * 0.85;
+      bones[B.tail0].rotation.z = o[B.tail0 * 3 + 2] + ch[1];
+      bones[B.tail1].rotation.x = o[B.tail1 * 3] + ch[2];
+      bones[B.tail1].rotation.z = o[B.tail1 * 3 + 2] + ch[3];
+      bones[B.tail2].rotation.x = o[B.tail2 * 3] + ch[4];
+      bones[B.tail2].rotation.z = o[B.tail2 * 3 + 2] + ch[5];
+      bones[B.hair].rotation.x = o[B.hair * 3] + ch[6] - (o[B.spine * 3] + o[B.chest * 3] + o[B.head * 3]) * 0.5;
+    }
 
     // the training dummy wobbles when struck (an underdamped spring kicked by each hit)
     if (a.family === 'dummy') {
@@ -541,6 +567,15 @@ export function createActors({ scene, materials, ctx }) {
     }
 
     // root channels
+    if (lo) {
+      lo[R_P] = o[R_P];
+      a.live.apply(lo);
+      a.body.position.set(0, 0, 0);
+      a.body.rotation.set(0, 0, 0);
+      a.body.scale.setScalar(GLB_SCALE[a.dk] || 1);
+      finishActor(a, e, x, z, clip, t, tier, dt);
+      return;
+    }
     const s = a.scale;
     const st = o[R_S] || 1;
     a.body.position.set(0, o[R_Y] * s, o[R_Z] * s);
@@ -589,7 +624,7 @@ export function createActors({ scene, materials, ctx }) {
     bone.quaternion.premultiply(_lqp).premultiply(_lqr).premultiply(_lqp.invert());
   }
   let rdtNow = 0; // this frame's screen seconds (update() sets it)
-  const layerOpts = { phase: 0, amount: 0, time: 0, talk: 0, hurt: 0 };
+  const layerOpts = { phase: 0, amount: 0, time: 0, talk: 0, hurt: 0, stop: 0 };
 
   /** The 0..1 progress of a driven model clip (null: let it loop on the mixer). The stand-in's own u = t / dur, so both match. */
   function glbProgress(clip, t, phase, e, family) {
@@ -758,6 +793,11 @@ export function createActors({ scene, materials, ctx }) {
       lean(on = true) {
         leanOn = !!on;
         return leanOn;
+      },
+      /** Live posing of the painted models on / off (off: their baked clips), for comparisons. */
+      live(on = true) {
+        LIVE = !!on;
+        return LIVE;
       },
       /** The world position of an actor's weapon tip and grip: weaponTip('player') -> { x, y, z, gx, gy, gz } | null. */
       weaponTip: (id = 'player') => weaponTip(id),
