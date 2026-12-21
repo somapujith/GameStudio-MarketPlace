@@ -49,7 +49,7 @@ export const QUALITY = Object.freeze({
     shades: 14,
     river: 2,
     floatLamps: 0.75,
-    mist: 3,
+    mist: 4,
   }),
   high: Object.freeze({
     pixelRatio: 1.5,
@@ -69,7 +69,7 @@ export const QUALITY = Object.freeze({
     shades: 22,
     river: 2,
     floatLamps: 1,
-    mist: 5,
+    mist: 7,
   }),
 });
 

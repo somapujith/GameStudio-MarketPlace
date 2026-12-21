@@ -56,7 +56,7 @@ export function buildArena(ch, deps) {
   };
   build();
   // the room's ambient life (souls, the river's flow, mist: render/ambient/), built once per room, kept across prop rebuilds
-  const ambient = createAmbient(ch, deps);
+  const ambient = createAmbient(ch, { ...deps, riverLamps: inner?.riverLamps });
   container.add(ambient.group);
   return {
     group: container,

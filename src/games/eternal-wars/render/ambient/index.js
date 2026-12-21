@@ -11,8 +11,8 @@ import { buildMist } from './mist.js';
 const isHall = (ch) => ch?.realm === 'hall' || ch?.kind === 'hall';
 const isArrival = (ch) => ch?.kind === 'arrival' || ch?.kind === 'reward' || !!ch?.decor?.arrival || /arrival/.test(String(ch?.id || ''));
 
-/** deps: { materials (materials.shared, .quality), cfg (the tier's QUALITY row) }. */
-export function createAmbient(ch, { materials, cfg = {} } = {}) {
+/** deps: { materials (materials.shared, .quality), cfg (the tier's QUALITY row), riverLamps (the hall's floating lamps: [[x, y, z, s]]) }. */
+export function createAmbient(ch, { materials, cfg = {}, riverLamps = [] } = {}) {
   const group = new THREE.Group();
   group.name = 'ambient';
   const parts = [];
@@ -35,7 +35,7 @@ export function createAmbient(ch, { materials, cfg = {} } = {}) {
   const realm = hall ? 'hall' : 'paataala';
   const shared = materials?.shared || null;
   const souls = safe('souls', () => buildSouls(soulsFor(ch, hall ? cfg.souls : cfg.shades, { arrival: isArrival(ch) }), { realm, shared }));
-  if (hall) safe('river', () => buildRiver(ch, { materials, cfg }));
+  if (hall) safe('river', () => buildRiver(ch, { materials, cfg, lamps: riverLamps || [] }));
   safe('mist', () => buildMist(ch, { shared, count: cfg.mist || 0, realm, arrival: isArrival(ch) }));
   return {
     group,
