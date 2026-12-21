@@ -30,6 +30,7 @@ const BODY_Y0 = 0.12;
 const BODY_Y1 = 1.75;
 const WRAP_R = 0.55; // the helix radius when the steel winds round him
 const FTL_DAMP = 0.9; // follow-the-leader velocity correction (Müller et al. 2012)
+const BASE_STIFF = 0.55; // how firmly the first link keeps to the hilt's axis (the steel's stiff base)
 const TELEPORT = 2.5; // a root jump larger than this (m) in one frame resets the chain
 
 // ------------------------------------------------------------------ the shape parameters
@@ -214,7 +215,7 @@ export function writeTargets(b, P) {
       const lx = Math.sin(psi) * ct; // body frame
       const ly = Math.sin(th);
       const lz = Math.cos(psi) * ct;
-      const w = smoothstep(0, 0.32, fm);
+      const w = smoothstep(0, 0.42, fm);
       let ux = dx * (1 - w) + (lx * exx + lz * ezx) * w;
       let uy = dy * (1 - w) + ly * w;
       let uz = dz * (1 - w) + (lx * exz + lz * ezz) * w;
@@ -365,9 +366,9 @@ function integrate(b, P, h) {
       const ax = pos[base] + fr[FR.DX] * l;
       const ay = pos[base + 1] + fr[FR.DY] * l;
       const az = pos[base + 2] + fr[FR.DZ] * l;
-      pos[i] += (ax - pos[i]) * 0.75;
-      pos[i + 1] += (ay - pos[i + 1]) * 0.75;
-      pos[i + 2] += (az - pos[i + 2]) * 0.75;
+      pos[i] += (ax - pos[i]) * BASE_STIFF;
+      pos[i + 1] += (ay - pos[i + 1]) * BASE_STIFF;
+      pos[i + 2] += (az - pos[i + 2]) * BASE_STIFF;
     }
     // follow the leader, root to tip: every link back to its length, then the floor (with friction) and the body (a cylinder round his
     // axis) with the link re-measured after a push, remembering each node's whole move for the velocity correction
