@@ -22,7 +22,7 @@ import { Icon, castIcon } from './Icons.jsx';
 import { Glyph } from './Glyph.jsx';
 import { blessingElement, castElement, clamp01, currencies, fmtNum, hpFrac, realmLabel } from './format.js';
 import { REALM_DEVA, giverInfo, paletteVars, rarityInfo } from './art.js';
-import { ArtIcon } from './kit/Kit.jsx';
+import { ArtIcon, refuse } from './kit/Kit.jsx';
 import { Flecks } from './kit/ink.js';
 import { blessingIconUrl, iconUrl } from './kit/icons.js';
 import { BEAT, useCountUp } from './kit/motion.js';
@@ -450,12 +450,12 @@ const Currency = memo(function Currency({ id, value, reduced, ctx, deny }) {
     fx.current.lride?.cancel();
     fx.current.lride = play(el, [{ translate: `${push}px 0` }, { translate: `${push}px 0`, offset: BEAT.coinSettleDelay / total, easing: EASE_OUT }, { translate: '0 0' }], { duration: total }, false);
   }, [label?.n, label?.key, label?.leaving, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
-  // can't afford: a red flash and a short shake (3-6 px), the error sound
+  // can't afford: the count flashes red, the row gives the kit's refusal shake (3-6 px, ~0.3 s), the error sound
   useEffect(() => {
     if (!deny) return;
     const n = numRef.current;
     flashColour(n, fx.current, '#ff4a3a', 320, reduced);
-    play(n?.parentElement, [{ translate: '0 0' }, { translate: '-0.3em 0' }, { translate: '0.26em 0' }, { translate: '-0.2em 0' }, { translate: '0.12em 0' }, { translate: '0 0' }], { duration: 200, easing: 'linear' }, reduced);
+    if (!reduced) refuse(n?.parentElement);
     if (deny.sound) uiSound(ctx, 'error', { el: `deny-${id}` });
   }, [deny]); // eslint-disable-line react-hooks/exhaustive-deps
   useCountUp(numRef, value, { from: value, reduced, fmt: fmtNum });
