@@ -257,8 +257,8 @@ export function createPaintedFx({ root, ctx }) {
     const cx = d.x + fx * ahead;
     const cz = d.z + fz * ahead;
     if (wpn === 'gada') return bruteSlam({ x: cx, z: cz, r }); // the mace meets the stone: the same crushing blow as the brute's
-    // a spin: a ring of the blade's light around him, glints flung out along it
-    F(idOf('impact', 4), cx, cz, r * 2.1, 0.3, E.ring, { mode: MODE.FLOORCAM });
+    // a spin: a ring of the blade's light around him (not the urumi's: its whirling ribbons draw the circle), glints flung out along it
+    if (wpn !== 'urumi') F(idOf('impact', 4), cx, cz, r * 2.1, 0.3, E.ring, { mode: MODE.FLOORCAM });
     particles('twinkle', cnt(6), cx, 1.0, cz, R.spark, { speed: 5, up: 0.5, grav: 0, drag: 3, life: 0.25, size: 0.36 });
   }
   function blade(d) {
