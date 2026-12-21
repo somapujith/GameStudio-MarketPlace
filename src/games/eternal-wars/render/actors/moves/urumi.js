@@ -25,7 +25,7 @@ const IDLE = bladeTrack([[0, { fb: 1, k: 4, pitch: -0.5 }]]);
 const HURT = bladeTrack([[0, { fb: 1, k: 1.5 }]]);
 const LIMP = bladeTrack([[0, { fb: 0, k: 0 }]]);
 // the sprint: the hilt trails low and the steel streams out behind, rippling
-const RUN = bladeTrack([[0, { yaw: Math.PI - 0.18, lag: 0.12, pitch: -0.1, droop: -0.14, k: 9, fb: 0, wave: 0.3 }]]);
+const RUN = bladeTrack([[0, { yaw: Math.PI - 0.18, lag: 0.12, pitch: -0.1, droop: -0.16, k: 9, fb: 0, wave: 0.42, spread: 0.9 }]]);
 const DASH = bladeTrack([[0, { yaw: Math.PI, lag: 0, pitch: 0.03, droop: -0.05, stretch: 1.04, k: 16, fb: 0, wave: 0.14 }]]);
 // the forehand lash, right to left (yaw rises): cocked back and lifted off the floor, the root leads and the tip trails far behind,
 // on the blow the steel is straight across the front at full reach, then the tip cracks past and it drapes away to his left

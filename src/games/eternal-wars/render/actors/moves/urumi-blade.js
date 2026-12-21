@@ -569,6 +569,8 @@ export function createBladeGeometry(b) {
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3.6);
   geo.boundingBox = new THREE.Box3(new THREE.Vector3(-3.6, -3.6, -3.6), new THREE.Vector3(3.6, 3.6, 3.6));
   geo.userData.hiltCount = H;
+  // only the ribbons are sent to the GPU each frame (the hilt never changes): one preallocated range per attribute
+  geo.userData.ranges = [{ start: H * 3, count: R * 3 }, { start: H * 3, count: R * 3 }];
   return geo;
 }
 
@@ -692,8 +694,14 @@ export function writeRibbons(b, geo, inv) {
       }
     }
   }
-  geo.attributes.position.needsUpdate = true;
-  geo.attributes.normal.needsUpdate = true;
+  const posAttr = geo.attributes.position;
+  const norAttr = geo.attributes.normal;
+  const rg = geo.userData.ranges;
+  // (a range still pending from a frame that was not drawn already covers this one)
+  if (rg && posAttr.updateRanges.length === 0) posAttr.updateRanges.push(rg[0]);
+  if (rg && norAttr.updateRanges.length === 0) norAttr.updateRanges.push(rg[1]);
+  posAttr.needsUpdate = true;
+  norAttr.needsUpdate = true;
 }
 
 // ------------------------------------------------------------------ the held slot
