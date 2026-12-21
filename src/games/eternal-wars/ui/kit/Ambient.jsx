@@ -142,7 +142,7 @@ export default function Ambient({ preset = 'menu', giver = null, tier = 'medium'
     let h = 0;
     const size = () => {
       const rect = cv.getBoundingClientRect();
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const dpr = Math.min(tier === 'low' ? 1 : 1.5, window.devicePixelRatio || 1); // the low tier draws the world at ratio 1 too
       w = Math.max(1, rect.width);
       h = Math.max(1, rect.height);
       cv.width = Math.round(w * dpr);

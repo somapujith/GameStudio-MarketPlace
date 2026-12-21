@@ -611,6 +611,8 @@ function OfferScreen({ game, snap, device, reduced = false, offer, offerKey }) {
         }
         return false;
       }
+      // a held Enter / Space repeats the focused card's click: only a fresh press may pick
+      if (e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) return true;
       const i = DIGITS[e.code];
       if (i == null || !offer[i]) return false;
       if (!readyRef.current) return true; // too early: a held key must not pick

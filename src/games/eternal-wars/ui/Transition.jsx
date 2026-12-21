@@ -31,10 +31,12 @@ const Flood = memo(function Flood({ kind, phase, duration, tone, edge, onDrain }
     let last = 0;
     let calm = 0;
     const t0 = performance.now();
+    // a room wipe resumes the game after its 'in' phase: stop waiting in time to drain before that (no solid ink over a live room)
+    const settleMax = kind === 'chamber' ? Math.min(SETTLE_MAX_MS, Math.max(0, (duration || 0) * 1000 - t.ms)) : SETTLE_MAX_MS;
     const tick = (now) => {
       calm = last && now - last < 40 ? calm + 1 : 0;
       last = now;
-      if (calm >= 2 || now - t0 > SETTLE_MAX_MS) {
+      if (calm >= 2 || now - t0 > settleMax) {
         const d = Math.max(0, t.delay - (now - t0)); // the held beat counts the wait
         setDelay(d);
         setGo(true);
@@ -116,6 +118,7 @@ export default function Transition({ game, reduced }) {
   const [t, dispatch] = useReducer(reduceTransition, null);
   const [card, setCard] = useState(null);
   const timers = useRef([]);
+  const safety = useRef([]); // the lift / clear timers of the current transition: a new one cancels them
   const drainEnd = useRef(0); // when the drain's ink will be gone (performance.now ms); 0 = not started
   const waiting = useRef(false); // 'done' came while the drain still waited for the scene to settle
   const live = useRef({ reduced });
@@ -125,7 +128,13 @@ export default function Transition({ game, reduced }) {
   useEffect(() => {
     const ctx = game.ctx;
     const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+    const safe = (fn, ms) => safety.current.push(setTimeout(fn, ms));
     const offT = ctx.on('transition', (d) => {
+      if (d.phase === 'out') {
+        // a new transition: the last one's leftover lift / clear timers must not lift this overlay halfway through its 'out'
+        for (const id of safety.current) clearTimeout(id);
+        safety.current = [];
+      }
       dispatch({ type: 'transition', ...d });
       drainEnd.current = 0;
       waiting.current = false;
@@ -137,11 +146,11 @@ export default function Transition({ game, reduced }) {
           later(() => uiSound(ctx, 'reward', { el: 'realm-card' }), CARD_BEAT.at);
           later(() => setCard(null), CARD_MS);
         }
-        later(() => dispatch({ type: 'clear' }), (d.duration || 1) * 1000 + 1500); // safety: never stay covered
+        safe(() => dispatch({ type: 'clear' }), (d.duration || 1) * 1000 + 1500); // safety: never stay covered
       }
     });
     // the overlay lifts once the ink has drained (the game itself resumes at once: control is back while the last of it clears)
-    const lift = () => later(() => dispatch({ type: 'done' }), Math.max(60, Math.min(1500, drainEnd.current - performance.now() + 30)));
+    const lift = () => safe(() => dispatch({ type: 'done' }), Math.max(60, Math.min(1500, drainEnd.current - performance.now() + 30)));
     finish.current = () => {
       if (!waiting.current) return;
       waiting.current = false;
@@ -150,7 +159,7 @@ export default function Transition({ game, reduced }) {
     const offD = ctx.on('transition:done', (d) => {
       if (!drainEnd.current && transitionLook(d?.kind, live.current.reduced).ink) {
         waiting.current = true; // the drain has not started yet: lift when it ends (finish), or at the safety timeout
-        later(() => dispatch({ type: 'done' }), 1500);
+        safe(() => dispatch({ type: 'done' }), 1500);
         return;
       }
       lift();
@@ -158,8 +167,9 @@ export default function Transition({ game, reduced }) {
     return () => {
       offT();
       offD();
-      for (const id of timers.current) clearTimeout(id);
+      for (const id of [...timers.current, ...safety.current]) clearTimeout(id);
       timers.current = [];
+      safety.current = [];
     };
   }, [game]);
 

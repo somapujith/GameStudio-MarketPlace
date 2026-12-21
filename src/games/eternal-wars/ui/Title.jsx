@@ -9,7 +9,7 @@
 //   860    the line under it is drawn by a brush stroke;  1000  the plates arrive together on one stroke;  input opens at 1100
 //   idle   the wordmark and the line creep (+3 % over ~9 s, back), every loop on its own random period
 // Reduced motion: plain fades, no particles, nothing drifts.
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { Glyph } from './Glyph.jsx';
 import { ART, TITLE_BG } from './art.js';
 import { useMenuInput } from './useMenuInput.js';
@@ -92,13 +92,19 @@ export default function Title({ game, device, active = true, onSettings }) {
   const root = useRef(null);
   const ctx = game.ctx;
   const { reduced, tier } = motionEnv(ctx);
+  // the entrance's input lock counts from the mount: coming back from Settings (or a closed pause) must not lock the buttons again
+  const mountedAt = useRef(typeof performance !== 'undefined' ? performance.now() : 0);
+  const inputLeft = useMemo(
+    () => (reduced || typeof performance === 'undefined' ? 0 : Math.max(0, Math.round(TITLE_BEAT.input - (performance.now() - mountedAt.current)))),
+    [active, reduced], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const begin = () => {
     ctx.emit?.('ui:begin', {});
     uiSound(ctx, 'reward', { el: 'begin' });
     flushInput(ctx); // the Enter that clicked Begin is also queued as 'interact' in the core
     ctx.run?.toHall?.();
   };
-  useMenuInput({ game, menu: null, rootRef: root, active, inputOpen: reduced ? 0 : TITLE_BEAT.input });
+  useMenuInput({ game, menu: null, rootRef: root, active, inputOpen: inputLeft });
   return (
     <div className="ew-title" ref={root}>
       <div className={`ew-title-art ${inkClass('flood')}`} style={inkStyle(TITLE_BEAT.art)}>
