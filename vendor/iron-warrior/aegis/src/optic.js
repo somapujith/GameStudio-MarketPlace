@@ -118,7 +118,7 @@ export function optics(renderer){
    c=clamp((log2(max(c,1e-8))+12.47393)/16.5,0.,1.);
    vec3 c2=c*c,c4=c2*c2;
    c=15.5*c4*c2-40.14*c4*c+31.96*c4-6.868*c2*c+.4298*c2+.1191*c-.00232;
-   c=pow(max(c,0.),vec3(1.36));
+   c=pow(max(c,0.),vec3(1.5));
    c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.22);
    c=mat3(1.1271,-.1413,-.1413, -.1106,1.1578,-.1106, -.0165,-.0165,1.2519)*c;
    return pow(max(c,0.),vec3(2.2));
@@ -256,7 +256,7 @@ export function optics(renderer){
  function expose(scene,time,weather){
   const climate=scene.userData.climate,dt=Math.min(.1,Math.max(0,time-last))
   last=time
-  const storm=climate.storm.value,want=scene.userData.inTunnel?4.6:T.MathUtils.lerp(2.1,2.45,weather)*(1+.12*storm)
+  const storm=climate.storm.value,want=scene.userData.inTunnel?4.6:T.MathUtils.lerp(2.5,2.9,weather)*(1+.12*storm)
   open+=(want-open)*(1-Math.exp(-dt*(want>open?5:8)))
   return open*(1-.15*(scene.userData.sunAdapt||0))
  }

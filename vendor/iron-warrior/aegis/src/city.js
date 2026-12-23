@@ -375,7 +375,7 @@ export function createCity(scene) {
     if(site){x=site.x;z=site.z;if(site.bloom)h*=.81}
     const w = h*(.55+random()*.27)
     const obj = object(x,h*.5,z,w*.72,h,w*.72,'tree')
-    let tint = choice([0x92b056,0x6da153,0x869849,0x729956,0x99ae56,0x85b472,0x649463])
+    let tint = choice([0x7d8f52,0x5f8050,0x747f49,0x64804f,0x838f54,0x708f63,0x57775a])
     if(site){obj.garden=true;if(site.bloom)tint=0xf5a7bc}
     const yaw = random()*Math.PI
     if(close){

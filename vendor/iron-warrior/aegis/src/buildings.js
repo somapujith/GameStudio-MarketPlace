@@ -449,6 +449,20 @@ function architectureMaterial(scene,field) {
         }
         if(layer.z<0. && vColor.r>.9 && vColor.g<.14) outgoingLight+=vColor.rgb*3.;
         outgoingLight*=.61+.39*smoothstep(0.,33.,faceWorld.y);
+        // Inside the launch tube only its own running lights reach the ribs:
+        // blue strips on the left, amber on the right, one pair per two bays.
+        vec3 tube=faceWorld-vec3(${runway.x.toFixed(1)},${runway.top.toFixed(1)},0.);
+        float bore=1.+1.86*clamp((133.-tube.z)/116.,0.,1.);
+        if(layer.z!=-2.&&abs(tube.x)<6.6*bore&&tube.y>-.4&&tube.y<8.5*bore&&tube.z>${runway.exit.toFixed(1)}&&tube.z<${runway.apron.toFixed(1)}){
+          vec3 nn=normalize(faceDir);
+          float bay=mod(tube.z+2.25,9.)-4.5;
+          vec3 toBlue=vec3(-3.*bore-tube.x,4.2*bore-tube.y,-bay),toAmber=vec3(3.*bore-tube.x,4.2*bore-tube.y,-bay);
+          float b2=dot(toBlue,toBlue),a2=dot(toAmber,toAmber);
+          vec3 lamps=vec3(.16,.48,1.)*(.25+max(0.,dot(nn,toBlue)*inversesqrt(b2)))/(2.4+b2)+
+            (tube.z<132.?vec3(1.,.46,.11):vec3(.16,.48,1.))*(.25+max(0.,dot(nn,toAmber)*inversesqrt(a2)))/(2.4+a2);
+          float inside=max(0.,1.-abs(tube.x)/(6.6*bore));
+          outgoingLight+=(diffuseColor.rgb*2.+.030)*lamps*(1.6+1.1*smoothstep(0.,.2,inside));
+        }
         #include <opaque_fragment>`);
   };
   mat.addEventListener('dispose',()=>tex.dispose());
