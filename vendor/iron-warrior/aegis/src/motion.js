@@ -33,31 +33,47 @@ function stanceAngle(t){
   return .071*(1-fade(t,0,.235))-.73*fade(t,.468,1.069)
 }
 
+// Walking keeps a boot on the ground at all times: the heel lands first, the sole rolls flat under the
+// hips, and the toe pushes off while the other heel is already loaded. The swing foot skims the road.
+function arcWalk(t,span,slope,front){
+  const back=1-front
+  if(t<.14)return curve(t,0,.14,back,back+.02,slope/span,-1.1)
+  if(t<.9)return curve(t,.14,.9,back+.02,-front-.03,-1.1,0)
+  return curve(t,.9,1,-front-.03,-front,0,slope/span)
+}
+function liftWalk(t){
+  if(t<.27)return curve(t,0,.27,0,.105,.75,0)
+  if(t<.66)return curve(t,.27,.66,.105,.048,0,0)
+  return curve(t,.66,1,.048,0,0,-.2)
+}
+const toeWalk=t=>t<.13?curve(t,0,.13,-.6,-.7,-1.2,0):t<.62?curve(t,.13,.62,-.7,.12,0,.7):curve(t,.62,1,.12,.33,.7,0)
+const stanceWalk=t=>.33*(1-fade(t,0,.2))-.6*fade(t,.52,1)
+
 // Stride is measured in world space. A foot that has touched down retains
 // its point of support through compression and heel raise. All targets are
 // solved as rigid links (451 mm femur, 445 mm shin), never scaled bones.
 function solveLeg(leg,body,st,loc,air){
   const {s,thigh,knee,boot}=leg
   const {run,step,cycle,span,pace,sprint,swingAngle,reverse}=loc
-  const {root,hip,pivot}=body
+  const {hip,pivot}=body,{ground,gait,front}=loc
   const contact=step<cycle
   const t=contact?step/cycle:(step-cycle)/(1-cycle)
   const travel=pace*(1-cycle)
-  const recovery=contact?0:arcStep(t,span,travel)
+  const recovery=contact?0:lerp(arcStep(t,span,travel),arcWalk(t,span,travel,front),gait)
   const backTangent=min(5.2,travel/span)
   const backLeg=contact?0:t<.18?curve(t,0,.18,.651,.665,backTangent,-.86):
     t<.836?curve(t,.18,.836,.665,-.614,-.86,0):curve(t,.836,1,-.614,-.349,0,backTangent)
-  const leading=(contact?t-.349:lerp(recovery,backLeg,reverse))*span
-  const support=contact?0:liftStep(t)
+  const leading=(contact?t-front:lerp(recovery,backLeg,reverse))*span
+  const support=contact?0:lerp(liftStep(t),liftWalk(t)*1.28,gait)
   const braceStep=st.plant||0, rear=s===1?braceStep:0
   const bound=loc.bound,trail=s<0
-  const footRoll=lerp(lerp((contact?stanceAngle(t):toeAngle(t))*run*(1-1.144*reverse),-1.03,rear),trail?-.42:-.25,bound)
+  const footRoll=lerp(lerp(lerp(contact?stanceAngle(t):toeAngle(t),contact?stanceWalk(t):toeWalk(t),gait*(1-reverse))*run*(1-1.144*reverse),-1.03,rear),trail?-.42:-.25,bound)
   const heel=footRoll>0?.079:-.166-.016*rear
   const rise=.141*cos(footRoll)+heel*sin(footRoll)
   const swingY=support*(.78+.14*sprint)*(1-.32*loc.windup)*(1-.43*reverse)*run
-  const height=rise+lerp(swingY,trail?.047+.028*loc.extend:.171-.048*loc.extend,bound)
+  const height=rise+leg.step2*.085+lerp(swingY,trail?.047+.028*loc.extend:.171-.048*loc.extend,bound)
   const set=loc.set||0
-  const anchorWidth=.141+.012*set-.059*run+.073*loc.windup*run+.098*st.landing+.042*st.guard+.067*st.ko+.074*st.dodge
+  const anchorWidth=.141+.014*gait*run+.012*set-.059*run+.073*loc.windup*run+.098*st.landing+.042*st.guard+.067*st.ko+.074*st.dodge
   // Absorb a hard landing on the lead boot and trailing toe. The ankle
   // travels around the toe as the heel rises. Both legs still use the
   // regular two-link solve, including the limits on knee flexion.
@@ -81,13 +97,18 @@ function solveLeg(leg,body,st,loc,air){
   // trailing boot still grazing the light from the launch rail.
   x=lerp(x,trail?-.18-.056*loc.extend:.105-.024*loc.extend,bound)
   z=lerp(z,trail?.486+.096*loc.extend:-.179-.053*loc.extend,bound)
-  const yaw=root.rotation.y,c=cos(yaw),r=sin(yaw)
+  const yaw=ground.yaw,c=cos(yaw),r=sin(yaw)
   let toeYaw=swingAngle-s*((.082+.046*set)*(1-run)+.032*run+.14*st.guard+.32*st.kick+st.skate*(lead?.482:.605)+.15*st.gather)
   toeYaw+=1.05*loc.cutX*fade(abs(loc.cutX),.02,.16)
   const l=leg.lock
   l.footRoll=footRoll
-  const wX=root.position.x+x*c+z*r, wZ=root.position.z+z*c-x*r
-  if(st.skate<.02&&st.gather<.02&&contact&&run>.77&&loc.valid&&loc.ground>.97&&st.dodge<.1&&st.melee<.1){
+  if(leg.pivot){
+    // Standing turns leave the boots where they were until each takes its own step.
+    const u=cos(leg.pivot),v=sin(leg.pivot),px=x
+    x=x*u+z*v;z=z*u-px*v;toeYaw+=leg.pivot
+  }
+  const wX=ground.x+x*c+z*r, wZ=ground.z+z*c-x*r
+  if(st.skate<.02&&st.gather<.02&&contact&&run>.77&&loc.valid&&loc.planted>.97&&st.dodge<.1&&st.melee<.1){
     if(!l.on||step<l.step){
       l.x=wX;l.z=wZ;l.yaw=yaw+toeYaw;l.axis=l.yaw
     }
@@ -104,7 +125,7 @@ function solveLeg(leg,body,st,loc,air){
     l.on=true
   }else{
     l.on=false
-    l.release=loc.ground>.97&&loc.valid&&run>.12&&st.dodge<.1&&st.melee<.1&&st.gather<.02&&st.skate<.02?(l.release??1)+loc.dt*9.5:1
+    l.release=loc.planted>.97&&loc.valid&&run>.12&&st.dodge<.1&&st.melee<.1&&st.gather<.02&&st.skate<.02?(l.release??1)+loc.dt*9.5:1
   }
   // Carry the last world-space correction through the first 105 ms of swing.
   if(l.release<1){
@@ -143,7 +164,7 @@ function solveLeg(leg,body,st,loc,air){
   // Absorb a sudden release over the first part of the free swing.
   // Limit flexion only while unloaded. Preserve the sole height as the
   // two rigid links extend the trailing foot behind the hip.
-  if(!contact&&loc.ground>.98&&run>.6&&loc.valid&&l.flex!==undefined&&
+  if(!contact&&loc.planted>.98&&run>.6&&loc.valid&&l.flex!==undefined&&
      loc.plantCut>.08&&l.release<1&&t<.21){
     const target=min(bend,l.flex+loc.dt*29)
     if(target<bend){
@@ -228,8 +249,9 @@ function moments(state,guard,landing,hand){
 
 function arms(leg,i,act,loc,pose){
   const {s,arm,elbow,wrist}=leg
-  const {show,walk,grounded,hover,prone,boost,tuck,bank,stop,strafe,launch,turn,drift,dive,fall,wave,tilt,heading,aim,fire}=pose
-  const {sprint,reverse,step}=loc
+  const stride=pose.walk,walk=stride*(1-loc.gait)
+  const {show,grounded,hover,prone,boost,tuck,bank,stop,strafe,launch,turn,drift,dive,fall,wave,tilt,heading,aim,fire}=pose
+  const {sprint,reverse,step,gait}=loc
   const {burn,fracture,pulse,ko,guard,landing,hand}=act
   const {clip}=pose
   const side=s*strafe
@@ -243,6 +265,11 @@ function arms(leg,i,act,loc,pose){
   let e=lerp(.296,1.445+.247*bend+.083*sprint,walk)
   let wx=-.137-.067*walk,wy=s*(1.585-.219*walk),wz=0
   let grip=.532+.41*walk
+  // At a walk the arm hangs and swings from the shoulder. The forearm trails and only folds on the way forward.
+  const hang=stride*gait
+  x+=hang*(.03+.36*drive);e+=hang*(-.02+.2*max(0,drive)+.05*bend);y+=s*hang*.07*drive
+  wx+=hang*.09*drive;grip+=hang*.16
+  grip+=(1-stride)*pose.grounded*(.11*sin(pose.time*.61+s)+.26*pose.flex*(s===1?1:.25))
   function poseArm(alpha,ax,ay,az,b,handX,handY,handZ,closed){
     x=lerp(x,ax,alpha); y=lerp(y,ay,alpha); z=lerp(z,az,alpha)
     e=lerp(e,b,alpha); wx=lerp(wx,handX,alpha);wy=lerp(wy,handY,alpha);wz=lerp(wz,handZ,alpha);grip=lerp(grip,closed,alpha)
@@ -303,7 +330,7 @@ function arms(leg,i,act,loc,pose){
   poseArm(exit,-.11+.087*wave,.17*s,s*1.73,.135,-1.23,s*.28,s*.038,.13)
   poseArm(tuck,.42,.11*s,.14*s,1.795,-.21,1.6*s,.14*s,.994)
   poseArm(show,-.278+.059*s+.014*wave,.422*s,s*(.196+.016*s+.007*wave),.447-.04*s,-.09,s*(1.865+.06*wave),0,.968)
-  poseArm(guard*(1-.42*walk),.572+.175*s+.047*wave,s*.292,s*.157,2.067-.071*s,-.085,s*1.32,-.13*s,.942)
+  poseArm(guard*(1-.42*stride),.572+.175*s+.047*wave,s*.292,s*.157,2.067-.071*s,-.085,s*1.32,-.13*s,.942)
   // The authored pose drives all upper-body channels. Camera-space pitch
   // and yaw are applied only to the emitting arm(s), after sampling.
   const slot=i?clip.right:clip.left,airSlot=i?6:16
@@ -314,9 +341,9 @@ function arms(leg,i,act,loc,pose){
   e+=w*air[airSlot+3]
   const single=clip.name==='pulse'||clip.name==='orb'
   const emitter=clip.ranged&&(!single||i===hand)
-  const alternate=act.a==='pulse'&&!pose.special?fire*(i===hand?.402:fade(act.p,.43,.815)):0
-  const charge=clip.name==='rotary'?0:max(burn,fracture,aim,act.beam,
-    act.a==='idle'&&!pose.special?fire:0,i===hand||clip.name==='twin'?pulse:0,alternate)
+  const alternate=act.a==='pulse'?fire*(i===hand?.402:fade(act.p,.43,.815)):0
+  const charge=max(burn,fracture,aim,act.beam,
+    act.a==='idle'?fire:0,i===hand||clip.name==='twin'?pulse:0,alternate)
   const shooting=leg.shot=pose.snap?charge:decay(leg.shot||0,charge,charge>leg.shot?58:21,pose.dt)
   if(clip.weight){
     const row=clip.pose
@@ -354,6 +381,13 @@ function arms(leg,i,act,loc,pose){
 
 export function makeMotion(rig){
   const {root,hip,pivot,head,spine,limbs}=rig
+  const ground={x:0,z:0,yaw:0},swayLeg={x:0,z:0,u:0,w:0},swayArm={x:0,z:0,u:0,w:0}
+  let footYaw=0,stepping=0,stepSide=1,stepFrom=[0,0],stillFor=0,leanX=0,leanZ=0,drop=0
+  // Damped springs for the parts that hang. They lag a push, swing past, and settle.
+  function swing(b,x,z,k,c,dt){
+    const n=Math.ceil(dt*120)||1,h=dt/n
+    for(let i=0;i<n;i++){b.u+=((x-b.x)*k-b.u*c)*h;b.x+=b.u*h;b.w+=((z-b.z)*k-b.w*c)*h;b.z+=b.w*h}
+  }
   const clips=makeMotionLayers()
   const continuity=limbs.map(()=>({arm:new Quaternion(),elbow:new Quaternion(),wrist:new Quaternion()}))
   let releaseTime=0
@@ -379,7 +413,7 @@ export function makeMotion(rig){
     joint.quaternion.slerp(spin,weight)
   }
   let aimRoll=0,travelYaw=0,palmAim=0
-  for(const l of limbs)l.lock={on:false}
+  for(const l of limbs){l.lock={on:false};l.pivot=l.step2=0}
   let phase=0,paceSpeed=0,prone=0,flying=0,boost=0,strafe=0,vertical=0,brake=0,lastFly=0
   let run=0,side=0,ahead=1,drift=0,dive=0,launch=0,landing=0,accelerate=0
   let cutX=0,cutZ=0,stopping=0,plantCut=0,cut=0,priorSpeed=0,priorHeading=0
@@ -389,22 +423,27 @@ export function makeMotion(rig){
   let thrust=0,jetGain=0,jetPitch=0,handPitch=0
   function pose(dt,state,suit){
     const {time:t=0,speed=0,fly=0,aim=0,fire=0,pitch=0,turn=0,vy=0}=state
-    const action=state.action||'idle',statue=!!state.statue,menu=!!state.showcase
+    const action=state.action||'idle',statue=!!state.statue,menu=statue,stage=!!state.showcase&&!statue
+    // Leg length of the fitted armor against the pilot's. Strides are solved in pilot units so a planted
+    // boot of any suit covers exactly the ground the body does.
+    const reach=state.legs||1
     const stable=state.grounded??!fly
     const attached=state.tetherTarget&&action==='idle'&&!aim&&!fire
     pull=menu?0:decay(pull,+!!attached,attached?23:16,dt)
-    const heavy=+(suit===2),sport=+(suit===1)
+    const heavy=+!!state.heavy,sport=+!!state.sport
     const snap=menu||wasMenu
     wasMenu=menu
     const damping=(value,target,k)=>snap?target:decay(value,target,k,dt)
     show=menu?1:0
     const transport=state.transport
     if(transport&&(transport.x||transport.z)){
-      previous.add(transport)
-      for(const {lock} of limbs)if(lock.on){lock.x+=transport.x;lock.z+=transport.z}
+      const tx=transport.x/reach,tz=transport.z/reach
+      previous.x+=tx;previous.z+=tz
+      for(const {lock} of limbs)if(lock.on){lock.x+=tx;lock.z+=tz}
     }
-    const dx=root.position.x-previous.x,dz=root.position.z-previous.z
-    previous.copy(root.position)
+    ground.x=root.position.x/reach;ground.z=root.position.z/reach;ground.yaw=root.rotation.y
+    const dx=ground.x-previous.x,dz=ground.z-previous.z
+    previous.set(ground.x,0,ground.z)
     const moved=hypot(dx,dz),valid=moved>.000001&&moved<1.6&&!snap
     const velocity=valid?moved/max(.0001,dt):0
     // Centripetal lean follows the travelled arc, independently of camera yaw.
@@ -416,24 +455,26 @@ export function makeMotion(rig){
     const halt=stable&&!menu?clamp((priorSpeed-velocity)/max(.001,dt)/64,0,1)*fade(priorSpeed,1.5,6.6):0
     stopping=damping(stopping,halt,halt>stopping?36:8)
     priorSpeed=snap||!stable?0:velocity;priorHeading=facing
-    const intensity=stable&&!menu?fade(velocity,.085,3.8):0
+    const intensity=stable&&!menu?fade(velocity,.06,1.15):0
     if(snap){phase=0;side=0;ahead=1;launch=0;landing=0;accelerate=0}
     // Begin a runway sprint by pushing off the loaded leg.
     if(stable&&!menu&&state.ready>.99&&velocity<.02&&run<.005)phase=.582
     const preRun=run
     run=damping(run,intensity,intensity>run?9+8*fade(run,.01,.42):16)
     accelerate=damping(accelerate,clamp((run-preRun)/max(.001,dt)*.3,0,1),12)
-    sprint=damping(sprint,max(+state.sprint||0,fade(velocity,7.2,12.4))*intensity,12)
+    sprint=damping(sprint,max((+state.sprint||0)*fade(velocity,5,8),fade(velocity,7.2,12.4))*intensity,12)
     // Ease stride length separately from travelling distance. The phase
     // freezes on obstruction while the lifted heel settles back to the road.
     const targetSpeed=clamp(velocity,.5,14)
     paceSpeed=damping(paceSpeed,targetSpeed,velocity>paceSpeed?36:14)
-    const rate=1.335+0.072*paceSpeed
-    const pace=max(.815,paceSpeed/rate)
+    const gait=1-fade(paceSpeed,2.3,4.3)
+    const rate=(1.335+0.072*paceSpeed)*(1-.09*heavy)
+    const pace=lerp(max(.815,paceSpeed/rate),(.7+.47*paceSpeed)*(1+.05*heavy),gait)
+    const front=lerp(.349,.455,gait)
     const assisting=(state.runwayBound||0)>.08&&stable&&valid&&ahead>.86&&action==='idle'
     if(!assisting)bounding=false
     if(valid&&stable){
-      const theta=root.rotation.y,c=cos(theta),s=sin(theta)
+      const theta=ground.yaw,c=cos(theta),s=sin(theta)
       const response=7+17*fade(velocity,1,7)
       side=damping(side,(dx*c-dz*s)/moved,response)
       ahead=damping(ahead,-(dx*s+dz*c)/moved,response)
@@ -453,7 +494,7 @@ export function makeMotion(rig){
     }
     const extend=fade(boundTime,.06,1.31)
     const reverse=fade(-ahead,.05,.79)
-    const cycle=min(.442,(.854+0.012*sprint-0.324*reverse)/pace)
+    const cycle=min(lerp(.442,.6,gait),(.854+.07*gait+0.012*sprint-0.324*reverse)/pace)
     const span=pace*cycle
     if(fly>.5&&lastFly<=.5&&!snap&&action!=='carry')launch=1
     if(stable&&!lastFly&&fall>.2&&vy>=0)landing=max(landing,.38)
@@ -519,7 +560,7 @@ export function makeMotion(rig){
     const cruise=airPath?fade(speed,3.8,13.8):fade(speed,4,30)
     const ranged=state.pathPitch!==undefined?max(aim,fire,act.beam,act.burn):0
     const pivotBusy=max(0,deploying-ranged)
-    const streamlining=cruise*(1-prep)*fly*(1-flare)*(1-(airPath?.21:.878)*pivotBusy)*(1-.914*stop)*(1-show)*(1-abs(kickOut)*.94)
+    const streamlining=cruise*(1-prep)*fly*(1-flare)*(1-(airPath?.21:.878)*pivotBusy)*(1-.914*stop)*(1-show)*(1-abs(kickOut)*.94)*(1-(state.sink||0))
     // Energy fades faster than the rotation of the torso. Hold the
     // horizontal pose while the hands swing up past the shoulder line.
     const carryThrough=(1-fade(age,.198,.427))*arrest
@@ -539,6 +580,12 @@ export function makeMotion(rig){
       prone=clamp(prone,lastProne-6.1*dt,lastProne+5.25*dt)
     }
     const hover=flying*(1-prone)
+    // Acceleration in the pilot's own frame, from the flight model: right, and backwards.
+    const push=state.load,cosY=cos(ground.yaw),sinY=sin(ground.yaw)
+    const pushX=push?clamp(push.x*cosY-push.z*sinY,-70,70):0,pushZ=push?clamp(push.x*sinY+push.z*cosY,-70,70):0,pushY=push?clamp(push.y,-50,60):0
+    if(snap){leanX=leanZ=0;for(const b of [swayLeg,swayArm])b.x=b.z=b.u=b.w=0}
+    leanX=damping(leanX,pushX,9);leanZ=damping(leanZ,pushZ,9)
+    swing(swayLeg,pushX,pushZ,46,4.6,dt);swing(swayArm,pushX,pushZ,85,7.4,dt)
     const speedDelta=snap||!fly?0:clamp((speed-airspeed)/max(.001,dt)/172,-1,1)
     airspeed=speed
     responseLoad=damping(responseLoad,speedDelta,16)
@@ -557,7 +604,7 @@ export function makeMotion(rig){
     trimHands=stabilise*(1-deploying)*(1-catchAir)*(1-breach)*(1-abs(kickOut))*(1-pull)
     trimSoles=stabilise*(1-melee)*(1-airDrive)*(1-springAir)*(1-abs(kickOut))*(1-rotor)
     const float=hover*free*(1-raise)*(1-launch)*(1-flare)*(1-fit)*(1-stop)*(1-fade(speed,1,13))*(1-abs(strafe))
-    const restTrim=suit===0?float:0
+    const restTrim=float
     const grounded=1-(1-springFoot)*clamp(flying+fall,0,1)*(1-plant)*(1-fade(skate,0,.33))
     const walk=run*grounded*(1-ko)*(1-squat)
     const speedPulse=sin(t*2.15),breathe=sin(t*2.816+.24)
@@ -565,16 +612,16 @@ export function makeMotion(rig){
     const clip=clips.update(dt,state,suit,act,snap,freePose*(1-stop)*(1-arrest)*(1-launch),prone,
       menu||statue||fit>.001||plant>.9)
     const transitioning=clip.name==='beam'||clip.name==='pulse'||clip.name==='twin'||
-      clip.name==='orb'||clip.name==='rotary'||clip.name==='flame'||clip.name==='block'
+      clip.name==='orb'||clip.name==='flame'||clip.name==='block'
     releaseTime=transitioning&&clip.weight>.001?.18:Math.max(0,releaseTime-dt)
     if(snap||plant||fit||rotor||tuck||springAir||act.carry)releaseTime=0
     const pump=cos(TAU*(phase+.11))*walk
     const compress=cos(2*TAU*(phase-cycle*.42))*walk
-    const weightShift=cos(TAU*(phase-cycle*.44))*walk
+    const weightShift=cos(TAU*(phase-cycle*.44))*walk*lerp(1,1.9,gait)*(1+.3*heavy)
     heading=damping(heading,-side*(1-2*reverse)*1.28*walk*(1-.475*deploying),16)
     const flightPitch=state.pathPitch??pitch
-    const lean=(.144*prep+.012*float+.154*raise-.094*lower-.033*carve+.148*loadBack-.485*driveDown+.092*fan+.109*airWind-.472*airDrive+.223*airReturn+lerp(prone*(-1.511+flightPitch)-.058*hover+.41*stop-.14*launch,-3.067,dive))*(1-squat)
-    const roll=(-.068*leanInto-.081*float+.568*slip+.054*raise-.37*breach+bank*(.43+.58*prone)*flying*(1-.81*carve)-.12*strafe*hover+.022*trim)*(1-plant)
+    const lean=(.0075*leanZ*hover*(1-stop)+.144*prep+.012*float+.154*raise-.094*lower-.033*carve+.148*loadBack-.485*driveDown+.092*fan+.109*airWind-.472*airDrive+.223*airReturn+lerp(prone*(-1.511+flightPitch)-.058*hover+.41*stop-.14*launch,-3.067,dive))*(1-squat)
+    const roll=(-.0075*leanX*hover*(1-stop)-.068*leanInto-.081*float+.568*slip+.054*raise-.37*breach+bank*(.43+.58*prone)*flying*(1-.81*carve)-.12*strafe*hover+.022*trim)*(1-plant)
     const yawSlip=-.65*drift*(strafe<0?-1:1)*(1-carve)
     const brace=max(guard,block,parry)*(1-carry)
     const stopRun=stopping*grounded*(1-deploying)*(1-guard)
@@ -583,17 +630,17 @@ export function makeMotion(rig){
     // Shift the pelvis towards the last lane during a sharp reversal.
     // If a planted foot is already ahead of us, the body can travel to
     // that support without an extra lean. All offsets are in root space.
-    const cx=cos(root.rotation.y),sx=sin(root.rotation.y)
+    const cx=cos(ground.yaw),sx=sin(ground.yaw)
     let pressure=walk
     if(valid)for(const {lock} of limbs)if(lock.on){
-      const offset=dx*(lock.x-root.position.x)+dz*(lock.z-root.position.z)
+      const offset=dx*(lock.x-ground.x)+dz*(lock.z-ground.z)
       pressure*=1-fade(offset,.04*moved,.4*moved)
     }
     const stoppingX=valid&&stable?clamp(side-(dx*cx-dz*sx)/moved,-1,1)*pressure:0
     const stoppingZ=valid&&stable?clamp(-ahead-(dx*sx+dz*cx)/moved,-1,1)*pressure:0
     cutX=damping(cutX,stoppingX,abs(stoppingX)>abs(cutX)?22:5)
     cutZ=damping(cutZ,stoppingZ,abs(stoppingZ)>abs(cutZ)?22:5)
-    const groundedY=1.021-.097*stopRun-.144*walk*plantCut-.0042*speedPulse-walk*(.09+.027*compress)-.038*accelerate
+    const groundedY=1.021-.097*stopRun-.144*walk*plantCut-.0042*speedPulse-walk*lerp(.09+.027*compress,.058-.019*compress,gait)-.038*accelerate
        -.068*brace*(1-walk)-.038*block-.117*dodge-.092*coil-.095*uppercut*coil
        -.046*load-.064*shock-.1*hurt-.257*max(landing,slam)-.295*grab
     // Keep a little compression from the final stride as the boots leave
@@ -604,7 +651,9 @@ export function makeMotion(rig){
     // Load the right leg and counter-lean before the first step. Let the
     // hands settle into this pose a little later than the pelvis.
     const set=clamp(state.ready||0,0,1)*rest*(1-plant)*(1-softLand)
-    const weight=rest*sin(t*1.107)*.015+.019*set
+    // Standing still is a slow argument between two legs: settle on one hip, then the other.
+    const settle=clamp(sin(t*.37)*1.9+.3*sin(t*.91),-1,1)
+    const weight=rest*(settle*.03+.004*sin(t*1.107))+.019*set
     let height=lerp(lerp(groundedY,hanging,1-grounded),.514,plant)
     height=lerp(height,.637,skate)
     height=lerp(height,.688+.208*fold,gather)
@@ -670,14 +719,35 @@ export function makeMotion(rig){
       pivot.quaternion.premultiply(spin.setFromAxisAngle(line.set(0,1,0),TAU*turnCycle))
     }
     hip.rotation.set(0,-.213*rotor+.121*pump+.036*trim-.054*show+clip.yaw*.291*melee+.064*set-.23*skateSide*skate,0)
+    // The free hip drops while the other leg carries the weight.
+    hip.rotation.z=cos(TAU*(phase-cycle*.5))*walk*lerp(.03,.062,gait)*(1-kick)+weight*1.25
     if(bound){
       hip.rotation.y+=bound*(.235+.092*extend)
-      hip.rotation.z=bound*(.06+.039*extend)
-      unroll.setFromAxisAngle(outward,-hip.rotation.z)
+      hip.rotation.z+=bound*(.06+.039*extend)
     }
+    unroll.setFromAxisAngle(outward,-hip.rotation.z)
+    // Turning on the spot. The hips follow the head, the boots stay put, and past half a radian each
+    // foot lifts and steps round, the inside one first.
+    const still=grounded>.98&&walk<.05&&!snap&&!stage&&!plant&&!squat&&!melee
+    if(!still){footYaw=ground.yaw;stepping=stillFor=0;for(const l of limbs){l.pivot*=Math.exp(-dt*12);l.step2*=Math.exp(-dt*12)}}
+    else{
+      const twist=atan2(sin(footYaw-ground.yaw),cos(footYaw-ground.yaw))
+      stillFor=abs(twist)>.12?stillFor+dt:0
+      if(!stepping&&(abs(twist)>.5||stillFor>.55)){stepping=1e-6;stepSide=twist<0?-1:1;stepFrom[0]=limbs[0].pivot;stepFrom[1]=limbs[1].pivot;footYaw=ground.yaw;limbs.forEach((l,i)=>stepFrom[i]=twist)}
+      if(stepping){
+        stepping+=dt/(.46*(1+.2*heavy))
+        const late=atan2(sin(footYaw-ground.yaw),cos(footYaw-ground.yaw))
+        limbs.forEach((l,i)=>{
+          const u=clamp((stepping-(l.s===stepSide?0:.42))/.58,0,1)
+          l.pivot=lerp(stepFrom[i]+late,late,fade(u,0,1));l.step2=sin(PI*u)
+        })
+        if(stepping>=1)stepping=0
+      }else for(const l of limbs){l.pivot=twist;l.step2=0}
+    }
+    hip.rotation.y+=(limbs[0].pivot+limbs[1].pivot)*.27*(1-walk)
     const windup=clamp(state.windup||0,0,1)*(1-.73*fly)*(1-deploying)*(1-tuck)*(1-guard)
     const ready=clamp(state.ready||0,0,1)*(1-deploying)*(1-guard)*grounded*(1-show)
-    const runLean=-.38*windup-.053*ready+.319*stopRun+walk*(-.224-.135*sprint+.319*reverse-.029*compress)-.16*accelerate
+    const runLean=-.38*windup-.053*ready+.319*stopRun+walk*(-.224*(1-.66*gait)-.135*sprint+.319*reverse*(1-.6*gait)-.029*compress)-.2*accelerate
     // Head leads the turn. The ribcage rides over the loaded hip and
     // eases back as the boot jets take over from the palms.
     hip.rotation.y+=.057*leanInto+.041*loaded
@@ -699,7 +769,9 @@ export function makeMotion(rig){
     rig.chest.position.z=-.204*depth
     head.position.y=.612-.023*float
     head.position.z=-.022+.069*prone-.017*show
-    const glance=sin(t*.72)*sin(t*.93)*.126*(1-walk)*(1-brace)*(1-deploying)
+    // Look at something, hold it, look back.
+    const look=sin(t*.29)*sin(t*.47+1)
+    const glance=(clamp(look*3.2,-1,1)*(stage?.34:.16)+.02*sin(t*.93))*(1-walk)*(1-brace)*(1-deploying)*grounded
     const gaze=lerp(-.277*plant+.644*pitch*(1-flare)+.052*hover-.73*hunch+.039*compress-.14*stop,
       1.174,prone)
     head.rotation.set(gaze-.16*windup-.26*loadBack-.31*driveDown-.31*fan-.31*breach-.36*airDrive+.072*fit-.014*speedPulse-.261*tuck-(.045+.068*(state.inspection||0))*show+.125*hurt,
@@ -728,8 +800,8 @@ export function makeMotion(rig){
       head.rotation.y=lerp(head.rotation.y,clamp(-Math.asin(clamp(line.x,-1,1)),-.92,.92),lock)
     }
     const cutWeight=fade(walk,.1,.7)
-    const loc={bound,extend,unroll,stopRun,cutX:cutX*cutWeight,cutZ:cutZ*cutWeight,dt,dx,dz,moved,plantCut,set,windup,run:walk,cycle,span,pace,sprint,swingAngle:heading,reverse,valid,ground:grounded,side,ahead}
-    const p={dt,snap,show,clip,special:suit===26&&state.shotDelay!==undefined,glideWing:state.glideWing||0,opening:state.ignition||0,float,prep,slip,carve,spread,catchAir,lower,walk,grounded,windup,ready,breach,flare,stopRun,airReturn,airDrive,fit,hover,prone,boost,tuck,bank,stop,strafe,launch,turn,drift,dive,
+    const loc={bound,extend,unroll,stopRun,cutX:cutX*cutWeight,cutZ:cutZ*cutWeight,dt,dx,dz,moved,plantCut,set,windup,run:walk,cycle,span,pace,sprint,swingAngle:heading,reverse,valid,planted:grounded,ground,gait,front,side,ahead}
+    const p={dt,snap,show,clip,flex:fade(sin(t*.43+2.2),.82,.99),glideWing:state.glideWing||0,opening:state.ignition||0,float,prep,slip,carve,spread,catchAir,lower,walk,grounded,windup,ready,breach,flare,stopRun,airReturn,airDrive,fit,hover,prone,boost,tuck,bank,stop,strafe,launch,turn,drift,dive,
       fall,time:t,tilt:lean+hunch,heading:heading+shoulders+yawSlip,aim,fire,pitch}
     for(let i=0;i<limbs.length;i++){
       const leg=limbs[i]
@@ -753,9 +825,13 @@ export function makeMotion(rig){
       const bendLoad=.144*leanInto*s+.124*loaded*(1+.58*s)+.101*flareBack*(1-.44*s)
       // Only free legs receive the offset. Ground contacts stay in IK.
       const drive=(1-grounded)*(1-tuck)*(clip.pose[(s===clip.side)?4:5]*clip.weight+clip.flight[i?4:5]*clip.wing)
+      const loose=(1-grounded)*(1-.72*prone)*(1-tuck)*(1-spiral)*(1-dive)*(1-kick)
+      leg.thigh.rotation.x+=loose*(.0068*swayLeg.z*(1+.16*s)-.0022*pushY)
+      leg.thigh.rotation.z-=loose*.0062*swayLeg.x
+      leg.knee.rotation.x-=loose*(.0042*max(0,swayLeg.z)+.0032*max(0,-swayLeg.z)-.0035*pushY)
       leg.thigh.rotation.x+=bendLoad+.146*liftOff*s+drive
       leg.knee.rotation.x-=1.22*bendLoad+.078*liftOff+1.32*drive
-      leg.thigh.rotation.z+=s*((suit===20?.059:.023)*follow+.027*abs(leanInto)+.053*flareBack)
+      leg.thigh.rotation.z+=s*((.023+.03*sport)*follow+.027*abs(leanInto)+.053*flareBack)
       // Knees pull to either side of the chest while the boots clear
       // the ground. Keep one shin slightly ahead through the rotation.
       if(fold>0){
@@ -800,7 +876,7 @@ export function makeMotion(rig){
       const slot=i?clip.right:clip.left,airSlot=i?6:16
       leg.arm.position.y+=clip.weight*clip.pose[slot+9]+clip.wing*clip.flight[airSlot+9]
       leg.arm.position.z+=.028*loaded-.032*leanInto*s-clip.weight*clip.pose[slot+8]-clip.wing*clip.flight[airSlot+8]
-      leg.arm.position.x+=s*(suit===19?.046:.008)*follow
+      leg.arm.position.x+=s*(.008+.03*heavy)*follow
       if(bound){
         leg.arm.position.x+=(s*.035-.007)*windup*bound
         leg.arm.position.y+=(.006-.008*s)*windup*bound
@@ -810,6 +886,8 @@ export function makeMotion(rig){
       // Let the shoulders relax after the brake. The standard boot has
       // less lateral plating than the reinforced shin sets.
       leg.arm.rotation.z-=.031*s*restTrim
+      const free2=loose*(1-deploying)*(1-guard)
+      leg.arm.rotation.x+=free2*.0048*swayArm.z;leg.arm.rotation.z-=free2*(.0044*swayArm.x+s*.004*pushY)
       leg.thigh.rotation.z-=.019*s*restTrim
       if(lock>.001&&leg.shot>.02){
         // Aim in the shoulder's local frame. Both hands follow the same
@@ -913,7 +991,7 @@ export function makeMotion(rig){
       }
     }
     pivot.position.y+=.018*bell(q,.697,.793,.822,.894)
-    thrust=(1-.81*fit)*flying*(.83+.17*prone+.32*launch+.114*vertical+.25*stop+.63*airDrive+.17*airReturn)*(1-ko)
+    thrust=(1-.81*fit)*flying*(.83+.4*((state.trim||0)-.4)*hover+.17*prone+.32*launch+.114*vertical+.25*stop+.63*airDrive+.17*airReturn)*(1-ko)
     jetGain=clamp(boost+prone*.68+airDrive*.95-.79*launch,0,1)*(1-.82*catchAir)
     thrust*=1-springFoot
     thrust=Math.max(thrust,.756*rotor*spreadArms)
@@ -955,19 +1033,19 @@ export function makeMotion(rig){
       // asymmetry but carry drag in the elbow rather than a bent wrist.
       if(follow>.001){
         const {arm,elbow,knee,thigh}=l
-        const manta=suit===18,heavy=suit===19,comet=suit===20
+        const heavy=!!state.heavy,comet=!!state.sport
         const inside=s*leanInto
         const returnFlight=follow*(1-fade(releaseTime,.015,.1))
         const load=returnFlight*(.24+.52*boost)
         const angle=arm.rotation.z*s
-        const spread=manta?.56:heavy?.57:comet?.287:.466
-        const hold=manta?.74:heavy?.455:comet?.39:.248
-        const extend=manta?-.307:heavy?-.704:comet?-.456:-.378
+        const spread=heavy?.57:comet?.287:.466
+        const hold=heavy?.455:comet?.39:.248
+        const extend=heavy?-.704:comet?-.456:-.378
         arm.rotation.z=lerp(angle,spread,hold*returnFlight+load*.321)*s+
           s*returnFlight*(.152*inside+.151*flareBack-.089*loaded)
         arm.rotation.x=lerp(arm.rotation.x,extend,(hold+.174)*returnFlight)-
           returnFlight*(.142*inside+.146*loaded-.132*flareBack)
-        elbow.rotation.x=lerp(elbow.rotation.x,heavy?.614:manta?.19:.236,.362*returnFlight)+
+        elbow.rotation.x=lerp(elbow.rotation.x,heavy?.614:.236,.362*returnFlight)+
           returnFlight*(.105*inside+.195*loaded+.122*flareBack)
         elbow.rotation.x=max(.055,elbow.rotation.x)
         // The leg drive locks into extension on boost, leaving the
@@ -981,7 +1059,7 @@ export function makeMotion(rig){
       }
       const footRoll=.043*s-.115*strafe+.024*leanInto
       // Open the outside jet a little more on the long and broad drives.
-      const fanOut=(suit===17||suit===19||suit===20)?.14*follow:0
+      const fanOut=state.heavy||state.sport?.14*follow:0
       const handRoll=(.08+fanOut)*s-.09*strafe+.061*leanInto
       if(trimSoles>.001)direct(l.boot,hip,l.thigh,l.knee,false,jetPitch,footRoll,.946*trimSoles)
       const handTrim=trimHands*(clips.name==='launch'?1:1-clips.weight)

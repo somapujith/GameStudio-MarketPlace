@@ -56,7 +56,7 @@ const gates={
 // Secondary action. Work in the authored clip's leading-hand space. The
 // solver below mirrors these channels before the wrist's reticle constraint.
 function workCycle(layer,pose,name,p,state,suit,t){
-  const load=(suit===2||suit===19||suit===26)?1.19:(suit===1||suit===20)?.84:1
+  const load=state.heavy?1.19:state.sport?.84:1
   const peak=(x,a,b,c)=>smooth((x-a)/(b-a))*(1-smooth((x-b)/(c-b)))
   let recoil=0,vent=0
   if(name==='pulse'||name==='orb'||name==='twin'){
@@ -169,13 +169,11 @@ export function makeMotionLayers(){
       if(tetherAge){name='tether';p=tetherAge/.41}
       else if(shieldAge<.54){name='shield';p=shieldAge/.54}
     }else if(name==='pulse'){
-      if(suit===26)name='orb'
-      else if(suit===11&&state.twinPulse)name='twin'
+      if(state.twinPulse)name='twin'
       // The wind-up can span two or more ticks depending on refresh rate.
       // Land on extension while the launch is actually pending.
       if(state.winding&&state.shotDelay!==undefined)p=Math.min(.21,Math.max(p,(.051-state.shotDelay)*.21/.051))
-    }else if(name==='beam'&&suit===26&&state.shotDelay!==undefined)name='rotary'
-    else if(name==='carry')p=(t*.63)%1
+    }else if(name==='carry')p=(t*.63)%1
 
     const gate=!disabled&&gates[name]
     if(gate){

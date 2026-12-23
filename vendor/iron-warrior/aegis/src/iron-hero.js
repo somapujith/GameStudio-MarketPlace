@@ -104,7 +104,7 @@ export async function createHero(scene){
   }
   status('All systems operational');
   return {...pilot,setSuit(index){if(index!==selected||!ready)select(index);else setBase(index);},
-    update(dt,state){updateBase(dt,state);current.update();},
+    update(dt,state){state.legs=current.legs;updateBase(dt,state);current.update();},
     get ready(){return ready;},get selected(){return selected;},retry(){return select(selected);},
     makeStatue:makeArmorStatue,
   };

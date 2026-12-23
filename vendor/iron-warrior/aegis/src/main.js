@@ -96,8 +96,8 @@ async function launch(){
  const home=new V(0,78,324),pos=home.clone(),vel=new V()
  let mode='home',time=0,suit=0,yaw=0,pitch=-.066,turn=0,bank=0,flying=true,landed=false
  let lmb=false,rmb=false,boost=0,aim=0,fire=0,shotDelay=0,hand=0,shockCD=0,power=1,lockedOut=false
- let shake=0,glare=0,notice=0,hints=0,kit=suits[0],ramDelay=0,hitCount=0
- let since=0,frameCount=0,scale=1,shakeTime=0,lastfps=60
+ let shake=0,stepLeg=-1,glare=0,notice=0,hints=0,kit=suits[0],ramDelay=0,hitCount=0
+ let since=0,frameCount=0,scale=1,lastfps=60
  let wingCarry=false
  let deckLoad=0,launchAssist=false,tracking=0,opening=0,launchChase=0,launchAge=5
  const launchTip='Hold W + Shift   /   Lean and launch',jumpTip='Take off with Space, then tap U'
@@ -129,7 +129,7 @@ async function launch(){
   }})
  const stats=createStats({pos,vel,city,actions,blocks,enabled:!stepping,click:()=>sound.click()})
  const acro=flightMoves(sound),flight=makeFlight(),tremor=makeTremor()
- let boostLift=0,flightAngle=0,roofTone=0
+ let sink=0,arrival=5,arrivedAt=0,boostLift=0,flightAngle=0,roofTone=0
  function overview(on){
    if(mode!=='home')return
    if(on)lockSuit()
@@ -299,7 +299,7 @@ async function launch(){
    deckLoad=0;launchChase=0;launchAge=5;scene.userData.sunAdapt=0
    aim=fire=glare=shake=ramDelay=0
    glideAge=2;glidePrep=glidePose=rollView=scuff=0;glideSide=1;rollPulse=false
-   landing=braking=lastSpeed=strafe=kneel=flare=plantView=0;dropView=impactAge=2
+   landing=braking=lastSpeed=strafe=kneel=flare=plantView=0;dropView=impactAge=2;trailing.setScalar(0)
    aero.reset();hoverView=0;wasBoost=false;fx.clear();notice=0;by('status').textContent=''
  }
  function reset(jump=true,patrol=actions.incidents.active,invade=invasion.active){
@@ -784,7 +784,7 @@ async function launch(){
    // Coming down on the jets, the pilot flares and lets the thrust take the weight before the boots touch.
    if(flying&&climb<0&&!forward&&!side&&!burning){
      const below=trace(eye(),down,46,0,true)
-     if(below)dest.clampLength(0,3.4+Math.sqrt(46*kit.agility*Math.max(0,below.distance-1.05)))
+     if(below)dest.clampLength(0,2.8+Math.sqrt(22*kit.agility*Math.max(0,below.distance-1.05)))
    }
    // Spread wings conserve forward speed. A turn, brake, landing or losing
    // forward input lets the pilot stop normally. No thrust is added at rest.
@@ -974,14 +974,18 @@ async function launch(){
  function pose(dt){
    hero.root.position.copy(pos);hero.root.rotation.set(0,yaw,0)
    if(mode==='home'){
-     hero.root.position.set(0,.028,0)
-     hero.root.rotation.set(0,displayYaw+.045*Math.sin(time*.47)+.18*poseFlash,0)
+     // A new suit drops the last 60 cm on its own weight. Its boots touch 280 ms after the event.
+     arrival=stepping?arrival+dt:(performance.now()-arrivedAt)/1000
+     const airborne=arrival<.28&&!calm.matches,after=arrival-.28,depth=.62/kit.agility**.6
+     hero.root.position.set(0,.014+(airborne?.6*(1-(arrival/.28)**2):0),0)
+     hero.root.rotation.set(0,displayYaw,0)
+     const land=airborne||calm.matches?0:Math.min(1,depth*T.MathUtils.smoothstep(after,-.02,.095)*Math.exp(-4.6*Math.max(0,after-.095)))
      if(suitTime>=0){
        suitTime+=dt
        while(latchIndex<latches.length&&suitTime>=latches[latchIndex])sound.latch(latchIndex++)
        if(suitTime>=assemblyDuration)lockSuit()
      }
-     hero.update(dt,{time,suit,showcase:true,inspection:zoom,fly:1,assembly:suitTime})
+     hero.update(dt,{time,suit,heavy:kit.heavy,sport:kit.sport,showcase:true,inspection:zoom,fly:0,grounded:!airborne,land,assembly:suitTime})
      return
    }
    // Arm the wrist before emitting the bolt. Keep a short tap until contact.
@@ -1019,9 +1023,12 @@ async function launch(){
    if(!flying||flatSpeed<1)flightAngle=0
    else flightAngle+=Math.atan2(Math.sin(desiredYaw-flightAngle),Math.cos(desiredYaw-flightAngle))*(1-Math.exp(-dt*12))
    flightAngle=Math.atan2(Math.sin(flightAngle),Math.cos(flightAngle))
+   // Straight down on the jets is feet first. Only a dive with forward input goes in head first.
+   const falling=flying&&!diving&&vel.y<-2&&flatSpeed<-vel.y*.55&&(pressed('KeyC','ControlLeft')||!pressed('KeyW'))
+   sink=damp(sink,+falling,falling?12:7,dt)
    const circuit=acro.name==='Vertical loop',screw=acro.name==='Corkscrew'
    aero.front.move(dt,pos,heading)
-   hero.update(dt,{time,transport:port.carry,deckLoad,deckAge:launchAge,kneel,flare,skate:glidePose,skateSide:glideSide,skatePrep:glidePrep,ready,windup,runwayBound,launchChase,
+   hero.update(dt,{time,heavy:kit.heavy,sport:kit.sport,load:flight.load,trim:flight.trim,sink,transport:port.carry,deckLoad,deckAge:launchAge,kneel,flare,skate:glidePose,skateSide:glideSide,skatePrep:glidePrep,ready,windup,runwayBound,launchChase,
      glideWing:clearRun?T.MathUtils.smoothstep(launchAge,.04,.22)*(1-T.MathUtils.smoothstep(gate,8,66))*
        (1-.764*T.MathUtils.smoothstep(launchAge,.27,.54)*(1-T.MathUtils.smoothstep(gate,-64,-16))):0,
      cover,ignition:opening,chargeLift:Math.max(deckLoad*.62,Math.min(1,preload/.15)),arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,speed:vel.length(),
@@ -1029,19 +1036,32 @@ async function launch(){
       pathYaw:flightAngle,loop:acro.loop,cork:acro.cork,wallKick:acro.kick,liftBurst:boostLift/.34,
      run:landed?run:0,fly:+flying,boost,bank,aim,fire,pitch:circuit||screw?0:fire>.1||['chest','salvo','beam','flame'].includes(actions.state.action)?pitch:actualPitch,suit,
      ...actions.state,breach:brace,grounded:landed,sprint,turn,vy:vel.y,hand:winding?hand%2:Math.max(0,hand-1)%2,
-     strafe,brake:braking,land:Math.max(landing,preload*.36*8),drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,dive:+diving,vertical:clamp(vel.y/20,-1,1)})
+     strafe,brake:braking,land:Math.max(landing,Math.min(1,preload/loadTime())*.72),drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,dive:+diving,vertical:clamp(vel.y/20,-1,1)})
    if(preload>0){
      for(const foot of hero.feet){
        const sole=foot.getWorldPosition(new V());sole.y+=.076
        fx.flash(sole,kit.color,.52+5.1*preload,.061)
      }
    }
-   if(mode!=='home')contact()
+   contact();footfall()
    scuff-=dt
    if(glideAge<.32&&scuff<=0&&vel.lengthSq()>6){
      scuff=.042
      fx.scuff(hero.feet[glideSide>0?0:1].getWorldPosition(new V()),vel)
    }
+ }
+ const calm=matchMedia('(prefers-reduced-motion: reduce)'),trailing=new V(),drag=new V()
+ addEventListener('iron-warrior:suit-ready',()=>{arrival=0;arrivedAt=performance.now()})
+ addEventListener('iron-warrior:quake',e=>{if(mode==='play'&&!pier.riding)tremor.quake(e.detail,camera)})
+ // Boots landing: a nudge through the camera, and dust once the frame is fast or heavy enough to raise it.
+ function footfall(){
+   const pace=Math.hypot(vel.x,vel.z),leg=hero.stridePhase<.5?0:1
+   if(landed&&!flying&&pace>1&&leg!==stepLeg&&stepLeg>=0){
+     const force=Math.sqrt(kit.mass/200)*(.35+pace/13)
+     tremor.hit(.0065*force)
+     if(force>1.05)fx.scuff(hero.feet[leg].getWorldPosition(new V()),vel)
+   }
+   stepLeg=landed&&pace>.3?leg:-1
  }
  function moveIsRanged(action){return ['pulse','beam','chest','salvo','flame','sweep','fracture','lift','carry','throw','airdrop'].includes(action)}
  function cameraFrame(dt){
@@ -1075,18 +1095,24 @@ async function launch(){
      // lens as the feet clear the deck or the player aims.
      const runwayLens=pushIn*(1-aim)*(1-orbit)
      const tunnel=launchChase*(1-aim)*(1-orbit)*(1-fire)
-     const desired=61-2.79*tunnel-8.95*runwayLens-4*glide+5.8*aero.front.gain-8*plantView-6*tracking+8*opening+boost*10-aim*14+fight*3-core*7+aero.drift*6+Math.sin(aero.flip*.5)**2*6+Math.min(3,vel.length()*.066)
+     // Spring arm. The camera carries its own momentum, so thrust pulls the pilot ahead of it, braking
+     // brings them back, and the lens opens with the push as well as with the speed.
+     const ease=calm.matches?.2:1,push=flight.load.dot(heading)
+     trailing.lerp(vel,1-Math.exp(-dt*4.4))
+     drag.subVectors(trailing,vel).multiplyScalar(.082*ease*(1-.75*Math.max(aim,orbit,acro.name?1:0)));drag.y*=.55
+     drag.addScaledVector(lateral,-.55*drag.dot(lateral)).clampLength(0,1.9)
+     const desired=61+clamp(push*.05,-3.5,5)*ease-2.79*tunnel-8.95*runwayLens-4*glide+5.8*aero.front.gain-8*plantView-6*tracking+8*opening+boost*10-aim*14+fight*3-core*7+aero.drift*6+Math.sin(aero.flip*.5)**2*6+Math.min(3,vel.length()*.066)
      camera.fov=damp(camera.fov,desired,6,dt)
      const chase=boost*(1-tracking)*(1-aim)*(1-orbit)
      camDist=damp(camDist,4.4+1.17*tunnel+.39*opening+1.49*sweepView+.47*rollView-.493*glidePose-.97*hoverView-1.82*glide-.873*chase-1.19*tracking-.424*pushIn-.45*boost-1.45*aim+fight*.75+core*.48+(actions.holding?1.18:0)+Math.min(.95,vel.length()*.022)*(1-tracking),6,dt)
-     offset=damp(offset,.79*(1-sweepView)*(1-tracking)+.168*hoverView-.73*glide-.24*aero.slip*(1-aim)+aim*.13-.74*boost-.34*fight+.68*core,6,dt)
+     offset=damp(offset,.79*(1-sweepView)*(1-tracking)+.168*hoverView-.73*glide-.24*aero.slip*(1-aim)+aim*.13-.74*boost-.34*fight+.68*core-bank*(flying?.95:0)*(1-aim)*(1-tracking),6,dt)
      const base=pos.clone().addScaledVector(up,1.34+.174*opening*opening)
      const vertical=new V().crossVectors(lateral,heading)
      base.y-=.526*rollView+.388*glidePose+.393*hoverView+.186*glide+.223*chase+.436*tracking+.04*opening-.17*pushIn+.37*plantView
      base.y+=.331*tunnel
-     base.y+=.32*sweepView+.39*fight+(actions.holding?.39:0)+Math.min(.018,vel.length()*.0015)*-Math.cos(4*Math.PI*(hero.stridePhase-.094))*(landed&&!actions.busy?1:0)
+     base.y+=.32*sweepView+.39*fight+(actions.holding?.39:0)+Math.min(.03,vel.length()*.0022)*ease*-Math.cos(4*Math.PI*(hero.stridePhase-.094))*(landed&&!actions.busy?1:0)
      const rise=.113*tracking*(1-Math.max(aim,fire))*(1-T.MathUtils.smoothstep(deck.spawnZ-pos.z,1,14))
-     const delta=heading.clone().multiplyScalar(-camDist-.46*tunnel+.45*opening*(1-tracking)).addScaledVector(lateral,offset).addScaledVector(vertical,.48+boost*.16+rise*camDist)
+     const delta=heading.clone().multiplyScalar(-camDist-.46*tunnel+.45*opening*(1-tracking)).addScaledVector(lateral,offset).addScaledVector(vertical,.48+boost*.16+rise*camDist).add(drag)
      // Track a vertical landing over the leading shoulder. This uses
      // the same wall sweep as flight and returns to aim on any action.
      if(plantView>.001){
@@ -1119,7 +1145,7 @@ async function launch(){
      camera.position.copy(base).addScaledVector(delta,d)
      camera.position.y=Math.max(camera.position.y,land.ground(camera.position.x,camera.position.z)+.21)
      hero.root.visible=d>.78
-     camera.rotation.set(pitch-rise-0.0405*runwayLens+shake*Math.sin(shakeTime*83)*.047,yaw,bank*(.13+aero.drift*.27)-.26*aero.slip*(1-aim)+.062*Math.sin(aero.roll)+shake*Math.cos(shakeTime*95)*.045,'YXZ')
+     camera.rotation.set(pitch-rise-0.0405*runwayLens,yaw,ease*(bank*(.14+aero.drift*.27)-.26*aero.slip*(1-aim)+.062*Math.sin(aero.roll)),'YXZ')
      if(pass>.001){
        const saved=camera.quaternion.clone()
        camera.lookAt(eye())
@@ -1142,6 +1168,10 @@ async function launch(){
        camera.lookAt(eye().addScaledVector(direction(yaw,0),.91))
        camera.quaternion.slerp(saved,1-orbit)
      }
+     if(shake>0){tremor.hit(shake);shake=0}
+     tremor.update(dt,camera)
+     camera.position.add(drag.copy(tremor.offset).applyQuaternion(camera.quaternion))
+     camera.rotateX(tremor.angle.x);camera.rotateY(tremor.angle.y);camera.rotateZ(tremor.angle.z)
    }
    camera.updateProjectionMatrix();camera.updateMatrixWorld()
  }
@@ -1358,7 +1388,7 @@ async function launch(){
          encounterVisible=!encounterVisible
          document.body.classList.toggle('encounter33',encounterVisible)
        }
-       shakeTime+=dt;shake*=Math.exp(-dt*5.5);glare*=Math.exp(-dt*5)
+       glare*=Math.exp(-dt*5)
      }
      port.update(dt,pos,vel,flying,!flying&&landed)
      port.separate(pos,vel)

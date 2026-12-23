@@ -33,7 +33,7 @@ const measure=`(()=>{
     // Hover for six seconds with no input: how far the suit wanders.
     start();const h0=pos.clone();let sway=0,drop=0;run(6,()=>{sway=Math.max(sway,pos.distanceTo(h0));drop=Math.max(drop,h0.y-pos.y)});m.hoverSway=r(sway);m.hoverDrop=r(drop);
     // Ground run on the open street.
-    start();pos.set(0,.021,320);P.setFly(false);P.look(-.575,0);vel.set(0,0,0);run(.2);
+    start();pos.set(0,.021,320);P.setFly(false);P.look(0,0);vel.set(0,0,0);run(.2);
     keys.add('KeyW');const g=[];run(1.6,t=>{g.push([t,H()])});m.run=r(g.at(-1)[1]);m.toRun=r(g.find(([,v])=>v>=.9*m.run)?.[0]);
     keys.add('ShiftLeft');run(1.6);m.sprint=r(H());const p0=pos.clone();keys.clear();m.sprintStop=r(run(3,()=>H()<.3));m.sprintStopDist=r(p0.distanceTo(pos));
     // Same scripted path at any rate: accelerate, boost, turn, release.

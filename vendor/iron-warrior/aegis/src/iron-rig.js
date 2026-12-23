@@ -393,5 +393,7 @@ export function wearArmor(fit,pilot,frame,neutral,neutralFlex){
     anchor(pilot.chest,frame.position[SPINE],frame.rotation[SPINE],v.copy(chestRest).applyQuaternion(D[SPINE]).add(P[SPINE]));
     group.updateMatrixWorld(true);
   }
-  return {group,update,release(){group.removeFromParent();skeleton.dispose();}};
+  // Leg length against the pilot's, for strides that match the ground covered.
+  const leg=at=>at(THIGH).distanceTo(at(KNEE))+at(KNEE).distanceTo(at(BOOT)),ratio=leg(k=>rest[k])/leg(k=>neutral.position[k]);
+  return {group,update,legs:ratio,release(){group.removeFromParent();skeleton.dispose();}};
 }

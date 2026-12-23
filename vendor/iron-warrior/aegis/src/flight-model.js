@@ -54,7 +54,7 @@ export function makeFlight(){
        side.copy(v).addScaledVector(d,-along)
        const slip=side.length()
        if(slip>.001){
-         const pull=min(slip*6,(48+.9*speed)*sqrt(agility))
+         const pull=min(slip*4.6,(30+.76*speed)*sqrt(agility))
          a.addScaledVector(side,-pull/slip)
          if(speed>6)a.addScaledVector(v,-.24*pull*min(1,speed/30)/speed)
        }
@@ -62,7 +62,7 @@ export function makeFlight(){
      }else{
        // Flare: palms and boots swing forward and the pilot sits on the thrust. The share that brakes
        // is not holding weight, so the suit sinks, then climbs back to the height it was given.
-       const flat=hypot(v.x,v.z),stop=min(flat*3.3,38*agility+min(24,.004*flat*flat))
+       const flat=hypot(v.x,v.z),stop=min(flat*3.3,38*agility+min(42,.005*flat*flat))
        const hard=clamp(stop/(38*agility),0,1)
        brake+=((flat>2.5?hard:0)-brake)*(1-exp(-h*13))
        support+=((1-.34*hard*(flat>4?1:0))-support)*(1-exp(-h*9))
@@ -78,7 +78,7 @@ export function makeFlight(){
        else{
          // Station keeping against a light, uneven wind. The jets are always a little late.
          if(!parked||hypot(px-anchor.x,pz-anchor.z)>2.4){parked=true;anchor.set(px,0,pz)}
-         const w=1.25*sqrt(agility)
+         const w=.7*sqrt(agility)
          a.x+=(anchor.x-px)*3.1-v.x*2.1+w*(sin(clock*.83)+.6*sin(clock*1.97+1.3)+.3*sin(clock*3.7))
          a.z+=(anchor.z-pz)*3.1-v.z*2.1+w*(sin(clock*.71+2.1)+.6*sin(clock*2.23)+.3*sin(clock*4.1+.6))
          a.y+=w*(.7*sin(clock*1.33+.8)+.45*sin(clock*2.9))
