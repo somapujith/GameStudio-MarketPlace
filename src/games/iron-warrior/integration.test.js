@@ -1,0 +1,54 @@
+import {describe,it,expect,beforeAll} from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import manifest from './manifest.js';
+import catalog from './suit-catalog.json';
+import {getGame} from '../registry.js';
+
+const root=process.cwd();
+describe('Iron Warrior integration',()=>{
+  // Generated runtime files are intentionally ignored. A clean checkout must
+  // build them before testing its actual CSP-compatible output.
+  beforeAll(()=>{execFileSync(process.execPath,['scripts/iron-warrior/build.mjs'],{cwd:root,stdio:'pipe'});},30000);
+  it('registers a playable solo game with a lazy screen and the requested name',()=>{
+    expect(getGame('iron-warrior')).toBe(manifest);
+    expect(manifest.name).toBe('Iron Warrior');
+    expect(manifest.solo).toBe(true);
+    expect(manifest.loaders.soloGame).toBeTypeOf('function');
+    expect(manifest.modes.friends).toBe(false);
+  });
+  it('provides each of the thirteen supplied armor files as a complete, hostable GLB',()=>{
+    expect(catalog).toHaveLength(13);
+    expect(new Set(catalog.map(s=>s.id)).size).toBe(13);
+    for(const suit of catalog){
+      const buffer=fs.readFileSync(path.join(root,'public/iron-warrior/suits',suit.id+'.glb'));
+      expect(buffer.readUInt32LE(0),suit.id).toBe(0x46546c67);
+      expect(buffer.readUInt32LE(4),suit.id).toBe(2);
+      expect(buffer.readUInt32LE(8),suit.id).toBe(buffer.length);
+      expect(buffer.length,suit.id).toBeLessThan(25*1024*1024);
+      const gltf=JSON.parse(buffer.subarray(20,20+buffer.readUInt32LE(12)).toString());
+      expect(gltf.asset.extras.source,suit.id).toContain(suit.sourceId);
+      expect(gltf.meshes.length,suit.id).toBeGreaterThan(0);
+      // The existing CSP can decode these without enabling WebAssembly eval.
+      expect(gltf.extensionsRequired||[],suit.id).not.toContain('EXT_meshopt_compression');
+      expect(gltf.extensionsRequired||[],suit.id).not.toContain('KHR_draco_mesh_compression');
+      expect((gltf.buffers||[]).every(b=>!b.uri||b.uri.startsWith('data:')),suit.id).toBe(true);
+      expect(fs.statSync(path.join(root,'public/iron-warrior/thumbnails',suit.id+'.jpg')).size).toBeGreaterThan(100);
+    }
+  });
+  it('retains the model authors and source licenses for every selectable suit',()=>{
+    const credits=JSON.parse(fs.readFileSync(path.join(root,'public/iron-warrior/suit-credits.json')));
+    expect(credits.map(c=>c.id)).toEqual(catalog.map(s=>s.id));
+    for(const item of credits){expect(item.author).toBeTruthy();expect(item.license).toContain('CC-BY-4.0');expect(item.source).toMatch(/^https:\/\/sketchfab.com\//);}
+  });
+  it('builds an external-script game page with the required AEGIS attribution',()=>{
+    const html=fs.readFileSync(path.join(root,'public/iron-warrior/index.html'),'utf8');
+    const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
+    expect(scripts.some(m=>/src="\.\/runtime\.js"/.test(m[1]))).toBe(true);
+    for(const script of scripts)if(!/type="(?:text\/plain|application\/json)"/.test(script[1]))expect(script[2].trim()).toBe('');
+    expect(html).toContain('https://github.com/Mnilax/aegis');
+    expect(html).toContain('https://x.com/mnilax');
+    expect(html).toContain('id="iw-credits-dialog"');
+  });
+});

@@ -6,6 +6,7 @@ import tycoon from './hyderabad-tycoon/manifest.js';
 import autowala from './autowala/manifest.js';
 import tiffinCentre from './tiffin-centre/manifest.js';
 import eternalWars from './eternal-wars/manifest.js';
+import ironWarrior from './iron-warrior/manifest.js';
 import { SOON_GAMES } from './_soon/index.js';
 import { normalizeGameId } from '@/platform/game/identity.js';
 
@@ -20,7 +21,7 @@ export const CATEGORIES = [
 ];
 
 /** Ordered: live games first, then the teasers. */
-const MANIFESTS = [tycoon, autowala, tiffinCentre, eternalWars, ...SOON_GAMES];
+const MANIFESTS = [tycoon, autowala, tiffinCentre, ironWarrior, eternalWars, ...SOON_GAMES];
 
 // Defensive: a malformed or duplicate manifest is dropped instead of breaking the whole catalogue.
 const seen = new Set();

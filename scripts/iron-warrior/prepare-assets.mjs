@@ -1,0 +1,24 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
+const catalog=JSON.parse(fs.readFileSync(path.join(root,'src/games/iron-warrior/suit-catalog.json')));
+const output=path.join(root,'public/iron-warrior/suits');
+fs.mkdirSync(output,{recursive:true});
+const credits=[];
+for(const suit of catalog){
+  const input=path.join(root,'assets-source/iron-man/incoming',suit.file);
+  const target=path.join(output,suit.id+'.glb');
+  if(!fs.existsSync(input))throw Error('Missing supplied suit: '+input);
+  const data=fs.readFileSync(input);
+  const json=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)).toString());
+  credits.push({id:suit.id,title:suit.title,...json.asset?.extras,modifications:'Compressed geometry and WebP textures for browser delivery; normalized and fitted to the game animation rig at runtime.'});
+  if(fs.existsSync(target)&&!process.argv.includes('--force'))continue;
+  const args=['--yes','--package','@gltf-transform/cli','gltf-transform','optimize',input,target,'--compress','quantize','--simplify','false','--flatten','false','--join','false','--palette','false','--texture-compress','webp','--texture-size','2048'];
+  const result=spawnSync(process.platform==='win32'?'npx.cmd':'npx',args,{stdio:'inherit',shell:process.platform==='win32'});
+  if(result.status!==0)throw Error('Asset preparation failed: '+suit.id);
+  if(fs.statSync(target).size>=25*1024*1024)throw Error('Asset exceeds static hosting limit: '+suit.id);
+}
+fs.writeFileSync(path.join(root,'public/iron-warrior/suit-credits.json'),JSON.stringify(credits,null,2));
+console.log('Prepared '+catalog.length+' supplied suits.');

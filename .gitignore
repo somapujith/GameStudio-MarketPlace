@@ -21,3 +21,10 @@ WhatsApp Image*
 
 # Local credential downloads (OAuth client secrets etc.): kept in .secrets/, never committed
 .secrets/
+
+# Rebuilt from the vendored engine by npm run dev / build.
+public/iron-warrior/runtime.js
+public/iron-warrior/runtime.css
+public/iron-warrior/index.html
+public/iron-warrior/AEGIS-LICENSE.txt
+public/iron-warrior/THIRD-PARTY-NOTICES.txt
