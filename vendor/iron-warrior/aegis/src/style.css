@@ -81,6 +81,7 @@ body.overview .picker{left:50%}
 #guide,#ko{display:grid;place-items:center;background:#030916bd;backdrop-filter:blur(10px);z-index:5}
 #ko{background:radial-gradient(ellipse,#091524ba,#3d1017b8);text-align:center}
 #ko h2{font-size:clamp(46px,10vh,120px);letter-spacing:.02em}
+#koRun{white-space:pre-line;margin:0;font-size:13px;letter-spacing:.08em;line-height:1.7}#koRun:empty{display:none}
 #ko .actions{margin:5vh auto 0;width:clamp(200px,24vw,326px)}
 #error{position:fixed;top:5%;left:5%;padding:20px;color:white;background:#300;z-index:10}
 

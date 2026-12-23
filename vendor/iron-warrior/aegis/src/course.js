@@ -2,7 +2,7 @@ import * as T from 'three'
 const V=T.Vector3
 // The air gates follow two avenues and the open river channel.
 const locations=[[0,69,192],[0,46,68],[0,40,-89],[0,55,-196],[104,51,-196],[208,35,-196],[208,17,-92],[208,5,0],[91,4,0],[0,3,0],[-100,4,0],[-208,12,0],[-208,30,92],[-208,56,196],[-208,76,300],[-104,80,300],[0,80,300]]
-export function makeCourse(scene){
+export function makeCourse(scene,{split=()=>null,best=()=>null,finish=()=>{}}={}){
  const gates=locations.map(p=>new V(...p))
  const plane=new T.Group()
  const material=(color,opacity)=>new T.MeshBasicMaterial({color,transparent:true,opacity,toneMapped:false,depthWrite:false,side:T.DoubleSide})
@@ -15,20 +15,20 @@ export function makeCourse(scene){
  const next=new T.Mesh(new T.TorusGeometry(1,.02,6,80),material(0xffbc68,.6))
  scene.add(plane,next)
  const race=document.getElementById('race'),marker=document.getElementById('marker')
- let i=-1,seconds=0,prev=new V()
+ let i=-1,seconds=0,prev=new V(),gap=null
  function clear(){plane.visible=false;next.visible=false;i=-1;race.textContent='';marker.textContent=''}
- function start(pos){clear();i=0;seconds=0;prev.copy(pos)}
- function update(dt,pos,camera,notify,ping){
+ function start(pos){clear();i=0;seconds=0;gap=null;prev.copy(pos)}
+ function update(dt,pos,camera,ping){
   if(i<0)return
   seconds+=dt
   let g=gates[i]
   const catchR=g.y<=6?6.8:10
   const closest=new T.Line3(prev,pos).closestPointToPoint(g,true,new V())
   if(closest.distanceTo(g)<catchR&&dt>0){
-    i++;ping()
+    i++;ping();gap=split(seconds)
     if(i===gates.length){
-      const result=seconds.toFixed(2)
-      clear();notify('Finish   /   '+result+' s',6)
+      const result=seconds
+      clear();finish(result)
       return
     }
     g=gates[i]
@@ -39,7 +39,10 @@ export function makeCourse(scene){
   plane.rotateZ(seconds*.55)
   next.visible=i<gates.length-1
   if(next.visible){next.position.copy(gates[i+1]);next.lookAt(camera.position);next.scale.setScalar(next.position.y<=6?6.8:10)}
-  race.textContent='GATE  '+(i+1)+' / '+gates.length+'    ·    '+seconds.toFixed(1)+' s'
+  // Ahead or behind the saved best at the last gate; before the first, the time to beat.
+  const goal=best()
+  race.textContent='GATE  '+(i+1)+' / '+gates.length+'    ·    '+seconds.toFixed(1)+' s'+
+    (gap!==null?'    ·    '+(gap<0?'−':'+')+Math.abs(gap).toFixed(1):goal?'    ·    best '+goal.toFixed(1)+' s':'')
   const point=g.clone().applyMatrix4(camera.matrixWorldInverse)
   const behind=point.z>=0
   if(behind)point.z=-.01

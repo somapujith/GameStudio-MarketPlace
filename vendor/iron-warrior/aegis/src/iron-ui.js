@@ -1,4 +1,5 @@
 import {armorCatalog} from './iron-suits.js';
+import {externalPause} from './external-pause.js';
 const by=id=>document.getElementById(id);
 let selectSuit,launchSuit;
 let mission='flight';
@@ -79,14 +80,11 @@ export function mountArmory({select,launch,retry,pause,mode,clearKeys,sound}){
   }).catch(()=>by('iw-model-credits').append(text('p','Full model credits are included in suit-credits.json.')));
   new MutationObserver(readiness).observe(document.body,{attributes:true,attributeFilter:['class','data-mode']});
   readiness();
-  let externalResume=false;
+  const outer=externalPause({mode,pause,clearKeys,resume:()=>launchSuit('resume')});
   addEventListener('message',event=>{
     if(event.source!==parent||event.origin!==location.origin)return;
-    if(event.data?.type==='iron-warrior:pause'){
-      externalResume=mode()==='play';clearKeys();if(externalResume)pause();sound.suspend?.();
-    }else if(event.data?.type==='iron-warrior:resume'&&externalResume){
-      externalResume=false;launchSuit('resume');
-    }
+    if(event.data?.type==='iron-warrior:pause')outer.pause();
+    else if(event.data?.type==='iron-warrior:resume')outer.resume();
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearKeys();pause();}});
   parent.postMessage({type:'iron-warrior:ready'},location.origin);

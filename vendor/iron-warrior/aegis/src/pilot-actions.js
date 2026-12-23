@@ -8,17 +8,17 @@ const duration={idle:1,pulse:.244,punch:.365,cross:.435,kick:.58,uppercut:.593,p
 const combo=['punch','cross','kick','uppercut']
 const names={somersault:'Jet rebound',sweep:'Solar sweep',chest:'Core burst',salvo:'Salvo',flame:'Fire jets',dodge:'Evade',backroll:'Back roll',parry:'Riposte',lift:'Lift',carry:'Carry',throw:'Throw',airdrop:'Air drop',block:'Guard',hurt:'Hit',uppercut:'Uppercut',cross:'Cross',punch:'Jab',kick:'Kick',ko:'Offline'}
 const moveSkills=['chest','salvo','flame','sweep']
-export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,kick,knocked,rebound,interceptHit,externalFight,externalRay,externalTarget}){
+export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,kick,knocked,damaged,defeated,cleared,rebound,interceptHit,externalFight,externalRay,externalTarget}){
  const evadeDir=new V()
  let hp=100,elapsed=0,phase=0,action='idle',stance=0,dodgeSide=1,chain=0,chainLife=0,invuln=0,parry=0
- let age=0,attackDelivered=false,clears=0,target=null,focused=false,queued=false,bruised=0,comboBonus=0
+ let age=0,attackDelivered=false,clears=0,target=null,focused=false,queued=false,bruised=0
  let carrying=false,launched=false,liftOrigin=new V(),cargoPos=new V(),cargoDir=new V(),spin=0,flight=0
  let kit,focusPoint=null,air=false,grace=0,cd={chest:0,salvo:0,flame:0,sweep:0,dodge:0},commands=0
  let kneeDrive=false,connected=false
  let intercept=null,windTime=0,airWind=0,airDrive=0,airReturn=0,airHits=0,jetFired=false
  const recoil=new V()
  const assist=(from,dir,len,cone)=>incidents.active?incidents.target(pos,dir,len,cone):externalTarget?.(from,dir,len,cone)??null
- const incidents=makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alarm})
+ const incidents=makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alarm,defeated})
  const effects=specials({scene,hero,sound,fx,trace:aimTrace,hit,assist,patrol:()=>incidents.active})
  function aimTrace(o,d,len,r=0,terrain=true){
     const wall=trace(o,d,len,r,terrain)
@@ -47,7 +47,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
    if(!enemy&&breakAt(point,radius*kit.damage,dir,sustained))debris.hit(point,n,scale)
    fx.hit(point,n,enemy?Math.min(scale,.41):scale,sustained)
    if(type!=='flame'&&(type!=='sweep'||enemy))sound.impact(false,type)
-   kick(sustained?.009:.071*scale,sustained?.008:.06*scale)
+   kick(sustained?.009:.071*scale,sustained?.008:.06*scale,enemy&&!sustained?.035:0)
  }
  function change(a){
    action=a;phase=elapsed=0;attackDelivered=false;commands++
@@ -59,7 +59,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
    carrying=launched=false
  }
  function reset(){
-   hp=100;grace=invuln=parry=chainLife=chain=clears=bruised=stance=comboBonus=0
+   hp=100;grace=invuln=parry=chainLife=chain=clears=bruised=stance=0
    target=focusPoint=null;focused=queued=air=false;airHits=0
    cd={chest:0,salvo:0,flame:0,sweep:0,dodge:0}
    effects.reset();drop();change('idle');document.body.classList.remove('knocked')
@@ -85,7 +85,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
      if(action==='idle'||action==='pulse'||action==='beam'||action==='block')change('hurt')
      sound.combat('hurt')
    }
-   const loss=Math.max(1,Math.round(amount));hp=Math.max(0,hp-loss);bruised=4.8;invuln=.25
+   const loss=Math.max(1,Math.round(amount*(kit?.armor??1)));hp=Math.max(0,hp-loss);damaged?.(loss);bruised=4.8;invuln=.25
    fx.flash(eye(),0xff5421,1.31,.16);kick(.105,.18)
    if(dir)vel.addScaledVector(dir,Math.min(5,loss*.39))
    if(!hp){effects.reset();drop();change('ko');sound.combat('ko');knocked()}
@@ -358,7 +358,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
     if(incidents.active){
        incidents.update(dt,pos,yaw,air)
        const n=incidents.stats().clears
-       if(n>clears){hp=Math.min(100,hp+32);clears=n}
+       if(n>clears){hp=Math.min(100,hp+32);clears=n;cleared?.(n)}
     }
     indicators()
  }

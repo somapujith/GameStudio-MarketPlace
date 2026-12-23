@@ -23,8 +23,8 @@ export function invasionHud(camera){
  // Interpolate on the HUD clock. Starting a compositor transition on the
  // clipped title on the first hit can stall a frame on desktop Chrome.
  const levels=new Float64Array(6)
- let then=-1,lock=null,ship=null,ttl=0
- function reset(){root.hidden=true;then=-1;lock=null;ship=null;ttl=0}
+ let then=-1,lock=null,ship=null,ttl=0,wonAt=0,lines=null
+ function reset(){root.hidden=true;win.hidden=false;wonAt=0;lines=null;then=-1;lock=null;ship=null;ttl=0}
  reset()
  function paint(towers,phase,eye,links,kills,age,portal,units,charge,elapsed){
    if(age-then<1/36&&phase===root.dataset.phase)return
@@ -35,7 +35,7 @@ export function invasionHud(camera){
    contact.hidden=true
    if(phase==='won'){
      win.lastElementChild.textContent=document.body.classList.contains('touch33')?'Pause  /  Restart invasion':'R  /  Restart invasion'
-     win.querySelector('small').textContent=kills+' eliminated  /  '+Math.floor(age/60)+':'+String(Math.floor(age%60)).padStart(2,'0')
+     win.querySelector('small').textContent=lines?lines.join('\n'):kills+' eliminated  /  '+Math.floor(age/60)+':'+String(Math.floor(age%60)).padStart(2,'0')
      return
    }
    const closing=phase==='closing',core=towers[6]
@@ -100,5 +100,7 @@ export function invasionHud(camera){
      }
    }
  }
- return {reset,paint,dispose(){root.remove()}}
+ return {reset,paint,report(text){lines=text;win.querySelector('small').textContent=text.join('\n')},
+  // The result leaves the middle of the view after a while, the city is open again.
+  fade(dt){if((wonAt+=dt)>11)win.hidden=true},dispose(){root.remove()}}
 }

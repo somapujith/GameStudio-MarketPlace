@@ -1,5 +1,6 @@
 import {patrolKit} from './people21.js'
 import * as T from 'three'
+import {patrolRamp,patrolCalls,patrolSquad,bounty} from './ramp33.js'
 
 const V=T.Vector3, UP=new V(0,1,0), DOWN=new V(0,-1,0)
 const {PI,sin,cos,max,min,abs,exp}=Math
@@ -495,7 +496,7 @@ function interfaceLayer(){
 
 // Short-lived encounters run within the existing street map. Combat actors
 // occupy a separate pool so a patrol can be restarted without rebuilding the city.
-export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alarm}){
+export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alarm,defeated}){
  const group=new T.Group()
  group.name='Patrol';group.visible=false;scene.add(group)
  const hud=interfaceLayer(), enemies=[],pool=[],pulses=[]
@@ -524,7 +525,7 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
  const orbGeo=new T.SphereGeometry(.156,10,7),orbMat=new T.MeshBasicMaterial({color:0xffdec6,toneMapped:false})
  const jetGeo=new T.ConeGeometry(.064,.55,10).rotateX(PI)
  let active=false,clock=0,wave=0,kills=0,clears=0,title='',countdown=0,event='',relayHP=0
- let grace=0,away=0,quota=0,won=false,slow=0
+ let grace=0,away=0,quota=0,won=false,slow=0,ramp=patrolRamp(1)
  const hero=new V(),mid=new V()
  function reserve(role){
   let actor=pool.find(a=>!a.used&&a.role===role)
@@ -588,12 +589,12 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
  function spawn(role,p,index){
   if(!p)return
   const a=reserve(role),{rig}=a
-  const maxHP=rig.leader?310:rig.jet?98:rig.elite?185:72
+  const maxHP=Math.round((rig.leader?310:rig.jet?98:rig.elite?185:72)*ramp.health)
   const e=Object.assign(a,{p,vel:new V(),kick:new V(),aim:new V(),face:Math.atan2(hero.x-p.x,hero.z-p.z),
    maxHP,hp:maxHP,pitch:0,h:rig.scale*1.12,flank:index%2===0?1:-1,swing:index%2===0?-1:1,kind:'hook',
    seed:Math.random()*PI*2,air:rig.jet,flash:0,run:0,stride:2,gait:index*1.23,cool:.84+.411*index,poise:0,
    response:null,fallYaw:0,landing:null,wallAge:1,
-   ranged:1.75+index*.394,againstHero:true,contact:false,blocked:0,floor:floor(p),hop:0,think:0,ignore:index%2===0})
+   ranged:1.75+index*.394,againstHero:true,contact:false,blocked:0,floor:floor(p),hop:0,hidden:0,look:.3*index,think:0,ignore:index%2===0})
   enemies.push(e)
   set(e,'watch',.16+.135*index)
   if(wave>1&&rig.elite&&e.p.y-e.floor<.5&&!trace(offset(p,1.9),UP,6,.45)){
@@ -605,9 +606,10 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
  function dispatch(pos,yaw,first=false){
   renew()
   const above=pos.y-floor(pos)>5||floor(pos)<=-4.9
-  const bag=['sweep','hold','hunt','siege'].filter(k=>k!==event)
-  event=first?'sweep':above?'sky':bag[Math.floor(Math.random()*bag.length)]
-  wave++;title=names[event];won=false;away=0;countdown=0;quota=0
+  wave++;ramp=patrolRamp(wave)
+  const calls=patrolCalls(wave,above,event)
+  event=first?'sweep':calls[Math.floor(Math.random()*calls.length)]
+  title=names[event];won=false;away=0;countdown=0;quota=0
   grace=first?1.12:.9;relayHP=0
   if(event==='hold'){
    const at=locate(pos,yaw,6.1,-2.5,null)
@@ -615,17 +617,13 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
     call.visible=true;call.position.copy(at);relayHP=100
    }else{event='sweep';title=names[event]}
   }
-  const lineup=first?['raider','raider','enforcer']:
-   event==='sky'?['wing','wing','wing']:
-   event==='hold'?['raider','raider','enforcer','raider']:
-   event==='hunt'?['warden','raider','wing']:
-   event==='siege'?['enforcer','enforcer','raider']:['raider','raider','raider','enforcer']
+  const lineup=patrolSquad(event,wave)
   const range=[5.5,8,13.2,14.4],width=[-.32,-4.5,-4.1,4.2]
   lineup.forEach((role,i)=>{
    const jet=role==='wing'
    const p=locate(pos,yaw,first?range[i]:jet?17+i*3:9+2.35*i,
-    first?width[i]:[.5,-5.7,5.5,3.8][i]+2*Math.random()-1,
-    jet?(above?[1.1,3.6,-2.1][i]:6):null)
+    first?width[i]:[.5,-5.7,5.5,3.8,-2.4,8][i]+2*Math.random()-1,
+    jet?(above?[1.1,3.6,-2.1,5.4,-.4][i]:6):null)
    if(p)spawn(role,p,i)
   })
   if(!enemies.length){
@@ -671,7 +669,7 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
    const loss=hurt(amount,dir)
    if(loss>0){sound.impact?.();fx.flash(p,0xf79160,1.5,.1)}
   }else if(call.visible){
-   relayHP=max(0,relayHP-amount)
+   relayHP=max(0,relayHP-Math.round(amount))
    fx.hit(p,UP,.32);sound.impact?.()
   }
  }
@@ -683,7 +681,7 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
    const goal=s.targetHero?mid:offset(call.position,.74)
    const q=o.clone().addScaledVector(d,clip(goal.clone().sub(o).dot(d),0,h?h.distance:len))
    if(q.distanceTo(goal)<.79){
-    suffer(s.damage,d.clone(),q,s.targetHero);s.life=0
+    suffer(s.damage*ramp.damage,d.clone(),q,s.targetHero);s.life=0
    }else if(h){fx.hit(h.point,h.normal,.23);s.life=0}
    s.life-=dt
    if(s.life<=0){s.orb.visible=s.tail.visible=false;continue}
@@ -763,6 +761,7 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
    if(e.hp>0)set(e,'stun',parry?1.29:lift?.79:heavy?.567:e.rig.elite?.217:.32)
    else{
     kills++;set(e,'fall',3.3);e.tag?.hide()
+    defeated?.(Math.round(bounty[e.role]*ramp.health),e.role==='warden')
     const yaw=Math.atan2(-shove.x,-shove.z)-e.face
     e.fallYaw=Math.atan2(sin(yaw),cos(yaw))
     fx.hit(offset(e.p,e.h),UP,e.rig.elite?.48:.29)
@@ -784,7 +783,10 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
     const limit=type==='flame'?.82:.019
     if(delta.dot(dir)/dist<limit)continue
    }
-   damage(e,amount,delta.lengthSq()<.15?dir:delta,type,center)
+   // A wall still standing after the blast takes most of it.
+   const from=dist>1.4?center.clone().addScaledVector(delta,.6/dist):center
+   const cover=dist>1.4&&!sight(from,offset(e.p,e.h))?.3:1
+   damage(e,amount*cover,delta.lengthSq()<.15?dir:delta,type,center)
    count++
   }
   return count
@@ -800,6 +802,11 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   else if(air&&!dead){
    e.vel.y=approach(e.vel.y,want.y,4.7,dt)
   }else if(!knock||e.p.y<e.floor+.034)e.vel.y=0
+  // Runners stop at the embankment. Only a blow can put them in the river.
+  if(!air&&!knock&&e.state!=='dropin'&&e.floor>-4.9&&(e.vel.x||e.vel.z)){
+   const reach=.7/Math.hypot(e.vel.x,e.vel.z)
+   if(land.ground.isWater(e.p.x+e.vel.x*reach,e.p.z+e.vel.z*reach))e.vel.x=e.vel.z=0
+  }
   const mov=e.vel.clone().add(e.kick).multiplyScalar(dt)
   e.kick.x*=exp(-4.4*dt);e.kick.z*=exp(-4.4*dt)
   if(!air||dead)e.kick.y=max(-41,e.kick.y-24.65*dt)
@@ -841,12 +848,34 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
    if(rig.elite)e.air=true
   }
  }
+ // Someone stuck behind a block for a long time comes back into the street in
+ // front of the pilot, out of sight on both ends. Otherwise the last hostile
+ // of a call can be impossible to find.
+ function regroup(e,dt){
+  if((e.look-=dt)>0)return
+  e.look=.5
+  const away=e.p.distanceTo(hero)
+  e.hidden=away>24&&away<139&&!sight(offset(e.p,e.h),mid)?e.hidden+.5:0
+  if(e.hidden<9||e.state!=='pursue'||hero.y-floor(hero)>12)return
+  const p=locate(hero,Math.atan2(hero.x-e.p.x,hero.z-e.p.z),17,0,e.rig.jet?6:null)
+  e.hidden=0
+  if(!p)return
+  e.p.copy(p);e.vel.setScalar(0);e.kick.setScalar(0);e.floor=floor(p);e.blocked=0;e.ranged=1.6;e.cool=1
+  if(e.rig.elite&&!e.rig.jet&&!trace(offset(p,1.9),UP,6,.45)){e.p.y+=4.5;set(e,'dropin',.56)}
+  else fx.flash(offset(p,1),0xff6a33,2.2,.2)
+ }
  function advanceEnemy(e,dt){
   e.age+=dt;e.cool-=dt;e.ranged-=dt;e.flash-=dt;e.hop-=dt
   const rig=e.rig
   const dead=e.state==='fall',retreat=e.state==='escape'
   const p=e.p,desired=new V()
   if((dead||retreat)&&e.age>e.duration){recycle(e);return}
+  // Knocked into the river without a jetpack: out of the fight. Left there
+  // the opponent could neither return nor be reached, and the call never ended.
+  if(!dead&&!rig.elite&&p.y-e.floor<.4&&land.ground.isWater(p.x,p.z)){
+   fx.wave(offset(p,.3),2.4);damage(e,e.hp,null,'throw');return
+  }
+  if(!dead&&!retreat)regroup(e,dt)
   if(!dead&&!retreat){
    const distanceToHero=hero.distanceTo(p)
    const moving=e.state==='pursue'||e.state==='watch'
@@ -877,7 +906,7 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
     const heavy=rig.leader||rig.elite&&e.swing<0
     const reach=heavy?2.34:1.85
     const close=range<reach&&abs(delta.y)<1.17
-    const free=grace<=0&&quota<2
+    const free=grace<=0&&quota<ramp.attackers
     const aerial=e.air&&e.againstHero
     const standing=e.rig.jet?13.5:reach-.35
     const side=sin(e.seed+clock*1.63)
@@ -916,13 +945,13 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
       fx.flash(hotspot,0xff7322,3.3,.28)
      }
      if(range<=(heavy?2.84:1.99)&&abs(delta.y)<1.36&&forward.dot(flatDir)>(heavy?.29:.524)&&sight(offset(p,e.h),focus)){
-       suffer(heavy?17:rig.elite?12:8,forward,focus.clone(),e.againstHero)
+       suffer((heavy?17:rig.elite?12:8)*ramp.damage,forward,focus.clone(),e.againstHero)
      }
     }
-    if(e.age>=e.duration){e.cool=1.42;set(e,'recover',rig.elite?.95:.63)}
+    if(e.age>=e.duration){e.cool=1.42*ramp.pace;set(e,'recover',rig.elite?.95:.63)}
    }else if(e.state==='charge'){
     if(e.age>=e.duration){
-     shot(e);e.ranged=rig.jet?2.48:3.34;set(e,'cast',.44)
+     shot(e);e.ranged=(rig.jet?2.48:3.34)*ramp.pace;set(e,'cast',.44)
     }
    }else if(e.state==='stun'||e.state==='recover'||e.state==='cast'){
     if(e.age>=e.duration)set(e,'pursue')

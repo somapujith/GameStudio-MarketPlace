@@ -263,7 +263,7 @@ export function deck33(scene,carrier,hooks={}) {
     cheer=max(0,cheer-dt)
     target.copy(player)
     target.y+=1
-    const ready=!hooks.dead?.()
+    const ready=!hooks.dead?.()&&(hooks.open?.()??true)
     if(ready&&!visited&&player.y>=-.36&&player.y<10&&carrier.deckAt(player.x,player.z)) {
       visited=true
       for(let i=0;i<foes.length;i++)spawn(foes[i],entries[i])
@@ -366,7 +366,7 @@ export function deck33(scene,carrier,hooks={}) {
       }
       a.stun=.21
       a.charge=0
-      if(!a.hp)drop(a)
+      if(!a.hp){drop(a);hooks.defeated?.(a.robot?220:100)}
       const aim=delta.copy(a.p)
       aim.y+=1.13*a.height
       hooks.spark?.(carrier.world(aim),a.robot?0xff9432:0xffe491)

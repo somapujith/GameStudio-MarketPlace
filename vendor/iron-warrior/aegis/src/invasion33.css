@@ -18,7 +18,7 @@ body:not([data-mode=play]) #iv33,body.knocked #iv33,#iv33 [hidden],#iv33[hidden]
 .iv33-win{top:24%;min-width:300px;text-align:center;padding:18px 40px;border-top:2px solid var(--signal)}
 .iv33-win strong{display:block;font:800 clamp(26px,4vw,48px)/1.2 Display,sans-serif;margin:4px 0}
 .iv33-win span{color:var(--signal);letter-spacing:.22em}
-.iv33-win small{font-size:11px}
+.iv33-win small{white-space:pre-line;line-height:1.7;font-size:11px}
 @media(max-height:550px),(max-width:760px){
  #iv33{font-size:10px;letter-spacing:.055em}
  .iv33-title{top:max(5px,env(safe-area-inset-top));padding:5px 10px;width:172px;gap:4px}
