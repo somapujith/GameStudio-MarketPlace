@@ -102,7 +102,7 @@ describe('browse filters', () => {
     expect(matchesPlayers(autowala, '1')).toBe(true);
     for (const n of ['2', '3', '4', '5-6', '7plus']) expect(matchesPlayers(autowala, n), n).toBe(false);
     expect(matchesPlayers(getGame('hyderabad-tycoon'), '1')).toBe(false);
-    expect(applyFilters(GAMES, { ...DEFAULTS, players: '1' }).map((g) => g.id).sort()).toEqual(['autowala', 'eternal-wars']); // the solo games
+    expect(applyFilters(GAMES, { ...DEFAULTS, players: '1' }).map((g) => g.id).sort()).toEqual(['autowala', 'eternal-wars', 'iron-warrior']); // the solo games
   });
 
   it('names the active chip in the singular', () => {
