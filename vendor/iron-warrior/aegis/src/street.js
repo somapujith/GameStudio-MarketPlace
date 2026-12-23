@@ -1,7 +1,7 @@
 import * as T from 'three'
 export async function makeRain(scene,city){
  const maps=await Promise.all(JSON.parse(document.getElementById('street').textContent).map(src=>new T.TextureLoader().loadAsync(src)))
- for(let i=0;i<3;i++){let t=maps[i];t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4}
+ for(let i=0;i<3;i++){let t=maps[i];t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8}
  const target=new T.WebGLRenderTarget(896,512,{type:T.HalfFloatType})
  const tilt=new T.Matrix4(),vertical=new T.Vector3(),forward=new T.Vector3(),mirror=new T.PerspectiveCamera()
  const climate=scene.userData.climate
@@ -47,10 +47,14 @@ export async function makeRain(scene,city){
       float paint=smoothstep(.19,.42,diffuseColor.g);
       float erosion=smoothstep(.49,.73,roughRock*.52+grain*.48);
       diffuseColor.rgb*=1.+detail*(pavementMask*(.095-.53*(1.-smoothstep(.008,.04,groove))+.18*(1.-smoothstep(.01,.062,abs(groove-.05))))-
-         tires*(.18*abrasion+.38*(1.-binder))-.41*paint*erosion);
+         tires*(.10*abrasion+.15*(1.-binder))-.41*paint*erosion);
       diffuseColor.rgb+=detail*isRoad*vec3(.023,.021,.017)*smoothstep(.55,.78,grain);
       vec3 diffuseStreet=diffuseColor.rgb;
-      diffuseColor.rgb*=max(.34,grain*2.15+.27)*(stain2*.46+.78);
+      diffuseColor.rgb*=max(.5,grain*1.7+.52)*(stain2*.52+.78);
+      // Oil and tyre rubber gather in the lane centres, patched bitumen is
+      // darker and smoother than the sun-bleached aggregate around it.
+      float mended=smoothstep(.60,.68,sin(floor(streetCoord.x/7.3)*3.1+floor(streetCoord.z/5.1)*5.7)*.5+.5)*isRoad*(1.-paint);
+      diffuseColor.rgb*=1.-.20*mended*detail;
       diffuseColor.rgb*=vec3(1.,.956,.904)*(1.-blend*.59-.12*wetness);
      `)
      .replace('#include <opaque_fragment>',`

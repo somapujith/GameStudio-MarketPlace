@@ -102,7 +102,7 @@ export async function makeView(canvas,video) {
     }
     float key(float n){return fract(sin(n*16.8271)*2194.175);}
     vec3 coast(vec3 d,float dusk){
-      vec3 color=mix(hazeColor,mix(vec3(.542,.57,.694),vec3(.385,.253,.309),dusk),.27*(1.-storm));
+      vec3 color=mix(hazeColor,mix(vec3(.55,.60,.68),vec3(.44,.335,.31),dusk),.27*(1.-storm));
       vec2 axis=normalize(d.xz+1.e-6);
       float b=dot(axis,cameraPosition.xz);
       for(int i=0;i<2;i++){
@@ -119,7 +119,7 @@ export async function makeView(canvas,video) {
         h*=smoothstep(.0,.034,u)*smoothstep(.0,.034,1.-u);
         h+=-5.;
         float mask=(1.-smoothstep(h-1.,h+1.,y))*smoothstep(-15.,-4.,y);
-        vec3 c=mix(vec3(.297,.357,.49),vec3(.228,.143,.205),dusk);
+        vec3 c=mix(vec3(.31,.37,.45),vec3(.235,.185,.20),dusk);
         color=mix(color,c*(.78+.22*n+.15*step(.77,u)),mask*(.31+.28*f)*smoothstep(530.,1250.,dist)*(1.-.73*mist)*(1.-.73*rain));
       }
       return color;
@@ -150,14 +150,15 @@ export async function makeView(canvas,video) {
       c+=vec3(3.,2.85,2.57)*smoothstep(.99984,.99995,glow)*(1.-storm);
       if(dusk>.0){
         float band=1.-smoothstep(.0,.68,d.y);
-        vec3 blue=cloud*vec3(.73,.53,.81);
+        float body=dot(cloud,vec3(.3,.5,.2));
+        vec3 blue=mix(cloud,vec3(body),.35)*vec3(.50,.56,.80);
         float puff=smoothstep(.31,.77,cloud.r);
-        vec3 afterglow=mix(vec3(.18,.161,.289),vec3(.96,.472,.447),puff);
+        vec3 afterglow=mix(vec3(.20,.225,.33),vec3(.88,.60,.50),puff);
         vec3 duskSky=mix(blue,afterglow,.56*band+.16);
-        duskSky+=band*vec3(.52,.202,.064)*(pow(glow,6.)+1.82*pow(glow,138.));
+        duskSky+=band*vec3(.56,.27,.10)*(pow(glow,6.)+1.82*pow(glow,138.));
         duskSky+=vec3(4.,2.,.84)*smoothstep(.99951,.99991,glow)*(1.-storm);
         duskSky=mix(duskSky,blue,storm*.8);
-        c=mix(c,mix(vec3(.385,.253,.309),duskSky,smoothstep(-.08,.109,d.y)),dusk);
+        c=mix(c,mix(vec3(.46,.35,.31),duskSky,smoothstep(-.08,.109,d.y)),dusk);
       }
       c=canopy(c,d,dusk);
       if(d.y<.16)c=mix(coast(d,dusk),c,smoothstep(.002,.16,d.y));
@@ -201,7 +202,7 @@ export async function makeView(canvas,video) {
       }
       vec3 d=reflect(-v,norm);
       vec3 env=texture2D(sky,vec2(atan(d.x,-d.z)/6.2831853+.678,.5+max(.0,d.y)*.31)).rgb;
-      env*=mix(vec3(1.),vec3(1.29,.53,.65),dusk);
+      env*=mix(vec3(1.),vec3(.86,.60,.60),dusk);
       env=canopy(env,d,dusk);
       vec4 clip=transform*vec4(w,1.);
       vec2 uv=.5+.5*clip.xy/clip.w;

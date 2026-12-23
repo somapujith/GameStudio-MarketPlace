@@ -48,7 +48,7 @@ function texture(size, paint) {
   paint(ctx, size)
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
-  map.anisotropy = 4
+  map.anisotropy = size > 512 ? 8 : 4
   return map
 }
 
@@ -60,12 +60,12 @@ function roadTexture(random, bridge = false) {
       ctx.fillRect(x, y, w, h)
     }
     ctx.scale(n / s, n / s)
-    rect(0, 0, s, s, '#44474c')
+    rect(0, 0, s, s, '#505256')
     function street() {
       for (const lane of [-6, -2, 2, 6]) {
         for (const wheel of [-.86, .86]) {
           for (let i = 0; i < 9; i++) {
-            rect(lane + wheel - .6 + random() * .65, 0, .65, s, '#080c1410')
+            rect(lane + wheel - .6 + random() * .65, 0, .65, s, '#080c1406')
           }
         }
       }

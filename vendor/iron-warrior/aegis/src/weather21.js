@@ -222,21 +222,21 @@ export function seasonalLight(scene,sun,rim,hemi,sunDir,dusk){
     // closed cloud layer. Leave enough contrast for a red suit in a canyon.
     const soft=Math.min(1,.9*cloud+.34*fog),cut=1-.76*cloud-.34*fog
     const shift=.986+.014*Math.cos(elapsed*.223)
-    sun.color.setHex(late?0xffaf73:0xffe6c8).lerp(key.setHex(late?0xffd0ae:0xc2dcf7),soft*.93)
-    sun.intensity=(late?4.47:4.09)*Math.max(.125,cut)*shift
+    sun.color.setHex(late?0xffb886:0xfff0dc).lerp(key.setHex(late?0xffd0ae:0xc2dcf7),soft*.93)
+    sun.intensity=(late?5.4:5.6)*Math.max(.125,cut)*shift
     sun.shadow.intensity=1-.47*soft
     sun.shadow.radius=1.28+cloud*2.7
-    rim.color.setHex(late?0xffdaa4:0xc0e0ff).lerp(fill.setHex(0x9bc4eb),soft)
-    rim.intensity=(late?.41:.52)+.18*cloud
-    scene.environmentIntensity=(late?.675:.91)-.146*soft-.128*water
-    hemi.color.setHex(late?0xa9bbf3:0xc8e1ff).lerp(sky.setHex(0xb4c9e2),soft)
-    hemi.groundColor.setHex(late?0xf8a67e:0xf3d6c1).lerp(ground.setHex(0xa6b8c5),soft)
-    hemi.intensity=(late?1.12:1.04)+.42*soft-.21*water
-    scene.fog.color.setHex(late?0xc99c8b:0x9eb7ca)
+    rim.color.setHex(late?0xa9bede:0xc0d8f4).lerp(fill.setHex(0x9bc4eb),soft)
+    rim.intensity=(late?.36:.40)+.18*cloud
+    scene.environmentIntensity=(late?.54:.74)-.146*soft-.128*water
+    hemi.color.setHex(late?0x9fb4dc:0xb9d2f2).lerp(sky.setHex(0xb4c9e2),soft)
+    hemi.groundColor.setHex(late?0x9c7f70:0xc4b8aa).lerp(ground.setHex(0xa6b8c5),soft)
+    hemi.intensity=(late?.80:.78)+.42*soft-.21*water
+    scene.fog.color.setHex(late?0xb79c92:0xa3b7c7)
       .lerp(atmosphere.setHex(late?0x967f85:0x8b9faf),soft)
       .lerp(atmosphere.setHex(0x657d91),water*.93)
       .lerp(atmosphere.setHex(late?0xc8ada4:0xb4bec4),fog*.91)
-    scene.fog.density=(late?.00122:.00112)+.00031*cloud+.00082*water+.00172*fog
+    scene.fog.density=(late?.00094:.00078)+.00031*cloud+.00082*water+.00172*fog
     direction.set(-.44,late?.22:.885,late?-.8:.62).normalize()
     wind.value.set(-2.9,-1.14)
     if(sunDir.distanceToSquared(direction)>1.e-9){sunDir.copy(direction);return true}

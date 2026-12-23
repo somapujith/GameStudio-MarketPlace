@@ -330,7 +330,7 @@ function atlas() {
   tex.colorSpace=THREE.SRGBColorSpace;
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
   tex.magFilter=THREE.LinearFilter; tex.minFilter=THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true;
+  tex.generateMipmaps=true;tex.anisotropy=8;tex.needsUpdate=true;
   return tex;
 }
 
@@ -384,11 +384,17 @@ function architectureMaterial(scene,field) {
         }
         ${cityBays}
         diffuseColor.rgb *= wall.rgb;
-        if(faceWorld.y<67. && layer.z<10. && layer.z!=-2.){
-          vec2 wearCoord=vec2(faceWorld.x+faceWorld.z,-faceWorld.y)*.105;
+        if(layer.z<10. && layer.z!=-2.){
+          // Rain washes soot down the wall. The streaks are long and faint high
+          // up and close to a solid splash band where the street begins.
+          vec2 wearCoord=vec2((faceWorld.x+faceWorld.z)*.105,faceWorld.y*-.024);
           vec3 patina=textureLod(citySkin,vec3(wearCoord,14.),1.2).rgb;
-          diffuseColor.rgb*=mix(vec3(1.),patina*1.21,.72*(1.-smoothstep(20.,67.,faceWorld.y)));
+          diffuseColor.rgb*=mix(vec3(1.),patina*1.17,.86-.42*smoothstep(12.,80.,faceWorld.y));
         }`)
+      // Paint and cladding fade outdoors. Keep signs and lamps saturated.
+      .replace('#include <color_fragment>',`
+        vec3 skinTint=layer.z==-2.?vColor.rgb:mix(vec3(dot(vColor.rgb,vec3(.2126,.7152,.0722))),vColor.rgb,layer.z<0.?.62:.55);
+        diffuseColor.rgb*=skinTint;`)
       .replace('#include <opaque_fragment>',`
         ${facadeLight(sky)}
         if (wall.a<0.995 && roomGlass) {

@@ -258,12 +258,12 @@ export const cityBays=`
     float grout=1.-smoothstep(.017,.102,bayEdge(fract(tile)));
     vec3 masonry;
     if(brick){
-      masonry=mix(family==5.?vec3(.39,.284,.195):vec3(.27,.105,.065),
-                  family==5.?vec3(.64,.49,.35):vec3(.405,.205,.126),trimSeed);
+      masonry=mix(family==5.?vec3(.33,.27,.205):vec3(.205,.108,.079),
+                  family==5.?vec3(.55,.46,.36):vec3(.335,.205,.150),trimSeed);
       masonry*=mix(.88,1.12,bayNoise(floor(tile)));
       masonry+=vec3(.12,.126,.118)*grout*(1.-smoothstep(.015,.135,aa));
       masonry*=1.-.19*aaBand(.011,abs(q.x-.5)-(.5-side.x),aa);
-      masonry=mix(masonry,vec3(.64,.542,.421),max(lintel,sill));
+      masonry=mix(masonry,vec3(.56,.50,.42),max(lintel,sill));
     }else if(classic){
       masonry=mix(vec3(.46,.395,.319),vec3(.73,.65,.51),.21+.79*trimSeed);
       vec2 block=vec2(uv.x*1.,uv.y*5.);
@@ -273,18 +273,18 @@ export const cityBays=`
       masonry*=1.+.21*aaBand(.044,abs(q.x-.5)-.415,aa)-.28*aaBand(.018,abs(q.x-.5)-.367,aa);
       masonry*=1.+sill*.23-lintel*.23;
     }else{
-      masonry=stoneFrame?vec3(.34,.354,.366):bronzeFrame?vec3(.169,.102,.068):vec3(.077,.127,.158);
+      masonry=stoneFrame?vec3(.34,.354,.366):bronzeFrame?vec3(.115,.088,.068):vec3(.092,.118,.138);
       masonry*=.87+.13*floorKey;
       float capping=aaBand(.023,abs(q.x-.5)-.49,aa);
       float ledge=aaBand(.015,abs(q.y-.5)-.47,aa*.9);
-      masonry=mix(masonry,bronzeFrame?vec3(.45,.32,.184):vec3(.393,.44,.47),max(capping,ledge)*.86);
+      masonry=mix(masonry,bronzeFrame?vec3(.30,.235,.165):vec3(.36,.395,.42),max(capping,ledge)*.86);
       masonry*=1.+.51*aaBand(.005,abs(q.y-.5)-.458,aa*.8);
       masonry*=1.-.68*aaBand(.015,q.y-side.y+.02,aa*.7);
     }
     // Geometric reveal shade, with a bright projected sill and cast lintel.
     vec3 jamb=masonry*(.23+.53*smoothstep(.71,.99,frame.y));
     masonry=mix(masonry,jamb,clear);
-    vec3 trim=office?(bronzeFrame?vec3(.175,.103,.071):vec3(.125,.162,.183)):vec3(.073,.068,.064);
+    vec3 trim=office?(bronzeFrame?vec3(.125,.095,.075):vec3(.125,.15,.168)):vec3(.073,.068,.064);
     trim*=.51+.65*smoothstep(.02,.99,pane.y);
     trim+=vec3(.09,.1,.11)*aaBand(.006,pane.y-(brick?.492:.302),aa);
     masonry=mix(masonry,trim,mask);
@@ -303,10 +303,16 @@ export const cityBays=`
     vec2 w=clamp(back,.01,.99);
     float sideWall=smoothstep(-.06,.02,bayEdge(back));
     float fixture=aaBand(.016,back.y-.098,aa)*smoothstep(.23,.36,back.x)*(1.-smoothstep(.64,.77,back.x));
-    float lampSeed=lit+.093*floorKey;
-    shadeLamp=smoothstep(0.924-.22*buildingDusk-.052*buildingStorm,0.98-.19*buildingDusk-.051*buildingStorm,lampSeed);
-    vec3 tungsten=mix(vec3(.98,.567,.265),vec3(1.,.844,.631),variation);
-    if(office&&baySeed>.67)tungsten=mix(tungsten,vec3(.714,.843,.98),.82);
+    float lampSeed=lit;
+    // Each building keeps its own hours. Offices light and empty by the
+    // floor, homes by the room, and no two lamps share a level or a warmth.
+    float activity=bayNoise(vec2(lotKey*3.17+n.x*7.,family*13.+n.z*3.));
+    float tenancy=office?.18+2.1*floorKey*floorKey*floorKey:.55+.6*floorKey;
+    float share=clamp((.035+buildingDusk*(.07+.30*activity)+.06*buildingStorm)*tenancy,0.,.82);
+    shadeLamp=step(1.-share,lampSeed)*(.34+.66*variation*variation+.35*step(.86,variation));
+    float white=office?bayNoise(vec2(lotKey,cell.y+family)):.35*activity+.2*baySeed;
+    vec3 tungsten=white<.42?mix(vec3(1.,.56,.25),vec3(1.,.72,.44),white*2.38):
+      white<.74?vec3(1.,.83,.62):vec3(.80,.90,1.);
     vec3 room=vec3(.175,.132,.093);
     if(nearDetail>.001&&inside>.0){
       float tileID=floor(baySeed*15.99);
@@ -330,7 +336,7 @@ export const cityBays=`
     wall=vec4(mix(masonry,tinted,inside),1.);
     // Beyond a resolvable window, converge toward its integrated reflectance.
     float distant=smoothstep(.09,.30,aa);
-    wall.rgb=mix(wall.rgb,office?vec3(.091,.123,.16):classic?vec3(.38,.337,.274):family==5.?vec3(.296,.22,.156):vec3(.167,.081,.064),distant*.88);
+    wall.rgb=mix(wall.rgb,office?vec3(.095,.12,.145):classic?vec3(.38,.345,.29):family==5.?vec3(.27,.215,.165):vec3(.150,.090,.070),distant*.88);
     wall.rgb*=.91+.12*trimSeed+.046*floorKey;
   }
 `
@@ -347,8 +353,8 @@ export function facadeLight(sky){
         vec3 tangent=vec3(n.z,0.,-n.x);
         refl=normalize(refl+tangent*paneTilt.x+vec3(0.,paneTilt.y,0.));
         float high=smoothstep(.02,.81,refl.y);
-        vec3 haze=mix(vec3(.816,.832,.859),vec3(.99,.48,.29),buildingDusk);
-        vec3 dome=mix(haze,mix(vec3(.193,.396,.692),vec3(.243,.183,.344),buildingDusk),high);
+        vec3 haze=mix(vec3(.80,.83,.87),vec3(.90,.56,.36),buildingDusk);
+        vec3 dome=mix(haze,mix(vec3(.225,.375,.585),vec3(.165,.205,.315),buildingDusk),high);
         ${sky?`vec2 uv=vec2(atan(refl.x,-refl.z)*.159154943+.678,.5+max(0.,asin(clamp(refl.y,-1.,1.))-.047)*.318309886);
         dome=mix(dome,textureLod(citySky,uv,1.64).rgb,.58*(1.-buildingDusk));`:''}
         dome=mix(dome,vec3(.288,.344,.389)*(1.-.41*high),weather*.87);
@@ -357,8 +363,8 @@ export function facadeLight(sky){
         reflected+=vec3(1.,.804,.591)*(pow(sun,119.)*.42+pow(sun,1200.)*4.4)*(1.-weather);
         float boost=fresnel*fresnel;
         float gain=.73+.58*boost+.21*buildingWet;
-        reflected*=mix(vec3(.76,.87,.96),vec3(1.,.824,.676),float(layer.z==3.));
-        outgoingLight+=reflected*reflectivity*glassMask*gain*vColor.rgb;
+        reflected*=mix(vec3(.84,.91,.96),vec3(1.,.88,.76),float(layer.z==3.));
+        outgoingLight+=reflected*reflectivity*glassMask*gain*skinTint;
       }
     }
   `
