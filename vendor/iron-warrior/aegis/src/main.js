@@ -29,6 +29,8 @@ import {aftermath} from './aftermath.js'
 import {createStats} from './stats.js'
 import {flightMoves} from './stunts.js'
 import {maneuvers} from './aero.js'
+import {makeFlight,footing,GRAVITY} from './flight-model.js'
+import {makeTremor} from './tremor.js'
 import {assemblyDuration,latches} from './assembly.js'
 import {prepare19} from './assets19.js'
 import {hangar} from './iron-hangar.js'
@@ -110,7 +112,7 @@ async function launch(){
  let glideAge=2,glidePose=0,glideSide=1,glidePrep=0,rollPulse=false,scuff=0,rollView=0
  let landing=0,braking=0,lastSpeed=0,strafe=0,kneel=0,dropView=2,impactAge=2,flare=0,plantView=0
  let rupture=null,ruptureCD=0,stutter=0,sprint=0,gripTravel=0
- const heading=new V(),lateral=new V()
+ const heading=new V(),lateral=new V(),motionEntry=new V()
  const gear=equipment({scene,hero,pos,vel,eye,camera,trace,heading,notify,fx,sound,
    recharge:inc=>{power=Math.min(1,power+inc)}})
  const externalFight=()=>!!(deckFight?.active||invasion?.active&&!invasion.won)
@@ -126,7 +128,7 @@ async function launch(){
     if(document.pointerLockElement===canvas)document.exitPointerLock()
   }})
  const stats=createStats({pos,vel,city,actions,blocks,enabled:!stepping,click:()=>sound.click()})
- const acro=flightMoves(sound)
+ const acro=flightMoves(sound),flight=makeFlight(),tremor=makeTremor()
  let boostLift=0,flightAngle=0,roofTone=0
  function overview(on){
    if(mode!=='home')return
@@ -289,7 +291,7 @@ async function launch(){
    return n+extra
  }
  function clearMotion(){
-   acro.reset();boostLift=flightAngle=roofTone=0
+   acro.reset();flight.reset();tremor.reset();boostLift=flightAngle=roofTone=0
    wingCarry=false;launchAssist=false;tracking=opening=0
    preload=brace=braceTimer=0;lastGust=-20;sprint=stutter=orbit=orbitHold=ramTargetCD=0;winding=queuedShot=false
    pos.copy(home);vel.set(0,0,0);yaw=0;pitch=-.066;turn=0;bank=0;boost=0
@@ -641,8 +643,8 @@ async function launch(){
    if(k==='Escape'||k==='KeyP')pause()
    if(k==='KeyF'){
      diving=false
-     flying=!flying
-     if(flying){if(landed)depart(0);landed=false;vel.y=Math.max(vel.y,11);pos.y+=.12}
+     if(landed&&!flying)preload=.001
+     else flying=!flying
    }
    if(k==='KeyQ'&&shockCD<=0&&actions.startAction('shock')){
      const center=eye(),r=17*kit.damage
@@ -672,10 +674,12 @@ async function launch(){
    requestLock();shootButton(e.button,true)
  })
  addEventListener('mouseup',e=>{if(e.button===0)lmb=false;if(e.button===2)rmb=false})
+ // Heavier frames sit deeper into the knees before the thrust can lift them.
+ const loadTime=()=>.15/Math.sqrt(kit.agility)
  function depart(forward){
-   boostLift=.22;vel.y=20
-   if(forward)vel.addScaledVector(direction(yaw,0),forward*6.2)
-   fx.wash(pos,kit.color,1,false);shake=Math.max(shake,.081)
+   boostLift=.34;flight.takeoff()
+   if(forward)vel.addScaledVector(direction(yaw,0),forward*2.6)
+   fx.wash(pos,kit.color,1,false);shake=Math.max(shake,.05)
    glare=Math.max(glare,.094)
  }
  function wallKick(side){
@@ -696,6 +700,8 @@ async function launch(){
      return
    }
    const priorAir=flying||!landed,fall=vel.y,approachSpeed=Math.hypot(vel.x,vel.z)
+   const priorLanded=landed,entry=motionEntry.copy(vel)
+   flight.mark(vel)
    let side=touch.side||pad.side||(+pressed('KeyD')-pressed('KeyA')),forward=touch.forward||pad.forward||(+pressed('KeyW')-pressed('KeyS'))
    acro.update(dt,flying&&!diving)
    if(acro.name&&actions.busy)acro.cancel()
@@ -743,38 +749,43 @@ async function launch(){
    if(!rolling)rollPulse=false
    if((climb>0||preload>0)&&!flying&&!rolling){
      preload+=dt
-     if(preload>=.115||!landed&&preload<.02){
-       const pushed=landed&&!launchAssist
-       actions.startAction('launch');flying=true;landed=false;vel.y=10;preload=0
-       if(pushed)depart(forward)
-       if(vel.y>0)pos.y+=.035
+     if(preload>=loadTime()||!landed&&preload<.02){
+       const pushed=landed
+       actions.startAction('launch');flying=true;landed=false;preload=0
+       if(pushed){vel.y=3;pos.y+=.035;depart(forward)}
      }
    }
    // Ranged attacks own the arms. Keep steering and the flight motor live.
-   const fast=pressed('ShiftLeft','ShiftRight')&&(!actions.busy||actions.rangedFire)
+   const fast=pressed('ShiftLeft','ShiftRight')&&(!actions.busy||actions.rangedFire||!flying&&actions.striking)
    sprint=damp(sprint,+(!flying&&fast),10,dt)
    if(climb>0)diving=false
    const skid=pressed('AltLeft','AltRight')
    aero.update(dt,flying&&!diving,skid,vel)
    const burning=flying&&((fast&&!lockedOut&&!skid)||aero.dash)&&!diving
-   if(!flying||diving||acro.name||actions.busy&&!actions.rangedFire) aero.levelBank(dt)
-   else aero.steer(dt,burning&&!lmb,side||-look,-turn,vel.length())
    if(burning&&!forward&&!side&&!climb)forward=1
    aero.trim(dt,!forward&&!climb&&!side&&!burning&&!lmb&&!rmb&&!actions.busy,skid,vel,lateral,heading,flying&&!diving)
    if(!wasBoost&&burning&&!aero.dash&&opening<.6)aero.ignition(pos,heading,vel,suit?kit.color:null)
    wasBoost=burning
    power=clamp(power+(burning?-kit.charge:.245)*dt,0,1)
-   if(suit===1&&flying&&!burning&&vel.length()>32)power=Math.min(1,power+.44*dt)
+   if(kit.sport&&flying&&!burning&&vel.length()>32)power=Math.min(1,power+.44*dt)
    if(power===0)lockedOut=true
    if(power>.28)lockedOut=false
    boost=damp(boost,+burning,burning?9:5,dt)
    turn=damp(turn,0,7,dt)
-   bank=damp(bank,(turn-side*.39+look*.37)*(flying?1:.18),7,dt)
+   // Lean until the thrust line carries both the weight and the turn. The stick adds a little at once,
+   // so the roll starts on the same frame as the input and the load finishes it.
+   const lean=flying?clamp(-Math.atan2(flight.load.dot(lateral),GRAVITY*1.5)*.82+turn*.3-side*.1+look*.12,-1.05,1.05):(turn-side*.39+look*.37)*.18
+   bank=damp(bank,lean,7.5,dt)
    let dest=direction(yaw,flying?pitch:0).multiplyScalar(forward).addScaledVector(lateral,side*.96)
    if(flying)dest.y+=climb*.93
    if(dest.lengthSq()>1)dest.normalize()
-   const speed=flying?(burning?kit.boost:kit.cruise):(fast?kit.sprint:kit.run)*(forward<0?.72:1)
+   const speed=flying?(burning?kit.boost:kit.cruise):(fast?kit.sprint:climb<0?kit.walk:kit.run)*(forward<0?.72:1)
    dest.multiplyScalar(speed)
+   // Coming down on the jets, the pilot flares and lets the thrust take the weight before the boots touch.
+   if(flying&&climb<0&&!forward&&!side&&!burning){
+     const below=trace(eye(),down,46,0,true)
+     if(below)dest.clampLength(0,3.4+Math.sqrt(46*kit.agility*Math.max(0,below.distance-1.05)))
+   }
    // Spread wings conserve forward speed. A turn, brake, landing or losing
    // forward input lets the pilot stop normally. No thrust is added at rest.
    wingCarry=false
@@ -787,24 +798,26 @@ async function launch(){
    }
    actions.move(dest,dt)
    if(gear.latched&&(!flying||diving||acro.name||actions.holding||actions.busy&&!actions.rangedFire))gear.release()
-   if(diving)vel.set(0,-91,0)
+   if(diving){vel.x=damp(vel.x,0,7,dt);vel.z=damp(vel.z,0,7,dt);vel.y=Math.max(-91,Math.min(vel.y,-24)-210*dt)}
    else if(flying){
      if(gear.latched){
        // Retain lateral momentum, allow steering around building corners.
        vel.lerp(dest,1-Math.exp(-dt*1.84))
        gear.pull(dt)
      }else if(!acro.move(dt,vel,dest)&&!aero.move(dt,vel,dest,burning)){
-       if(boostLift>0&&climb>=0)dest.y=Math.max(dest.y,8.5*boostLift/.22)
-       vel.lerp(dest,1-Math.exp(-dt*(burning?kit.throttle:dest.lengthSq()<.01?6.6:5.8)))
+       flight.step(dt,pos,vel,dest,kit,burning)
      }
    }
    else{
-     vel.x=damp(vel.x,dest.x,15,dt);vel.z=damp(vel.z,dest.z,15,dt)
+     footing(dt,vel,dest,kit,priorLanded)
      vel.y=Math.max(-68,vel.y-34*dt)
    }
    boostLift=Math.max(0,boostLift-dt)
    landed=false
-   const delta=vel.clone().multiplyScalar(dt)
+   // Average the two ends of the tick so 30, 60 and 144 Hz fly the same path.
+   const delta=vel.clone()
+   if(flying&&!diving&&!acro.name&&!aero.busy)delta.lerp(entry,.5)
+   delta.multiplyScalar(dt)
    if(delta.lengthSq()>1e-10){
      let v=delta.clone().normalize(),len=delta.length(),impact
      // Three vertical samples keep the boots and torso out of intact floors.
@@ -897,7 +910,7 @@ async function launch(){
    landing=damp(landing,0,6,dt)
    if(landed&&priorAir&&fall<-3){
      if(fall< -8)alarm(pos,clamp(11-fall*.61,16,42))
-     if(suit===2&&fall< -17){
+     if(kit.heavy&&fall< -17){
        fx.wave(pos,11);sound.combat('absorb')
        actions.incidents.area(pos,9,28,up)
        city.gust(pos,10)
@@ -949,8 +962,9 @@ async function launch(){
    // The wings bleed speed in level flight. Do not interpret that drag
    // as an air brake while W is still held or the pilot pitches up.
    const trim=braced||wingCarry
-   braking=damp(braking,trim?0:clamp((lastSpeed-current)/dt/160,0,1),trim?24:7,dt)
+   braking=damp(braking,trim?0:flying?flight.brake:clamp((lastSpeed-current)/dt/160,0,1),trim?24:12,dt)
    strafe=damp(strafe,side,9,dt);lastSpeed=current
+   flight.watch(dt,vel)
    shotDelay-=dt;ramDelay-=dt;shockCD-=dt;ramTargetCD-=dt
    if(burning&&actions.incidents.active&&ramTargetCD<=0&&current>33){
      const n=actions.incidents.area(eye(),2.15,78*kit.damage,heading,'ram')
@@ -1010,9 +1024,9 @@ async function launch(){
    hero.update(dt,{time,transport:port.carry,deckLoad,deckAge:launchAge,kneel,flare,skate:glidePose,skateSide:glideSide,skatePrep:glidePrep,ready,windup,runwayBound,launchChase,
      glideWing:clearRun?T.MathUtils.smoothstep(launchAge,.04,.22)*(1-T.MathUtils.smoothstep(gate,8,66))*
        (1-.764*T.MathUtils.smoothstep(launchAge,.27,.54)*(1-T.MathUtils.smoothstep(gate,-64,-16))):0,
-     cover,ignition:opening,chargeLift:Math.max(deckLoad*.62,Math.min(1,preload/.105)),arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,speed:vel.length(),
+     cover,ignition:opening,chargeLift:Math.max(deckLoad*.62,Math.min(1,preload/.15)),arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,speed:vel.length(),
      shotDelay,winding,twinPulse:suit===11&&((winding?hand+1:hand)%3===0),shieldLife:gear.shieldLife,tetherTarget:gear.target,pathPitch:freeFlight&&ranged?actualPitch:undefined,sightPitch:pitch,
-      pathYaw:flightAngle,loop:acro.loop,cork:acro.cork,wallKick:acro.kick,liftBurst:boostLift/.22,
+      pathYaw:flightAngle,loop:acro.loop,cork:acro.cork,wallKick:acro.kick,liftBurst:boostLift/.34,
      run:landed?run:0,fly:+flying,boost,bank,aim,fire,pitch:circuit||screw?0:fire>.1||['chest','salvo','beam','flame'].includes(actions.state.action)?pitch:actualPitch,suit,
      ...actions.state,breach:brace,grounded:landed,sprint,turn,vy:vel.y,hand:winding?hand%2:Math.max(0,hand-1)%2,
      strafe,brake:braking,land:Math.max(landing,preload*.36*8),drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,dive:+diving,vertical:clamp(vel.y/20,-1,1)})
@@ -1366,7 +1380,7 @@ async function launch(){
      if(blocks.update(dt))view.shadow()
      stats.update(dt,flying,landed,port.carry)
      debris.update(dt,camera)
-     sound.update(flying,vel.length(),boost,mode==='play',{spill:works30.flood.open?Math.max(0,1-Math.hypot(pos.x-858,pos.z+1116)/260):0,laser:rmb&&suit!==26&&actions.canFire,pulse:lmb&&!rmb&&actions.canFire,flame:actions.state.action==='flame',stride:hero.stridePhase,drift:aero.drift,dive:+diving,roll:aero.roll,turn,grounded:landed,suit,altitude:pos.y,action:actions.state.action,vertical:vel.y,charge:Math.max(deckLoad,Math.min(1,preload/.105)),cover:roofTone,glide:wingCarry,runway:launchAssist&&pressed('ShiftLeft','ShiftRight')&&pressed('KeyW')})
+     sound.update(flying,vel.length(),boost,mode==='play',{spill:works30.flood.open?Math.max(0,1-Math.hypot(pos.x-858,pos.z+1116)/260):0,laser:rmb&&suit!==26&&actions.canFire,pulse:lmb&&!rmb&&actions.canFire,flame:actions.state.action==='flame',stride:hero.stridePhase,drift:aero.drift,dive:+diving,roll:aero.roll,turn,grounded:landed,suit,altitude:pos.y,action:actions.state.action,vertical:vel.y,charge:Math.max(deckLoad,Math.min(1,preload/.15)),cover:roofTone,glide:wingCarry,runway:launchAssist&&pressed('ShiftLeft','ShiftRight')&&pressed('KeyW')})
      view.render(time,pos,Math.min(1,vel.length()/110),turn,vel)
    }
    if(!stepping)requestAnimationFrame(frame)

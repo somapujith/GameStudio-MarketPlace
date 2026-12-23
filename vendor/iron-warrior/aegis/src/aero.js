@@ -67,7 +67,7 @@ export function maneuvers(scene,sound){
    const speed=v.length(),horizontal=Math.hypot(v.x,v.z)
    const prev=coast
    coast=air&&!active&&!skid&&burst<=0&&idle?coast+dt:0
-   if(coast>0&&prev===0&&speed>38&&v.dot(forward)>speed*.51){
+   if(coast>0&&prev===0&&speed>50&&v.dot(forward)>speed*.51){
      brakeAge=0;arrest=true
    }
    if(coast===0||!air)arrest=false
