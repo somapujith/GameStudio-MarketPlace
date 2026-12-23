@@ -4,9 +4,11 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "dev:lan": "vite --host 0.0.0.0",
-    "build": "vite build",
+    "dev": "node scripts/iron-warrior/build.mjs && vite",
+    "dev:lan": "node scripts/iron-warrior/build.mjs && vite --host 0.0.0.0",
+    "build": "node scripts/iron-warrior/build.mjs && vite build",
+    "build:iron-warrior": "node scripts/iron-warrior/build.mjs",
+    "assets:iron-warrior": "node scripts/iron-warrior/prepare-assets.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "sim": "node scripts/simulate.js",
@@ -35,7 +37,11 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/oxanium": "^5.3.1",
     "@vitejs/plugin-react": "^6.1.2",
+    "esbuild": "^0.28.2",
+    "three-aegis": "npm:three@0.186.1",
     "vite": "^8.3.4",
     "vitest": "^5.0.5",
     "wrangler": "^4.151.1"

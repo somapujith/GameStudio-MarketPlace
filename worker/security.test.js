@@ -56,12 +56,14 @@ describe('public/_headers', () => {
     expect(csp['img-src']).toEqual(expect.arrayContaining(["'self'", 'data:']));
   });
 
-  it('CSP is otherwise tight: no unsafe-eval, no wildcard scripts, no framing, no plugins', () => {
+  it('CSP keeps scripts tight and permits only same-origin game framing', () => {
     expect(csp['default-src']).toEqual(["'self'"]);
     expect(csp['script-src']).not.toContain("'unsafe-inline'");
     expect(csp['script-src']).not.toContain("'unsafe-eval'");
     expect(csp['script-src'].some((s) => s === '*' || s === 'https:')).toBe(false);
-    expect(csp['frame-ancestors']).toEqual(["'none'"]);
+    expect(csp['frame-ancestors']).toEqual(["'self'"]);
+    expect(all.headers['X-Frame-Options']).toBe('SAMEORIGIN');
+    expect(csp['frame-src']).toEqual(["'self'", 'https://accounts.google.com/gsi/']);
     expect(csp['object-src']).toEqual(["'none'"]);
     expect(csp['base-uri']).toEqual(["'self'"]);
   });

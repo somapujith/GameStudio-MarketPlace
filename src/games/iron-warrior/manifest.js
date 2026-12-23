@@ -1,0 +1,35 @@
+import {IronWarriorCover,IronWarriorIcon} from './art.jsx';
+
+export default {
+  id: 'iron-warrior',
+  name: 'Iron Warrior',
+  tagline: 'Choose your armor. Own the skyline.',
+  description: 'Step into an illuminated high-tech armory, choose from thirteen supplied suit models, and deploy into a living, destructible city. Launch from the tower, boost through the skyline, fire palm pulses and beams, and unleash a shoulder salvo. Explore freely, fight street encounters, defend the city against an invasion, or race through flight gates.',
+  category: 'arcade',
+  status: 'live',
+  solo: true,
+  orientation: 'landscape',
+  players: {min:1,max:1},
+  duration: 'Free flight',
+  theme: {accent:'#d5a565',accent2:'#7bdce9',bg:'#081521'},
+  art: {cover:IronWarriorCover,icon:IronWarriorIcon},
+  modes: {friends:false,open:false},
+  loaders: {soloGame:()=>import('./IronWarriorGame.jsx')},
+  features: ['13 armor models','Workshop armory','Open-city flight','Destructible city','Flight and combat','Keyboard, controller and touch'],
+  publisher: 'Jalebi Games',
+  languages: ['English'],
+  platforms: ['Desktop','Tablet','Phone'],
+  tags: ['Flight simulator','Powered armor','Superhero','3D','Open city','Single player'],
+  highlights: [
+    {icon:'gamepad',title:'Your own hall of armor',text:'Select a supplied suit on a circular workshop platform, surrounded by illuminated display bays and robotic service arms.'},
+    {icon:'compass',title:'A city to explore',text:'Launch from the tower, fly over bridges and the harbor, visit the skyport, and find a place to land.'},
+    {icon:'bolt',title:'Four ways to play',text:'Free flight, city patrol, invasion defense and timed flight gates use the same flight and combat systems.'},
+  ],
+  howToPlay: [
+    {icon:'gamepad',title:'Choose your frame',text:'Select a suit in the armory, choose a mode and press Deploy suit. The selected model is used during gameplay.'},
+    {icon:'compass',title:'Take flight',text:'Use WASD and the mouse to move and steer. Space lifts off, C descends, Shift boosts, and F toggles flight. Hold W + Shift to launch from the tower.'},
+    {icon:'bolt',title:'Bring the firepower',text:'Left mouse fires a palm pulse; right mouse fires beams. Press 2 for a shoulder salvo. H opens the complete flight and combat manual.'},
+    {icon:'play',title:'Return to the workshop',text:'Press Escape to pause, then Main menu to change armor. On touch devices, use the on-screen flight controls.'},
+  ],
+  gallery: [{kind:'cover',caption:'The Iron Warrior workshop and armor collection'},{kind:'board',caption:'Iron Warrior armor emblem'}],
+};

@@ -1,0 +1,7 @@
+.iron-warrior-game{position:fixed;inset:0;background:#060e18;color:#d7e8ee;isolation:isolate}
+.iron-warrior-game>iframe{display:block;width:100%;height:100%;border:0;background:#060e18}
+.iron-warrior-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:17px;background:#060e18;font-family:'Inter Variable',Arial,sans-serif;text-align:center;padding:24px}
+.iron-warrior-loading>strong{font-size:clamp(24px,4vw,39px);letter-spacing:.13em;font-weight:650}.iron-warrior-loading>p{color:#819eb3;font-size:12px;margin:0 0 12px;line-height:1.7;max-width:50ch}
+.iron-warrior-loading a{color:#a3cbd9;text-decoration:none;font-size:11px;border-bottom:1px solid #496579;padding-bottom:6px}.iron-warrior-loading a:hover{color:white}.iron-warrior-reactor{width:49px;height:49px;border:1px solid #345567;border-top:2px solid #a5e4f0;border-radius:50%;animation:iw-loading-spin 1.4s linear infinite;box-shadow:0 0 30px #7bdce918}
+.iron-warrior-error>strong{font-size:25px;letter-spacing:0}.iron-warrior-error>div{display:flex;align-items:center;gap:22px}.iron-warrior-error button{border:1px solid #cfb086;color:#20170f;background:#d7af75;border-radius:4px;padding:10px 24px;font:inherit;cursor:pointer}
+@keyframes iw-loading-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.iron-warrior-reactor{animation:none}}
