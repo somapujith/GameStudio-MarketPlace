@@ -55,7 +55,9 @@ function shelters(){
     // The extra layer is reserved for this orthographic camera only.
     roofs.clear()
     scene.traverseVisible(o=>{
-      if(!o.isMesh||o.material?.transparent||o.material?.visible===false)return
+      // The next shadow pass inherits the light set of this one: an empty set would build every shadow program again.
+      if(o.isLight)o.layers.enable(layer)
+      if(!o.isMesh||o.isSkinnedMesh||o.material?.transparent||o.material?.visible===false)return
       if(o.castShadow||o.material===city?.pavement||o.material===city?.divot||
         (o.receiveShadow&&o.isInstancedMesh)){
         o.layers.enable(layer)
@@ -203,7 +205,9 @@ function droplets(scene,climate) {
       ripples.instanceCount=Math.floor(geometry.instanceCount*.105)
       streaks.visible=true;rings.visible=true
     },
-    get frames(){return cover.frames}
+    get frames(){return cover.frames},
+    /** Draws the roof map once around each place, so the first rain of a flight compiles nothing. */
+    warm(renderer,places,city,blocks){for(const position of places)cover.redraw(renderer,scene,{position},city,blocks,climate.clock.value,true)}
   }
 }
 
@@ -268,6 +272,7 @@ export function seasonalLight(scene,sun,rim,hemi,sunDir,dusk){
     get mode(){return mode},
     get state(){return {mode,elapsed,storm:storm.value,rain:rain.value,mist:mist.value,wetness:wetness.value,shelterFrames:drops.frames}},
     hide:drops.hide,
+    warm(renderer,places){drops.warm(renderer,places,city,blocks)},
     rain(renderer,camera,dirty){drops.show(renderer,camera,city,blocks,dirty)}
   }
 }

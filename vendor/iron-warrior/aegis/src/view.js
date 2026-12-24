@@ -358,11 +358,14 @@ export async function makeView(canvas,video) {
   // The first shadow of the city needs a drawn depth map: PCF samplers must never see an empty fallback texture.
   const prime=primer(renderer,scene,camera,reflected,compile,()=>{lastShadow=-Infinity;dirty=true})
   let drawn=new WeakSet()
+  // The deck and the middle of the city: between them they hold every kind of mesh that keeps rain off.
+  const wetSpots=[new T.Vector3(-166,31,-997),new T.Vector3(0,30,320)]
   /** Gets the world (and the given detached roots) onto the GPU while a menu covers it. rush() finishes it without pauses. */
   async function warm(roots=[]){
     await prime.run([...(scene.userData.flightPrograms||[]),...roots],drawn)
     await new Promise(requestAnimationFrame)
     fx.warmClouds(scene,camera)
+    weather.warm(renderer,wetSpots)
   }
   /** After a lost context three.js uploads everything again on demand. Shadows and mirrors have to start over. */
   function restore(){drawn=new WeakSet();lastShadow=stamp=wetStamp=-Infinity;dirty=true}
