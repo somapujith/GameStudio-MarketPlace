@@ -446,7 +446,8 @@ export function wearArmor(fit,pilot,frame,neutral){
   }
   const D=rest.map(()=>new Q()),P=rest.map(p=>p.clone()),undo=neutral.rotation.map(q=>q.clone().invert());
   const offset=rest.map((p,i)=>{const parent=i<CORE?PARENT[i]:fit.digits[i-CORE].parent;return parent<0?null:p.clone().sub(rest[parent]);});
-  const ONE=new V(1,1,1),v=new V(),q=new Q(),lift=[0,0];
+  // Width of each bone's part around its own axis. The man in the suit is slimmed wherever armor still covers him.
+  const girth=new Float32Array(total).fill(1),wide=new V(1,1,1),v=new V(),q=new Q(),lift=[0,0];
   const roll=[0,0],forearm=[0,1].map(s=>rest[WRIST+s*SIDE].clone().sub(rest[ELBOW+s*SIDE]).normalize());
   const legs=[0,1].map(s=>rest[BOOT+s*SIDE].y-neutral.position[BOOT+s*SIDE].y);
   const chestRest=fit.anchors.chest.clone().sub(rest[SPINE]),topRest=fit.anchors.tops.map(p=>p.clone().sub(rest[SPINE]));
@@ -479,7 +480,7 @@ export function wearArmor(fit,pilot,frame,neutral){
       D[i].copy(frame.rotation[d.wrist]).multiply(q).multiply(d.undo);
       P[i].copy(offset[i]).applyQuaternion(D[d.parent]).add(P[d.parent]);
     }
-    for(let i=0;i<total;i++)bones[i].matrix.compose(P[i],D[i],ONE);
+    for(let i=0;i<total;i++)bones[i].matrix.compose(P[i],D[i],wide.set(girth[i],1,girth[i]));
     for(let s=0;s<2;s++){
       const w=WRIST+s*SIDE,b=BOOT+s*SIDE,limb=frame.limbs[s],spot=fit.anchors.spots[s];
       anchor(limb.palm,frame.position[w],frame.rotation[w],v.copy(P[w]));limb.palm.position.add(spot.palm);
@@ -494,5 +495,5 @@ export function wearArmor(fit,pilot,frame,neutral){
   // Thighs and shins can differ by different amounts (Hulkbuster 1.18 and 1.37), so the hip height counts as well.
   const leg=at=>at(THIGH).distanceTo(at(KNEE))+at(KNEE).distanceTo(at(BOOT)),limbs=leg(k=>rest[k])/leg(k=>neutral.position[k]);
   const ratio=(limbs+rest[THIGH].y/neutral.position[THIGH].y)/2;
-  return {group,update,legs:ratio,skeleton,rest,release(){group.removeFromParent();skeleton.dispose();}};
+  return {group,update,legs:ratio,skeleton,rest,girth,release(){group.removeFromParent();skeleton.dispose();}};
 }

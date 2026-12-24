@@ -5,7 +5,10 @@ import {breathe} from './upload.js'
 // inside, because they all share the small skeleton of iron-rig.js: pelvis, spine, head, then arm, elbow, wrist,
 // thigh, knee and boot for each side, then the fingers.
 export const HELMET=0,CHEST=1,BACK=2,HIPS=3,SHOULDER=4,GAUNTLET=6,THIGH=8,BOOT=10,PLATES=12
+export const SLIM=.66
 const LIMB=[SHOULDER,GAUNTLET,GAUNTLET,THIGH,BOOT,BOOT],BONE=[2,1,1,0,3,9,4,10,6,12,7,13]
+// The plates next to each plate. The man shows a little further than he is bare, so no cut edge is ever in sight.
+const NEXT=[[CHEST,BACK],[BACK,HIPS,HELMET],[CHEST,HIPS,HELMET],[CHEST,BACK,THIGH,THIGH+1],[CHEST,BACK,GAUNTLET],[CHEST,BACK,GAUNTLET+1],[SHOULDER],[SHOULDER+1],[HIPS,BOOT],[HIPS,BOOT+1],[THIGH],[THIGH+1]]
 /** The bone each plate rides on. */
 export const boneOf=plate=>BONE[plate]
 
@@ -70,10 +73,20 @@ export function wardrobe(fit,worn){
     m.boundingSphere=part.geometry.boundingSphere;m.bind(bones,bind);return m
   }
   const live=list.map(plate=>{const g=new T.Group();for(const part of plate.parts)g.add(mesh(part,skeleton));group.add(g);return g})
-  const turn=new T.Matrix4(),v=new T.Vector3()
+  const turn=new T.Matrix4(),v=new T.Vector3(),bared=new Set()
   return {
     group,
     show(k,on){live[k].visible=on},
+    /** Uncovers the man under a plate. He is slim under the armor that is still on and fills out where it is gone. */
+    bare(k){bared.add(k);live[k].visible=true;for(const n of NEXT[k])live[n].visible=true},
+    fill(dt){
+      const {girth}=worn,step=1-Math.exp(-dt*11)
+      for(let i=0;i<girth.length;i++){
+        const own=i===0?HIPS:i===2?HELMET:i<15?LIMB[(i-3)%6]+(i>8?1:0):GAUNTLET+fit.digits[i-15].side
+        const to=i===1?(bared.has(CHEST)?bared.has(BACK)?1:.84:SLIM):bared.has(own)?1:SLIM
+        girth[i]+=(to-girth[i])*step
+      }
+    },
     /** World position of a plate's middle, and its half size along a world direction. */
     middle(k,out){const b=boneOf(k);return out.copy(list[k].center).sub(rest[b]).applyMatrix4(skeleton.bones[b].matrixWorld)},
     reach(k,dir){const b=skeleton.bones[boneOf(k)].matrixWorld,h=list[k].half;v.copy(dir).transformDirection(turn.copy(b).invert());return Math.abs(v.x)*h.x+Math.abs(v.y)*h.y+Math.abs(v.z)*h.z},

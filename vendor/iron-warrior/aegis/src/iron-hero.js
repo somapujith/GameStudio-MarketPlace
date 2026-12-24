@@ -4,7 +4,7 @@ import {createHero as createPilot} from './hero.js';
 import {armorCatalog} from './iron-suits.js';
 import {fitArmor,pilotFrame,wearArmor} from './iron-rig.js';
 import {upload} from './upload.js';
-import {preparePlates,wardrobe} from './strip36.js';
+import {preparePlates,wardrobe,SLIM} from './strip36.js';
 
 const loader=new GLTFLoader();
 // Embedded GLB images already have img-src blob permission. Use image
@@ -111,7 +111,7 @@ export async function createHero(scene){
       man=wearArmor(person.fit,pilot,frame,neutral);pilot.root.add(man.group);
       for(const o of man.group.children)if(o.isMesh)o.visible=false;
       for(const o of current.group.children)if(o.isMesh)o.visible=false;
-      suitPlates=wardrobe(worn,current);manPlates=wardrobe(person.fit,man);
+      suitPlates=wardrobe(worn,current);manPlates=wardrobe(person.fit,man);man.girth.fill(SLIM);
       current.group.add(suitPlates.group);man.group.add(manPlates.group);
       man.update();current.update();
     },

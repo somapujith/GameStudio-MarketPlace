@@ -39,7 +39,7 @@ export default {
     {kind:'image',src:'/iron-warrior/cover.png',caption:'Iron Warrior · promotional cover artwork'},
     {kind:'image',src:'/iron-warrior/gallery/armory.png',caption:'The workshop · choose from 13 supplied armor models'},
     {kind:'image',src:'/iron-warrior/gallery/hulkbuster.png',caption:'Hulkbuster · heavy containment platform'},
-    {kind:'image',src:'/iron-warrior/gallery/tower.png',caption:'Tower launch deck · prepare for takeoff'},
+    {kind:'image',src:'/iron-warrior/gallery/tower.png',caption:'Home tower · land on the pad and robot arms take the suit off'},
     {kind:'image',src:'/iron-warrior/gallery/flight.png',caption:'Open-city flight · boost above the harbor'},
     {kind:'image',src:'/iron-warrior/gallery/missiles.png',caption:'Shoulder salvo · aerial combat'},
   ],

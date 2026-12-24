@@ -10,11 +10,9 @@ const X=site.x,Y=155.98,PAD=110.8,DOOR=138.5,END=141.2,PACE=2.02,RAIL=1.95,DEEP=
 const FIRST=1.3,EVERY=.8
 // Plate, side of the walkway the arm comes from (+1 is +x), where the hand meets the plate and how far ahead the carriage stands.
 const PLAN=[[GAUNTLET+1,-1,[-1,.12,.2],.35],[GAUNTLET,1,[1,.12,.2],.35],[SHOULDER+1,-1,[-1,.35,0],-.3],[SHOULDER,1,[1,.35,0],-.3],
-  [HELMET,-1,[-.6,.72,-.35],-.5],[CHEST,1,[.6,.08,.8],1.05],[BACK,-1,[-.6,.12,-.8],-1.05],[HIPS,1,[1,.05,-.2],-.2],
+  [HELMET,-1,[-.34,.92,-.2],-.5],[CHEST,1,[.6,.08,.8],1.05],[BACK,-1,[-.6,.12,-.8],-1.05],[HIPS,1,[1,.05,-.2],-.2],
   [THIGH+1,-1,[-1,.05,.1],.3],[THIGH,1,[1,.05,.1],.3],[BOOT+1,-1,[-1,.12,0],0],[BOOT,1,[1,.12,0],0]]
   .map(([plate,side,dir,ahead],i)=>({plate,side,dir:new T.Vector3(...dir).normalize(),ahead,at:FIRST+i*EVERY}))
-// What shows of the man once a plate is off. The helmet also bares his neck.
-const BARES={[HELMET]:[HELMET,CHEST,BACK],[CHEST]:[HIPS]}
 const SLOTS=[1.2,.4,-.4,-1.2],LAST=PLAN.at(-1).at
 const {min,max,sin,PI,hypot}=Math,clamp=(v,a=0,b=1)=>min(b,max(a,v)),ease=(v,a,b)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)}
 
@@ -176,7 +174,7 @@ export function createDock(scene,{hero,fx,sound,kit,notify,done}){
   function release(job){
     job.off=true;gone++;job.grip=touchPoint.clone();job.z=z
     job.piece=hero.dress.plates.take(job.plate,scene)
-    for(const k of [job.plate,...BARES[job.plate]||[]])hero.dress.man.show(k,true)
+    hero.dress.man.bare(job.plate)
     if(job.plate>=BOOT&&gone===PLAN.length)hero.dress.barefoot=true
     sound.latch(job.plate===CHEST||job.plate===HELMET?9:2+job.plate%6)
   }
@@ -186,6 +184,7 @@ export function createDock(scene,{hero,fx,sound,kit,notify,done}){
     drawSparks(dt)
     if(mode==='idle'||mode==='descend')return
     if(mode==='walk'&&!begun){begun=true;hero.dress.begin();for(let k=0;k<12;k++)hero.dress.man.show(k,false)}
+    if(hero.dress.man)hero.dress.man.fill(dt)
     arms.group.visible=true
     const leaving=mode==='leave',s=t;let any=false
     crew.forEach((arm,i)=>{
