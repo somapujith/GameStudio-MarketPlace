@@ -14,7 +14,7 @@ export const suitBytes=index=>BYTES[armorCatalog[index].id]||0;
 export const CONTACT=.28;
 // Only suits under a megabyte stand in the background. Order: near, middle, far, left before right.
 const SHOWN=['mark-5','mark-3','mark-1','mark-42','mark-18','bleeding-edge'].map(id=>armorCatalog.findIndex(s=>s.id===id));
-const DEPTH=[-3.1,-5.8,-9.2],TOP=.02,FOV=34,STANCE=2.76;
+const DEPTH=[-3.1,-5.8,-9.2],TOP=.014,FOV=34,STANCE=2.76;
 const mass=index=>clamp(armorCatalog[index].damage,.9,1.8);
 
 // Filled by hangar(). The armory interface drives the bay through it.
@@ -151,7 +151,7 @@ export function hangar(world,hero){
   const rayBoxes=bays.map(b=>{const m=new T.Mesh(new T.BoxGeometry(INNER.w,INNER.h,INNER.d),new T.MeshBasicMaterial({visible:false}));m.position.y=INNER.floor+INNER.h/2;m.userData.bay=b;b.group.add(m);add(b.group);return m;});
   const displayMaterials=new Map();
   function displayMaterial(source){
-    if(!displayMaterials.has(source)){const m=source.clone();m.envMapIntensity=.62;displayMaterials.set(source,m);}
+    if(!displayMaterials.has(source)){const m=source.clone();m.userData.full={color:m.color.clone(),emissive:m.emissiveIntensity};displayMaterials.set(source,m);}
     return displayMaterials.get(source);
   }
   let stocking=false;
@@ -168,7 +168,7 @@ export function hangar(world,hero){
         bay.half=size.x/2;bay.model=model;bay.size=size;
         model.traverse(o=>{if(o.isMesh){o.material=displayMaterial(o.material);o.castShadow=false;}});
         model.rotation.y=PI;model.position.set(mid.x,INNER.floor*bay.fit+.004,INNER.z*bay.fit+mid.z);
-        bay.group.add(model);dirty=true;
+        bay.materials=[...new Set(model.children.map(o=>o.material))];bay.group.add(model);dirty=true;
       }catch{ bay.failed=true; /* An empty, lit cradle is an acceptable stand-in; choosing the suit itself reports the failure. */ }
       await new Promise(done=>setTimeout(done,30));
     }
@@ -178,12 +178,12 @@ export function hangar(world,hero){
   // ---- State -----------------------------------------------------------------------------------------------------
   let chosen=0,expanded=false,dirty=true,shown=null,quality=null,nested=false;
   let yaw=0,spin=0,held=false,zoom=0,zoomTo=0,panX=0,panY=0,panXTo=0,panYTo=0;
-  let arrive=9,leaving=-1,waiting=false,flash=0,sink=0,sinkSpeed=0,nudge=0,reveal=1,revealTo=1,landed=true;
+  let arrive=9,arrivedAt=-1e5,leaving=-1,waiting=false,flash=0,sink=0,sinkSpeed=0,nudge=0,reveal=1,revealTo=1,landed=true;
   let size=new V(.83,1.94,.58),height=1.94,distance=5,stamp=0,shadowAge=1,tick=0;
   let insets={left:0,right:0,top:0,bottom:0};
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)'),contact=new Set();
+  const stepped=location.hash==='#capture',reduced=matchMedia('(prefers-reduced-motion: reduce)'),contact=new Set();
   const matrix=new T.Matrix4(),turn=new T.Quaternion(),up=new V(0,1,0),at=new V(),grow=new V(),foot=new V();
-  const listener=event=>{chosen=event.detail.index;arrive=0;landed=false;leaving=-1;waiting=false;hero.root.visible=true;measure(chosen);dirty=true;};
+  const listener=event=>{chosen=event.detail.index;if(waiting)yaw=spin=0;arrive=0;arrivedAt=performance.now();landed=false;leaving=-1;waiting=false;hero.root.visible=true;measure(chosen);dirty=true;};
   addEventListener('iron-warrior:suit-ready',listener);
   async function measure(index){
     try{const fit=await loadArmor(index);if(index!==chosen)return;fit.bounds.getSize(size);dirty=true;}catch{}
@@ -212,11 +212,11 @@ export function hangar(world,hero){
       const d=usual-DEPTH[r],s=px(d),body=.44*s;
       rows.push({s,body});
     }
-    // Near suits stand beside the panels, far suits beside the hero. A cradle may run behind a panel, but no frame may cross another
-    // suit, so the middle pair appears only where the window is wide enough.
-    const frameHalf=INNER.w/2+.19,inner=heroHalf+16,outer=half-10,c0=outer-rows[0].body,c2=inner+rows[2].body;
+    // Near cradles stand clear of the panels, far suits beside the hero. No frame may cross another suit, so the far and middle
+    // pairs appear only where the window is wide enough.
+    const frameHalf=INNER.w/2+.19,inner=heroHalf+16,outer=half-2,c0=outer-frameHalf*rows[0].s,c2=inner+rows[2].body;
     const nearEdge=c0-frameHalf*rows[0].s,farEdge=c2+rows[2].body,c1=Math.max(farEdge+frameHalf*rows[1].s,(farEdge+nearEdge)/2);
-    const centres=[c0,c1,c2],room=[c0-rows[0].body>inner,c1+rows[1].body<nearEdge,farEdge<nearEdge];
+    const centres=[c0,c1,c2],room=[nearEdge>inner-frameHalf*.3*rows[0].s,c1+rows[1].body<nearEdge,farEdge<nearEdge];
     const heroNow=size.x*.54*px(distance)*1.02+6;
     bays.forEach((b,i)=>{
       b.x=b.side*centres[b.row]/rows[b.row].s;b.angle=Math.atan2(-b.x,usual-b.z)*1.15;
@@ -264,7 +264,8 @@ export function hangar(world,hero){
     stage.distance=damp(stage.distance,distance,6,dt);
 
     // Arrival: contact at CONTACT, then the platform gives and recovers.
-    arrive+=dt;
+    // Real time, like the pilot's own drop, so a slow frame cannot pull the two apart. Captures advance by step.
+    arrive=stepped?arrive+dt:(performance.now()-arrivedAt)/1000;
     if(!landed&&arrive>=CONTACT){
       landed=true;const w=mass(chosen);flash=calm?.25:1;burst.material.uniforms.age.value=0;burst.material.uniforms.weight.value=calm?0:w;
       if(!calm){sinkSpeed=-.34*w;nudge=w;}
@@ -275,7 +276,7 @@ export function hangar(world,hero){
     platform.position.y=sink;
     burst.material.uniforms.age.value+=dt;burst.visible=burst.material.uniforms.age.value<2;
     hero.root.rotation.y+=yaw;deck.disc.rotation.z=hero.root.rotation.y-STANCE;
-    hero.root.position.y+=sink+TOP-.028;
+    hero.root.position.y+=sink;
     clamp3.visible=false;
     if(leaving>=0){
       leaving+=dt;const lift=calm?0:50*leaving*leaving;hero.root.position.y+=lift;
@@ -285,7 +286,7 @@ export function hangar(world,hero){
     if(waiting&&leaving<0){hero.root.visible=false;clamp3.visible=false;}
     const air=hero.root.visible?smoothstep(hero.root.position.y-TOP,.02,.7):1;
     boots.forEach((m,i)=>{const f=hero.feet?.[i];if(f){f.getWorldPosition(foot);m.position.x=foot.x;m.position.z=foot.z;m.rotation.z=hero.root.rotation.y;}m.position.y=TOP+.002+sink;
-      const lift=arrive<CONTACT?1-smoothstep(arrive,.1,CONTACT):0;m.material.uniforms.amount.value=(1-air)*(1-lift);m.scale.setScalar(1+lift*.8);m.visible=hero.root.visible;});
+      const lift=arrive<CONTACT?1-smoothstep(arrive,.1,CONTACT):0;m.material.uniforms.amount.value=(1-air)*(1-lift);m.scale.setScalar((1+lift*.8)*(1+(height/1.94-1)*2.6));m.visible=hero.root.visible;});
 
     // Lamps
     reveal=damp(reveal,revealTo,revealTo>reveal?2.1:12,dt);shared.reveal.value=reveal;
@@ -301,8 +302,13 @@ export function hangar(world,hero){
     const run=(time*.16)%1,burn=!calm&&run>.18&&run<.62?(.55+.45*Math.sin(time*83)*Math.sin(time*47)):0;
     shared.react.value.z=burn*.6*reveal;arc.material.uniforms.power.value=burn;arc.visible=burn>0;arc.quaternion.copy(camera.quaternion);arm.pose(t);
     bays.forEach((b,i)=>{
-      b.want=b.blocked?.05:b.index===chosen&&!waiting?.2:1;b.lit=damp(b.lit,b.want*(1+.35*b.hover),b.want>b.lit?5:9,dt);
-      if(b.model){b.model.visible=!b.blocked&&b.index!==chosen;}
+      // Up close the panels would sit on top of the displayed suits, so their cradles power down until the camera steps back.
+      const off=b.blocked||zoom>.25&&!expanded,taken=b.index===chosen;
+      b.want=off?.05:taken?.25:1+.35*b.hover;b.lit=damp(b.lit,b.want,b.want>b.lit?5:9,dt);
+      if(b.model){
+        const k=b.lit<.07?0:Math.min(1.35,b.lit)*reveal;b.model.visible=k>0&&!taken;
+        for(const m of b.materials){m.color.copy(m.userData.full.color).multiplyScalar(Math.min(1.2,k));m.envMapIntensity=.62*k;m.emissiveIntensity=m.userData.full.emissive*k;}
+      }
       unit.setXY(i,b.lit,b.hover);
     });
     unit.needsUpdate=true;
@@ -322,7 +328,7 @@ export function hangar(world,hero){
     pointer.set(x/innerWidth*2-1,1-y/innerHeight*2);caster.setFromCamera(pointer,camera);
     return caster.intersectObjects(rayBoxes)[0]?.object.userData.bay;
   }
-  const pick=(x,y,camera)=>{const b=hit(x,y,camera);return b?.model&&!b.blocked&&b.index!==chosen?b.index:-1;};
+  const pick=(x,y,camera)=>{const b=hit(x,y,camera);return b?.model?.visible&&b.want>=1?b.index:-1;};
   // Lets go of video memory while the city is on screen. three.js uploads again on the next visit.
   function sleep(){
     target.dispose();
@@ -332,7 +338,6 @@ export function hangar(world,hero){
     get waiting(){return waiting;},get zoom(){return zoomTo;},
     hover(index){for(const b of bays)b.hover=b.index===index?1:0;},
     grab(on){held=on;if(on)spin=0;},drag(angle,velocity){yaw+=angle;spin=velocity;},zoomBy(n){zoomTo=clamp(zoomTo+n,0,1);},zoomTo(n){zoomTo=clamp(n,0,1);},
-    face(){spin=0;yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));},
     insets(next){insets=next;dirty=true;},dark(){reveal=revealTo=0;},light(){revealTo=1;},
     hold(){waiting=true;leaving=-1;hero.root.visible=false;},
     replay(){dispatchEvent(new CustomEvent('iron-warrior:suit-ready',{detail:{index:chosen}}));}}));

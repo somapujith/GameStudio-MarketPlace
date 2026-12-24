@@ -80,7 +80,7 @@ export function choose(next){
   target=next;loaded=0;
   sound?.init();sound?.click();
   if(!pending){pending=true;stage.depart();sound?.latch(0);}
-  stage.select(next);stage.face();syncArmory(next);readiness();
+  stage.select(next);syncArmory(next);readiness();
   clearTimeout(timer);timer=setTimeout(commit,250);
 }
 function commit(){
@@ -145,7 +145,7 @@ function steer(){
   hint.textContent=base;
   const learned=()=>hint.classList.add('done');
   const over=index=>{if(index===hovered)return;hovered=index;stage.hover(index);area.style.cursor=index<0?'':'pointer';hint.classList.toggle('named',index>=0);hint.textContent=index<0?base:'Select '+armorCatalog[index].title;};
-  area.onpointerdown=e=>{points.set(e.pointerId,{x:e.clientX,y:e.clientY});area.setPointerCapture(e.pointerId);travel=points.size>1?99:0;velocity=0;last=e.timeStamp;spread=0;stage.grab(true);};
+  area.onpointerdown=e=>{points.set(e.pointerId,{x:e.clientX,y:e.clientY});area.setPointerCapture(e.pointerId);travel=points.size>1?Infinity:0;velocity=0;last=e.timeStamp;spread=0;stage.grab(true);};
   area.onpointermove=e=>{
     stage.lean=e.pointerType==='mouse'?e.clientX/innerWidth*2-1:0;
     const p=points.get(e.pointerId);
@@ -160,7 +160,7 @@ function steer(){
     if(points.size)return;
     stage.grab(false);
     if(travel<6){const index=stage.pick(e.clientX,e.clientY);if(index>=0){over(-1);choose(index);}}
-    else if(travel<99&&e.timeStamp-last<60)stage.drag(0,Math.max(-9,Math.min(9,velocity)));
+    else if(travel<Infinity&&e.timeStamp-last<60)stage.drag(0,Math.max(-9,Math.min(9,velocity)));
   };
   area.onpointerup=lift;area.onpointercancel=lift;area.onlostpointercapture=lift;area.onpointerleave=()=>over(-1);
   area.ondblclick=e=>{if(stage.pick(e.clientX,e.clientY)<0)stage.zoomTo(stage.zoom>.4?0:1);};
