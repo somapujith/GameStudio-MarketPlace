@@ -6,6 +6,7 @@ import {load,picture} from './stream.js'
 import {primer} from './prime.js'
 import {uploadsTo} from './upload.js'
 import {select,reach,DETAIL} from './cells.js'
+import {room} from './room.js'
 
 // Direct sun, sky tint and haze vary in play. Rebuild PMREM only when
 // the sky or the studio lamps change (test/bake-lighting.mjs). Both probes
@@ -233,10 +234,11 @@ export async function makeView(canvas,video) {
     dirty=true
   }
   function resize(){
-    camera.aspect=innerWidth/innerHeight
+    const {w,h}=room()
+    camera.aspect=w/h
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(Math.min(budget,matchMedia('(pointer:coarse)').matches?1850000:8294400)/(innerWidth*innerHeight)))*ratio*renderScale)
-    renderer.setSize(innerWidth,innerHeight,false)
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(Math.min(budget,matchMedia('(pointer:coarse)').matches?1850000:8294400)/(w*h)))*ratio*renderScale)
+    renderer.setSize(w,h,false)
   }
   function configure(v){
     const size=[0,1024,2048,3072][v.shadows]

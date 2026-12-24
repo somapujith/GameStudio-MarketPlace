@@ -1,6 +1,7 @@
 import {armorCatalog} from './iron-suits.js';
 import {externalPause} from './external-pause.js';
 import {stage,suitBytes} from './iron-hangar.js';
+import {roomy} from './room.js';
 import {loadArmor} from './iron-hero.js';
 const by=id=>document.getElementById(id),count=armorCatalog.length,body=document.body;
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -128,7 +129,7 @@ function enter(){
 
 // Tells the bay which part of the window is free of panels.
 function measure(){
-  if(mode()!=='home')return;
+  if(mode()!=='home'||!roomy())return;
   const wide=body.classList.contains('overview'),box=id=>document.querySelector(id).getBoundingClientRect();
   const left=box('.iw-details'),right=box('.iw-deployment'),roster=box('.iw-roster'),head=box('#menu header');
   stage.insets({left:wide?0:left.right+14,right:wide?innerWidth:right.left-14,top:head.bottom*.72,bottom:roster.top-(innerHeight>520?34:4)});
@@ -241,5 +242,4 @@ export function mountArmory({select,launch,retry,pause,mode:readMode,clearKeys,s
     else if(event.data?.type==='iron-warrior:resume')outer.resume();
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearKeys();pause();}});
-  parent.postMessage({type:'iron-warrior:ready'},location.origin);
 }
