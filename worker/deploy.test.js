@@ -66,6 +66,14 @@ describe('vercel.json', () => {
     expect(JSON.stringify(csp)).not.toContain('unsafe-eval');
   });
 
+  it('only the Iron Warrior page may frame Spotify, and nothing else in its policy differs', () => {
+    const site = parseCsp(headersFor('/(.*)')['Content-Security-Policy']);
+    expect(JSON.stringify(site)).not.toContain('spotify');
+    const game = headersFor('/iron-warrior/index.html');
+    expect(Object.keys(game)).toEqual(['Content-Security-Policy']);
+    expect(parseCsp(game['Content-Security-Policy'])).toEqual({ ...site, 'frame-src': ['https://open.spotify.com'] });
+  });
+
   it('the CSP of the Worker-served bundle (public/_headers) is not weakened by the split mode', () => {
     expect(read('public/_headers')).toContain("connect-src 'self' https://accounts.google.com wss:");
   });

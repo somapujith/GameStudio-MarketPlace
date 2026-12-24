@@ -1,0 +1,74 @@
+/* Record player, bottom right in every mode. The deck stays inside 320 x 104 px (150 x 56 on phones). */
+#iw-music{--line:#a9bcc74d;--brass:#e3b46a;--deck:320px;position:fixed;right:max(0px,env(safe-area-inset-right));bottom:max(0px,env(safe-area-inset-bottom));width:var(--deck);z-index:7;color:#e6eef1;font:600 11px/1.2 Type,Arial,sans-serif}
+#iw-music[hidden],#iw-music [hidden]{display:none}
+#iw-music button{pointer-events:auto;background:none;border:0;border-radius:0;box-shadow:none;color:inherit;font:inherit;letter-spacing:0;text-transform:none;padding:0;cursor:pointer}
+#iw-music button:disabled{opacity:.35;cursor:default}
+#iw-music :is(button,input):focus-visible{outline:1px solid #f2d6a5;outline-offset:2px}
+#iw-music svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.mu-deck{transition:opacity .5s;display:flex;align-items:center;gap:8px;height:104px;padding:0 20px 0 0}
+#iw-music .mu-disc{position:relative;flex:none;width:104px;height:104px;border-radius:50%}
+.mu-disc canvas{display:block;width:100%;height:100%}
+#iw-music .mu-disc:focus-visible{outline:none}
+.mu-disc:focus-visible:after{content:'';position:absolute;left:3%;top:9.5%;width:85%;height:85%;border:1px solid #f2d6a5;border-radius:50%}
+.mu-read{flex:1;min-width:0;text-shadow:0 1px 3px #000c}
+.mu-title,.mu-artist{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mu-title{font-size:15px;line-height:1.25}
+.mu-artist{color:#a9bac4;margin-top:1px}
+/* Hairline ranges: a rule, the played part in brass, a short upright playhead. */
+#iw-music input[type=range]{appearance:none;-webkit-appearance:none;display:block;width:100%;height:16px;margin:0;padding:0;background:linear-gradient(var(--brass),var(--brass)) 0 50%/var(--at,0%) 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat;cursor:pointer;touch-action:none}
+#iw-music input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:9px;border:0;border-radius:0;background:#f5e4c5}
+#iw-music input[type=range]::-moz-range-thumb{width:2px;height:9px;border:0;border-radius:0;background:#f5e4c5}
+#iw-music input[type=range]:disabled{cursor:default}
+.mu-keys{display:flex;align-items:center;margin-left:-6px}
+.mu-keys button{display:grid;place-items:center;width:28px;height:28px;color:#c3d0d7}
+.mu-keys button:hover,.mu-close:hover,.mu-mute:hover,.mu-remove:hover{color:#f2d6a5}
+.mu-time{flex:1;margin-left:4px;color:#a9bac4;font-variant-numeric:tabular-nums}
+.mu-embed{position:absolute;right:16px;bottom:108px;width:304px;height:80px}
+.mu-embed iframe{display:block;border:0;width:100%;height:80px;border-radius:12px;color-scheme:normal}
+.mu-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+.mu-panel{position:absolute;right:16px;bottom:108px;width:304px;max-height:min(520px,calc(100vh - 128px));display:flex;flex-direction:column;background:#080d12f7;border:1px solid var(--line);border-top-color:var(--brass);user-select:none}
+.spotify .mu-panel{bottom:196px;max-height:min(520px,calc(100vh - 212px))}
+.mu-panel header,.mu-panel footer{display:flex;align-items:center;flex:none;height:42px;padding:0 6px 0 14px;position:static}
+.mu-panel header{justify-content:space-between;font-size:14px;border-bottom:1px solid #a9bcc726;pointer-events:auto}
+.mu-panel footer{gap:10px;padding:0 14px 0 8px;border-top:1px solid #a9bcc726}
+.mu-panel output{flex:none;min-width:34px;text-align:right;color:#a9bac4;font-variant-numeric:tabular-nums}
+:is(.mu-close,.mu-mute,.mu-remove){display:grid;place-items:center;flex:none;width:32px;height:32px;color:#a9bac4}
+.mu-scroll{overflow-y:auto;overscroll-behavior:contain;padding:4px 0 12px;scrollbar-width:thin;scrollbar-color:#53656f transparent;touch-action:pan-y}
+.mu-panel h3{margin:14px 14px 6px;font:600 11px/1.2 Type,Arial,sans-serif;letter-spacing:0;text-transform:none;color:var(--brass)}
+.mu-panel ul{list-style:none;margin:0;padding:0}.mu-panel li{display:flex;align-items:center}
+#iw-music .mu-panel li>button:first-child{display:grid;grid-template-columns:20px 1fr auto;align-items:center;column-gap:8px;flex:1;min-width:0;min-height:40px;padding:4px 14px;text-align:left;box-shadow:inset 0 0 0 0 var(--brass)}
+.mu-panel li>button:first-child:hover{background:#a9bcc712}
+.mu-panel li i{grid-row:1/3;font-style:normal;font-size:10px;color:#7f929d;font-variant-numeric:tabular-nums}
+.mu-panel li b{font-weight:600;font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mu-panel li small{grid-column:2;font-size:10px;color:#94a7b2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mu-panel li time{grid-column:3;grid-row:1/3;color:#94a7b2;font-variant-numeric:tabular-nums}
+#iw-music .mu-panel [aria-current]{box-shadow:inset 2px 0 var(--brass);background:#e3b46a12}
+.mu-panel [aria-current] b{color:#f5e4c5}
+.mu-note{margin:6px 14px 0;font-size:10px;line-height:1.5;color:#94a7b2}
+#iw-music .mu-add{margin:10px 14px 0;min-height:34px;padding:0 12px;border:1px solid var(--line)}
+#iw-music .mu-add:hover{border-color:var(--brass);color:#f2d6a5}
+/* In flight: disc and title only, stepping back until something changes. */
+#iw-music[data-mode=play]:not(.awake) .mu-deck{opacity:.5}
+@media(hover:hover){#iw-music[data-mode=play]:hover .mu-deck{opacity:1}}
+#iw-music[data-mode=play] .mu-deck{justify-content:flex-end;height:80px;gap:6px}
+#iw-music[data-mode=play] .mu-disc{width:72px;height:72px}
+#iw-music[data-mode=play] .mu-read{flex:0 1 auto;max-width:190px;order:0}
+#iw-music[data-mode=play] :is(.mu-keys,.mu-seek){display:none}
+#iw-music[data-mode=play] .mu-title{font-size:13px}
+#iw-music[data-mode=play] .mu-embed{bottom:88px}
+@media(max-height:520px){
+  #iw-music{--deck:150px}
+  .mu-deck,#iw-music[data-mode=play] .mu-deck{height:56px;gap:4px;padding:0 4px 0 0}
+  #iw-music .mu-disc,#iw-music[data-mode=play] .mu-disc{width:56px;height:56px}
+  .mu-seek{display:none!important}
+  .mu-title,#iw-music[data-mode=play] .mu-title{font-size:11px}.mu-artist{display:none}
+  .mu-keys{margin:0 0 0 -4px}.mu-keys :is(.mu-time,.mu-prev){display:none}.mu-keys button{width:40px;height:32px}
+  .mu-panel,.spotify .mu-panel{right:8px;bottom:60px;width:290px;max-height:calc(100vh - 70px)}
+  #iw-music .mu-panel li>button:first-child{min-height:44px}
+  /* Left of the deploy panel, clear of its button and of the open song list. */
+  .mu-embed{right:212px;bottom:78px;width:250px}
+  .open .mu-embed{right:306px}
+  #iw-music[data-mode=play] .mu-embed{right:8px;bottom:60px}
+  .touch33 #iw-music[data-mode=play] .mu-embed{position:fixed;bottom:auto;top:max(9px,env(safe-area-inset-top));right:calc(max(10px,env(safe-area-inset-right)) + 54px);width:250px}
+}
+@media(prefers-reduced-motion:reduce){.mu-deck{transition:none}}
