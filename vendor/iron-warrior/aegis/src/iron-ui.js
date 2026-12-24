@@ -1,4 +1,5 @@
 import {armorCatalog} from './iron-suits.js';
+import {mountMusic} from './iron-music.js';
 const by=id=>document.getElementById(id);
 let selectSuit,launchSuit;
 let mission='flight';
@@ -79,6 +80,7 @@ export function mountArmory({select,launch,retry,pause,mode,clearKeys,sound}){
   }).catch(()=>by('iw-model-credits').append(text('p','Full model credits are included in suit-credits.json.')));
   new MutationObserver(readiness).observe(document.body,{attributes:true,attributeFilter:['class','data-mode']});
   readiness();
+  mountMusic({clearKeys});
   let externalResume=false;
   addEventListener('message',event=>{
     if(event.source!==parent||event.origin!==location.origin)return;
