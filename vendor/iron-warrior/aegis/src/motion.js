@@ -382,7 +382,7 @@ function arms(leg,i,act,loc,pose){
 export function makeMotion(rig){
   const {root,hip,pivot,head,spine,limbs}=rig
   const ground={x:0,z:0,yaw:0},swayLeg={x:0,z:0,u:0,w:0},swayArm={x:0,z:0,u:0,w:0}
-  let footYaw=0,stepping=0,stepSide=1,stepFrom=[0,0],stillFor=0,leanX=0,leanZ=0,drop=0
+  let footYaw=0,stepping=0,stepSide=1,stepFrom=0,stillFor=0,leanX=0,leanZ=0
   // Damped springs for the parts that hang. They lag a push, swing past, and settle.
   function swing(b,x,z,k,c,dt){
     const n=Math.ceil(dt*120)||1,h=dt/n
@@ -604,7 +604,6 @@ export function makeMotion(rig){
     trimHands=stabilise*(1-deploying)*(1-catchAir)*(1-breach)*(1-abs(kickOut))*(1-pull)
     trimSoles=stabilise*(1-melee)*(1-airDrive)*(1-springAir)*(1-abs(kickOut))*(1-rotor)
     const float=hover*free*(1-raise)*(1-launch)*(1-flare)*(1-fit)*(1-stop)*(1-fade(speed,1,13))*(1-abs(strafe))
-    const restTrim=float
     const grounded=1-(1-springFoot)*clamp(flying+fall,0,1)*(1-plant)*(1-fade(skate,0,.33))
     const walk=run*grounded*(1-ko)*(1-squat)
     const speedPulse=sin(t*2.15),breathe=sin(t*2.816+.24)
@@ -733,13 +732,13 @@ export function makeMotion(rig){
     else{
       const twist=atan2(sin(footYaw-ground.yaw),cos(footYaw-ground.yaw))
       stillFor=abs(twist)>.12?stillFor+dt:0
-      if(!stepping&&(abs(twist)>.5||stillFor>.55)){stepping=1e-6;stepSide=twist<0?-1:1;stepFrom[0]=limbs[0].pivot;stepFrom[1]=limbs[1].pivot;footYaw=ground.yaw;limbs.forEach((l,i)=>stepFrom[i]=twist)}
+      if(!stepping&&(abs(twist)>.5||stillFor>.55)){stepping=1e-6;stepSide=twist<0?-1:1;stepFrom=twist;footYaw=ground.yaw}
       if(stepping){
         stepping+=dt/(.46*(1+.2*heavy))
         const late=atan2(sin(footYaw-ground.yaw),cos(footYaw-ground.yaw))
-        limbs.forEach((l,i)=>{
+        limbs.forEach(l=>{
           const u=clamp((stepping-(l.s===stepSide?0:.42))/.58,0,1)
-          l.pivot=lerp(stepFrom[i]+late,late,fade(u,0,1));l.step2=sin(PI*u)
+          l.pivot=lerp(stepFrom+late,late,fade(u,0,1));l.step2=sin(PI*u)
         })
         if(stepping>=1)stepping=0
       }else for(const l of limbs){l.pivot=twist;l.step2=0}
@@ -885,10 +884,10 @@ export function makeMotion(rig){
       arms(leg,i,act,loc,p)
       // Let the shoulders relax after the brake. The standard boot has
       // less lateral plating than the reinforced shin sets.
-      leg.arm.rotation.z-=.031*s*restTrim
+      leg.arm.rotation.z-=.031*s*float
       const free2=loose*(1-deploying)*(1-guard)
       leg.arm.rotation.x+=free2*.0048*swayArm.z;leg.arm.rotation.z-=free2*(.0044*swayArm.x+s*.004*pushY)
-      leg.thigh.rotation.z-=.019*s*restTrim
+      leg.thigh.rotation.z-=.019*s*float
       if(lock>.001&&leg.shot>.02){
         // Aim in the shoulder's local frame. Both hands follow the same
         // reticle. The elbow flexes through the recoil without losing it.

@@ -15,7 +15,7 @@ const moves=[
 ]
 const pages=[null,
  [
-  ['Movement',['W A S D','Move on foot or in the air.'],['Mouse / ↑ ↓ ← →','Steer and aim.'],['Space','Tap to lift off. Hold to climb.'],['C / Left Ctrl','Descend. Keep holding to land.'],['Shift','Sprint or boost. Turn on boost to roll.'],['F','Toggle flight. Cut the jets to free-fall.']],
+  ['Movement',['W A S D','Move on foot or in the air.'],['Mouse / ↑ ↓ ← →','Steer and aim.'],['Space','Tap to lift off. Hold to climb.'],['C / Left Ctrl','Descend. Keep holding to land. On foot, hold it to walk.'],['Shift','Sprint or boost. Turn on boost to roll.'],['F','Toggle flight. Cut the jets to free-fall.']],
   ['Flight techniques',['7','Visit Meridian above the clouds. Also available in the pause menu.'],['G','Northstar Pier. Y selects a ride at the gate. Enter boards or exits. Move the mouse to look around.'],['I / Home','Return to Iron Warrior Tower. You can also land on the open apron.'],['W + Shift','Hold on the tower deck to lean forward and blast out of the tunnel.'],['Release','Let go of movement and boost to hover. At 140+ km/h, release all controls to brake.'],['Alt','Hold while steering at speed to drift. Release and boost out of the turn.'],['B','Air dash toward the reticle. Shares a cooldown with Z.'],['C','Hover 20 m above the road. Hold C without steering or firing to land on one knee.']]
  ],
  [

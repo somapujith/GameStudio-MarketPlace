@@ -90,7 +90,7 @@ async function launch(){
  function lockSuit(){
    suitTime=-1;hero.assembly.close()
  }
- let zoom=0,zoomTarget=0,displayYaw=2.76,grab=null,poseFlash=0
+ let zoom=0,zoomTarget=0,displayYaw=2.76,grab=null
  const stepping=DEBUG&&location.hash==='#capture'
  const keys=new Set(),pressed=(...k)=>k.some(c=>keys.has(c))
  const home=new V(0,78,324),pos=home.clone(),vel=new V()
@@ -197,7 +197,7 @@ async function launch(){
  function setSuit(n,init=false){
    if(mode!=='home')return
    lockSuit()
-   if(!init){sound.init();sound.click();poseFlash=1}
+   if(!init){sound.init();sound.click()}
    suit=(n+suits.length)%suits.length;kit=suits[suit]
    hero.setSuit(suit);bay.select(suit);fx.tint(suit?kit.color:null,kit);sound.suit(suit)
    if(by('boostStat')){
@@ -1071,7 +1071,7 @@ async function launch(){
  function moveIsRanged(action){return ['pulse','beam','chest','salvo','flame','sweep','fracture','lift','carry','throw','airdrop'].includes(action)}
  function cameraFrame(dt){
    if(mode==='home'){
-     zoom=damp(zoom,zoomTarget,8,dt);poseFlash=damp(poseFlash,0,5,dt)
+     zoom=damp(zoom,zoomTarget,8,dt)
      bay.update(camera,time,zoom,dt)
      return
    }else{

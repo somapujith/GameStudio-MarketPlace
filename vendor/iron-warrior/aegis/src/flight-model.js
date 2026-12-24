@@ -24,9 +24,8 @@ export function makeFlight(){
  function reset(){
    engine=burner=slick=kick=surge=brake=trim=lift=0;support=1;hold=null;parked=lit=false;load.setScalar(0)
  }
- function release(){hold=null;parked=false}
  // Launch from planted boots: thrust builds over a tenth of a second and tails off as the hover takes over.
- function takeoff(strength=1){surge=.42;lift=strength;support=.55;release()}
+ function takeoff(strength=1){surge=.42;lift=strength;support=.55;hold=null;parked=false}
  // What the body feels: smoothed acceleration of the whole tick, collisions and recoil included.
  function mark(v){before.copy(v)}
  function watch(dt,v){
@@ -50,7 +49,7 @@ export function makeFlight(){
      kick*=exp(-h*4.6)
      a.setScalar(0)
      if(active){
-       release()
+       hold=null;parked=false
        const along=v.dot(d),power=(thrust+(full-thrust)*burner)*(1+.42*kick*burner)
        // The drag area is whatever makes the rated speed the terminal speed in level flight.
        const rated=burning?target:max(target,.001),open=thrust/((burning?min(target,kit.cruise):rated)**2),closed=full/(kit.boost*kit.boost)
@@ -108,8 +107,8 @@ export function makeFlight(){
      px+=v.x*h;py+=v.y*h;pz+=v.z*h
    }
  }
- return {reset,release,takeoff,step,mark,watch,load,
-   get brake(){return brake},get trim(){return trim},get burner(){return burner},get kick(){return kick*burner},get rising(){return surge>0}}
+ return {reset,takeoff,step,mark,watch,load,
+   get brake(){return brake},get trim(){return trim}}
 }
 // On foot the boots can only push so hard. Starts lean in, stops take braking steps, and a frame without
 // footing can barely steer. The same numbers drive every frame rate.

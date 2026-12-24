@@ -17,7 +17,7 @@ The prepared GLBs, thumbnails and per-model credits under `public/iron-warrior/`
 
 ## Controls
 
-Hold **W + Shift** on the tower deck to launch. Use WASD and the mouse to steer, Shift to boost, Space to lift, C to descend/land, and F to toggle flight. Left mouse fires palm pulses, right mouse fires twin beams, and **2** launches a shoulder salvo. **Escape** pauses; **Main menu** returns to the armory. **H** opens the complete flight manual. Controller and touch input use the retained engine controls. Phones use Jalebi's landscape orientation gate.
+Hold **W + Shift** on the tower deck to launch. Use WASD and the mouse to steer, Shift to boost, Space to lift, C to descend/land (or to walk instead of jog on foot), and F to toggle flight. Left mouse fires palm pulses, right mouse fires twin beams, and **2** launches a shoulder salvo. **Escape** pauses; **Main menu** returns to the armory. **H** opens the complete flight manual. Controller and touch input use the retained engine controls. Phones use Jalebi's landscape orientation gate.
 
 ## Implementation and provenance
 
