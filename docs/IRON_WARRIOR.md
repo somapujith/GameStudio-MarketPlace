@@ -43,6 +43,8 @@ The website uses a generated promotional cover for portrait cards and a clean in
 
 `boot.js` downloads `runtime.js` with byte progress and then reports each start-up stage; the React wrapper draws the same closed bay door until the first `iron-warrior:boot` message, so loading reads as one screen. `iron-bay.js` holds the bay's merged geometry and baked lamp light, `iron-hangar.js` its layout, camera, floor mirror and suit changes, `iron-ui.js` the interface. Background bays hold only suits under 1 MB, are placed from the measured panels, and power down when the chosen suit would cover them.
 
+The `mark-4-studio` suit goes through `scripts/iron-warrior/resmooth.mjs` after compression. Its supplied normals ran across hard plate edges and broke the glossy reflections into spikes; the script rebuilds them and drops unused vertex data.
+
 The suit bay follows the supplied hall-of-armor reference. The city is the AEGIS environment, not a measured reconstruction of movie Manhattan. The home tower is the supplied "Avengers Tower 001" model by Leo.Leung (CC BY 4.0), converted by `scripts/iron-warrior/tower.py` into `vendor/iron-warrior/aegis/models/tower.bin`; it is solid and takes scorch marks but does not collapse. Community GLBs are fitted to the retained articulated rig using region-based skin weights; the authored flight-pose model keeps its original pose. Fine finger animation and film-accurate suit assembly are not provided by these assets. Suit statistics are game balance values.
 
 ## Verification
