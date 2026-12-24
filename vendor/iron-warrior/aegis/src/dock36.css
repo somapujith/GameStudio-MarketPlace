@@ -1,14 +1,14 @@
-#dock36{position:fixed;inset:0;z-index:30;pointer-events:none;font-family:'Barlow Condensed',sans-serif}
-#dock36[hidden]{display:none}
+#dock36{position:fixed;inset:0;z-index:30;pointer-events:none;font-family:Cond,sans-serif}
+#dock36[hidden],body:not([data-mode=play]) #dock36{display:none}
 #dock36>i{position:absolute;left:0;right:0;height:8.2vh;background:#000;animation:dock36-bar .7s cubic-bezier(.2,.8,.2,1) both}
 #dock36>i:first-child{top:0;transform-origin:top}
 #dock36>i:nth-child(2){bottom:0;transform-origin:bottom}
 #dock36>p{position:absolute;right:3vw;bottom:0;height:8.2vh;margin:0;display:flex;align-items:center;gap:1.6rem}
 #dock36 button{all:unset;pointer-events:auto;cursor:pointer;color:#cfd8de;font-size:1.02rem;letter-spacing:.02em;display:flex;align-items:center;gap:.55rem;min-height:2.75rem}
 #dock36 button:focus-visible{outline:2px solid #7fd0ff;outline-offset:4px}
-#dock36 kbd{font:inherit;font-size:.9rem;color:#0b1116;background:#cfd8de;border-radius:3px;padding:.05rem .45rem}
+#dock36 kbd{font-family:inherit;font-size:.9rem;color:#0b1116;background:#cfd8de;border-radius:3px;padding:.05rem .45rem}
 #dock36>b{position:absolute;inset:0;background:#000;opacity:0}
 @keyframes dock36-bar{from{transform:scaleY(0)}}
 @media (pointer:coarse){#dock36 kbd{display:none}}
 @media (prefers-reduced-motion:reduce){#dock36>i{animation:none}}
-body.docking36 #hud,body.docking36 #vignette,body.docking36 #touch33,body.docking36 #iw-disc{visibility:hidden}
+body.docking36 #hud,body.docking36 #vignette,body.docking36 #touch33,body.docking36 #iw-music{visibility:hidden}

@@ -1388,6 +1388,7 @@ async function launch(){
    core??=view.warm([hero.root,...(touch.enabled?[]:[deckFight.preflight()])])
    if(known===null)core.then(()=>view.measure()).then(ms=>{if(quality.auto&&mode==='home')quality.level=levelFrom(levelFor(view.gpu),ms)}).catch(()=>{})
    host??=core.then(()=>loadFleet()).then(async()=>{const roots=touch.enabled?[]:invasion.prepare();if(roots.length)await view.warm(roots)})
+   host.catch(()=>{}).then(()=>dock.rehearse(roots=>view.warm(roots))).catch(e=>console.warn('Iron Warrior pilot:',e.message))
    loadSounds().catch(e=>console.warn('Iron Warrior sounds:',e.message))
    core.catch(e=>console.warn('Iron Warrior warm-up:',e.message));host.catch(e=>console.warn('Iron Warrior fleet:',e.message))
    return host
@@ -1504,8 +1505,8 @@ async function launch(){
      if(mode==='play'&&!dock.active&&dock.watch({pos,vel,flying,landed,yaw,climb:+pressed('Space'),
        free:!actions.dead&&!pier.riding&&!course.active&&!invasion.active&&!actions.incidents.active&&!actions.busy&&!diving&&!gear.latched&&!carrier.falling}))clearKeys()
      pose(dt)
-     if(mode==='play')dock.draw(dt)
-     if(mode==='home'){if(!stepping)requestAnimationFrame(frame);return}
+     // The walk ends in the armory: that is a new frame, drawn next time.
+     if(mode==='play'){dock.draw(dt);if(mode!=='play'){if(!stepping)requestAnimationFrame(frame);return}}
      cameraFrame(dt)
      if(mode==='play'){
        actions.render(dt,yaw);if(!actions.dead)activateRift(dt);shoot();gear.draw();if(!actions.dead)course.update(dt,eye(),camera,sound.click);hud(dt);rideInfo()

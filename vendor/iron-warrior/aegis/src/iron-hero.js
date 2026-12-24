@@ -4,7 +4,7 @@ import {createHero as createPilot} from './hero.js';
 import {armorCatalog} from './iron-suits.js';
 import {fitArmor,pilotFrame,wearArmor} from './iron-rig.js';
 import {upload} from './upload.js';
-import {wardrobe} from './strip36.js';
+import {preparePlates,wardrobe} from './strip36.js';
 
 const loader=new GLTFLoader();
 // Embedded GLB images already have img-src blob permission. Use image
@@ -86,18 +86,29 @@ export async function createHero(scene){
   // The man inside. Loaded when the player comes near the landing pad, worn only while the arms work.
   let person,man,suitPlates,manPlates;
   const dress={
-    prepare(){
+    async prepare(){
+      const fit=worn;
+      if(!fit.plates)fit.cutting??=preparePlates(fit);
+      await dress.meet();
+    },
+    meet(){
       return person??=loader.loadAsync('./pilot.glb').then(async gltf=>{
         const fit=await fitArmor(gltf,{id:'pilot',title:'Pilot',height:1.86},neutral);
-        for(const part of fit.parts){part.material=part.material.clone();part.material.envMapIntensity=.6;}
+        for(const part of fit.parts){const hair=part.material.alphaTest>0;
+          part.material=hair?new T.MeshLambertMaterial({map:part.material.map,alphaTest:part.material.alphaTest,side:T.DoubleSide}):part.material.clone();
+          if(!hair)part.material.envMapIntensity=.6;
+          // The hair cards are white where they are cut away. Darken the rim so that none of it shows.
+          if(hair)part.material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=min(diffuseColor.rgb,vec3(.05))*smoothstep(.45,.95,diffuseColor.a);');};}
         await upload(fit.parts.map(p=>p.material));
+        await preparePlates(fit);
         return person.fit=fit;
       }).catch(error=>{person=null;console.warn('Iron Warrior pilot:',error.message);});
     },
-    get ready(){return !!person?.fit;},
+    get ready(){return !!person?.fit&&!!worn.plates&&ready;},
+    get size(){return worn.size;},get figure(){return person?.fit;},
     get plates(){return suitPlates;},get man(){return manPlates;},
     begin(){
-      man=wearArmor(person.fit,pilot,frame,neutral,neutralFlex);pilot.root.add(man.group);
+      man=wearArmor(person.fit,pilot,frame,neutral);pilot.root.add(man.group);
       for(const o of man.group.children)if(o.isMesh)o.visible=false;
       for(const o of current.group.children)if(o.isMesh)o.visible=false;
       suitPlates=wardrobe(worn,current);manPlates=wardrobe(person.fit,man);

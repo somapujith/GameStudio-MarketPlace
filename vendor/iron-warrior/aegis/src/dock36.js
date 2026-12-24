@@ -105,11 +105,19 @@ export function createDock(scene,{hero,fx,sound,kit,notify,done}){
     if(flat<260)hero.dress.prepare()
     if(flat>26||up>34)armed=true
     if(armed&&!told&&flat<120&&up>-30&&up<120&&hero.dress.ready){told=true;notify('Home pad   /   Land on it to take the suit off',2.6)}
-    if(!armed||!hero.dress.ready||flat>5.6)return false
+    if(!armed||!hero.dress.ready||flat>10.5)return false
     // Either the boots are down, or he is over the pad and sinking slowly enough to be taken in.
     const down=!flying&&landed&&Math.abs(up)<.35,sinking=flying&&up>0&&up<13&&vel.y<1&&climb<=0&&hypot(vel.x,vel.z)<13&&(vel.y<-1.2||hypot(vel.x,vel.z)<5)
     if(!down&&!sinking)return false
     begin(pos,vel,yaw);return true
+  }
+  /** Loads the man and puts him on the GPU once while the armory is up, so that nothing stalls on the pad. */
+  async function rehearse(warm){
+    await hero.dress.meet()
+    if(!hero.dress.figure)return
+    const bones=new T.Skeleton([new T.Bone()]),stage=new T.Group()
+    for(const {geometry,material} of hero.dress.figure.parts){const m=new T.SkinnedMesh(geometry,material);m.bind(bones,new T.Matrix4());m.castShadow=m.receiveShadow=true;stage.add(m)}
+    await warm([stage]);bones.dispose()
   }
   function slide(){for(const leaf of leaves)leaf.position.x=X+leaf.userData.s*(.61+1.08*doors)}
 
@@ -188,6 +196,7 @@ export function createDock(scene,{hero,fx,sound,kit,notify,done}){
         if(s>j.at+1.25)up=1-ease(s,j.at+1.3,j.at+1.95)+(j===last?0:ease(s,j.at+2.1,j.at+2.8))
         if(s>j.at-.75&&s<j.at+2)job=j
       }
+      if(!last)up*=1-ease(s,LAST-1.5,LAST-.7)
       if(leaving)up=min(arm.up??1,1-ease(clock,.05,.8))
       else arm.up=up
       const lead=job?clamp(job.ahead,arm.slot-.45,arm.slot+.45):arm.slot
@@ -212,7 +221,7 @@ export function createDock(scene,{hero,fx,sound,kit,notify,done}){
     if(mode==='descend'&&finishing){fade=min(1,fade+dt*2.6);veil.style.opacity=fade;if(fade>=1)finish()}
   }
   // Shots: [until, camera offset from the pilot, target offset, lens]. A null z keeps the camera where it is on the deck.
-  const SHOTS=[[2.5,[1.05,1.3,3.5],[0,1.22,0],40],[5.05,[-1.25,1.78,2.15],[.12,1.4,0],42],[7.6,[1.35,2.5,-4.7],[0,1.1,2.4],50],[10.9,[1.3,.5,3.3],[0,.95,0],42],[99,[-3.9,2.3,null],[0,1.25,0],44]]
+  const SHOTS=[[2.6,[1.05,1.3,3.5],[0,1.22,0],40],[6.15,[-1.25,1.78,2.15],[.12,1.4,0],42],[8.05,[1.35,2.5,-4.7],[0,1.1,2.4],50],[10.9,[1.3,.5,3.3],[0,.95,0],42],[99,[-3.9,2.3,null],[0,1.25,0],44]]
   const eye=new T.Vector3(),look=new T.Vector3()
   function shoot(camera,dt,pos){
     let cut=false,lens
@@ -223,7 +232,8 @@ export function createDock(scene,{hero,fx,sound,kit,notify,done}){
     }else{
       const i=SHOTS.findIndex(s=>t<s[0]),[,o,g,l]=SHOTS[i]
       cut=lastShot!==i+1;lastShot=i+1;lens=l
-      eye.set(X+o[0],Y+o[1],o[2]===null?128.2:z+o[2]);look.set(X+g[0],Y+g[1],z+g[2])
+      const big=1+(max(1,hero.dress.size||1)-1)*(gone<PLAN.length?1:0)
+      eye.set(X+o[0]*big,Y+o[1]*(1+(big-1)*.6),o[2]===null?128.2:z+o[2]*big*(big>1.2?1.12:1));look.set(X+g[0],Y+g[1]*big,z+g[2])
     }
     eye.x+=wobble(0,1);eye.y+=wobble(2,1.2)
     if(cut){camera.position.copy(eye);aimAt.copy(look)}
@@ -231,5 +241,5 @@ export function createDock(scene,{hero,fx,sound,kit,notify,done}){
     camera.fov=lens;camera.lookAt(aimAt);camera.updateProjectionMatrix();camera.updateMatrixWorld()
   }
   const aimAt=new T.Vector3()
-  return {watch,move,draw,shoot,stay,skip,reset,get active(){return busy()},get debug(){return {mode,t,z,gone,armed}},arm(){armed=true}}
+  return {rehearse,watch,move,draw,shoot,stay,skip,reset,get active(){return busy()},get debug(){return {mode,t,z,gone,armed}},arm(){armed=true}}
 }

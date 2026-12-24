@@ -181,6 +181,8 @@ for (name,b,size),groups in zip(items,PARTS):
             continue
         tone=TONE.get(name) or (PADS[h%5] if size>1.4 else (DARK if h%3 else STEEL))
         big=area if size>5 else area*.1
+        # Light blocks and clamps on the pad would only trip the pilot: small parts above the deck stay out of the collision mesh.
+        if size<2.6 and 155.99<max(v.co.y for f in g for v in f.verts)<157.6 and abs(c.x)<17 and c.z<14:big=0
         add_metal(g,tone,big,None,lift)
         # A sheet that is also seen from behind gets a second skin, so the game can draw front faces only.
         if area>.2 and openness(g,-1)>.12 and not backed(g,base):add_metal(g,tone,big,None,-.02,True);doubled+=1
