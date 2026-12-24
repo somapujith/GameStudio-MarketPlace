@@ -259,42 +259,44 @@ function arms(leg,i,act,loc,pose){
   // before the fist rises and opens as the shoulder drives backwards.
   const drive=-cos(TAU*(step+.066))*(1-1.51*reverse)
   const bend=-cos(TAU*(step+.128))
-  let x=lerp(-.188,-.072+drive*(.788+.135*sprint),walk)
-  let y=lerp(.033,.21+.158*drive,walk)*s
-  let z=lerp(.136,.117-.043*drive,walk)*s
-  let e=lerp(.296,1.445+.247*bend+.083*sprint,walk)
-  let wx=-.137-.067*walk,wy=s*(1.585-.219*walk),wz=0
-  let grip=.532+.41*walk
+  // The fist stops in front of the chest and the elbow drives well behind the ribs.
+  let x=lerp(-.13,-.15+drive*(.56+.21*sprint),walk)
+  let y=lerp(.033,.13+.11*drive,walk)*s
+  let z=lerp(.142,.135-.03*drive,walk)*s
+  let e=lerp(.27,1.3+.2*bend+.07*sprint,walk)
+  let wx=-.08-.06*walk,wy=s*(1.5-.13*walk),wz=0
+  let grip=.49+.36*walk+.1*walk*sprint
   // At a walk the arm hangs and swings from the shoulder. The forearm trails and only folds on the way forward.
   const hang=stride*gait
   x+=hang*(.03+.36*drive);e+=hang*(-.02+.2*max(0,drive)+.05*bend);y+=s*hang*.07*drive
-  wx+=hang*.09*drive;grip+=hang*.16
-  grip+=(1-stride)*pose.grounded*(.11*sin(pose.time*.61+s)+.26*pose.flex*(s===1?1:.25))
+  wx+=hang*.09*drive;grip+=hang*(.09+.025*bend)
+  grip+=(1-stride)*pose.grounded*(.03*sin(pose.time*.61+s)+.05*pose.flex*(s===1?1:.25))
   function poseArm(alpha,ax,ay,az,b,handX,handY,handZ,closed){
     x=lerp(x,ax,alpha); y=lerp(y,ay,alpha); z=lerp(z,az,alpha)
     e=lerp(e,b,alpha); wx=lerp(wx,handX,alpha);wy=lerp(wy,handY,alpha);wz=lerp(wz,handZ,alpha);grip=lerp(grip,closed,alpha)
   }
   const flare=Math.min(1,stop+drift)
   const fin=max(0,bank*s),angle=sin(pose.time*3.1+s)
-  const wing=lerp(.312+.063*angle+.21*abs(strafe),.628-.127*boost+.33*fin,prone)+
+  const wing=lerp(.312+.063*angle+.21*abs(strafe),.44-.08*boost+.33*fin,prone)+
     .756*flare+.19*launch+.12*abs(turn)-.12*dive+.122*side
   poseArm(1-grounded,-.296-.205*prone+.652*flare-.198*launch+.077*wave+.19*side,
     s*(.075-.278*flare)+bank*.244,s*wing,
     .367-.172*prone+.328*flare+.18*launch+.088*wave+.103*side,
-    -1.305+.43*flare+.04*angle,s*(.184+.11*fin),s*(.12+.071*wave),.143+.264*boost)
-  poseArm(pose.float,-.681+.036*wave,.015*s,s*(.109+.017*angle)+.19,
-    .439+.064*angle,-1.38,s*.474,.477*s,.053)
+    1.1-.3*flare+.04*angle,s*(2.35-.75*prone-.11*fin),s*.04*wave,.16+.24*boost)
+  // Hovering stands on the palms: arms a little out from the hips, wrists bent up, fingers out and forward.
+  poseArm(pose.float,-.27+.03*wave,.04*s,s*(.33+.017*angle)+.03,
+    .33+.05*angle,1.15,s*2.25,0,.13)
   // Lay the outer arm into the turn. Counter-steer through the elbow
   // before the hips catch up, independently of the camera's roll.
   const inside=s*pose.slip
   poseArm(pose.carve,-.317-.066*inside,.016*s,s*(1.02-.11*inside+.031*wave),
-    .287+.146*inside,-1.34+.174*inside,s*.18,.12*s,.127)
+    .287+.146*inside,1.14-.174*inside,s*2.4,0,.15)
   poseArm(pose.spread,-1.017-.041*s,.078*s,s*(.512+.068*s),
-    .214+.11*s,-1.51,s*.213,.087*s,.036)
+    .214+.11*s,1.3,s*2.4,0,.08)
   poseArm(pose.catchAir,-.411+.057*s,-.172*s,s*(.915+.033*s+.019*wave),
     .754-.109*s,-.617,s*1.92,s*.25,.015)
   poseArm(pose.lower,-.354-.098*s,.012*s,s*(.53-.058*s+.054*angle),
-    .468+.095*s,-1.22,s*.321,s*.088,.059)
+    .468+.095*s,1.05,s*2.3,0,.14)
   // Brace the right shoulder and fold the forearms across the chest
   // just before a high speed impact. Keep one elbow clear of the visor.
   poseArm(pose.breach,1.22+.26*s,.47*s,s*(.235-.144*s),1.58-.18*s,-.16,1.24*s,.19*s,1)
@@ -302,13 +304,15 @@ function arms(leg,i,act,loc,pose){
   // Palms turn outwards before the boots fire, then swing back at lift-off.
   const loading=pose.windup
   const front=s===act.skateSide
-  poseArm(pose.prep,-.59+.138*s,.12*s,s*(.634+.048*s),.27,-1.23,s*.659,-.09*s,.16)
+  poseArm(pose.prep,-.59+.138*s,.12*s,s*(.634+.048*s),.27,1.05,s*2.2,0,.2)
   poseArm(act.skate,front?.132:-.74,.23*s,s*(front?.68:.49),front?.965:.66,
     front?-.63:-1.012,s*(front?1.13:.77),s*.26,.222)
   poseArm(act.gather,.547+.49*act.fold,.233*s,s*(.583-.305*act.fold+.096*s),
     1.423+.324*act.fold+.104*s,-.257,1.43*s,-.226*s,.845)
-  poseArm(pose.ready,-.754+.025*wave,.04*s,.317*s-.009*loc.set,.423+.026*wave,-.669,s*3.102,.034*s,.72)
-  poseArm(loading,-.781+.027*drive,.508*s,s*(.325-.011*drive),1.207-.016*drive,-.872,s*3.114,.031*s,.802)
+  // Waiting on the deck the arms hang beside the hips, elbows soft, hands half closed.
+  poseArm(pose.ready,-.17+.012*wave,.05*s,.165*s-.009*loc.set,.36+.02*wave,-.1,s*1.46,0,.6)
+  // The run-up keeps the sprint's arm drive, with the elbows a little lower and the fists shut.
+  poseArm(loading*.3,-.42,.16*s,s*.24,1.1,-.12,s*1.4,0,.95)
   // The last bound is asymmetric. The leading knee tucks under the
   // centreline as the opposite elbow drops and the right forearm folds.
   const sweep=loading*loc.bound
@@ -325,9 +329,9 @@ function arms(leg,i,act,loc,pose){
   // As the main plume takes over, let the elbows unfold before the
   // shoulder sweep. Bring both palms in once the torso is horizontal.
   const cradle=fade(pose.opening,.77,.95)*(1-aim)*(1-fire)
-  poseArm(cradle,-.602,.191*s,.438*s,.753,-1.30,s*.34,.08*s,.172)
+  poseArm(cradle,-.602,.191*s,.438*s,.753,1.1,s*2.35,0,.2)
   const exit=(1-cradle)*max(pose.opening,pose.glideWing*.91)*prone*(1-aim)*(1-fire)*(1-stop)*(1-drift)
-  poseArm(exit,-.11+.087*wave,.17*s,s*1.73,.135,-1.23,s*.28,s*.038,.13)
+  poseArm(exit,-.11+.087*wave,.17*s,s*1.73,.135,1.05,s*2.4,0,.16)
   poseArm(tuck,.42,.11*s,.14*s,1.795,-.21,1.6*s,.14*s,.994)
   poseArm(show,-.278+.059*s+.014*wave,.422*s,s*(.196+.016*s+.007*wave),.447-.04*s,-.09,s*(1.865+.06*wave),0,.968)
   poseArm(guard*(1-.42*stride),.572+.175*s+.047*wave,s*.292,s*.157,2.067-.071*s,-.085,s*1.32,-.13*s,.942)
@@ -341,10 +345,11 @@ function arms(leg,i,act,loc,pose){
   e+=w*air[airSlot+3]
   const single=clip.name==='pulse'||clip.name==='orb'
   const emitter=clip.ranged&&(!single||i===hand)
-  const alternate=act.a==='pulse'&&!pose.special?fire*(i===hand?.402:fade(act.p,.43,.815)):0
+  // One quick shot is one arm. In a burst both arms stay on the target and only the recoil alternates.
+  const alternate=pose.special?0:max(.9*pose.burst,act.a==='pulse'?fire*(i===hand?.402:fade(act.p,.43,.815)):0)
   const charge=clip.name==='rotary'?0:max(burn,fracture,aim,act.beam,
     act.a==='idle'&&!pose.special?fire:0,i===hand||clip.name==='twin'?pulse:0,alternate)
-  const shooting=leg.shot=pose.snap?charge:decay(leg.shot||0,charge,charge>leg.shot?58:21,pose.dt)
+  const shooting=leg.shot=pose.snap?charge:decay(leg.shot||0,charge,charge>leg.shot?i===hand?58:26:9,pose.dt)
   if(clip.weight){
     const row=clip.pose
     const singleSupport=single&&!emitter
@@ -368,15 +373,16 @@ function arms(leg,i,act,loc,pose){
   if(s===1)poseArm(act.plant,.961,.09*s,.237,.241,-.2,1.51,-.034,.97)
   else poseArm(act.plant,-.318,-.116,-.52,1.053,-.16,-1.12,-.092,.94)
   poseArm(pose.fit,-.087,.021*s,s*.581,.2,-.26,s*1.52,0,.208)
-  poseArm(pose.airReturn,-.374,.087*s,s*.872,.51,-1.05,s*.253,.024*s,.25)
+  poseArm(pose.airReturn,-.374,.087*s,s*.872,.51,.95,s*2.3,0,.25)
   poseArm(ko,-.195+.09*s,.11*s,s*.657,.36,-.179,s*.58,0,.285)
   arm.rotation.set(x,y,z,'YXZ')
   elbow.rotation.set(e,0,.117*s*pose.float+1.267*s*pose.catchAir-.174*s*loc.set+.153*s*pose.windup+sweep*(-.028+.032*s))
   wrist.rotation.set(wx,wy,wz,'XYZ')
   // The right glove seats into its cuff as the knuckles take the landing.
   if(s===1)wrist.position.y=-.287+.0075*act.plant
-  leg.flex(grip)
-
+  // Metal fingers have mass: they close quickly and open a little later.
+  leg.grip=pose.snap||leg.grip===undefined?grip:decay(leg.grip,grip,grip>leg.grip?17:11+24*shooting,pose.dt)
+  leg.flex(leg.grip)
 }
 
 export function makeMotion(rig){
@@ -390,7 +396,7 @@ export function makeMotion(rig){
   }
   const clips=makeMotionLayers()
   const continuity=limbs.map(()=>({arm:new Quaternion(),elbow:new Quaternion(),wrist:new Quaternion()}))
-  let releaseTime=0
+  let releaseTime=0,burst=0,beat=0
   const previous=new Vector3()
   const spin=new Quaternion(),line=new Vector3(),axis=new Quaternion()
   const reachAxis=new Quaternion(),sightAxis=new Quaternion()
@@ -432,7 +438,7 @@ export function makeMotion(rig){
     pull=menu?0:decay(pull,+!!attached,attached?23:16,dt)
     const heavy=+!!state.heavy,sport=+!!state.sport
     const snap=menu||wasMenu
-    wasMenu=menu
+    wasMenu=menu;beat=snap?0:dt
     const damping=(value,target,k)=>snap?target:decay(value,target,k,dt)
     show=menu?1:0
     const transport=state.transport
@@ -800,7 +806,8 @@ export function makeMotion(rig){
     }
     const cutWeight=fade(walk,.1,.7)
     const loc={bound,extend,unroll,stopRun,cutX:cutX*cutWeight,cutZ:cutZ*cutWeight,dt,dx,dz,moved,plantCut,set,windup,run:walk,cycle,span,pace,sprint,swingAngle:heading,reverse,valid,planted:grounded,ground,gait,front,side,ahead}
-    const p={dt,snap,show,clip,special:!!state.rotary,flex:fade(sin(t*.43+2.2),.82,.99),glideWing:state.glideWing||0,opening:state.ignition||0,float,prep,slip,carve,spread,catchAir,lower,walk,grounded,windup,ready,breach,flare,stopRun,airReturn,airDrive,fit,hover,prone,boost,tuck,bank,stop,strafe,launch,turn,drift,dive,
+    burst=snap?0:decay(burst,+(fire>.55&&!state.rotary),fire>.55?7:4,dt)
+    const p={dt,snap,burst,show,clip,special:!!state.rotary,flex:fade(sin(t*.43+2.2),.82,.99),glideWing:state.glideWing||0,opening:state.ignition||0,float,prep,slip,carve,spread,catchAir,lower,walk,grounded,windup,ready,breach,flare,stopRun,airReturn,airDrive,fit,hover,prone,boost,tuck,bank,stop,strafe,launch,turn,drift,dive,
       fall,time:t,tilt:lean+hunch,heading:heading+shoulders+yawSlip,aim,fire,pitch}
     for(let i=0;i<limbs.length;i++){
       const leg=limbs[i]
@@ -900,10 +907,12 @@ export function makeMotion(rig){
       const history=continuity[i]
       if(releaseTime>0&&!pull){
         const fast=action==='pulse'&&act.p<.32&&(i===act.hand||clip.name==='twin')
-        const rate=fast?34+19*prone:action==='idle'?19:31
-        leg.arm.quaternion.copy(history.arm.rotateTowards(leg.arm.quaternion,dt*rate))
-        leg.elbow.quaternion.copy(history.elbow.rotateTowards(leg.elbow.quaternion,dt*Math.min(rate,18)))
-        leg.wrist.quaternion.copy(history.wrist.rotateTowards(leg.wrist.quaternion,dt*(rate+8)))
+        // The rate only bounds the move. Each joint also slows into its place, as a heavy arm does.
+        const rate=fast?34+19*prone:action==='idle'?12:24,ease=1-Math.exp(-dt*(fast?110:16))
+        const follow=(from,to,top)=>to.copy(from.rotateTowards(to,min(dt*top,from.angleTo(to)*ease)))
+        follow(history.arm,leg.arm.quaternion,rate)
+        follow(history.elbow,leg.elbow.quaternion,min(rate,18))
+        follow(history.wrist,leg.wrist.quaternion,rate)
       }else{
         history.arm.copy(leg.arm.quaternion)
         history.elbow.copy(leg.elbow.quaternion)
@@ -986,7 +995,7 @@ export function makeMotion(rig){
         l.arm.rotation.x=blend(l.arm.rotation.x,-.26+.112*extend)
         l.arm.rotation.z=blend(l.arm.rotation.z,s*(.29-.121*extend))
         l.elbow.rotation.x=blend(l.elbow.rotation.x,.195-.109*extend)
-        l.wrist.rotation.x=blend(l.wrist.rotation.x,-.46-.49*extend)
+        l.wrist.rotation.x=blend(l.wrist.rotation.x,.2+.8*extend)
       }
     }
     pivot.position.y+=.018*bell(q,.697,.793,.822,.894)
@@ -1037,7 +1046,7 @@ export function makeMotion(rig){
         const returnFlight=follow*(1-fade(releaseTime,.015,.1))
         const load=returnFlight*(.24+.52*boost)
         const angle=arm.rotation.z*s
-        const spread=heavy?.57:comet?.287:.466
+        const spread=heavy?.5:comet?.287:.38
         const hold=heavy?.455:comet?.39:.248
         const extend=heavy?-.704:comet?-.456:-.378
         arm.rotation.z=lerp(angle,spread,hold*returnFlight+load*.321)*s+
@@ -1064,6 +1073,10 @@ export function makeMotion(rig){
       const handTrim=trimHands*(clips.name==='launch'?1:1-clips.weight)
       if(handTrim>.001&&l.shot<.2)direct(l.wrist,spine,l.arm,l.elbow,true,handPitch,handRoll,
           .964*handTrim*(1-fade(l.shot,0,.2)))
+      // The palms let go of the ground the moment the boots touch it. The glove still has to swing there.
+      const glove=l.glove??=l.wrist.quaternion.clone(),quick=sweeping||l.shot>.35
+      if(beat)l.wrist.quaternion.copy(glove.rotateTowards(l.wrist.quaternion,min(beat*(quick?34:15),glove.angleTo(l.wrist.quaternion)*(1-Math.exp(-beat*(quick?60:24))))))
+      else glove.copy(l.wrist.quaternion)
       const wave=1+.044*cos(t*2.9+s*1.1)
       const flare=fade(launch,.169,.381)
       const u=state.action==='backroll'?state.phase:0

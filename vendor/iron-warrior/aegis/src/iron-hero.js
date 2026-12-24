@@ -16,12 +16,11 @@ const status=(message)=>{
 };
 
 // The pilot's neutral stance, captured once before any armor is fitted.
-let pilot,frame,neutral,neutralFlex;
+let pilot,frame,neutral;
 function captureNeutral(){
   pilot.update(0,{suit:0,time:0,showcase:true,statue:true,fly:0});
   frame=pilotFrame(pilot);frame.read();
   neutral={rotation:frame.rotation.map(q=>q.clone()),position:frame.position.map(p=>p.clone())};
-  neutralFlex=frame.limbs.map(l=>[l.knuckles.rotation.x,l.tips.rotation.x,l.distal.rotation.x,l.thumb.rotation.x]);
 }
 
 function finish(original,suit){
@@ -77,7 +76,7 @@ export async function createHero(scene){
   conceal();
   const setBase=pilot.setSuit,updateBase=pilot.update;
   const wear=fit=>{
-    const worn=wearArmor(fit,pilot,frame,neutral,neutralFlex);
+    const worn=wearArmor(fit,pilot,frame,neutral);
     pilot.root.add(worn.group);
     for(const limb of pilot.limbs)for(const jet of [limb.palm,limb.sole])jet.scale.setScalar(fit.size);
     return worn;

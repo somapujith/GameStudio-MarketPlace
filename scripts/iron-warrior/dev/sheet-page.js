@@ -2,6 +2,7 @@
 import * as T from 'three';
 import {createHero} from 'AEGIS/iron-hero.js';
 import {armorCatalog} from 'AEGIS/iron-suits.js';
+import {uploadsTo} from 'AEGIS/upload.js';
 const W=230,H=300;
 window.sheet=async(list,opt={})=>{
   const poses=opt.poses||['rest','hover','cruise','fire','beam','run'];
@@ -9,7 +10,7 @@ window.sheet=async(list,opt={})=>{
   const cols=poses.length*views.length,rows=list.length;
   const cv=document.createElement('canvas');document.body.innerHTML='';document.body.style.margin=0;document.body.append(cv);
   const r=new T.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});
-  r.setSize(cols*W,rows*H);r.setScissorTest(true);r.toneMapping=T.ACESFilmicToneMapping;
+  uploadsTo(r);r.setSize(cols*W,rows*H);r.setScissorTest(true);r.toneMapping=T.ACESFilmicToneMapping;
   const scene=new T.Scene();scene.background=new T.Color(0x7d8794);
   scene.add(new T.HemisphereLight(0xffffff,0x667788,3));const d=new T.DirectionalLight(0xffffff,4);d.position.set(2,4,5);scene.add(d);const d2=d.clone();d2.position.set(-2,3,-5);scene.add(d2);
   const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');scene.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.6;
