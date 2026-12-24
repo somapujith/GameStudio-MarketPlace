@@ -6,6 +6,7 @@ import {hangarLights} from './hangar.js';
 import {loadArmor,makeArmorStatue} from './iron-hero.js';
 import {armorCatalog} from './iron-suits.js';
 import {readOptions} from './settings32.js';
+import {room,roomy} from './room.js';
 import {INNER,WELD,bayMaterials,buildCradle,buildFloor,buildHall,kit,finish} from './iron-bay.js';
 
 const PI=Math.PI,{clamp,damp,lerp,smoothstep}=T.MathUtils,V=T.Vector3;
@@ -206,7 +207,7 @@ export function hangar(world,hero){
   // Places the cradles in the clear strip between the hero and the side panels, for the current window.
   function layout(){
     dirty=false;
-    const w=innerWidth,h=innerHeight,aspect=w/h,left=insets.left,right=insets.right||w,top=insets.top,bottom=insets.bottom||h;
+    const {w,h}=room(),aspect=w/h,left=insets.left,right=insets.right||w,top=insets.top,bottom=insets.bottom||h;
     const centre=(left+right)/2,band=Math.max(120,bottom-top),half=(right-left)/2;
     const frame=tall=>(tall+.12)*h/(band*.94)/2/Math.tan(FOV*PI/360);
     const usual=frame(1.94);
@@ -223,16 +224,16 @@ export function hangar(world,hero){
     // pairs appear only where the window is wide enough.
     const frameHalf=INNER.w/2+.19,inner=heroHalf+8,outer=half-2,c0=outer-frameHalf*rows[0].s,c2=inner+rows[2].body;
     const nearEdge=c0-frameHalf*rows[0].s,farEdge=c2+rows[2].body,c1=Math.max(farEdge+frameHalf*rows[1].s,(farEdge+nearEdge)/2);
-    const centres=[c0,c1,c2],room=[nearEdge>inner-frameHalf*.3*rows[0].s,c1+rows[1].body<nearEdge,farEdge<nearEdge];
+    const centres=[c0,c1,c2],free=[nearEdge>inner-frameHalf*.3*rows[0].s,c1+rows[1].body<nearEdge,farEdge<nearEdge];
     const heroNow=size.x*.54*px(distance)*1.02+6;
     bays.forEach((b,i)=>{
       b.x=b.side*centres[b.row]/rows[b.row].s;b.angle=Math.atan2(-b.x,usual-b.z)*1.15;
       b.group.position.set(b.x,-.04,b.z);b.group.rotation.y=b.angle;
       // The same position seen from where the camera stands for this suit: a bulkier hero can cover a cradle. Such a cradle is stowed.
       const s=px(distance-b.z),c=Math.abs(b.x)*s,r=b.half*1.05*s;
-      b.blocked=!room[b.row]||c-r<heroNow||c+r>half;
+      b.blocked=!free[b.row]||c-r<heroNow||c+r>half;
       turn.setFromAxisAngle(up,b.angle);matrix.compose(at.copy(b.group.position),turn,grow.setScalar(b.fit));cradles.setMatrixAt(i,matrix);
-      b.present=room[b.row];if(!b.present)cradles.setMatrixAt(i,matrix.makeScale(0,0,0));
+      b.present=free[b.row];if(!b.present)cradles.setMatrixAt(i,matrix.makeScale(0,0,0));
       rayBoxes[i].scale.setScalar(b.fit);rayBoxes[i].position.y=(INNER.floor+INNER.h/2)*b.fit;
       const corners=[[-.63,-.03],[.01,-.03],[.01,.13],[-.63,.13]];
       corners.forEach(([x,y],k)=>{at.set(x+(b.side<0?.62:0),y+.02,.692).multiplyScalar(b.present?b.fit:0).applyAxisAngle(up,b.angle).add(b.group.position);plates.geometry.attributes.position.setXYZ(i*4+k,at.x,at.y,at.z);});
@@ -264,13 +265,16 @@ export function hangar(world,hero){
   function select(index){accentTo.set(armorCatalog[index].color);}
   function update(camera,time,close=0,dt=1/60){
     if(!quality)configure();
-    if(shown!==innerWidth+'x'+innerHeight){shown=innerWidth+'x'+innerHeight;dirty=true;const px=Math.min(720,Math.round(innerHeight*.5));target.setSize(Math.round(px*innerWidth/innerHeight),px);}
+    const {w,h}=room();
+    if(shown!==w+'x'+h){shown=w+'x'+h;dirty=true;const px=Math.min(720,Math.round(h*.5));target.setSize(Math.max(1,Math.round(px*w/h)),px);}
+    // Nobody saw the camera move while the window had no size: start in place when it comes back.
+    if(!roomy())stamp=0;
     if(dirty)layout();
     const calm=reduced.matches,t=calm?0:time;
     // Rotation keeps its momentum after a drag; the disc turns with the suit.
     if(!held){yaw+=spin*dt;spin*=Math.exp(-dt*(calm?30:3.4));if(Math.abs(spin)<.002)spin=0;}
     zoom=damp(zoom,Math.max(zoomTo,close),7,dt);panX=damp(panX,panXTo,9,dt);panY=damp(panY,panYTo,9,dt);
-    if(stamp===0){panX=panXTo;panY=panYTo;stage.distance=distance;stamp=1;}
+    if(stamp===0&&roomy()){panX=panXTo;panY=panYTo;stage.distance=distance;stamp=1;}
     stage.distance=damp(stage.distance,distance,6,dt);
 
     // Arrival: contact at CONTACT, then the platform gives and recovers.
@@ -307,7 +311,7 @@ export function hangar(world,hero){
     const lamp=smoothstep(reveal,.55,.95);
     key.intensity=104*lamp*(waiting?.55:1)*(1+flash*.25);rim.intensity=3.1*lamp;edge.intensity=1.5*lamp;fill.intensity=.75*(.2+.8*reveal);scene.environmentIntensity=.55*(.12+.88*reveal);
     shaft.material.uniforms.power.value=lamp;dust.material.uniforms.on.value=lamp;dust.material.uniforms.time.value=t;
-    dust.material.uniforms.size.value=burst.material.uniforms.size.value=innerHeight*Math.min(devicePixelRatio,2)/Math.tan(FOV*PI/360)/2;
+    dust.material.uniforms.size.value=burst.material.uniforms.size.value=h*Math.min(devicePixelRatio,2)/Math.tan(FOV*PI/360)/2;
     // The arc strikes in short runs with pauses between seams.
     const run=(time*.16)%1,burn=!calm&&run>.18&&run<.62?(.55+.45*Math.sin(time*83)*Math.sin(time*47)):0;
     shared.react.value.z=burn*.6*reveal;arc.material.uniforms.power.value=burn;arc.visible=burn>0;arc.quaternion.copy(camera.quaternion);arm.pose(t);
@@ -325,11 +329,11 @@ export function hangar(world,hero){
 
     // Camera: a slow handheld drift, a dip when the suit lands, and a dolly to the chest plate for inspection.
     const z=zoom*zoom*(3-2*zoom),pull=expanded?1.32:1,d=stage.distance*pull*lerp(1,.42,z);
-    camera.fov=FOV;camera.aspect=innerWidth/innerHeight;
+    camera.fov=FOV;camera.aspect=w/h;
     const targetY=lerp(height*.5,height*.8,z),sway=calm?0:1-z*.6;
     camera.position.set(Math.sin(t*.31)*.05*sway+stage.lean*.16,targetY+lerp(.46,.12,z)+Math.sin(t*.43+1)*.02*sway-nudge*.035,d+Math.sin(t*.23)*.04*sway-nudge*.05);
     camera.up.set(0,1,0);camera.lookAt(0,targetY-nudge*.02,0);
-    camera.setViewOffset(innerWidth,innerHeight,panX,panY,innerWidth,innerHeight);
+    camera.setViewOffset(w,h,panX,panY,w,h);
     camera.updateProjectionMatrix();
   }
 

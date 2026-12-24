@@ -21,6 +21,7 @@ import {harbor} from './harbor.js'
 import {createCity} from './city.js'
 import {makeView} from './view.js'
 import {makeCourse} from './course.js'
+import {roomy} from './room.js'
 import {effects} from './effects.js'
 import {equipment} from './modules22.js'
 import {audio} from './sound.js'
@@ -1412,6 +1413,8 @@ async function launch(){
  else preflight()
  by('start').disabled=false;by('start').firstElementChild.textContent='Free flight'
  document.body.dataset.mode=mode
+ // Last, so the page around the game keeps watching until the armory has really been drawn.
+ parent.postMessage({type:'iron-warrior:ready'},location.origin)
  function drawMeter(dt){
    if(meter.hidden)return
    if(mode==='pause'||document.hidden){frames=msTotal=0;meter.textContent='PAUSED';return}
@@ -1529,7 +1532,7 @@ async function launch(){
    }
    if(!stepping)requestAnimationFrame(frame)
  }
- addEventListener('resize',()=>{if(mode==='pause')view.render(time,pos)})
+ addEventListener('resize',()=>{if(mode==='pause'&&roomy())view.render(time,pos)})
  if(DEBUG)window.pilot={dock,preflight,quality,touch,carrier,deckFight,invasion,visitMeridian,sound,options,pad,fx,projectiles,works30,pier,stats,acro,bay,port,actions,setSuit,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,play,pause,pose,motion,cameraFrame,shoot,step(sec){frame(prev+sec*1000)},
   look(a,b){yaw=a;pitch=b}, setFly(v){flying=v},state:()=>({mode,suit,dusk:view.dusk,wingCarry,launchAssist,kneel,flare,brace,glideAge,glidePose,glidePrep,glideSide,combat:actions.stats(),equipment:gear.stats(),hitCount,drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,maneuver:acro.name||aero.label,position:pos.toArray(),speed:vel.length(),flying,landed,power,boost,shockCD,time,yaw,pitch,scale:quality.scale,level:quality.level,render:{...scene.userData.frameInfo},mem:{...view.renderer.info.memory}})}
  if(!stepping)requestAnimationFrame(frame)
