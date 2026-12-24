@@ -203,6 +203,8 @@ export function effects(scene,hero){
  })
  let ringIndex=0
  const impactLight=new T.PointLight(0xff9a42,0,26);scene.add(impactLight)
+ // Fires glow through the same light between two impacts: every light costs time on every lit pixel of the city.
+ scene.userData.flash=impactLight
  // The jets light the legs, the ground and any wall next to the pilot. A shot
  // borrows the same lamp for the instant of the muzzle flash.
  const driveLight=new T.PointLight(0xffffff,0,9,1.7);scene.add(driveLight)

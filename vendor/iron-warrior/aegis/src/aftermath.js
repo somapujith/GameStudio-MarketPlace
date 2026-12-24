@@ -180,7 +180,6 @@ export function aftermath(scene,land,blocks,audio,city){
  let mesh=null,index=0,t=0,last=-1,bankAt=-1,heavyAt=-1,waterAt=-1,landAt=-1,live=[],flames=[]
  const temp=new T.Object3D(),colors=[0x756760,0x645451,0x968879,0xafa591,0x443d3c,0x484441,0x946454,0x6a6b69,0xbfae98].map(c=>new T.Color(c))
  const cloud=haze(scene,land)
- const lights=Array.from({length:1},()=>{const l=new T.PointLight(0xff7629,0,13,1.5);scene.add(l);return l})
  function allocate(){
   const geo=new T.DodecahedronGeometry(1,0),v=geo.attributes.position
   for(let i=0;i<v.count;i++){
@@ -414,16 +413,17 @@ export function aftermath(scene,land,blocks,audio,city){
     f.next=.22+rand()*.19
    }
   }
-  lights.forEach((l,i)=>{
-    const a=flames[flames.length-i-1]
-    if(!a){l.intensity=0;return}
-    l.position.copy(a.p);l.position.y+=1.2;l.intensity=(36+Math.sin(t*9.5+3*i)*8)*a.scale*Math.min(1,a.life)
-  })
+  // The newest fire lights its street through the impact light, unless that is still flashing brighter.
+  const flash=scene.userData.flash,fire=flames[flames.length-1]
+  if(fire){
+    const glow=(48+Math.sin(t*9.5)*11)*fire.scale*Math.min(1,fire.life)
+    if(glow>flash.intensity){flash.position.copy(fire.p);flash.position.y+=1.2;flash.color.setHex(0xff7629);flash.intensity=glow}
+  }
   cloud.update(dt,t,camera,flames)
  }
  function reset(){
    index=mesh.count=recent.length=0;waterAt=landAt=last=bankAt=heavyAt=-1;vents=6;shears=7
-   live.length=flames.length=0;cloud.clear();lights.forEach(l=>l.intensity=0)
+   live.length=flames.length=0;cloud.clear()
  }
  return {hit,breach,update,reset}
 }
