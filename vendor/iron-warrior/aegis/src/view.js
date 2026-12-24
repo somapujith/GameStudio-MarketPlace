@@ -4,6 +4,7 @@ import {seasonalLight} from './weather21.js'
 import {lightProbes} from './lighting.js'
 import {load,picture} from './stream.js'
 import {primer} from './prime.js'
+import {select,DETAIL} from './cells.js'
 
 // Direct sun, sky tint and haze vary in play. Rebuild PMREM only when
 // the sky or the studio lamps change (test/bake-lighting.mjs). Both probes
@@ -50,6 +51,7 @@ export async function makeView(canvas,video) {
   sky.colorSpace=T.SRGBColorSpace
   scene.userData.steelSky=sky
   scene.userData.crowdCamera=camera
+  camera.layers.enable(DETAIL)
   if(cityLight){
     scene.environment=cityLight
     scene.userData.hangarLight=bayLight
@@ -261,6 +263,7 @@ export async function makeView(canvas,video) {
   resize();addEventListener('resize',resize)
   function render(time,where,speed=0,turn=0,velocity){
     const updateShelter=dirty
+    select(camera,renderer.domElement.height,.6)
     if(weather.update(time))dirty=true
     weather.hide()
     const uniforms=water.material.uniforms
@@ -294,6 +297,8 @@ export async function makeView(canvas,video) {
       mirror.updateProjectionMatrix();mirror.updateMatrixWorld()
       reflection.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
       skybox.position.copy(mirror.position)
+      // A shadow map drawn during this pass still needs the street furniture.
+      mirror.layers.mask=renderer.shadowMap.needsUpdate?camera.layers.mask:1
       water.visible=false;renderer.setRenderTarget(reflected);renderer.render(scene,mirror);renderer.setRenderTarget(null)
       skybox.position.copy(camera.position);water.visible=true
     }

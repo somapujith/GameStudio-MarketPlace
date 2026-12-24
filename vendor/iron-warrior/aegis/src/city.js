@@ -15,6 +15,7 @@ import {vehicles21} from './vehicles21.js'
 import {createFleet,fillTraffic} from './fleet.js'
 import {bridgeDemolition} from './bridges.js'
 import {parkPlan,parkTree,createGardens} from './parks.js'
+import {cells} from './cells.js'
 
 // Smooth surfaces through a stack of rounded rectangular sections.
 // Each section is [height, half width, back, front, corner radius].
@@ -1018,7 +1019,9 @@ export function createCity(scene) {
     type.base = new Float32Array(type.data)
     delete type.data
     delete type.tint
-    group.add(mesh)
+    // Everything keeps editing `mesh`. Large pools draw only what is in view.
+    if(count>700&&type!==shade)cells(mesh,group)
+    else group.add(mesh)
   }
   const movingCars=cars.filter(c=>c.moving)
   const surfaceKit=paving(scene)

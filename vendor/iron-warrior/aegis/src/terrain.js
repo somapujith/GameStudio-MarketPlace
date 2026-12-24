@@ -1,6 +1,7 @@
 import {bankGeometry} from './paving29.js'
 import * as T from 'three'
 import {paintGardens} from './parks.js'
+import {blocks} from './cells.js'
 // Keep each pristine bank in one draw. Only a block that took a hit gets
 // a metre grid. Its heights drive the surface, the pilot and ground queries.
 export function terrain(scene,city){
@@ -145,6 +146,7 @@ export function terrain(scene,city){
    m.geometry=bankGeometry(rows)
    gardens?.(m.geometry,0,m.position.z,true,rows)
    m.userData.faces=m.geometry.index.array.slice()
+   blocks(m)
  }
  // The first crater arrives during play. Register its exact material for the
  // hangar compileAsync pass without drawing a tile or allocating another grid.

@@ -446,6 +446,31 @@ export function fillTraffic(cars,spawn){
 // Far traffic keeps silhouette, lighting, wheels and windows. Close vehicles
 // additionally get spokes, flares, badges, handles and independent tire spin.
 // No mesh allocations as vehicles cross the distance threshold.
+// Beyond a quarter kilometre a car is a dozen pixels: painted shell, dark glasshouse and sill, front and rear lamps.
+// All models share the two meshes and take their proportions from the instance scale.
+const FAR=250
+function farCar(){
+  const p=[],c=[],lamp=[],glow=[]
+  const quad=(to,tone,ink,a,b,d,e)=>{for(const v of [a,b,d,a,d,e]){to.push(...v);tone.push(...ink)}}
+  function tub(y0,y1,z0,z1,w0,w1,t0,t1,side,top){
+    const a=[-w0,y0,z0],b=[w0,y0,z0],d=[w0,y0,z1],e=[-w0,y0,z1],A=[-w1,y1,t0],B=[w1,y1,t0],D=[w1,y1,t1],E=[-w1,y1,t1]
+    quad(p,c,side,b,a,A,B);quad(p,c,side,e,d,D,E);quad(p,c,side,a,e,E,A);quad(p,c,side,d,b,B,D);quad(p,c,top,A,E,D,B)
+  }
+  const shell=[1,1,1],dark=[.03,.035,.045]
+  tub(.05,.24,-.86,.86,.86,.95,-.95,.95,dark,dark)
+  tub(.24,.62,-1,1,1,.97,-.97,.96,shell,shell)
+  tub(.62,.96,-.86,.5,.9,.7,-.55,.12,dark,shell)
+  for(const s of [-1,1]){
+    quad(lamp,glow,[1,.93,.78],[s*.7-.2,.42,1.005],[s*.7+.2,.42,1.005],[s*.7+.2,.54,1],[s*.7-.2,.54,1])
+    quad(lamp,glow,[.9,.06,.03],[s*.7+.2,.44,-1.005],[s*.7-.2,.44,-1.005],[s*.7-.2,.56,-1],[s*.7+.2,.56,-1])
+  }
+  return [[p,c],[lamp,glow]].map(([at,ink])=>{
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(at,3));g.setAttribute('color',new T.Float32BufferAttribute(ink,3))
+    g.computeVertexNormals()
+    return g
+  })
+}
 function traffic(scene,group,cars,paint,glass){
   const list=cars.filter(c=>c.coach)
   const upgraded=vehicles21()
@@ -487,6 +512,21 @@ function traffic(scene,group,cars,paint,glass){
     const capacity=list.filter(c=>c.coach===kind).length
     kinds[kind]=[makeBatch(kind,0,capacity),upgraded?makeBatch(kind,1,capacity):null,makeBatch(kind,2,capacity)]
   }
+  const scales={}
+  for(const kind in kinds){
+    const g=kinds[kind][2].paint.geometry;g.computeBoundingBox()
+    const {min,max}=g.boundingBox
+    scales[kind]=new V((max.x-min.x)/2,max.y,(max.z-min.z)/2)
+  }
+  const distant=farCar().map((geometry,i)=>{
+    const mesh=new T.InstancedMesh(geometry,i?surfaces.lamps:surfaces.paint,list.length)
+    mesh.name='Distant traffic';mesh.frustumCulled=false;mesh.count=0
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    group.add(mesh)
+    return mesh
+  })
+  distant[0].setColorAt(0,new T.Color());distant[0].instanceColor.setUsage(T.DynamicDrawUsage)
+  distant[1].instanceMatrix=distant[0].instanceMatrix
   const right=new V(1,0,0),orientation=new Q(),angles=new T.Euler(),spin=new Q(),pose=new M(),wheels=new M(),move=new M()
   const frustum=new T.Frustum(),sphere=new T.Sphere(new V(),3.4),front=new M().makeTranslation(0,0,2.88)
   function upload(attribute,n){
@@ -504,6 +544,7 @@ function traffic(scene,group,cars,paint,glass){
       b.paint.count=b.wheels.count=0
       if(b.taxi)b.taxi.count=0
     }
+    let away=0
     for(const c of list){
       if(c.wreck||c.dead)continue
       sphere.center.set(c.x,c.y,c.z)
@@ -518,6 +559,12 @@ function traffic(scene,group,cars,paint,glass){
         pose.makeRotationFromQuaternion(orientation).setPosition(c.x,c.y,c.z)
           .multiply(move.makeTranslation(0,-c.h*.5,0))
       }else pose.makeRotationY(c.heading).setPosition(c.x,c.y-c.h*.5,c.z)
+      if(d>FAR*FAR){
+        if(!palette.has(c.paint))palette.set(c.paint,new T.Color(c.paint))
+        tint(distant[0],away,palette.get(c.paint))
+        instance(distant[0],away++,pose.scale(scales[c.coach]))
+        continue
+      }
       const level=upgraded?(d<42*42?0:d<100*100?1:2):d<88*88?0:2
       const b=kinds[c.coach][level]
       if(!palette.has(c.paint))palette.set(c.paint,new T.Color(c.paint))
@@ -539,6 +586,8 @@ function traffic(scene,group,cars,paint,glass){
         instance(b.wheels,b.wheels.count++,wheels)
       }
     }
+    for(const mesh of distant){mesh.count=away;mesh.visible=away>0}
+    if(away){upload(distant[0].instanceMatrix,away);upload(distant[0].instanceColor,away)}
     for(const b of batches){
       const n=b.paint.count
       b.trim.count=b.glass.count=b.lamps.count=n
