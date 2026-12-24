@@ -30,6 +30,8 @@ function finish(original,suit){
   material.envMapIntensity=1;
   for(const map of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap'])if(material[map])material[map].anisotropy=4;
   material.emissiveIntensity=Math.min(1.2,material.emissiveIntensity??1);
+  // The supplied model is plain white paint. This is the hammered iron of the first suit.
+  if(suit.id==='mark-1'){material.color.set(0xcfc7bb);material.metalness=.34;material.roughness=.5;}
   if(suit.id==='hulkbuster'){
     if(material.name==='Object033__0'){material.color.set(0xa81818);material.metalness=.75;material.roughness=.3;}
     if(material.name==='Material_32'){material.metalness=.75;material.emissiveIntensity=.12;}

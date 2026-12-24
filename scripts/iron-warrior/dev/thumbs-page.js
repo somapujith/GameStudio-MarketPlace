@@ -2,9 +2,10 @@
 import * as T from 'three';
 import {createHero,makeArmorStatue} from 'AEGIS/iron-hero.js';
 import {hangarLights} from 'AEGIS/hangar.js';
+import {uploadsTo} from 'AEGIS/upload.js';
 const W=240,H=280,cv=document.createElement('canvas');document.body.append(cv);
 const r=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:true});
-r.setSize(W*2,H*2,false);r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.12;
+uploadsTo(r);r.setSize(W*2,H*2,false);r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.12;
 const scene=new T.Scene(),pmrem=new T.PMREMGenerator(r);
 scene.environment=pmrem.fromEquirectangular(hangarLights()).texture;scene.environmentIntensity=.8;
 const lamp=(color,power,x,y,z)=>{const l=new T.DirectionalLight(color,power);l.position.set(x,y,z);scene.add(l);};
