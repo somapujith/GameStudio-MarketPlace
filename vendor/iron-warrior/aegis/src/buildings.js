@@ -12,6 +12,7 @@ import {isDeck,installDeck,drawDeck,attachTrusses,runway,severedBays} from './ru
 import * as THREE from 'three';
 import {cutVolume,hitBay,finishFields,prepareShell,buildShell,refineShell,queryShell,rupturePlan,floorBreaks,tornPlant} from './fracture.js';
 import {impactTraces} from './impact-traces.js';
+import {masonry} from './masonry.js';
 
 // One compact set of rectangular solids drives both rendering and scene queries.
 // An undamaged lot has 1–4 structural boxes and a few rooftop props. Its actual
@@ -327,6 +328,10 @@ function atlas() {
   // Overwrite it only after those have been painted.
   for(const [i,s] of [7,16,17,18].entries())pixels.set(roomPanel(g,i,rnd),s*n*n*4);
   const tex=new THREE.DataArrayTexture(pixels,n,n,layers);
+  // Average colour of the grime layer, in linear light: what it amounts to beyond a readable distance.
+  const mean=new THREE.Color(0,0,0),texel=new THREE.Color();let seen=0;
+  for(let i=14*n*n*4;i<15*n*n*4;i+=4*37){mean.add(texel.setRGB(pixels[i]/255,pixels[i+1]/255,pixels[i+2]/255,THREE.SRGBColorSpace));seen++}
+  tex.userData.grime=mean.multiplyScalar(1/seen);
   tex.colorSpace=THREE.SRGBColorSpace;
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
   tex.magFilter=THREE.LinearFilter; tex.minFilter=THREE.LinearMipmapLinearFilter;
@@ -384,13 +389,62 @@ function architectureMaterial(scene,field) {
         }
         ${cityBays}
         diffuseColor.rgb *= wall.rgb;
-        if(faceWorld.y<67. && layer.z<10. && layer.z!=-2.){
-          vec2 wearCoord=vec2(faceWorld.x+faceWorld.z,-faceWorld.y)*.105;
-          vec3 patina=textureLod(citySkin,vec3(wearCoord,14.),1.2).rgb;
-          diffuseColor.rgb*=mix(vec3(1.),patina*1.21,.72*(1.-smoothstep(20.,67.,faceWorld.y)));
+        vec4 burned=scorched(faceWorld);
+        diffuseColor.rgb*=burned.a;roomLight*=burned.a;totalEmissiveRadiance+=burned.rgb;
+        // Texels of the skin below one pixel, per repeat and metre. A finer mip would only shimmer and miss the cache.
+        float away=length(faceWorld-cameraPosition),grainLod=log2(away*.0011*float(textureSize(citySkin,0).x));
+        // The launch tube is dry and swept: neither soot nor puddles in there.
+        vec3 tube=faceWorld-vec3(${runway.x.toFixed(1)},${runway.top.toFixed(1)},0.);
+        float bore=1.+1.86*clamp((133.-tube.z)/116.,0.,1.);
+        bool indoors=abs(tube.x)<6.6*bore&&tube.y>-.4&&tube.y<8.5*bore&&tube.z>${runway.exit.toFixed(1)}&&tube.z<${runway.apron.toFixed(1)};
+        if(!indoors && layer.z<10. && layer.z!=-2.){
+          // Rain washes soot down the wall. The streaks are long and faint high
+          // up and close to a solid splash band where the street begins.
+          // Beyond a readable distance only their average tone is left.
+          vec3 patina=vec3(${(tex.userData.grime??new THREE.Color()).toArray().map(x=>x.toFixed(4))});
+          float legible=1.-smoothstep(105.,170.,away);
+          if(legible>0.){
+            vec2 wearCoord=vec2((faceWorld.x+faceWorld.z)*.105,faceWorld.y*-.024);
+            patina=mix(patina,textureLod(citySkin,vec3(wearCoord,14.),max(1.2,grainLod-3.25)).rgb,legible);
+          }
+          diffuseColor.rgb*=mix(vec3(1.),patina*1.17,.86-.42*smoothstep(12.,80.,faceWorld.y));
+        }
+        // Flat roofs collect dirt in low spots, and the same spots hold water.
+        // Welded seams of the membrane show from close by.
+        float ponding=0.;
+        if(!indoors&&faceDir.y>.7&&faceWorld.y>6.&&layer.z>=8.&&layer.z<15.){
+          vec2 deck=faceWorld.xz;
+          float low=textureLod(citySkin,vec3(deck*.021+.13,14.),max(2.,grainLod-5.57)).g,mottle=textureLod(citySkin,vec3(deck.yx*.083,14.),max(1.,grainLod-3.59)).g;
+          float basin=smoothstep(.40,.62,low*.7+mottle*.3);
+          float weld=abs(fract(deck.x*.3)-.5)*3.33,soft=clamp(length(fwidth(deck))*1.2,.03,.6);
+          diffuseColor.rgb*=mix(.70,1.10,basin)*(.86+.28*mottle)*(1.-.24*(1.-smoothstep(0.,.03+soft,weld))*(1.-smoothstep(.10,.30,soft)));
+          diffuseColor.rgb*=1.-.28*buildingWet;
+          ponding=buildingWet*(.25+.75*smoothstep(.55,.30,low*.7+mottle*.3));
+        }`)
+      // Paint and cladding fade outdoors. Keep signs and lamps saturated.
+      .replace('#include <color_fragment>',`
+        vec3 skinTint=layer.z==-2.?vColor.rgb:mix(vec3(dot(vColor.rgb,vec3(.2126,.7152,.0722))),vColor.rgb,layer.z<0.?.62:.55);
+        diffuseColor.rgb*=skinTint;
+        ${facadeLight(sky)}
+        // Inside the launch tube only its own running lights reach the ribs:
+        // blue strips on the left, amber on the right, one pair per two bays.
+        if(indoors&&layer.z!=-2.){
+          float bay=mod(tube.z+2.25,9.)-4.5;
+          vec3 toBlue=vec3(-3.*bore-tube.x,4.2*bore-tube.y,-bay),toAmber=vec3(3.*bore-tube.x,4.2*bore-tube.y,-bay);
+          float b2=dot(toBlue,toBlue),a2=dot(toAmber,toAmber);
+          vec3 lamps=vec3(.16,.48,1.)*(.25+max(0.,dot(faceDir,toBlue)*inversesqrt(b2)))/(2.4+b2)+
+            (tube.z<132.?vec3(1.,.46,.11):vec3(.16,.48,1.))*(.25+max(0.,dot(faceDir,toAmber)*inversesqrt(a2)))/(2.4+a2);
+          float inside=max(0.,1.-abs(tube.x)/(6.6*bore));
+          totalEmissiveRadiance+=(diffuseColor.rgb*2.+.030)*lamps*(1.6+1.1*smoothstep(0.,.2,inside));
         }`)
       .replace('#include <opaque_fragment>',`
-        ${facadeLight(sky)}
+        ${sky?`if(ponding>.01){
+          vec3 view=normalize(faceWorld-cameraPosition);
+          float graze=.04+.70*pow(1.-abs(view.y),4.);
+          vec2 mirrorUV=vec2(atan(view.x,-view.z)*.159154943+.678,.5+max(0.,asin(clamp(-view.y,-1.,1.))-.047)*.318309886);
+          vec3 above=textureLod(citySky,mirrorUV,2.).rgb*mix(1.,.34,buildingStorm);
+          outgoingLight=mix(outgoingLight*(1.-.35*ponding),above,graze*ponding);
+        }`:''}
         if (wall.a<0.995 && roomGlass) {
           vec3 viewRay=normalize(faceWorld-cameraPosition);
           vec3 reflected=reflect(viewRay,normalize(faceDir));
@@ -1227,7 +1281,7 @@ function rubble(scene,traces) {
   const ownsConcrete=!scene.userData.concreteMap;
   const pools=profiles.map((profile,k)=>{
     const maxCount=[340,113,116,384,400][k];
-    const mat=k===3?new THREE.MeshStandardMaterial({roughness:.085,metalness:.78,envMapIntensity:1.75}):new THREE.MeshLambertMaterial();
+    const mat=k===3?new THREE.MeshStandardMaterial({roughness:.085,metalness:.78,envMapIntensity:1.75}):k===4?new THREE.MeshLambertMaterial():masonry(new THREE.MeshLambertMaterial(),1);
     if(k===4){
       mat.vertexColors=true;
       mat.map=scene.userData.concreteMap??(scene.userData.concreteMap=castConcrete(rnd(1128)));
@@ -1250,7 +1304,7 @@ function rubble(scene,traces) {
   pools.push({mesh:panel,maxCount:96,live:[],cursor:0,k:5});
   const slabPaint=[0xe9ddd2,0x92725e,0xb6b6b3,0x726963,0x8c9398,0xe8e5de,0x645852,0xbab5a8].map(c=>new THREE.Color(c));
   const grit=[0xd2c4a9,0x876855,0xa39d90,0x413e3d,0x6d6b68,0xaaa79c,0x403d38].map(c=>new THREE.Color(c));
-  const glassTones=[0xafdaff,0xd7e9ef,0x7d9bac,0xd7eef9].map(c=>new THREE.Color(c));
+  const glassTones=[0xc9d8de,0xe0e8ea,0x8d9ca4,0xdde7ea].map(c=>new THREE.Color(c));
   let splashWait=0;
   function splash(p,width) {
     if(width<.72||splashWait>0)return;

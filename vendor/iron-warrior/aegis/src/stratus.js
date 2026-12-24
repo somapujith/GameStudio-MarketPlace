@@ -60,7 +60,7 @@ export function stratus(depth){
       float t0=max(15.,min(range.x,range.y));
       float t1=min(min(820.,z*m),max(range.x,range.y));
       if(t1<=t0)return;
-      float stepLen=(t1-t0)/22.;
+      float stepLen=(t1-t0)/13.;
       float offset=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       float t=t0+stepLen*(.19+.62*offset);
       float sun=clamp(dot(ray,sunDir),0.,1.);
@@ -71,12 +71,12 @@ export function stratus(depth){
       shade=mix(shade,vec3(.13,.185,.247),storm);
       shade*=1.-.43*rain;light*=1.-.45*rain;
       vec4 sum=vec4(0.);
-      for(int i=0;i<22;i++){
+      for(int i=0;i<13;i++){
         vec3 p=origin+t*ray;
         vec3 uvw=(p+vec3(clock*2.7,0.,clock*1.1))*vec3(.00166,.0058,.0023);
         float s=texture(clouds,uvw).r;
         float height=p.y-lift+13.*s;
-        float layer=max(1.-abs(height-93.)/19.,1.-abs(height-139.)/23.);
+        float layer=max(1.-abs(height-93.)/24.,1.-abs(height-139.)/27.);
         if(layer>.0){
           float noise=texture(clouds,uvw*3.23+vec3(.11,.23,.44)).r;
           float d=smoothstep(.51,.705,.78*s+.22*noise-.135*(1.-layer)+storm*.132);
@@ -90,14 +90,14 @@ export function stratus(depth){
         t+=stepLen;
         if(sum.a>.95)break;
       }
-      gl_FragColor=sum*mix(mix(.463,.68,dusk),.81,storm);
+      gl_FragColor=sum*mix(mix(.40,.50,dusk),.81,storm);
     }`})
   return {mat,target,setup(camera,time,evening,w,h,climate,level=2){
     u.storm.value=climate.storm.value
     u.rain.value=climate.rain.value
     u.mist.value=climate.mist.value
     u.sunDir.value.copy(climate.sunDir.value)
-    const width=Math.max(1,Math.min(362*level,Math.round(w*.2*level)))
+    const width=Math.max(1,Math.min(308*level,Math.round(w*.17*level)))
     target.setSize(width,Math.max(1,Math.round(h*width/w)))
     u.origin.value.copy(camera.position)
     u.rays.value.copy(camera.matrixWorld).setPosition(0,0,0).multiply(camera.projectionMatrixInverse)

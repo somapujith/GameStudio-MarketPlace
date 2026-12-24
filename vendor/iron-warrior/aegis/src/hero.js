@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {nozzle32} from './thrust32.js';
+import {nozzle32,plume32} from './thrust32.js';
 
 // Local +Z is the back of the pilot. All moving pieces are rigid and pivot
 // at their anatomical joints. Each joint is batched once, including its lamps.
@@ -458,100 +458,11 @@ function makePlume(parent,hand,label='Ion plume') {
     t:{value:0},tint:{value:new THREE.Color()},noiseField:{value:ionNoise()},taps:{value:9},onset:{value:0},shear:{value:new THREE.Vector2()},
     intensity:{value:0},pulse:{value:1},boost:{value:0},flash:{value:0}
   };
-  // The box only bounds the camera rays. Integrate the hot knots and slower
-  // entrained gas across the ray inside that box, including end-on views.
-  const core=new THREE.ShaderMaterial({
-    name:label,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms,
-    vertexShader:`
-      varying vec3 entry,eye;
-      varying float range;
-      void main(){
-        entry=position;
-        mat3 basis=mat3(modelViewMatrix);
-        // Keep the near-facing tail inside the camera frustum during close
-        // fly-bys. Only foreshorten a column that would hit the lens.
-        float headroom=max(.05,-modelViewMatrix[3].z-.35);
-        basis[1]*=min(1.,headroom/max(.001,-basis[1].z));
-        vec3 scale2=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
-        eye=(-modelViewMatrix[3].xyz*basis)/scale2;
-        vec4 mv=vec4(basis*position+modelViewMatrix[3].xyz,1.);
-        range=-mv.z;
-        gl_Position=projectionMatrix*mv;
-      }`,
-    fragmentShader:`
-      precision highp sampler3D;
-      varying vec3 entry,eye;
-      varying float range;
-      uniform sampler3D noiseField;
-      uniform float t,intensity,pulse,boost,flash,onset;
-      uniform int taps;uniform vec2 shear;
-      uniform vec3 tint;
-      void main(){
-        vec3 dir=normalize(entry-eye);
-        vec3 farPlane=mix(vec3(-1.9,-1.,-1.9),vec3(1.9,0.,1.9),step(vec3(0.),dir));
-        vec3 spans=abs(farPlane-entry)/max(abs(dir),vec3(.00001));
-        float distanceInside=min(min(spans.x,spans.y),spans.z);
-        vec3 delta=dir*(distanceInside/float(taps));
-        vec3 p=entry+.5*delta;
-        vec2 energy=vec2(0.);
-        for(int i=0;i<taps;i++){
-          float f=clamp(-p.y,0.,1.);
-          vec2 stream=p.xz-shear*f*f;
-          float phase=f*pulse-t*(2.5+.7*boost);
-          stream+=vec2(cos(phase*.31),sin(phase*.31))*.105*f;
-          vec3 q=vec3(stream*2.7,f*(7.+boost*11.)-t*(9.+boost*4.));
-          vec4 n=texture(noiseField,q/32.)-.5;
-          vec4 d=taps<=4?vec4(0.):texture(noiseField,(q*2.35+vec3(2.,8.,.54*t))/32.)-.5;
-          float mixAir=smoothstep(.04,.77,f);
-          vec2 offset=(.026+.64*mixAir)*(n.rg+.44*d.rg);
-          vec2 radial=stream+offset;
-          float r2=dot(radial,radial);
-          float billow=1.+(.32+1.12*mixAir)*(n.b+.48*d.b);
-          // Standing pressure cells narrow down the hot stream. A faster
-          // front travels through them once on ignition.
-          float cells=cos(phase*(.74+.12*f));
-          float shock=cells*(.16+.103*boost)*(1.-f);
-          float front=onset*exp(-190.*pow(abs(f-.88+.85*onset),2.));
-          float radius=.64+.28*smoothstep(.0,.13,f)-.69*f+shock+.20*front;
-          float shape=1.-smoothstep(.055,.985,f);
-          float heat=max(.0,1.+shock+front*1.52+n.a*(.35+1.4*f)+d.a*(.11+1.38*f));
-          float bore=r2/max(.012,radius*radius);
-          energy.x+=exp(-bore*4.65)*heat*shape*shape*(.74+.75*max(.0,-cells)*boost);
-          float band=(bore-.82);
-          energy.y+=exp(-band*band*8.)*(.25+.46*boost+.92*front)*shape;
-          energy.y+=exp(-r2*2.3/max(.09,billow*(.69+.41*mixAir)))*heat*shape;
-          p+=delta;
-        }
-        energy*=distanceInside*(1.+.8*dir.y*dir.y)/float(taps);
-        vec3 hot=mix(vec3(1.),tint,.33);
-        vec3 gas=mix(tint,vec3(.76,.98,1.),flash*.73+onset*.19);
-        vec3 radiance=hot*(1.-exp(-energy.x*2.52))+gas*(1.-exp(-energy.y*.84));
-        gl_FragColor=vec4(radiance,intensity*smoothstep(.03,.34,range));
-      }`
-  });
+  const {core,flare}=plume32(uniforms,label);
   const volume=new THREE.BoxGeometry(3.8,1,3.8);
   volume.translate(0,-.5,0);
   group.add(new THREE.Mesh(volume,core));
 
-  // Short, radial nozzle bloom. No horizontal flare across the pilot.
-  const flare=new THREE.ShaderMaterial({
-    name:'Nozzle bloom',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms,
-    vertexShader:`varying vec2 xy;
-      void main(){
-        xy=uv*2.-1.;
-        vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);
-        p.xy+=position.xy*length(modelMatrix[0].xyz);
-        gl_Position=projectionMatrix*p;
-      }`,
-    fragmentShader:`varying vec2 xy;
-      uniform vec3 tint;
-      uniform float intensity;
-      void main(){
-        float r2=dot(xy,xy);
-        vec3 halo=.59*mix(vec3(1.),tint,.27)*exp(-r2*102.)+tint*(.43*exp(-r2*18.)+.105*exp(-r2*4.6));
-        gl_FragColor=vec4(halo,intensity);
-      }`
-  });
   const halo=new THREE.Mesh(new THREE.PlaneGeometry(9,9),flare);
   group.add(halo);
   const iris=nozzle32(group,uniforms,hand);

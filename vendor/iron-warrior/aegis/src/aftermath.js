@@ -1,6 +1,8 @@
 import {instance} from './instances31.js'
 import * as T from 'three'
 import {rubbleScale} from './ruins.js'
+import {quake,richness} from './effects.js'
+import {masonry} from './masonry.js'
 const V=T.Vector3,rand=Math.random,spin=()=>rand()*2-1,PI=Math.PI
 const clamp=T.MathUtils.clamp
 function noiseMap(){
@@ -21,6 +23,7 @@ function noiseMap(){
  map.wrapS=map.wrapT=T.RepeatWrapping;map.minFilter=map.magFilter=T.LinearFilter;map.needsUpdate=true
  return map
 }
+const climateOf=scene=>{const c=scene.userData.climate;return c?{sunDir:c.sunDir,dusk:c.dusk,storm:c.storm}:{}}
 function haze(scene,land){
  const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1))
  const N=350,a=new T.InstancedBufferAttribute(new Float32Array(N*4),4),b=new T.InstancedBufferAttribute(new Float32Array(N*4),4)
@@ -28,22 +31,24 @@ function haze(scene,land){
  // Jets and dust fronts still use the same draw as smoke and fire.
  const axis=new T.InstancedBufferAttribute(new Float32Array(N*2),2)
  geo.setAttribute('cloud',a);geo.setAttribute('params',b);geo.setAttribute('dustAxis',axis);geo.instanceCount=0
- const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{field:{value:noiseMap()},time:{value:0}},
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{field:{value:noiseMap()},time:{value:0},sunDir:{value:new V(0,1,0)},dusk:{value:0},storm:{value:0},...climateOf(scene)},
  vertexShader:`attribute vec4 cloud,params;attribute vec2 dustAxis;
- varying vec2 uv0;varying vec4 par;varying float dist,visibility;
+ varying vec2 uv0,face;varying vec3 key;varying vec4 par;varying float dist,visibility;
+ uniform vec3 sunDir;
  void main(){
+   key=normalize((viewMatrix*vec4(sunDir,0.)).xyz);
    vec4 center=modelViewMatrix*vec4(cloud.xyz,1.);
    float c=cos(params.x),s=sin(params.x);uv0=position.xy;par=params;dist=-center.z;
    // Limit screen coverage as we pass through a puff. A larger puff
    // needs to thin out further from the eye than a small one does.
    visibility=smoothstep(.57,1.92,dist/max(1.,cloud.w));
-   vec2 offset=mat2(c,s,-s,c)*position.xy;
+   vec2 offset=mat2(c,s,-s,c)*position.xy;face=offset;
    vec2 stretch=(modelViewMatrix*vec4(dustAxis.x,0.,dustAxis.y,0.)).xy;
    center.xy+=(offset+stretch*dot(offset,stretch))*cloud.w;
    gl_Position=projectionMatrix*center;
  }`,
- fragmentShader:`varying vec2 uv0;varying vec4 par;varying float dist,visibility;
- uniform sampler2D field;uniform float time;
+ fragmentShader:`varying vec2 uv0,face;varying vec3 key;varying vec4 par;varying float dist,visibility;
+ uniform sampler2D field;uniform float time,dusk,storm;
  void main(){
    vec2 uv=uv0;float fire=step(1.5,par.z);
    vec2 p=uv*vec2(1.18,1.)+vec2(par.w,par.w*.75)-vec2(.044,mix(.07,.88,fire))*time;
@@ -51,7 +56,7 @@ function haze(scene,land){
    float fine=texture2D(field,p*2.+n*.18+vec2(0.,-.13*time)).r;
    float d=length(uv)*2.+.47*(n-.5)+.22*(fine-.5);
    float density=(1.-smoothstep(.31,1.,d))*(.32+.54*n+.25*fine);
-   vec3 tint=mix(vec3(.32,.276,.239),vec3(.034,.031,.03),max(0.,par.z));
+   vec3 tint=mix(vec3(.43,.405,.37),vec3(.034,.031,.03),max(0.,par.z));
    vec3 rgb=tint*max(.35,(.67+.88*n+.4*uv.y+.2*fine));
    if(fire>.5){
      float fy=uv.y+.23;
@@ -83,6 +88,19 @@ function haze(scene,land){
      rgb=mix(vec3(.57,.54,.5),vec3(.46,.425,.39),step(par.z,-1.5))*(.53+.67*n+.45*fine);
      density*=smoothstep(.01,.19,.5-max(abs(uv.x),abs(uv.y)));
      fade*=smoothstep(1.7,7.,dist);
+   }
+   if(fire<.5){
+     // Light each puff as a lumpy ball: a warm sunlit side, a sky-blue side
+     // and bright thin edges when the sun is behind it. Soot over a fire
+     // also catches the glow of the flames underneath.
+     vec2 lump=face*2.3+(vec2(n,fine)-.5)*1.7;
+     vec3 bump=normalize(vec3(lump,.55+max(0.,1.-dot(lump,lump))));
+     float sunny=clamp(.42+.62*dot(bump,key),0.,1.);
+     float through=pow(max(0.,-key.z),3.)*(1.-smoothstep(.1,.6,density));
+     vec3 sunlight=mix(vec3(1.62,1.5,1.32),vec3(1.42,.98,.70),dusk)*(1.-.86*storm);
+     vec3 skylight=mix(vec3(.50,.58,.68),vec3(.30,.32,.42),dusk)*(1.-.15*storm);
+     rgb*=sunlight*(sunny*sunny*1.25+through)+skylight*(.75+.35*bump.y);
+     rgb+=vec3(1.5,.40,.06)*smoothstep(.6,.95,par.z)*smoothstep(.20,.46,par.y)*smoothstep(.18,-.42,face.y)*(.3+.7*fine);
    }
    gl_FragColor=vec4(rgb,density*par.y*fade);
  }`})
@@ -159,10 +177,9 @@ function haze(scene,land){
 export function aftermath(scene,land,blocks,audio,city){
  const N=3300
  // The empty pool participates in the hangar preflight shader compilation.
- let mesh=null,index=0,t=0,last=-1,waterAt=-1,landAt=-1,live=[],flames=[]
+ let mesh=null,index=0,t=0,last=-1,bankAt=-1,heavyAt=-1,waterAt=-1,landAt=-1,live=[],flames=[]
  const temp=new T.Object3D(),colors=[0x756760,0x645451,0x968879,0xafa591,0x443d3c,0x484441,0x946454,0x6a6b69,0xbfae98].map(c=>new T.Color(c))
  const cloud=haze(scene,land)
- const lights=Array.from({length:3},()=>{const l=new T.PointLight(0xff7629,0,10,1.65);scene.add(l);return l})
  function allocate(){
   const geo=new T.DodecahedronGeometry(1,0),v=geo.attributes.position
   for(let i=0;i<v.count;i++){
@@ -170,13 +187,7 @@ export function aftermath(scene,land,blocks,audio,city){
     v.setXYZ(i,Math.sign(x)*Math.pow(Math.abs(x),.65)*k,Math.sign(y)*Math.pow(Math.abs(y),.6)*k,z*k)
   }
   geo.computeVertexNormals()
-  const mat=new T.MeshLambertMaterial()
-  mat.onBeforeCompile=shader=>{
-   shader.vertexShader='varying vec3 fragLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfragLocal=position;')
-   shader.fragmentShader='varying vec3 fragLocal;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-    float rg=fract(sin(dot(floor(fragLocal*20.),vec3(7.7,288.7,38.3)))*1531.6);
-    diffuseColor.rgb*=(.36+rg*.8)*(.8+.24*fragLocal.y);`)
-  }
+  const mat=masonry(new T.MeshLambertMaterial())
   mesh=new T.InstancedMesh(geo,mat,N);mesh.frustumCulled=false;mesh.receiveShadow=true
   mesh.setColorAt(0,colors[0])
   mesh.name='Impact chips'
@@ -224,6 +235,7 @@ export function aftermath(scene,land,blocks,audio,city){
  function hit(p,n,intensity=1,force=false){
    if(t-last<.068&&!force)return
    last=t
+   quake(p,.2*intensity)
    const size=clamp(intensity,.62,2.4)
    scatter(p,n,size,Math.ceil(43*size),false)
    const low=p.y<1
@@ -231,6 +243,15 @@ export function aftermath(scene,land,blocks,audio,city){
     const v=new V(spin()*7,rand()*8,spin()*7).addScaledVector(n,rand()*10)
     const start=p.clone().addScaledVector(v,.13)
     cloud.add(start,v, (4+rand()*8)*size,1.17+rand()*1.7,k%4===0?.85:rand()*.32,.75)
+   }
+   // Heavier dust: rolls out along the street, or pours down the wall. A held
+   // beam reports many hits a second and keeps one such fall going.
+   const turn=rand()*PI,heavy=t-heavyAt>.45
+   if(heavy)heavyAt=t
+   for(let k=0;heavy&&k<2+3*richness;k++){
+     const a=turn+k*1.2566,x=Math.sin(a),z=Math.cos(a)
+     if(low)cloud.jet(p.clone().addScaledVector(n,.4),x,z,(9+rand()*6)*size,k*.018,true)
+     else if(k<3)cloud.add(p.clone().addScaledVector(n,.8).add(new V(x*size,-.6*k,z*size)),new V(n.x*3+x,-9-rand()*7,n.z*3+z),(3.4+rand()*2.6)*size,2.1+rand()*1.1,.04,.5)
    }
    for(let j=0;j<3;j++){
     const start=p.clone().addScaledVector(n,-1.36).add(new V(spin()*2,.4,spin()*2).multiplyScalar(size))
@@ -312,6 +333,7 @@ export function aftermath(scene,land,blocks,audio,city){
    const size=clamp(w/12,1.3,3.8)
    const opening=phase==='release'
    if(p.y<24)city.gust(p,Math.min(58,w*.81))
+   quake(p,opening?size*.7:size*1.25)
    scatter(p,new V(0,.5,0),size*.67,Math.ceil(size*(opening?36:20)),true)
    const n=opening?9:10
    const street=!opening&&p.y<land.ground(p.x,p.z)+1.6
@@ -326,6 +348,17 @@ export function aftermath(scene,land,blocks,audio,city){
       v.multiplyScalar(size*(2.5+rand()*4)).setY(1+rand()*3)
       cloud.add(point,v,(1.2+rand()*1.6)*size,.85+rand()*.7,rand()*.25,.35)
     }
+   }
+   // The bank that a falling floor pushes ahead of it. It climbs, slows
+   // and hangs over the street for a few seconds after the last contact.
+   if(!opening&&t-bankAt>.35){
+     bankAt=t
+     const floor=Math.max(p.y,land.ground(p.x,p.z)),reach=clamp(w*.5,5,24)
+     for(let i=0;i<7+9*richness;i++){
+       const a=2.39996*i+spin()*.2,far=.35+.65*Math.sqrt(rand())
+       const x=Math.sin(a),z=Math.cos(a),v=(15+rand()*17)*Math.min(1.5,size*.55)
+       cloud.add(new V(p.x+x*reach*far,floor+1.5+rand()*3,p.z+z*reach*far),new V(x*v,1.2+rand()*3.4,z*v),(8+rand()*7)*Math.min(1.3,size*.45),3.4+rand()*2.8,rand()*.14,.62)
+     }
    }
    audio.collapse(size)
  }
@@ -380,16 +413,17 @@ export function aftermath(scene,land,blocks,audio,city){
     f.next=.22+rand()*.19
    }
   }
-  lights.forEach((l,i)=>{
-    const a=flames[flames.length-i-1]
-    if(!a){l.intensity=0;return}
-    l.position.copy(a.p);l.position.y+=1.2;l.intensity=(36+Math.sin(t*9.5+3*i)*8)*a.scale*Math.min(1,a.life)
-  })
+  // The newest fire lights its street through the impact light, unless that is still flashing brighter.
+  const flash=scene.userData.flash,fire=flames[flames.length-1]
+  if(fire){
+    const glow=(48+Math.sin(t*9.5)*11)*fire.scale*Math.min(1,fire.life)
+    if(glow>flash.intensity){flash.position.copy(fire.p);flash.position.y+=1.2;flash.color.setHex(0xff7629);flash.intensity=glow}
+  }
   cloud.update(dt,t,camera,flames)
  }
  function reset(){
-   index=mesh.count=recent.length=0;waterAt=landAt=last=-1;vents=6;shears=7
-   live.length=flames.length=0;cloud.clear();lights.forEach(l=>l.intensity=0)
+   index=mesh.count=recent.length=0;waterAt=landAt=last=bankAt=heavyAt=-1;vents=6;shears=7
+   live.length=flames.length=0;cloud.clear()
  }
  return {hit,breach,update,reset}
 }

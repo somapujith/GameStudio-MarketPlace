@@ -49,7 +49,7 @@ function texture(size, paint) {
   paint(ctx, size)
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
-  map.anisotropy = 4
+  map.anisotropy = size > 512 ? 8 : 4
   return map
 }
 
@@ -61,16 +61,16 @@ function roadTexture(random, bridge = false) {
       ctx.fillRect(x, y, w, h)
     }
     ctx.scale(n / s, n / s)
-    rect(0, 0, s, s, '#44474c')
+    rect(0, 0, s, s, '#505256')
     function street() {
+      const stop = bridge ? 0 : 10
       for (const lane of [-6, -2, 2, 6]) {
         for (const wheel of [-.86, .86]) {
           for (let i = 0; i < 9; i++) {
-            rect(lane + wheel - .6 + random() * .65, 0, .65, s, '#080c1410')
+            rect(lane + wheel - .6 + random() * .65, stop, .65, s - 2 * stop, '#0b0b0c06')
           }
         }
       }
-      const stop = bridge ? 0 : 10
       for (const side of [-1, 1]) {
         rect(side * .15 - .06, stop, .12, s - 2 * stop, '#eaba64')
         rect(side * 7.65 - .08, stop, .16, s - 2 * stop, '#cac8be')
@@ -376,7 +376,7 @@ export function createCity(scene) {
     if(site){x=site.x;z=site.z;if(site.bloom)h*=.81}
     const w = h*(.55+random()*.27)
     const obj = object(x,h*.5,z,w*.72,h,w*.72,'tree')
-    let tint = choice([0x92b056,0x6da153,0x869849,0x729956,0x99ae56,0x85b472,0x649463])
+    let tint = choice([0x7d8f52,0x5f8050,0x747f49,0x64804f,0x838f54,0x708f63,0x57775a])
     if(site){obj.garden=true;if(site.bloom)tint=0xf5a7bc}
     const yaw = random()*Math.PI
     if(close){

@@ -1,8 +1,9 @@
 import * as T from 'three'
+import {burnUniforms,linkBurns} from './scorch.js'
 export async function makeRain(scene,city){
  const maps=await Promise.all(JSON.parse(document.getElementById('street').textContent).map(src=>new T.TextureLoader().loadAsync(src)))
  for(let i=0;i<3;i++){let t=maps[i];t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4}
- const target=new T.WebGLRenderTarget(896,512,{type:T.HalfFloatType})
+ const target=new T.WebGLRenderTarget(768,432,{type:T.HalfFloatType})
  const tilt=new T.Matrix4(),vertical=new T.Vector3(),forward=new T.Vector3(),mirror=new T.PerspectiveCamera()
  const climate=scene.userData.climate
  const active={value:0},textures={...climate,asphalt:{value:maps[0]},roadBump:{value:maps[1]},roadRough:{value:maps[2]},reflectedRoad:{value:target.texture},mirrorMatrix:{value:tilt},wet:active}
@@ -13,13 +14,14 @@ export async function makeRain(scene,city){
    mat.customProgramCacheKey=()=>mat===city.pavement?'main-wet':'scorched-road'
    mat.onBeforeCompile=(shader,renderer)=>{
      prev.call(mat,shader,renderer)
-     Object.assign(shader.uniforms,textures)
+     Object.assign(shader.uniforms,textures);linkBurns(shader)
      shader.vertexShader='varying vec3 streetCoord;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
        streetCoord=(modelMatrix*vec4(position,1.)).xyz;`)
-     shader.fragmentShader='varying vec3 streetCoord; uniform sampler2D asphalt,roadBump,roadRough,reflectedRoad;uniform mat4 mirrorMatrix;uniform float wet,wetness,rain,clock;uniform vec3 sunDir;\n'+shader.fragmentShader
+     shader.fragmentShader='varying vec3 streetCoord; uniform sampler2D asphalt,roadBump,roadRough,reflectedRoad;uniform mat4 mirrorMatrix;uniform float wet,wetness,rain,clock;uniform vec3 sunDir;\n'+burnUniforms+shader.fragmentShader
      .replace('#include <map_fragment>',`#include <map_fragment>
       vec2 roadUv=streetCoord.xz/4.5;
-      float grain=texture2D(asphalt,roadUv).g;
+      // Remove the broad blotches of the tile, or they repeat as a plaid.
+      float grain=clamp(.42+texture2D(asphalt,roadUv).g-texture2D(asphalt,roadUv,5.).g,0.,1.);
       vec2 slopes=texture2D(roadBump,roadUv).xy-.5;
       float roughRock=texture2D(roadRough,roadUv).r;
       float stain=texture2D(asphalt,streetCoord.xz/51.3).r;
@@ -47,10 +49,16 @@ export async function makeRain(scene,city){
       float paint=smoothstep(.19,.42,diffuseColor.g);
       float erosion=smoothstep(.49,.73,roughRock*.52+grain*.48);
       diffuseColor.rgb*=1.+detail*(pavementMask*(.095-.53*(1.-smoothstep(.008,.04,groove))+.18*(1.-smoothstep(.01,.062,abs(groove-.05))))-
-         tires*(.18*abrasion+.38*(1.-binder))-.41*paint*erosion);
+         tires*(.10*abrasion+.15*(1.-binder))-.41*paint*erosion);
       diffuseColor.rgb+=detail*isRoad*vec3(.023,.021,.017)*smoothstep(.55,.78,grain);
+      vec4 burned=scorched(streetCoord);
+      diffuseColor.rgb*=burned.a;
       vec3 diffuseStreet=diffuseColor.rgb;
-      diffuseColor.rgb*=max(.34,grain*2.15+.27)*(stain2*.46+.78);
+      diffuseColor.rgb*=max(.6,grain*1.7+.72)*(stain2*.52+.86);
+      // Oil and tyre rubber gather in the lane centres, patched bitumen is
+      // darker and smoother than the sun-bleached aggregate around it.
+      float mended=smoothstep(.60,.68,sin(floor(streetCoord.x/7.3)*3.1+floor(streetCoord.z/5.1)*5.7)*.5+.5)*isRoad*(1.-paint);
+      diffuseColor.rgb*=1.-.20*mended*detail;
       diffuseColor.rgb*=vec3(1.,.956,.904)*(1.-blend*.59-.12*wetness);
      `)
      .replace('#include <opaque_fragment>',`
@@ -72,13 +80,13 @@ export async function makeRain(scene,city){
       factor*=clamp(1.05-roughRock*.24,.6,1.);
       outgoingLight=mix(outgoingLight,glance*vec3(.92,.93,.97),factor);
       vec3 reflectedDir=reflect(-axis,normalize(vec3(slopes.x*.48,1.,slopes.y*.48)));
-      outgoingLight+=diffuseStreet*pow(max(0.,dot(sunDir,reflectedDir)),42.)*(.24+.38*wetness)*(1.-rain);
+      outgoingLight+=diffuseStreet*pow(max(0.,dot(sunDir,reflectedDir)),42.)*(.24+.38*wetness)*(1.-rain)+burned.rgb;
       #include <opaque_fragment>`)
    }
  }
  function render(renderer,camera,sky,water,where,reflections=2){
    if(!reflections){active.value=0;return}
-   target.setSize(448*reflections,256*reflections)
+   target.setSize(384*reflections,216*reflections)
    active.value=(1-T.MathUtils.smoothstep(where.y,20,78))*T.MathUtils.smoothstep(climate.wetness.value,.02,.22)
    if(camera.position.y<.03||Math.abs(where.z)<61||active.value<.001){active.value=0;return}
    mirror.position.copy(camera.position);mirror.position.y=-camera.position.y
