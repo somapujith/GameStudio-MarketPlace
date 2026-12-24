@@ -1,15 +1,13 @@
 import {Vector3} from 'three'
+import {brief,endBrief,aimAt,objective,rim} from './hud-link.js'
 
 export function invasionHud(camera){
  if(typeof document==='undefined'||!camera)return null
  const root=document.createElement('div')
  root.id='iv33'
  root.innerHTML=`
- <div class="iv33-title"><span></span><b></b><div>${'<i></i>'.repeat(6)}</div></div>
- <div class="iv33-contact"><span></span><i></i></div>
- <div class="iv33-win"><span>BREACH SEALED</span><strong>Invasion stopped</strong><small></small><div class="iv33-again">Restart invasion</div></div>`
- const title=root.querySelector('.iv33-title'),label=title.firstElementChild,value=title.children[1]
- const bars=Array.from(title.querySelectorAll('i'))
+ <div class="iv33-contact"><span></span><i><b></b></i></div>
+ <div class="iv33-win"><strong>Rift sealed</strong><small></small><div class="iv33-again"></div></div>`
  const win=root.querySelector('.iv33-win'),contact=root.querySelector('.iv33-contact')
  const marks=Array.from({length:10},()=>{
     const marker=document.createElement('div')
@@ -20,11 +18,10 @@ export function invasionHud(camera){
  })
  document.body.appendChild(root)
  const p=new Vector3()
- // Interpolate on the HUD clock. Starting a compositor transition on the
- // clipped title on the first hit can stall a frame on desktop Chrome.
- const levels=new Float64Array(6)
+ // Bars ease on the HUD clock, so a hit never starts a CSS transition.
+ const levels=new Float32Array(6)
  let then=-1,lock=null,ship=null,ttl=0
- function reset(){root.hidden=true;then=-1;lock=null;ship=null;ttl=0}
+ function reset(){if(!root.hidden)endBrief();root.hidden=true;then=-1;lock=null;ship=null;ttl=0}
  reset()
  function paint(towers,phase,eye,links,kills,age,portal,units,charge,elapsed){
    if(age-then<1/36&&phase===root.dataset.phase)return
@@ -34,33 +31,34 @@ export function invasionHud(camera){
    root.dataset.phase=phase
    contact.hidden=true
    if(phase==='won'){
-     win.lastElementChild.textContent=document.body.classList.contains('touch33')?'Pause  /  Restart invasion':'R  /  Restart invasion'
-     win.querySelector('small').textContent=kills+' eliminated  /  '+Math.floor(age/60)+':'+String(Math.floor(age%60)).padStart(2,'0')
+     endBrief()
+     win.lastElementChild.textContent=document.body.classList.contains('touch33')?'Open the pause menu to play it again':'Press R to play it again'
+     win.querySelector('small').textContent=kills+' ships and walkers down in '+Math.floor(age/60)+':'+String(Math.floor(age%60)).padStart(2,'0')
      return
    }
    const closing=phase==='closing',core=towers[6]
    const second=links>0&&core.restored,total=second?3:6
    const incoming=second&&towers.some(t=>t.flight)
-   label.textContent=incoming?'Relays inbound':links?'Destroy relays':closing?'Sealing rift':'Destroy core'
-   value.textContent=links?(total-links)+' / '+total:closing?'':Math.ceil(core.hp/core.maxHp*100)+'%'
    let best=Infinity,focus=6
    for(let i=0;i<6;i++){
-      bars[i].hidden=i>=total
       if(i>=total)continue
       const t=towers[(second?7:0)+i]
       const fraction=closing?elapsed/4.22:core.hp/core.maxHp
       const fill=links?t.hp/t.maxHp:Math.min(1,Math.max(0,fraction*6-i))
       const shown=levels[i]+(fill-levels[i])*blend
       levels[i]=Math.abs(fill-shown)<.002?fill:shown
-      bars[i].style.setProperty('--fill',levels[i])
       if(!links||!t.hp)continue
       const d=eye.distanceToSquared(t.flight?.landing??t.pos)
       if(d<best){best=d;focus=t.id}
    }
    if(links&&lock!==6&&towers[lock]?.hp&&eye.distanceToSquared(towers[lock].flight?.landing??towers[lock].pos)<best*1.1)focus=lock
    lock=focus
+   const focused=towers[focus]
+   aimAt(closing?portal:focused.flight?.landing??focused.pos)
+   brief('Invasion',incoming?'New relays inbound':links?'Destroy the relays':closing?'Rift closing':'Destroy the core',
+     links?(total-links)+' of '+total+' down':closing?'Keep clear':'Core at '+Math.ceil(core.hp/core.maxHp*100)+'%',levels,total,links&&!closing?focus%7:-1)
    const w=innerWidth*.5 ,h=innerHeight*.5
-   const tx=document.body.classList.contains('touch33') ? .655 : .79,ty=Math.max(.44,Math.min(.61,1-68/h))
+   const tx=rim(),ty=.56
    for(let i=0;i<marks.length;i++){
       const t=towers[i],mark=marks[i],primary=focus===i
       mark.hidden=true
@@ -82,7 +80,8 @@ export function invasionHud(camera){
       mark.style.transform='translate('+Math.round(x*w)+'px,'+Math.round(y*h)+'px)'
       mark.firstElementChild.style.transform='rotate('+(off?Math.atan2(y,x)+Math.PI/2:.7854)+'rad)'
       if(primary){
-        mark.lastElementChild.textContent=closing?'Rift':t.name+'  /  '+Math.round(distance)+' m'
+        const label=closing?'Rift':t.name+'  '+Math.round(distance)+' m'
+        if(mark.lastElementChild.textContent!==label)mark.lastElementChild.textContent=label
         mark.lastElementChild.style.top=!off&&Math.abs(x)<.1&&y>-.13?'-29px':'13px'
       }
    }
@@ -91,12 +90,14 @@ export function invasionHud(camera){
      if(hit){ship=hit;ttl=age+1.3}
      if(charge>0){
        contact.hidden=false
-       contact.firstElementChild.textContent='Core lock  /  Evade'
-       contact.lastElementChild.style.transform='scaleX('+charge+')'
+       contact.classList.add('danger')
+       contact.firstElementChild.textContent='Core is locking on. Evade.'
+       contact.lastElementChild.firstChild.style.transform='scaleX('+charge+')'
      }else if(ship?.hp>0&&age<ttl){
        contact.hidden=false
-       contact.firstElementChild.textContent='Dreadnought  /  '+Math.ceil((1-ship.damage)*100)+'%'
-       contact.lastElementChild.style.transform='scaleX('+(1-ship.damage)+')'
+       contact.classList.remove('danger')
+       contact.firstElementChild.textContent='Dreadnought '+Math.ceil((1-ship.damage)*100)+'%'
+       contact.lastElementChild.firstChild.style.transform='scaleX('+(1-ship.damage)+')'
      }
    }
  }

@@ -15,7 +15,7 @@ const glyphs={
 }
 function button([action,label,icon=label,id='']){
  const graphic=glyphs[icon]?'<path d="'+glyphs[icon]+'"/>':'<use href="#i-'+icon+'"/>'
- return '<button type="button" aria-label="'+label+'" data-touch="'+action+'" data-meter="'+id+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+graphic+'</svg><span>'+label+'</span></button>'
+ return '<button type="button" aria-label="'+label+'" data-touch="'+action+'"'+(id?' data-meter="'+id+'"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+graphic+'</svg><span>'+label+'</span></button>'
 }
 const back=['@main','Back','x']
 const banks={
@@ -55,25 +55,29 @@ function touchHelp(enabled){
  dialog.id='touchHelp33'
  dialog.setAttribute('aria-labelledby','touchTitle33')
  dialog.innerHTML='<form method="dialog"><button aria-label="Close" value="close"><svg><use href="#i-x"/></svg></button>'+
-   '<h2 id="touchTitle33">Touch controls</h2>'+
-   '<p><b>Move</b> Drag anywhere on the left. Push straight up past the ring and hold to launch from the tower. Ease off to stop boosting.</p>'+
-   '<p><b>Aim</b> Swipe on the right, or drag directly on an attack while firing. Hold Lift to take off. Hold Lower to land.</p>'+
-   '<p><b>Skills</b> Tap for eight powers. Keep Flame or Tether pressed. Back returns to your primary attacks.</p>'+
+   '<h2 id="touchTitle33">Touch controls</h2><div class="touch-rows">'+
+   '<p><b>Move</b> Drag anywhere on the left. Push straight up past the ring and hold to launch from the tower or to boost. Ease off to stop boosting.</p>'+
+   '<p><b>Aim</b> Swipe on the right, or drag on an attack button while it fires. Hold Lift to take off and Lower to land.</p>'+
+   '<p><b>Skills</b> Tap for eight powers. Keep Flame or Tether pressed. A button refills while it recharges. Back returns to your main attacks.</p>'+
    '<p><b>Moves</b> Steer sideways and tap Flip for a barrel roll. Tap Loop with enough altitude. Open Tactics for focus, dodges, grabs and travel.</p>'+
-   '<p><b>Meridian</b> Open Pause and tap Meridian to visit the skyport. Defend the flight deck or fly back to the city.</p>'+
+   '<p><b>Meridian</b> Pause and tap Meridian to visit the skyport above the clouds.</p>'+
    '<p><b>Invasion</b> Destroy six relays. At 50% the core restores its shield. Break three new relays, then finish the core.</p>'+
-   '<p><b>Hangar &amp; pier</b> Drag to rotate your suit. Tap a suit in the hangar to select it. At a ride entrance, tap the prompt to board or leave.</p>'+
-   '<button value="manual">Flight manual &amp; practice <svg><use href="#i-chev"/></svg></button></form>'
+   '<p><b>Rides</b> At a ride entrance on Northstar Pier, tap the prompt to board or leave.</p></div>'+
+   '<button value="manual">Open the flight manual</button></form>'
  document.body.append(dialog)
  const help=document.getElementById('help')
- // Keep the existing practice menu available even in touch layout.
+ let manual=false
+ // Touch players see the touch controls first. The manual is one tap further.
  help.addEventListener('click',e=>{
-   if(!enabled()||!e.isTrusted)return
+   if(!enabled()||manual)return
    e.stopImmediatePropagation()
    dialog.returnValue=''
    dialog.showModal()
  },true)
- dialog.addEventListener('close',()=>{if(dialog.returnValue==='manual')help.click()})
+ dialog.addEventListener('close',()=>{
+   if(dialog.returnValue!=='manual')return
+   manual=true;help.click();manual=false
+ })
 }
 
 export function touch33({canvas,mode,aim,shoot,pause,riding,dead,options}){
@@ -88,23 +92,8 @@ export function touch33({canvas,mode,aim,shoot,pause,riding,dead,options}){
  }
  enable(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&!matchMedia('(hover:hover)').matches)
  touchHelp(()=>enabled)
- const controls=[...panel.querySelectorAll('[data-meter]:not([data-meter=""])')].map(b=>[b,document.getElementById(b.dataset.meter)])
- const meters=new MutationObserver(refresh)
- function refresh(){
-   for(const [b,src] of controls){
-     const val=src.lastElementChild.textContent
-     const caption=val.includes('.')?val:b.getAttribute('aria-label')
-     if(b.lastElementChild.textContent!==caption)b.lastElementChild.textContent=caption
-     b.classList.toggle('charged',src.classList.contains('hot'))
-   }
- }
  function bank(name){
-   meters.disconnect()
    for(const el of panel.querySelectorAll('[data-bank]'))el.hidden=el.dataset.bank!==name
-   if(name==='skills'){
-     for(const [,src] of controls)meters.observe(src,{childList:true,subtree:true,attributes:true,attributeFilter:['class']})
-     refresh()
-   }
  }
  bank('main')
  function send(code,on){

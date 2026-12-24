@@ -18,8 +18,8 @@ const motors=await build({absWorkingDir:root,entryPoints:[path.join(vendor,'src/
 await build({absWorkingDir:root,entryPoints:[path.join(vendor,'src/main.js')],bundle:true,format:'iife',platform:'browser',target:'es2022',legalComments:'inline',outfile:path.join(out,'runtime.js'),minify:true,alias:{three:'three-aegis'},
   define:{__ASSETS19__:JSON.stringify(definitions),MOTOR_WORKER:JSON.stringify(motors.outputFiles[0].text),DEBUG:String(process.argv.includes('--debug'))}});
 const asset=name=>'data:image/jpeg;base64,'+fs.readFileSync(path.join(vendor,'src/textures',name+'.jpg')).toString('base64');
-let css=['style.css','sl/controls.css','cockpit.css','settings32.css','invasion33.css','update33.css','touch33.css','iron-armory.css'].map(p=>read('src/'+p)).join('\n');
-for(const [token,name,weight] of [['UI_FONT','oxanium',600],['DISPLAY_FONT','barlow-condensed',800]]){
+let css=['style.css','sl/controls.css','cockpit.css','settings32.css','invasion33.css','touch33.css','iron-armory.css'].map(p=>read('src/'+p)).join('\n');
+for(const [token,name,weight] of [['UI_FONT','oxanium',600],['DISPLAY_FONT','barlow-condensed',800],['COND_MEDIUM','barlow-condensed',500],['COND_SEMIBOLD','barlow-condensed',600]]){
   css=css.replace(token,'data:font/woff2;base64,'+fs.readFileSync(path.join(root,'node_modules/@fontsource',name,'files',`${name}-latin-${weight}-normal.woff2`)).toString('base64'));
 }
 fs.writeFileSync(path.join(out,'runtime.css'),css);

@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {makeIncidents} from './incidents.js'
 import {specials} from './specials.js'
+import {reportHurt} from './hud-link.js'
 const V=T.Vector3,down=new V(0,-1,0),up=new V(0,1,0)
-const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp,by=id=>document.getElementById(id)
+const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp
 const duration={idle:1,pulse:.244,punch:.365,cross:.435,kick:.58,uppercut:.593,parry:.405,somersault:1.04,dodge:.46,backroll:.91,block:.35,hurt:.34,ko:1.04,
   shock:.63,fracture:1.02,launch:.5,slam:.6,chest:1.1,salvo:1.25,sweep:1.65,flame:.63,beam:.34,lift:.62,carry:.3,throw:.55,airdrop:.94}
 const combo=['punch','cross','kick','uppercut']
@@ -85,7 +86,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
      if(action==='idle'||action==='pulse'||action==='beam'||action==='block')change('hurt')
      sound.combat('hurt')
    }
-   const loss=Math.max(1,Math.round(amount));hp=Math.max(0,hp-loss);bruised=4.8;invuln=.25
+   const loss=Math.max(1,Math.round(amount));hp=Math.max(0,hp-loss);bruised=4.8;invuln=.25;reportHurt(dir)
    fx.flash(eye(),0xff5421,1.31,.16);kick(.105,.18)
    if(dir)vel.addScaledVector(dir,Math.min(5,loss*.39))
    if(!hp){effects.reset();drop();change('ko');sound.combat('ko');knocked()}
@@ -351,7 +352,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
     }
  }
  function render(dt,yaw){
-    if(!hp){indicators();return}
+    if(!hp)return
     if(combo.includes(action)&&!attackDelivered&&phase>=.48){punch();attackDelivered=true}
     carryFrame(dt,yaw)
     effects.update(dt,{action,phase,camera,heading,kit,time:age})
@@ -360,20 +361,9 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
        const n=incidents.stats().clears
        if(n>clears){hp=Math.min(100,hp+32);clears=n}
     }
-    indicators()
- }
- function indicators(){
-    const hpEl=by('hpText'),label=String(Math.ceil(hp))
-    if(hpEl.textContent!==label)hpEl.textContent=label
-    by('health').style.transform='scaleX('+hp/100+')'
-    for(const [i,id] of ['coreSkill','swarmSkill','burnSkill','sweepSkill'].entries()){
-       const item=by(id),k=moveSkills[i];item.classList.toggle('hot',action===k)
-       const digit=cd[k]>0?cd[k].toFixed(1):String(i+1)
-       if(item.lastElementChild.textContent!==digit)item.lastElementChild.textContent=digit
-    }
  }
  return {incidents,aimTrace,sight,assist,hit,hurt,input,update,move,render,start,reset,clear,startAction,
-   get state(){return {action,phase,kneeDrive,stance,dodgeSide,airWind,airDrive,airReturn}},get dead(){return hp<=0},get label(){return names[action]},
+   get state(){return {action,phase,kneeDrive,stance,dodgeSide,airWind,airDrive,airReturn}},get dead(){return hp<=0},get hp(){return hp},get cooldowns(){return cd},get label(){return names[action]},
    get canFire(){return hp>0&&['idle','pulse','beam','launch'].includes(action)},
    get rangedFire(){return action==='beam'||moveSkills.includes(action)},
    get busy(){return !free()||carrying||action==='block'},get holding(){return carrying},
