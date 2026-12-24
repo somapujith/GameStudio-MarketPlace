@@ -3,7 +3,7 @@ import {burnUniforms,linkBurns} from './scorch.js'
 export async function makeRain(scene,city){
  const maps=await Promise.all(JSON.parse(document.getElementById('street').textContent).map(src=>new T.TextureLoader().loadAsync(src)))
  for(let i=0;i<3;i++){let t=maps[i];t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4}
- const target=new T.WebGLRenderTarget(896,512,{type:T.HalfFloatType})
+ const target=new T.WebGLRenderTarget(768,432,{type:T.HalfFloatType})
  const tilt=new T.Matrix4(),vertical=new T.Vector3(),forward=new T.Vector3(),mirror=new T.PerspectiveCamera()
  const climate=scene.userData.climate
  const active={value:0},textures={...climate,asphalt:{value:maps[0]},roadBump:{value:maps[1]},roadRough:{value:maps[2]},reflectedRoad:{value:target.texture},mirrorMatrix:{value:tilt},wet:active}
@@ -86,7 +86,7 @@ export async function makeRain(scene,city){
  }
  function render(renderer,camera,sky,water,where,reflections=2){
    if(!reflections){active.value=0;return}
-   target.setSize(448*reflections,256*reflections)
+   target.setSize(384*reflections,216*reflections)
    active.value=(1-T.MathUtils.smoothstep(where.y,20,78))*T.MathUtils.smoothstep(climate.wetness.value,.02,.22)
    if(camera.position.y<.03||Math.abs(where.z)<61||active.value<.001){active.value=0;return}
    mirror.position.copy(camera.position);mirror.position.y=-camera.position.y

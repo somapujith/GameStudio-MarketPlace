@@ -61,23 +61,26 @@ export function plume32(uniforms,label){
       for(int i=0;i<taps;i++){
         float f=clamp(-p.y,0.,1.);
         vec2 stream=p.xz-shear*f*f;
+        float mixing=smoothstep(.06,.85,f),reach=1.25+.75*mixing;
+        // Most of the box is empty air: no noise is read there.
+        if(f>.985||dot(stream,stream)>reach*reach){p+=delta;continue;}
         vec3 q=vec3(stream*2.3,f*(6.+boost*9.)-t*(10.+boost*6.));
         vec4 n=texture(noiseField,q/32.)-.5;
         vec4 d=taps<=4?vec4(0.):texture(noiseField,(q*2.6+vec3(2.,8.,.7*t))/32.)-.5;
-        float mixing=smoothstep(.06,.85,f);
         float r=length(stream+(.04+.82*mixing)*(n.rg+.5*d.rg));
         // Shock cells: the core necks at each node, where the gas recompresses
         // into a bright disc. The train shortens as the jet loses pressure.
         float s=abs(sin(3.14159*(f*cells*(1.+.35*f)+.02*sin(t*61.))));
         float neck=(.60-.40*f)*(.52-.12*boost+(.48+.12*boost)*s);
-        float front=onset*exp(-160.*pow(f-.9+.88*onset,2.));
+        float wake=f-.9+.88*onset,front=onset*exp(-160.*wake*wake);
         float hot=exp(-2.4*r*r/max(.004,neck*neck))*(1.-smoothstep(.38,.92,f+.35*n.a));
-        float disc=exp(-r*r*(17.+30.*f))*pow(1.-s,5.)*(1.-smoothstep(.55,.95,f));
+        float node=(1.-s)*(1.-s);
+        float disc=exp(-r*r*(17.+30.*f))*node*node*(1.-s)*(1.-smoothstep(.55,.95,f));
         // Entrained gas. Noise eats the envelope from outside in.
         float skin=.70+.34*mixing;
         float body=exp(-1.9*r*r/(skin*skin));
         float torn=smoothstep(-.02,.62,.92-f*1.02+(1.0+.5*mixing)*(n.b+.6*d.b));
-        float sheet=exp(-26.*pow(r-neck*1.32-.07,2.))*(1.-f)*(.35+.4*boost);
+        float rim=r-neck*1.32-.07,sheet=exp(-26.*rim*rim)*(1.-f)*(.35+.4*boost);
         energy.x+=hot*(1.+front*2.)+disc*(.25+1.9*boost);
         energy.y+=(body*(.60+.25*boost+front)+sheet)*torn*(1.-smoothstep(.72,1.,f));
         energy.z+=body*torn*mixing;
@@ -96,9 +99,10 @@ export function plume32(uniforms,label){
   name:'Nozzle bloom',transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms,
   vertexShader:`varying vec2 xy;
     void main(){
-      xy=uv*2.-1.;
+      // Only the part of the quad that carries visible light is drawn.
+      xy=(uv*2.-1.)*.7;
       vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);
-      p.xy+=position.xy*length(modelMatrix[0].xyz);
+      p.xy+=position.xy*.7*length(modelMatrix[0].xyz);
       gl_Position=projectionMatrix*p;
     }`,
   fragmentShader:`varying vec2 xy;
@@ -107,7 +111,7 @@ export function plume32(uniforms,label){
     void main(){
       float r2=dot(xy,xy);
       vec3 halo=.7*mix(vec3(1.),tint,.2)*exp(-r2*130.)+tint*(.34*exp(-r2*22.)+(.05+.05*boost)*exp(-r2*5.));
-      gl_FragColor=vec4(halo*(1.-smoothstep(.7,1.,r2)),intensity);
+      gl_FragColor=vec4(halo*(1.-smoothstep(.22,.49,r2)),intensity);
     }`
  })
  return {core,flare}

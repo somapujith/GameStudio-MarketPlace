@@ -177,7 +177,7 @@ function haze(scene,land){
 export function aftermath(scene,land,blocks,audio,city){
  const N=3300
  // The empty pool participates in the hangar preflight shader compilation.
- let mesh=null,index=0,t=0,last=-1,bankAt=-1,waterAt=-1,landAt=-1,live=[],flames=[]
+ let mesh=null,index=0,t=0,last=-1,bankAt=-1,heavyAt=-1,waterAt=-1,landAt=-1,live=[],flames=[]
  const temp=new T.Object3D(),colors=[0x756760,0x645451,0x968879,0xafa591,0x443d3c,0x484441,0x946454,0x6a6b69,0xbfae98].map(c=>new T.Color(c))
  const cloud=haze(scene,land)
  const lights=Array.from({length:1},()=>{const l=new T.PointLight(0xff7629,0,13,1.5);scene.add(l);return l})
@@ -245,9 +245,11 @@ export function aftermath(scene,land,blocks,audio,city){
     const start=p.clone().addScaledVector(v,.13)
     cloud.add(start,v, (4+rand()*8)*size,1.17+rand()*1.7,k%4===0?.85:rand()*.32,.75)
    }
-   // Heavier dust: rolls out along the street, or pours down the wall.
-   const turn=rand()*PI
-   for(let k=0;k<5;k++){
+   // Heavier dust: rolls out along the street, or pours down the wall. A held
+   // beam reports many hits a second and keeps one such fall going.
+   const turn=rand()*PI,heavy=t-heavyAt>.45
+   if(heavy)heavyAt=t
+   for(let k=0;heavy&&k<5;k++){
      const a=turn+k*1.2566,x=Math.sin(a),z=Math.cos(a)
      if(low)cloud.jet(p.clone().addScaledVector(n,.4),x,z,(9+rand()*6)*size,k*.018,true)
      else if(k<3)cloud.add(p.clone().addScaledVector(n,.8).add(new V(x*size,-.6*k,z*size)),new V(n.x*3+x,-9-rand()*7,n.z*3+z),(3.4+rand()*2.6)*size,2.1+rand()*1.1,.04,.5)
@@ -420,7 +422,7 @@ export function aftermath(scene,land,blocks,audio,city){
   cloud.update(dt,t,camera,flames)
  }
  function reset(){
-   index=mesh.count=recent.length=0;waterAt=landAt=last=bankAt=-1;vents=6;shears=7
+   index=mesh.count=recent.length=0;waterAt=landAt=last=bankAt=heavyAt=-1;vents=6;shears=7
    live.length=flames.length=0;cloud.clear();lights.forEach(l=>l.intensity=0)
  }
  return {hit,breach,update,reset}

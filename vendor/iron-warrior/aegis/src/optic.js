@@ -18,7 +18,7 @@ const shadeShader=`varying vec2 v;uniform sampler2D depth;uniform vec2 lens;unif
    vec2 uv=(floor(v*size)+.5)/size,px=1./size;
    float z=zAt(uv);
    gl_FragColor=vec4(1.,z,0.,1.);
-   if(z>420.)return;
+   if(z>280.)return;
    float l=zAt(uv-vec2(px.x,0.)),r=zAt(uv+vec2(px.x,0.)),d=zAt(uv-vec2(0.,px.y)),u=zAt(uv+vec2(0.,px.y));
    vec3 p=at(uv,z);
    vec3 dx=abs(l-z)<abs(r-z)?p-at(uv-vec2(px.x,0.),l):at(uv+vec2(px.x,0.),r)-p;
@@ -42,12 +42,13 @@ const shadeShader=`varying vec2 v;uniform sampler2D depth;uniform vec2 lens;unif
      sum+=f*f*max(0.,vn-bias)/(sqrt(vv)+.02*range);
    }
    float ao=clamp(1.-sum*.57,0.,1.);
-   gl_FragColor=vec4(mix(ao*ao*(1.5-.5*ao),1.,smoothstep(300.,420.,z)),z,0.,1.);
+   gl_FragColor=vec4(mix(ao*ao*(1.5-.5*ao),1.,smoothstep(190.,280.,z)),z,0.,1.);
  }`
 const resolveShader=`varying vec2 v;uniform sampler2D src;
  void main(){
    ivec2 at=ivec2(gl_FragCoord.xy),top=textureSize(src,0)-1;
    float z=texelFetch(src,at,0).g,sum=0.,weight=0.;
+   if(z>280.){gl_FragColor=vec4(1.,z,0.,1.);return;}
    float scale=1./(.05+z*.018);
    for(int y=-2;y<2;y++)for(int x=-2;x<2;x++){
      vec2 s=texelFetch(src,clamp(at+ivec2(x,y),ivec2(0),top),0).rg;
@@ -85,10 +86,10 @@ export function optics(renderer){
  const occlude=pass2({depth:{value:main.depthTexture},lens:{value:tangent},aspect:{value:1}},shadeShader)
  const resolve=pass2({src:{value:shade.texture}},resolveShader)
  const air=stratus(main.depthTexture)
- const heat=Array.from({length:2},()=>new T.Vector4())
- const lens=pass2({contactOn:{value:true},bloomOn:{value:true},cloudsOn:{value:true},cloudTime:{value:0},sunDir:{value:new T.Vector3()},rays:{value:new T.Matrix4()},origin:{value:new T.Vector3()},hazeColor:{value:new T.Color()},atmos:{value:new T.Vector3()},adapt:{value:0},exposure:{value:1},mist:{value:air.target.texture},weather:{value:0},src:{value:main.texture},lights:{value:glow.texture},glare:{value:wide.texture},contact:{value:contact.texture},depth:{value:main.depthTexture},pixel:{value:texel},speedLines:{value:0},clock:{value:0},heat:{value:heat},heatPower:{value:0}},
+ const heat=Array.from({length:2},()=>new T.Vector4()),heatBox=new T.Vector4()
+ const lens=pass2({contactOn:{value:true},bloomOn:{value:true},cloudsOn:{value:true},cloudTime:{value:0},sunDir:{value:new T.Vector3()},rays:{value:new T.Matrix4()},origin:{value:new T.Vector3()},hazeColor:{value:new T.Color()},atmos:{value:new T.Vector3()},adapt:{value:0},exposure:{value:1},mist:{value:air.target.texture},weather:{value:0},src:{value:main.texture},lights:{value:glow.texture},glare:{value:wide.texture},contact:{value:contact.texture},depth:{value:main.depthTexture},pixel:{value:texel},speedLines:{value:0},clock:{value:0},heat:{value:heat},heatBox:{value:heatBox},heatPower:{value:0}},
  `varying vec2 v;uniform sampler2D src,depth,lights,glare,mist,contact;uniform float weather,adapt,speedLines,exposure,clock,heatPower;uniform bool contactOn,bloomOn,cloudsOn;uniform vec2 pixel;
- uniform vec4 heat[2];
+ uniform vec4 heat[2],heatBox;
  uniform mat4 rays;uniform vec3 origin,atmos,hazeColor,sunDir;uniform float cloudTime;
  ${depthAt}
  float zAt(vec2 uv){return zOf(textureLod(depth,uv,0.).r);}
@@ -125,7 +126,7 @@ export function optics(renderer){
  }
  void main(){
    vec2 at=v;
-   if(heatPower>.01)at+=shimmer(v);
+   if(heatPower>.01&&all(greaterThan(v,heatBox.xy))&&all(lessThan(v,heatBox.zw)))at+=shimmer(v);
    vec3 c=texture2D(src,at).rgb;
    float z=zAt(at);
    // A rolling-shutter smear at the frame edge, only at full boost.
@@ -135,7 +136,7 @@ export function optics(renderer){
      vec2 pull=-q*rush*.009;
      c=(c*1.4+texture2D(src,v+pull).rgb*1.2+texture2D(src,v+pull*2.).rgb+texture2D(src,v+pull*3.).rgb*.7)/4.3;
    }
-   if(contactOn&&z<420.){
+   if(contactOn&&z<280.){
      vec2 s=texture2D(contact,at).rg;
      if(abs(s.g-z)>.04+z*.02){
        // Only silhouettes need the four nearest samples.
@@ -251,6 +252,13 @@ export function optics(renderer){
     if(projected.z>1||projected.z<-1)return
     heat[i].z=projected.x*.5+.5;heat[i].w=projected.y*.5+.5
   }
+  // Outside this rectangle the lens skips the haze altogether.
+  heatBox.set(2,2,-1,-1)
+  for(let i=0;i<2;i++){
+    const e=heat[i],wide=.27*Math.hypot((e.z-e.x)*w/h,e.w-e.y),side=wide*h/w
+    heatBox.x=Math.min(heatBox.x,e.x-side,e.z-side);heatBox.y=Math.min(heatBox.y,e.y-wide,e.w-wide)
+    heatBox.z=Math.max(heatBox.z,e.x+side,e.z+side);heatBox.w=Math.max(heatBox.w,e.y+wide,e.w+wide)
+  }
   u.heatPower.value=source.power
  }
  // The eye opens in the launch tube over about half a second and closes much
@@ -296,7 +304,9 @@ export function optics(renderer){
   }
   if(u.bloomOn.value){
    pass(bright,glow);spread(glow,ping)
-   blur.uniforms.src.value=glow.texture;copy.set(1/glow.width,0);pass(blur,wide);spread(wide,pong)
+   // The wide halo is a coarser second blur of the first one.
+   blur.uniforms.src.value=glow.texture;copy.set(1/pong.width,0);pass(blur,pong)
+   blur.uniforms.src.value=pong.texture;copy.set(0,1/pong.height);pass(blur,wide)
   }
   pass(lens,null)
   return info
