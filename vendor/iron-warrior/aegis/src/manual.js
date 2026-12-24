@@ -15,8 +15,8 @@ const moves=[
 ]
 const pages=[null,
  [
-  ['Movement',['W A S D','Move on foot or in the air.'],['Mouse / ↑ ↓ ← →','Steer and aim.'],['Space','Tap to lift off. Hold to climb.'],['C / Left Ctrl','Descend. Keep holding to land. On foot, hold it to walk.'],['Shift','Sprint or boost. Turn on boost to roll.'],['F','Toggle flight. Cut the jets to free-fall.']],
-  ['Flight techniques',['7','Visit Meridian above the clouds. Also available in the pause menu.'],['G','Northstar Pier. Y selects a ride at the gate. Enter boards or exits. Move the mouse to look around.'],['I / Home','Return to Iron Warrior Tower. You can also land on the open apron.'],['W + Shift','Hold on the tower deck to lean forward and blast out of the tunnel.'],['Release','Let go of movement and boost to hover. At 140+ km/h, release all controls to brake.'],['Alt','Hold while steering at speed to drift. Release and boost out of the turn.'],['B','Air dash toward the reticle. Shares a cooldown with Z.'],['C','Hover 20 m above the road. Hold C without steering or firing to land on one knee.']]
+  ['Movement',['W A S D','Move on foot or in the air.'],['Mouse / ↑ ↓ ← →','Steer and aim.'],['Space','Tap to lift off. Hold to climb.'],['C / Left Ctrl','Descend. Keep holding to land. On foot, hold it to walk.'],['Shift','Sprint or boost. Turn while boosting to bank hard.'],['F','Toggle flight. Cut the jets to free-fall.']],
+  ['Flight techniques',['7','Visit Meridian above the clouds. Also in the pause menu.'],['G','Northstar Pier. Y selects a ride at the gate. Enter boards or exits. Move the mouse to look around.'],['I / Home','Return to Iron Warrior Tower. You can also land on the open apron.'],['W + Shift','Hold on the tower deck to lean forward and blast out of the tunnel.'],['Release','Let go of movement and boost to hover. At 140+ km/h, release all controls to brake.'],['Alt','Hold while steering at speed to drift. Release and boost out of the turn.'],['B','Air dash toward the reticle. Shares a cooldown with Z.'],['C','Hover 20 m above the road. Hold C without steering or firing to land on one knee.']]
  ],
  [
   ['Close combat',['Tab','Focus a target in City patrol.'],['J','Hold for three hits. Add W before the third for an uppercut.'],['J + S','Fly within 19 m of a visible enemy. Hold J. On hit two, hold S instead of W. Land the knee to flip back.'],['2 / RMB','Release J and S. Hold either attack through the flip to follow up.'],['K','Face your attacker. Hold to guard, or press just before impact to parry.'],['A / D + L','Hold a direction and tap L to dodge.'],['S + L','Roll backward on foot. Hold Space during the roll to launch.']],
@@ -24,11 +24,15 @@ const pages=[null,
  ],
  [
   ['Game',['H','Open this manual. Press H again to return.'],['Esc / P','Pause. Press P to resume. Esc closes this manual to the menu.'],['R','Return to the start or retry the encounter. Invasion restarts with a restored city.'],['M','Toggle game sound.'],['F3','Show FPS, frame time and drawing resolution.'],['N','Switch between daylight and sunset.'],['O','Weather · Auto, clear, cloudy, rain or mist.']],
-  ['Hangar',['G','Click a suit to preview it on the platform. G or Esc returns to the menu.'],['← / →','Browse 27 suits in the hangar. Press Enter to equip.'],['1 – 9','Preview one of the first nine suits in the hangar.'],['Drag','Rotate the suit on the platform. Double-click in the main menu to inspect it.'],['Y','Replay the suit assembly.']],
-  ['Armor',['Seraph','Long wings unfold in flight. Release boost to glide.'],['Barrage','LMB fires a burst orb. Hold RMB for rapid shoulder fire.'],['Vector','Coast above 115 km/h for faster recharge.'],['Bastion','Hard landings repel nearby cars and enemies.'],['Pulsar','Every third palm shot fires twice.'],['Manta','Hold W and release Shift to glide. Release W to brake.'],['Citadel','Reinforced arms deliver 35% stronger punches. Hold K to absorb most frontal damage.'],['Comet','Jump jets accelerate faster. On foot the heavier legs cut sprint speed by 25%.']]
+  ['Armory',['← / →','Step through the suits while one is selected in the collection.'],['Drag','Rotate the suit on the platform.'],['Y','Replay the suit assembly.']],
+  ['Music',['\\','Play or pause. You can also click the record.'],['[ / ]','Previous or next song.']],
+  ['Suit traits',['Mark I','Boost recharges faster while you coast above 115 km/h.'],['Mark III','Hard landings throw nearby cars and enemies back.'],['Mark VII Light','Every third palm pulse fires twice.'],['Hulkbuster','Punches land 60% harder and guarding absorbs more damage.']]
  ]
 ]
 const by=id=>document.getElementById(id)
+// The pinned tip names the keypad buttons while the game is played by touch.
+const touchNames=[[/double-tap A or D/,'steer and tap Flip'],[/Hold A or D/,'Steer sideways'],[/Hold W \+ C/,'Push forward and hold Lower'],[/hold S and tap V/,'pull back and tap Flip'],[/\bU\b/,'Loop'],[/\bV\b/,'Flip'],[/\bZ\b/,'Reverse'],[/\bSpace\b/g,'Lift'],[/Hold C\b/,'Hold Lower'],[/movement keys/,'the stick']]
+const forTouch=text=>touchNames.reduce((t,[key,name])=>t.replace(key,name),text)
 const keys=text=>text.split(' ').map(k=>['/','+'].includes(k)?k:'<kbd>'+k+'</kbd>').join(' ')
 export function makeManual({mode,pause,play,click,alive}){
  const dialog=by('guide'),list=by('trickList'),coach=by('coach'),ref=by('reference')
@@ -61,7 +65,7 @@ export function makeManual({mode,pause,play,click,alive}){
      if(!pulse)coach.classList.remove('lit')
    }
    const next=pulse?'✓ '+title+' started':needFoot?'Hold C to land. Then hold S and tap V.':needLift?'Tap Space to lift off. '+hint:hint
-   if(message!==next){coach.querySelector('span').textContent=next;message=next}
+   if(message!==next){coach.querySelector('span').textContent=document.body.classList.contains('touch33')?forTouch(next):next;message=next}
  }
  list.innerHTML=moves.map(([,title,code],i)=>'<button role="tab" id="trick'+i+'" aria-controls="trickDetail"><b>'+title+'</b><span>'+keys(code)+'</span></button>').join('')
  const group=tabs(list,i=>{choose(i);click()},true)

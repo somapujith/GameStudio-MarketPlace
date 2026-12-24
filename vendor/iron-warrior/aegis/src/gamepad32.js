@@ -133,7 +133,9 @@ function manualPrompts(doc,keys,replace,original){
   F3:['Graphics','Use FPS counter in Settings.'],
   '1 – 9':[l+' / '+r,'Preview the previous or next suit.'],
   Drag:['Right stick','Rotate the suit on the platform. Press '+rt+' to inspect it.'],
-  Y:[y,'Replay the suit assembly.']
+  Y:[y,'Replay the suit assembly.'],
+  '\\':[back+' + '+y,'Hold '+back+' and press '+y+' to play or pause.'],
+  '[ / ]':[back+' + '+l+' / '+r,'Hold '+back+' and press '+l+' for the previous song or '+r+' for the next.']
  }
  return ()=>{
    doc.querySelectorAll('#trickList kbd,#coach kbd').forEach(el=>replace(el,keycap))
@@ -283,7 +285,7 @@ function navigate(nodes,current,d,settings){
    if(along<=3)continue
    const drift=Math.abs(box[cross]-from[cross]+(box[span]-from[span])*.5)
    const gap=Math.max(0,drift-(box[span]+from[span])*.5)
-   const weight=along+drift*.36+gap*2
+   const weight=along+drift*(vertical?.36:2.5)+gap*2
    if(weight<score){score=weight;best=el}
  }
  // Ensure even controls without a clear geometric neighbour are reachable.
