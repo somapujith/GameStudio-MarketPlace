@@ -19,7 +19,7 @@ The prepared GLBs, thumbnails and per-model credits under `public/iron-warrior/`
 
 ## Controls
 
-Hold **W + Shift** on the tower deck to launch. Use WASD and the mouse to steer, Shift to boost, Space to lift, C to descend/land (or to walk instead of jog on foot), and F to toggle flight. Left mouse fires palm pulses, right mouse fires twin beams, and **2** launches a shoulder salvo. **Escape** pauses and resumes; **Armory** in the pause panel returns to suit selection. **H** opens the complete flight manual. In the suit bay, drag turns the suit, wheel or pinch zooms, left/right arrows change suit, up/down arrows change mission, a click on a background suit selects it, **G** hides the interface and **Enter** deploys. Controller and touch input use the retained engine controls. Phones use Jalebi's landscape orientation gate.
+Hold **W + Shift** on the tower's landing pad to launch. Use WASD and the mouse to steer, Shift to boost, Space to lift, C to descend/land (or to walk instead of jog on foot), and F to toggle flight. Left mouse fires palm pulses, right mouse fires twin beams, and **2** launches a shoulder salvo. **Escape** pauses and resumes; **Armory** in the pause panel returns to suit selection. **H** opens the complete flight manual. In the suit bay, drag turns the suit, wheel or pinch zooms, left/right arrows change suit, up/down arrows change mission, a click on a background suit selects it, **G** hides the interface and **Enter** deploys. Controller and touch input use the retained engine controls. Phones use Jalebi's landscape orientation gate.
 
 ## Music
 
@@ -37,7 +37,7 @@ The record at the bottom right (`iron-music.js`, `iron-music.css`) plays in the 
 
 `boot.js` downloads `runtime.js` with byte progress and then reports each start-up stage; the React wrapper draws the same closed bay door until the first `iron-warrior:boot` message, so loading reads as one screen. `iron-bay.js` holds the bay's merged geometry and baked lamp light, `iron-hangar.js` its layout, camera, floor mirror and suit changes, `iron-ui.js` the interface. Background bays hold only suits under 1 MB, are placed from the measured panels, and power down when the chosen suit would cover them.
 
-The suit bay follows the supplied hall-of-armor reference. The city and tower are the AEGIS environment, not a measured reconstruction of movie Manhattan. Community GLBs are fitted to the retained articulated rig using region-based skin weights; the authored flight-pose model keeps its original pose. Fine finger animation and film-accurate suit assembly are not provided by these assets. Suit statistics are game balance values.
+The suit bay follows the supplied hall-of-armor reference. The city is the AEGIS environment, not a measured reconstruction of movie Manhattan. The home tower is the supplied "Avengers Tower 001" model by Leo.Leung (CC BY 4.0), converted by `scripts/iron-warrior/tower.py` into `vendor/iron-warrior/aegis/models/tower.bin`; it is solid and takes scorch marks but does not collapse. Community GLBs are fitted to the retained articulated rig using region-based skin weights; the authored flight-pose model keeps its original pose. Fine finger animation and film-accurate suit assembly are not provided by these assets. Suit statistics are game balance values.
 
 ## Verification
 

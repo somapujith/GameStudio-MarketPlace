@@ -7,8 +7,9 @@ import {equipment21,neighborhood,skylineMap,linkArchitecture,cityUniforms,cityBa
 import {astoriaLot,astoriaFace,astoriaLOD,stamp19} from './astoria19.js';
 import {createSalvage} from './collapse.js';
 import {castConcrete,slab,curtainWall,remnants,rubbleScale} from './ruins.js';
-import {installTower,drawTower,towerFace,towerLOD,blockLOD} from './tower20.js';
-import {isDeck,installDeck,drawDeck,attachTrusses,runway,severedBays} from './runway.js';
+import {blockLOD} from './block-lod.js';
+import {createTower} from './tower36.js';
+import {isDeck} from './runway.js';
 import * as THREE from 'three';
 import {cutVolume,hitBay,finishFields,prepareShell,buildShell,refineShell,queryShell,rupturePlan,floorBreaks,tornPlant} from './fracture.js';
 import {impactTraces} from './impact-traces.js';
@@ -393,11 +394,7 @@ function architectureMaterial(scene,field) {
         diffuseColor.rgb*=burned.a;roomLight*=burned.a;totalEmissiveRadiance+=burned.rgb;
         // Texels of the skin below one pixel, per repeat and metre. A finer mip would only shimmer and miss the cache.
         float away=length(faceWorld-cameraPosition),grainLod=log2(away*.0011*float(textureSize(citySkin,0).x));
-        // The launch tube is dry and swept: neither soot nor puddles in there.
-        vec3 tube=faceWorld-vec3(${runway.x.toFixed(1)},${runway.top.toFixed(1)},0.);
-        float bore=1.+1.86*clamp((133.-tube.z)/116.,0.,1.);
-        bool indoors=abs(tube.x)<6.6*bore&&tube.y>-.4&&tube.y<8.5*bore&&tube.z>${runway.exit.toFixed(1)}&&tube.z<${runway.apron.toFixed(1)};
-        if(!indoors && layer.z<10. && layer.z!=-2.){
+        if(layer.z<10. && layer.z!=-2.){
           // Rain washes soot down the wall. The streaks are long and faint high
           // up and close to a solid splash band where the street begins.
           // Beyond a readable distance only their average tone is left.
@@ -412,7 +409,7 @@ function architectureMaterial(scene,field) {
         // Flat roofs collect dirt in low spots, and the same spots hold water.
         // Welded seams of the membrane show from close by.
         float ponding=0.;
-        if(!indoors&&faceDir.y>.7&&faceWorld.y>6.&&layer.z>=8.&&layer.z<15.){
+        if(faceDir.y>.7&&faceWorld.y>6.&&layer.z>=8.&&layer.z<15.){
           vec2 deck=faceWorld.xz;
           float low=textureLod(citySkin,vec3(deck*.021+.13,14.),max(2.,grainLod-5.57)).g,mottle=textureLod(citySkin,vec3(deck.yx*.083,14.),max(1.,grainLod-3.59)).g;
           float basin=smoothstep(.40,.62,low*.7+mottle*.3);
@@ -425,18 +422,7 @@ function architectureMaterial(scene,field) {
       .replace('#include <color_fragment>',`
         vec3 skinTint=layer.z==-2.?vColor.rgb:mix(vec3(dot(vColor.rgb,vec3(.2126,.7152,.0722))),vColor.rgb,layer.z<0.?.62:.55);
         diffuseColor.rgb*=skinTint;
-        ${facadeLight(sky)}
-        // Inside the launch tube only its own running lights reach the ribs:
-        // blue strips on the left, amber on the right, one pair per two bays.
-        if(indoors&&layer.z!=-2.){
-          float bay=mod(tube.z+2.25,9.)-4.5;
-          vec3 toBlue=vec3(-3.*bore-tube.x,4.2*bore-tube.y,-bay),toAmber=vec3(3.*bore-tube.x,4.2*bore-tube.y,-bay);
-          float b2=dot(toBlue,toBlue),a2=dot(toAmber,toAmber);
-          vec3 lamps=vec3(.16,.48,1.)*(.25+max(0.,dot(faceDir,toBlue)*inversesqrt(b2)))/(2.4+b2)+
-            (tube.z<132.?vec3(1.,.46,.11):vec3(.16,.48,1.))*(.25+max(0.,dot(faceDir,toAmber)*inversesqrt(a2)))/(2.4+a2);
-          float inside=max(0.,1.-abs(tube.x)/(6.6*bore));
-          totalEmissiveRadiance+=(diffuseColor.rgb*2.+.030)*lamps*(1.6+1.1*smoothstep(0.,.2,inside));
-        }`)
+        ${facadeLight(sky)}`)
       .replace('#include <opaque_fragment>',`
         ${sky?`if(ponding>.01){
           vec3 view=normalize(faceWorld-cameraPosition);
@@ -476,24 +462,6 @@ function architectureMaterial(scene,field) {
           float edge=pow(max(0.,1.-abs(dot(normalize(faceDir),normalize(faceWorld-cameraPosition)))),3.);
           outgoingLight+=vColor.rgb*(vec3(.39,.42,.49)+vec3(.59,.38,.28)*smoothstep(-.4,.51,ray.y));
           outgoingLight+=edge*vec3(.115,.12,.17);
-        }
-        if(layer.z==-3.){
-          // Brush and edge glints on the recessed launch rails.
-          vec3 ray=reflect(normalize(faceWorld-cameraPosition),normalize(faceDir));
-          float gloss=pow(max(0.,dot(ray,normalize(vec3(.05,.074,-1.)))),28.);
-          float rail=pow(max(0.,cos(ray.x*6.2)),22.);
-          float grit=textureLod(citySkin,vec3(faceWorld.xz*.19,14.),1.25).r;
-          float track=abs(faceWorld.x-(${runway.x.toFixed(1)}));
-          float stripe=smoothstep(.97,.995,cos(track*7.7+ray.x*3.));
-          float edgeLight=exp(-pow(abs(track-2.51)*4.,2.));
-          float exitLight=1.-smoothstep(21.,103.,faceWorld.z);
-          float seam=smoothstep(.96,.995,cos((faceWorld.z-120.)*10.216));
-          outgoingLight*=.22+.33*grit;
-          float brushed=gloss*(.051+.16*stripe+.093*seam+.94*edgeLight+exitLight*.28)+.078*rail;
-          float channel=pow(max(0.,1.-abs(track-.31)*4.5),.35)+.5*pow(max(0.,1.-abs(track-.73)*11.),.5);
-          float vane=pow(max(0.,1.-abs(ray.x)*8.),3.);
-          brushed+=channel*(.11+vane*1.35)*(.06+gloss)*(1.+1.9*exitLight);
-          outgoingLight+=mix(vec3(.08,.14,.27),vec3(1.05,.74,.43),gloss)*(.14+.59*grit)*brushed;
         }
         if(layer.z<0. && vColor.r>.9 && vColor.g<.14) outgoingLight+=vColor.rgb*3.;
         outgoingLight*=.61+.39*smoothstep(0.,33.,faceWorld.y);
@@ -585,8 +553,7 @@ function design(lot) {
   const color=new THREE.Color(palettes[s][floor(random()*palettes[s].length)]);
   const variety=random();
   const requested=s===1?3:variety<.4?0:variety<.87?1:2;
-  if(isDeck(lot))color.set(0x87a5bc);
-  const cut=!isDeck(lot)&&floors>=16?max(0,min(floor((min(nx,nz)-3)/2),requested)):0;
+  const cut=floors>=16?max(0,min(floor((min(nx,nz)-3)/2),requested)):0;
   const setback=s===1?.63:cut===1&&random()>.47?.18+random()*.19:.63+random()*.21;
   let y=0;
   for(let p=0;p<=max(0,cut);p++) {
@@ -598,41 +565,31 @@ function design(lot) {
   const shapes=[], top=floors*4, crown=layers[layers.length-1].b;
   const rw=crown[3]-crown[0],rd=crown[5]-crown[2];
   function fixture(xx,yy,zz,ww,hh,dd,c,kind='') {
-    const p={b:box(xx,yy,zz,ww,hh,dd),c,kind,gone:false};
-    if(kind==='wall'||kind==='deck')attachTrusses(p);
-    shapes.push(p);
+    shapes.push({b:box(xx,yy,zz,ww,hh,dd),c,kind,gone:false});
   }
   const pent=s===1?6.7:2.4+random()*2.2;
-  if(isDeck(lot)){
-    installDeck(fixture,x,top);
-    installTower(fixture,x,top,z);
-  }else{
-    fixture(x,top,z,rw*.42,pent,rd*.41,s===1?trim[1]:grey,'plant');
-    if(floors>29 && (s===1||random()>.44)) {
-      const step=s===1?7:4;
-      fixture(x,top+pent,z,4.7,step,4.7,trim[s],'crown');
-      const h=(s===1?16:5)+random()*16;
-      fixture(x,top+pent+step,z,.64,h,.64,light,'spire');
-    }else if(floors>=19&&s!==1) {
-      const h=4+random()*7;
-      for(const side of [-1,1])fixture(x+side*rw*.12,top+pent,z,.27,h,.27,grey,'spire');
-    }
-    for(let k=-1;k<=1;k+=2) {
-      fixture(x+rw*k*.33,top,z-rd*.28,min(4,rw*.21),1.55,min(6,rd*.30),light,'vent');
-      // A cistern replaces a condenser rather than clipping through a rooftop
-      // machine. It inherits the same support, ray and collapse lifecycle.
-      const tank=enabled19('architecture21')&&!hotel&&!astoriaLot(lot)&&k===1&&rw>20&&rd>18
-        &&(s===2||s===5)&&floors>=6&&(lot.seed||lot.id)%3===1;
-      if(tank)fixture(x+rw*.335,top,z+rd*.235,4.62,7.88,4.62,grey,'cistern');
-      else if(rw>17)fixture(x+rw*k*.33,top,z+rd*.22,3,1.3,4,grey,'vent');
-    }
+  fixture(x,top,z,rw*.42,pent,rd*.41,s===1?trim[1]:grey,'plant');
+  if(floors>29 && (s===1||random()>.44)) {
+    const step=s===1?7:4;
+    fixture(x,top+pent,z,4.7,step,4.7,trim[s],'crown');
+    const h=(s===1?16:5)+random()*16;
+    fixture(x,top+pent+step,z,.64,h,.64,light,'spire');
+  }else if(floors>=19&&s!==1) {
+    const h=4+random()*7;
+    for(const side of [-1,1])fixture(x+side*rw*.12,top+pent,z,.27,h,.27,grey,'spire');
+  }
+  for(let k=-1;k<=1;k+=2) {
+    fixture(x+rw*k*.33,top,z-rd*.28,min(4,rw*.21),1.55,min(6,rd*.30),light,'vent');
+    // A cistern replaces a condenser rather than clipping through a rooftop
+    // machine. It inherits the same support, ray and collapse lifecycle.
+    const tank=enabled19('architecture21')&&!hotel&&!astoriaLot(lot)&&k===1&&rw>20&&rd>18
+      &&(s===2||s===5)&&floors>=6&&(lot.seed||lot.id)%3===1;
+    if(tank)fixture(x+rw*.335,top,z+rd*.235,4.62,7.88,4.62,grey,'cistern');
+    else if(rw>17)fixture(x+rw*k*.33,top,z+rd*.22,3,1.3,4,grey,'vent');
   }
   const tower={...lot,nx,nz,stepX,stepZ,base,back,color,layers,shapes,top,hotel,astoria:astoriaLot(lot),nearby,sections:[],
     phase:floor(random()*8)/8,ribs:random(),grid:null,mesh:null};
   tower.bounds=box(x,0,z,w,shapes.reduce((a,o)=>max(a,o.b[4]),top),d);
-  if(isDeck(tower))for(const p of shapes)for(let k=0;k<3;k++){
-    tower.bounds[k]=min(tower.bounds[k],p.b[k]);tower.bounds[k+3]=max(tower.bounds[k+3],p.b[k+3]);
-  }
   tower.blocks=layers.map(t=>({b:t.b,layer:t}));
   return tower;
 }
@@ -649,7 +606,7 @@ function draw(batch,t,parts=t.blocks,roof=true) {
     if(u===a[4]) {
       ridge(x,u-.62,z,w+.47,.54,d+.47,ledge);
       ridge(x,u-.95,z,w+.25,.33,d+.25,dark);
-      if(!t.hotel&&!isDeck(t)&&!t.astoria){
+      if(!t.hotel&&!t.astoria){
         // Raised flashing, split at every breach so no trim spans a hole.
         const h=s===1||s===2||s===5?.34:.24;
         if(l===a[0])ridge(l+.10,u-.14,z,.26,h+.14,d,ledge);
@@ -674,7 +631,7 @@ function draw(batch,t,parts=t.blocks,roof=true) {
         }
       }
     }
-    if(!t.hotel&&!isDeck(t)&&(s===1||s===3||s===4||(s===0&&t.ribs<.35))) {
+    if(!t.hotel&&(s===1||s===3||s===4||(s===0&&t.ribs<.35))) {
       const stride=s===1?8:t.ribs>.6?12:t.ribs>.2?8:4;
       for(let i=0;i<4;i++) if(surface[i]===s) {
         const span=i<2?d:w, start=i<2?k:l;
@@ -696,23 +653,18 @@ function draw(batch,t,parts=t.blocks,roof=true) {
   if(!roof)return;
   // Imported rooftop equipment is heavier than a whole row of windows.
   // Remember its range in the static mesh so wall hits need not rebuild it.
-  const recordDeck=isDeck(t)&&t.stop===undefined;
-  if((recordDeck||t.astoria)&&t.stop===undefined)t.roofStart=batch.idx.length;
+  if(t.astoria&&t.stop===undefined)t.roofStart=batch.idx.length;
   for(const part of t.shapes)if(!part.gone) {
-    if(recordDeck)part.roofIndex=batch.idx.length;
     const {b,c,kind}=part;
     if(kind==='plant'&&part.sector!==undefined){tornPlant(batch,part);continue}
     const [l,y,k,r,u,j]=b, x=(l+r)/2,z=(k+j)/2,w=r-l,d=j-k;
-    if(isDeck(t)&&drawTower(batch,part,x,y,z))continue;
     if((kind==='cistern'||kind==='crown')&&equipment21(batch,part,t))continue;
     if(t.astoria&&kind==='vent'){
       stamp19(batch,'RoofUnit',x,y,z,2,w/4,(u-y)/1.52,d/4);
       continue;
     }
     batch.solid(b,c);
-    if(kind==='deck'||kind==='canopy'||kind==='wall'){
-      drawDeck(batch,b,kind,x,y,z);
-    }else if(kind==='plant') {
+    if(kind==='plant') {
       if(t.astoria)stamp19(batch,'Plant',x,y,z,2,w/11.76,(u-y)/6.7,d/26.24);
       ridge(x,u-.3,z,w+.46,.34,d+.46,light);
       ridge(x,y+.45,z,w+.05,.63,d+.05,dark);
@@ -743,7 +695,7 @@ const plaster=[9,9,9,9,9,9],glowLayer=[-2,-2,-2,-2,-2,-2];
 // Each run of decorative geometry is owned by a structural cell. A hit
 // invalidates only that run of indices, including overhanging marquee bays.
 function frontage(batch,t) {
-  if(!isDeck(t)&&t.nearby>209)return;
+  if(t.nearby>209)return;
   const {hotel,nx,nz,base,back,stepX,stepZ,style:s}=t;
   const classic=s===1||s===2||s===5, close=t.nearby<109;
   const lotRandom=rnd(t.seed||t.id);
@@ -752,7 +704,7 @@ function frontage(batch,t) {
   for(let f=0;f<4;f++){
     const side=f<2,w=side?t.d:t.w,bays=side?nz:nx,span=w/bays;
     const frontageFacesRoad=f===0?t.x<0:f===1?t.x>0:f===2?t.z<320:t.z>320;
-    if(!isDeck(t)&&!t.astoria&&!hotel&&!frontageFacesRoad&&t.nearby>103)continue;
+    if(!t.astoria&&!hotel&&!frontageFacesRoad&&t.nearby>103)continue;
     const principal=hotel&&(f===1||f===2);
     // Local u runs from left to right as seen from outside. Positive v
     // projects out of the building, y is the world-space bottom edge.
@@ -780,10 +732,6 @@ function frontage(batch,t) {
       if(collider)for(let a=0;a<3;a++){
         t.bounds[a]=min(t.bounds[a],collider[a]);t.bounds[a+3]=max(t.bounds[a+3],collider[a+3]);
       }
-    }
-    if(isDeck(t)){
-      towerFace(batch,t,f,bays,span,section,block,bounds);
-      continue;
     }
     if(t.astoria){
       astoriaFace(batch,t,f,bays,span,section,panel,bounds,glass,white,brand);
@@ -1018,20 +966,10 @@ function checkSupport(t) {
   for(const prop of t.shapes) {
     if(prop.gone)continue;
     const b=prop.b, x=floor(((b[0]+b[3])*.5-t.base)/t.stepX),z=floor(((b[2]+b[5])*.5-t.back)/t.stepZ);
-    if(isDeck(t)&&b[2]<runway.anchor&&['wall','deck','canopy'].includes(prop.kind))continue;
-    // The aft apron is cantilevered off the final row of roof plates.
     const key=n-plane+clamp(z,0,nz-1)*nx+clamp(x,0,nx-1);
     if(!grid[key]){
       if(loose?.[key])roof.push({...prop,b:b.slice()});
       prop.gone=true;
-    }
-  }
-  if(isDeck(t)){
-    const standing=kind=>t.shapes.some(s=>s.kind===kind&&!s.gone);
-    if(!standing('Pier'))for(const s of t.shapes)if(s.kind==='Vault')s.gone=true;
-    if(!standing('Vault'))for(const s of t.shapes)if(s.kind==='Fin'||s.kind==='Mast')s.gone=true;
-    for(const roofPart of t.shapes)if(!roofPart.gone&&roofPart.kind==='canopy'&&roofPart.b[2]>=runway.anchor){
-      if(!t.shapes.some(s=>s.kind==='wall'&&!s.gone&&s.b[2]===roofPart.b[2]))roofPart.gone=true;
     }
   }
   if(cut<n&&t.breaks)for(const key of t.breaks.keys())if(key>=cut)t.breaks.delete(key);
@@ -1653,12 +1591,12 @@ export function createBuildings(scene,lots) {
     },7,false)
     mesh.geometry.dispose()
   }
-  const towers=lots.map(design), field=skylineMap(towers), mat=architectureMaterial(scene,field), dust=rubble(scene,traces);
+  const towers=lots.filter(lot=>!isDeck(lot)).map(design), field=skylineMap(towers), mat=architectureMaterial(scene,field), dust=rubble(scene,traces);
   const salvage=createSalvage(scene,Batch,mat,rnd);
-  const borough=neighborhood(scene,towers);
+  const borough=neighborhood(scene,towers),landmark=createTower(scene,field);
   const buckets=new Map(), chunks=[], changed=new Set(), falling=[],detailing=new Map();
   for(const t of towers) {
-    const key=isDeck(t)?'tower':t.astoria?'astoria:'+t.id:t.hotel?'hotel':t.nearby<209?'street:'+floor(t.x/86)+':'+floor(t.z/86):floor(t.x/256)+':'+floor(t.z/256);
+    const key=t.astoria?'astoria:'+t.id:t.hotel?'hotel':t.nearby<209?'street:'+floor(t.x/86)+':'+floor(t.z/86):floor(t.x/256)+':'+floor(t.z/256);
     if(!buckets.has(key))buckets.set(key,[]);
     buckets.get(key).push(t);
   }
@@ -1671,8 +1609,7 @@ export function createBuildings(scene,lots) {
     const mesh=batch.mesh(mat,true);
     mesh.geometry.index.setUsage(THREE.DynamicDrawUsage);
     for(const t of group)t.chunk=mesh;
-    if(isDeck(group[0]))towerLOD(mesh,group[0]);
-    else if(group[0].astoria)astoriaLOD(mesh,group[0]);
+    if(group[0].astoria)astoriaLOD(mesh,group[0]);
     else blockLOD(mesh,group);
     scene.add(mesh);chunks.push(mesh);
   }
@@ -1717,20 +1654,7 @@ export function createBuildings(scene,lots) {
     field.mark(t);
     borough.prune?.(t);
     if(!packed)t.blocks=pack(t,t.grid);
-    if(t.staticRoof&&isDeck(t)&&t.blocks.length){
-      // A ship scraping the tower base should not regenerate the entire
-      // launch tunnel. Mask only the original indices of detached fixtures.
-      const ix=t.chunk.geometry.index;
-      for(let i=0;i<t.shapes.length;i++){
-        const p=t.shapes[i];
-        if(!p.gone||p.masked)continue;
-        const begin=p.roofIndex,end=t.shapes[i+1]?.roofIndex??t.stop;
-        p.masked=true;
-        if(end<=begin)continue;
-        ix.array.fill(0,begin,end);
-        ix.addUpdateRange(begin,end-begin);ix.needsUpdate=true;
-      }
-    }else if(t.staticRoof&&(!t.blocks.length||t.shapes.some(p=>p.gone))){
+    if(t.staticRoof&&(!t.blocks.length||t.shapes.some(p=>p.gone))){
       const ix=t.chunk.geometry.index;
       ix.array.fill(0,t.roofStart,t.stop);
       ix.addUpdateRange(t.roofStart,t.stop-t.roofStart);ix.needsUpdate=true;
@@ -1945,42 +1869,6 @@ export function createBuildings(scene,lots) {
     falling.push({t,parts,target,feet,footprint,middle,span,count,age:0,hinge,towards,base,lean,bearing,frames:0});
     if(falling.length>12)finish(0);
   }
-  // Independent rigid spans use the same collision, impulse and reset
-  // paths as a falling floor. Start the far sections a beat later.
-  function dropSpans(t,spans) {
-    if(!spans.length)return 0;
-    let lost=0;
-    for(let i=0;i<spans.length;){
-      const rows=[spans[i++]];
-      const size=[3,5,2,4,3][Math.floor(rows[0].z/4.5)%5];
-      while(rows.length<size&&i<spans.length&&rows.at(-1).z-spans[i].z===runway.spacing)rows.push(spans[i++]);
-      const pieces=rows.flatMap(row=>row.pieces),span=rows.length*runway.spacing;
-      lost+=pieces.length;
-      const middle=new V(runway.x,runway.top,rows.at(-1).z+span*.5);
-      const target=middle.z<72?-5.1:0,lag=(i-rows.length)*.018;
-      const batch=new Batch();
-      draw(batch,{...t,shapes:pieces},[],true);
-      const mesh=batch.mesh(mat);
-      mesh.name='Falling launch span '+t.id;
-      mesh.geometry.translate(-middle.x,-middle.y,-middle.z);
-      mesh.position.copy(middle);
-      scene.add(mesh);
-      for(const p of pieces){
-        if(p.trusses)p.trusses=p.trusses.map(tr=>({...tr,center:tr.center.clone().sub(middle)}));
-        for(const k of [0,3]){p.b[k]-=middle.x;p.b[k+1]-=middle.y;p.b[k+2]-=middle.z}
-        p.foot=p.b[1];p.cap=p.b[4];
-      }
-      const toward=new V(0,0,-1),side=Math.sin(i*1.63)>.01?1:-1;
-      const part={mesh,pieces,start:middle.clone(),inv:new THREE.Quaternion(),twist:new THREE.Euler(),
-        velocity:new V(),offset:new V(),lag,firstHit:.15+Math.sqrt((middle.y-target)/18.5)+lag,
-        crush:.5,reach:0,equipment:true,height:pieces.reduce((h,p)=>max(h,p.cap),0),side,dx:1.75*side,dz:-i*.13,tip:-.32+.34*Math.sin(i*1.335),
-        yaw:side*(.04+.219*Math.abs(Math.sin(i))),released:false,shed:false};
-      falling.push({t,spans:true,parts:[part],target,feet:[],middle,span,count:pieces.length,age:0,
-        hinge:new V(-1,0,0),towards:toward,base:middle.y,lean:.18,breakAt:.19,widthAlong:span});
-      if(falling.length>12)finish(0);
-    }
-    return lost;
-  }
   function finish(i) {
     const a=falling[i];
     for(const p of a.parts)remove(p.mesh);
@@ -1993,7 +1881,6 @@ export function createBuildings(scene,lots) {
     falling.splice(i,1);
   }
   const hit={};
-  const ribOrigin=new V(),ribDirection=new V(),ribFrame=new THREE.Quaternion();
   const localOrigin=new V(),localDirection=new V(),splinter=new V();
   function ray(origin,dir,maxDist,radius=0) {
     let distance=maxDist,id=null,axis=0,sign=0,rotation=null,moving=false;
@@ -2007,13 +1894,6 @@ export function createBuildings(scene,lots) {
       for(const p of t.blocks)test(p.b,t);
       for(const p of t.shapes)if(!p.gone){
         test(p.b,t);
-        if(p.trusses)for(const tr of p.trusses){
-          localOrigin.subVectors(origin,tr.center).applyQuaternion(tr.inv);
-          localDirection.copy(dir).applyQuaternion(tr.inv);
-          if(cast(tr.b,localOrigin,localDirection,distance,radius,hit)){
-            distance=hit.t;id=t.id;axis=hit.axis;sign=hit.sign;rotation=tr.rotation;
-          }
-        }
       }
       const job=pending.get(t);
       if(job)for(const p of job.top)test(p.b,t);
@@ -2032,17 +1912,11 @@ export function createBuildings(scene,lots) {
         if(cast(p.b,localOrigin,localDirection,distance,radius,hit)){
           distance=hit.t;id=a.t.id;axis=hit.axis;sign=hit.sign;rotation=part.mesh.quaternion;moving=true;
         }
-        if(a.spans&&p.trusses)for(const tr of p.trusses){
-          ribOrigin.subVectors(localOrigin,tr.center).applyQuaternion(tr.inv);
-          ribDirection.copy(localDirection).applyQuaternion(tr.inv);
-          if(cast(tr.b,ribOrigin,ribDirection,distance,radius,hit)){
-            distance=hit.t;id=a.t.id;axis=hit.axis;sign=hit.sign;moving=true;
-            rotation=ribFrame.multiplyQuaternions(part.mesh.quaternion,tr.rotation);
-          }
-        }
       }
     }
     const debris=salvage.ray(origin,dir,distance,radius);
+    const own=landmark?.ray(origin,dir,debris?.distance??distance,radius);
+    if(own)return own;
     if(debris)return debris;
     if(id===null)return null;
     const normal=new V().setComponent(axis,sign);
@@ -2054,6 +1928,7 @@ export function createBuildings(scene,lots) {
     if(!(radius>0))return 0;
     const begin=performance.now();
     traces.clearNear(point,radius);
+    if(landmark?.mark(point,radius))dust.scatter(point,min(3,radius),dir,min(16,5+Math.round(radius)));
     const {x,y,z}=point, r2=radius*radius;
     const vertical=pulse?Math.min(radius,3.8):radius;
     let stroke=cutVolume(point,radius,vertical,pulse,dir);
@@ -2061,10 +1936,6 @@ export function createBuildings(scene,lots) {
     const within=b=>band===radius||(y>=b[1]-band&&y<=b[4]+band);
     function hitProp(p) {
       if(within(p.b)&&distance2(p.b,x,y,z)<=r2)return true;
-      if(p.trusses)for(const tr of p.trusses){
-        localOrigin.subVectors(point,tr.center).applyQuaternion(tr.inv);
-        if(distance2(tr.b,localOrigin.x,localOrigin.y,localOrigin.z)<=r2)return true;
-      }
       return false;
     }
     let removed=0;
@@ -2084,10 +1955,8 @@ export function createBuildings(scene,lots) {
         stroke=cutVolume(point,radius,band,pulse,dir);
       }
       if(!t.grid){
-        // The tall launch canopy projects over the channel. Its enclosing
-        // box also contains empty air under the deck and beside setbacks.
-        // Do not unbatch a pristine tower or regenerate its 3D trusses for
-        // a bridge impact that has touched none of its actual surfaces.
+        // A tower's enclosing box also holds the empty air beside its
+        // setbacks. Leave it whole when none of its surfaces was touched.
         if(!t.layers.some(hitProp)&&!t.shapes.some(hitProp)
           &&!t.sections.some(run=>run.b&&hitProp(run)))continue;
         fracture(t);changed.add(t);
@@ -2147,7 +2016,7 @@ export function createBuildings(scene,lots) {
           stats.area+=count*stepX*stepZ;
           stats.collapses++;
           traces.clearWall(t.id);
-          if((shear&&pristine||pulse&&continuous)&&count>=180&&!isDeck(t))
+          if((shear&&pristine||pulse&&continuous)&&count>=180)
             queueDrop(t,loose,count,point,roof,pristine);
           else collapse(t,loose,count,point,roof);
         }else if(!pulse&&bays>=6){
@@ -2164,12 +2033,11 @@ export function createBuildings(scene,lots) {
           dust.bedding(p,gone?max(t.w,t.d):min(24,max(12,radius*2.7)),t,
             gone?min(50,ceil(bays*.64)):clamp(ceil(bays*.12),2,8),gone?null:dir);
         }
-        if(isDeck(t))lost+=dropSpans(t,severedBays(t));
         removed+=lost+count;
       }
       if(!pending.has(t)&&(lost||(!t.mesh&&t.blocks.length))){
         const wide=pulse?continuous:radius>=17;
-        if(wide&&!isDeck(t)&&t.breaks?.size>8&&lost&&!detached&&t.grid.includes(1))
+        if(wide&&t.breaks?.size>8&&lost&&!detached&&t.grid.includes(1))
           stageSurface(t,continuous,pristine);
         else redraw(t,radius>=17,continuous);
       }
@@ -2184,21 +2052,8 @@ export function createBuildings(scene,lots) {
       for(const part of a.parts) {
         const local=localOrigin.subVectors(point,part.mesh.position).applyQuaternion(part.inv);
         let closest=vertical*vertical;
-        for(const {b,trusses,spent} of part.pieces){
+        for(const {b,spent} of part.pieces){
           if(spent)continue;
-          if(a.spans&&trusses)for(const tr of trusses){
-            ribOrigin.subVectors(local,tr.center).applyQuaternion(tr.inv);
-            const d=distance2(tr.b,ribOrigin.x,ribOrigin.y,ribOrigin.z);
-            if(d<closest){
-              closest=d;
-              if(d<nearest){
-                nearest=d;
-                const [x0,y0,z0,x1,y1,z1]=tr.b;
-                splinter.set(clamp(ribOrigin.x,x0,x1),clamp(ribOrigin.y,y0,y1),clamp(ribOrigin.z,z0,z1));
-                splinter.applyQuaternion(tr.rotation).add(tr.center).applyQuaternion(part.mesh.quaternion).add(part.mesh.position);
-              }
-            }
-          }
           const d2=distance2(b,local.x,local.y,local.z);
           if(d2>=closest)continue;
           closest=d2;
@@ -2415,36 +2270,6 @@ export function createBuildings(scene,lots) {
       }
     }
   }
-  function moveSpans(a,damping,travel){
-    const shift=clamp((a.age-.08)/(a.breakAt+.76),0,1);
-    const angle=a.lean*shift*shift*(3-2*shift);
-    const clear=min(a.widthAlong*.19,4)*Math.sin(angle);
-    const part=a.parts[0],{mesh,start}=part;
-    const separated=max(0,a.age-a.breakAt);
-    const twist=clamp(separated/(.97+part.lag),0,1)**1.55;
-    const lag=part.lag*clamp(separated/.48,0,1);
-    const freeY=a.base+clear-18.5*max(0,a.age-.15-lag)**2;
-    part.offset.addScaledVector(part.velocity,travel);
-    part.velocity.multiplyScalar(damping);
-    mesh.position.set(start.x+part.dx*twist+part.offset.x,freeY+part.offset.y,start.z+part.dz*twist+part.offset.z);
-    mesh.position.addScaledVector(a.towards,2.6*shift*shift);
-    if(!part.released){
-      const {x,z}=mesh.position;
-      part.bed=scene.userData.ground?.(x,z)??(z<72?-5.1:0);
-      part.wet=(scene.userData.ground?.isWater?.(x,z)??(part.bed<=-4.9))&&part.bed<=(scene.userData.flood?.level??-4.9)+.1;
-      if(part.wet&&mesh.position.y<=part.bed)part.entry=a.age;
-    }
-    const press=part.wet?0:clamp((a.age-part.firstHit)/part.crush,0,1);
-    const sink=part.entry==null?0:(a.age-part.entry)/clamp(.42+part.height*.029,.53,1.42);
-    if(part.entry!=null)submerged(a,part);
-    else if(!part.wet)mesh.position.y=max(part.bed-1.55*press,mesh.position.y);
-    const lean=part.side*(.19*sink+.12*press*(2-press));
-    part.twist.set(part.tip*twist+part.offset.z*.026+lean,part.yaw*twist,(-part.tip*.84+.15*part.side)*twist-part.offset.x*.026-lean*.53);
-    mesh.quaternion.setFromAxisAngle(a.hinge,angle).multiply(part.inv.setFromEuler(part.twist));
-    part.inv.copy(mesh.quaternion).invert();
-    if((press>0||part.entry!=null)&&!part.released)impact(a,part);
-    if(press>=1||sink>=1){remove(mesh);a.parts.pop()}
-  }
   function update(dt) {
     let built=false;
     if(pending.size||surfaces.size){
@@ -2476,8 +2301,7 @@ export function createBuildings(scene,lots) {
     for(let i=falling.length-1;i>=0;i--){
       const a=falling[i];
       a.age+=dt;
-      if(a.spans)moveSpans(a,damping,travel);
-      else moveTower(a,dt,damping,travel);
+      moveTower(a,dt,damping,travel);
       if(a.landContact&&!a.deposited&&a.count>16&&a.feet.length&&(a.age>=.83||!a.parts.length)){
         a.deposited=true;
         dust.spread(a);
@@ -2497,7 +2321,7 @@ export function createBuildings(scene,lots) {
       remove(t.mesh);t.mesh=null;
       remove(t.shell);t.shell=null;t.breaks=null;
       t.blocks=t.layers.map(layer=>({b:layer.b,layer}));
-      for(const p of t.shapes){p.gone=false;p.stress=0;p.masked=false}
+      for(const p of t.shapes){p.gone=false;p.stress=0}
       for(const run of t.sections)run.mask=null;
     }
     for(const a of falling)for(const part of a.parts)remove(part.mesh);

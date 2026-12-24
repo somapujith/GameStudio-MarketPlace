@@ -16,7 +16,7 @@ export function padGuide32(family='xbox',label=''){
   ['Left / right stick','Move / steer and aim'],
   [a+' / '+b,'Lift off, climb or kick off a wall / descend and land'],
   [r+' / '+ls,'Hold to sprint or boost / hold to drift'],
-  ['Forward + '+r,'Launch from the tower runway'],
+  ['Forward + '+r,'Launch from the tower landing pad'],
   [rt+' / '+lt,'Palm fire / twin beams'],
   ['↑  →  ↓  ←','Chest beam / salvo / hold for fire jets / solar sweep'],
   [l+' + ↑  →  ↓  ←','Shield / hold to tether / shock wave / fracture'],

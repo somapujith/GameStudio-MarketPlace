@@ -29,8 +29,9 @@ function emit(name,bytes,ext='bin'){
 }
 const gzip=bytes=>zlib.gzipSync(bytes,{level:9});
 const definitions={};
-for(const key of ['titan','astoria','street','tower','wardrobe','district20','architecture21','vehicles21','people21','rig23'])
+for(const key of ['titan','astoria','street','wardrobe','district20','architecture21','vehicles21','people21','rig23'])
   definitions[key]=emit(key,gzip(fs.readFileSync(path.join(vendor,'models/glb',key+'.glb'))));
+const tower=emit('tower',gzip(fs.readFileSync(path.join(vendor,'models/tower.bin'))));
 // The generated modules keep their data as base64 in source form. The bundle gets the location of the same bytes instead.
 const pack=(name,items)=>{
   const parts=Object.entries(items).map(([k,v])=>[k,Buffer.from(v,'base64')]),index={};
@@ -51,7 +52,7 @@ const packed={name:'packed-data',setup(b){
 }};
 const motors=await build({absWorkingDir:root,entryPoints:[path.join(vendor,'src/audio24/warm32.js')],bundle:true,format:'iife',platform:'browser',target:'es2022',write:false,minify:true});
 await build({absWorkingDir:root,entryPoints:[path.join(vendor,'src/main.js')],bundle:true,format:'iife',platform:'browser',target:'es2022',legalComments:'inline',outfile:path.join(out,'runtime.js'),minifyWhitespace:true,minifySyntax:true,minifyIdentifiers:!debug,alias:{three:'three-aegis'},plugins:[packed],
-  define:{__ASSETS19__:JSON.stringify(definitions),__SUIT_BYTES__:JSON.stringify(suitBytes),MOTOR_WORKER:JSON.stringify(motors.outputFiles[0].text),DEBUG:String(debug)}});
+  define:{__ASSETS19__:JSON.stringify(definitions),__TOWER36__:JSON.stringify(tower),__SUIT_BYTES__:JSON.stringify(suitBytes),MOTOR_WORKER:JSON.stringify(motors.outputFiles[0].text),DEBUG:String(debug)}});
 await build({absWorkingDir:root,entryPoints:[path.join(vendor,'src/iron-boot.js')],bundle:true,format:'iife',platform:'browser',target:'es2022',outfile:path.join(out,'boot.js'),minify:true});
 const runtimeBytes=fs.statSync(path.join(out,'runtime.js')).size;
 const asset=file=>emit(path.parse(file).name,fs.readFileSync(path.join(vendor,'src/textures',file)),path.extname(file).slice(1))[0];

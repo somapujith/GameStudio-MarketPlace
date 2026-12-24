@@ -102,5 +102,13 @@
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
     "source": "https://sketchfab.com/3d-models/iron-man-16848ba0aa564fa1aa68f6b64c82e81f",
     "modifications": "Compressed geometry and WebP textures for browser delivery; normalized and fitted to the game animation rig at runtime."
+  },
+  {
+    "id": "tower",
+    "title": "Avengers Tower 001",
+    "author": "Leo.Leung (https://sketchfab.com/Leo.Leung)",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://sketchfab.com/3d-models/avengers-tower-001-7b0df24b9fb84637b5e090883720c3bc",
+    "modifications": "Hidden faces removed, windows refitted and given a glass shader, new materials, a street lobby and landing lights added."
   }
 ]

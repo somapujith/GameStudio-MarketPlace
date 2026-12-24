@@ -13,7 +13,8 @@ import {makeManual} from './manual.js'
 import * as T from 'three'
 import {createHero} from './iron-hero.js'
 import {mountArmory,syncArmory,savedSuit} from './iron-ui.js'
-import {runway as deck,runwayIntact} from './runway.js'
+import {runway as deck,isDeck} from './runway.js'
+import {prepareTower} from './tower36.js'
 import {createBuildings} from './buildings.js'
 import {harbor} from './harbor.js'
 import {createCity} from './city.js'
@@ -55,7 +56,7 @@ async function launch(){
  const model=readOptions()
  plan(6)
  await step('light')
- const [view]=await Promise.all([makeView(canvas,model.video),prepare19()])
+ const [view]=await Promise.all([makeView(canvas,model.video),prepare19(),prepareTower()])
  const {scene,camera}=view
  const helmet=makeHud({camera});helmet.ceiling(CEILING+5)
  // The armory comes first: the driver compiles its shaders on other threads while the city is built here.
@@ -97,7 +98,7 @@ async function launch(){
    const label=lighting==null?'Auto':sunset?'Sunset':'Day'
    by('lightMode').querySelector('span').textContent=label
    by('lightMode').setAttribute('aria-label','City light · '+label)
-   by('lightMode').title='City light [N] · '+label+' · Auto selects sunset at the launch deck'
+   by('lightMode').title='City light [N] · '+label+' · Auto selects sunset at the tower'
    by('lightMode').classList.toggle('evening',!!lighting)
    if(mode==='play')notify(sunset?'Sunset':'Daylight',1.14)
    if(mode==='pause')view.render(time,pos,0,0,vel)
@@ -119,12 +120,12 @@ async function launch(){
  let lmb=false,rmb=false,boost=0,aim=0,fire=0,shotDelay=0,hand=0,shockCD=0,power=1,lockedOut=false
  let shake=0,stepLeg=-1,glare=0,hints=0,kit=suits[0],ramDelay=0,hitCount=0
  let wingCarry=false
- let deckLoad=0,launchAssist=false,tracking=0,opening=0,launchChase=0,launchAge=5
+ let deckLoad=0,launchAssist=false,tracking=0,opening=0,launchAge=5
  const jumpTip='Take off with Space, then tap U'
  const padJump='Take off with A, then LB + LT',psJump='Take off with ✕, then L1 + L2'
  let touch,carrier,deckFight,invasion,encounterVisible=false,fightTier='high'
  const hintFor=(keys,ps,xbox)=>touch?.enabled?'Tap Lift, then Moves': document.body.dataset.input==='gamepad'?document.body.dataset.pad==='ps'?ps:xbox:keys
- let koDeck=false,finishAge=9,practiceStart=false,padOpen=true,nextPadCheck=0
+ let koDeck=false,finishAge=9,practiceStart=false
  let brace=0,braceTimer=0,preload=0,lastGust=-20
  let winding=false,queuedShot=false,orbit=0,orbitHold=0,ramTargetCD=0
  let hoverView=0,camDist=5.3,offset=.8,wasBoost=false,diving=false
@@ -165,7 +166,7 @@ async function launch(){
   }})
  const stats=createStats({pos,vel,city,actions,blocks,enabled:!stepping,click:()=>sound.click()})
  const acro=flightMoves(sound),flight=makeFlight(),tremor=makeTremor()
- let sink=0,shotsFelt=0,arrival=5,arrivedAt=0,boostLift=0,flightAngle=0,roofTone=0
+ let sink=0,shotsFelt=0,arrival=5,arrivedAt=0,boostLift=0,flightAngle=0
  function overview(on){
    if(mode!=='home')return
    if(on)lockSuit()
@@ -280,7 +281,7 @@ async function launch(){
    shake=Math.max(shake,.062*Math.min(1,45/Math.max(1,pos.distanceTo(target))))
    reportScuff()
  })
- carrier=carrier33(scene,{notify,ground:land.ground,lots:city.lots,roof:(o,d,l)=>blocks.ray(o,d,l),
+ carrier=carrier33(scene,{notify,ground:land.ground,lots:city.lots.filter(lot=>!isDeck(lot)),roof:(o,d,l)=>blocks.ray(o,d,l),
    collapse:(p,r,d,lot)=>{
      const n=blocks.damage(p,r,d,{id:lot.id},true)
      if(n){hitCount+=n;view.shadow();debris.hit(p,up,1.3)}
@@ -318,12 +319,12 @@ async function launch(){
    return n+extra
  }
  function clearMotion(){
-   acro.reset();flight.reset();tremor.reset();boostLift=flightAngle=roofTone=0
+   acro.reset();flight.reset();tremor.reset();boostLift=flightAngle=0
    wingCarry=false;launchAssist=false;tracking=opening=0
    preload=brace=braceTimer=0;lastGust=-20;sprint=stutter=orbit=orbitHold=ramTargetCD=0;winding=queuedShot=false
    pos.copy(home);vel.set(0,0,0);yaw=0;pitch=-.066;turn=0;bank=0;boost=0
    flying=true;landed=false;diving=false
-   deckLoad=0;launchChase=0;launchAge=5;scene.userData.sunAdapt=0
+   deckLoad=0;launchAge=5
    aim=fire=glare=shake=ramDelay=0
    glideAge=2;glidePrep=glidePose=rollView=scuff=0;glideSide=1;rollPulse=false
    landing=braking=lastSpeed=strafe=kneel=flare=plantView=0;dropView=impactAge=2;trailing.setScalar(0)
@@ -347,13 +348,7 @@ async function launch(){
    if(lighting==null&&view.dusk&&!launchAssist)view.sunset(false)
    stats.anchor();view.shadow()
  }
- function checkPad(){
-   nextPadCheck=time+1
-   padOpen=runwayIntact(blocks)
-   return padOpen
- }
  function deckFloor(){
-   if(!checkPad())return null
    const floor=blocks.ray(new V(deck.x,deck.top+2,deck.spawnZ),down,2.4)
    return floor&&!floor.moving&&floor.normal.y>=.85?floor.point:null
  }
@@ -363,7 +358,7 @@ async function launch(){
    if(floor)return startOnDeck(floor)
    // Keep the player's destruction when restarting without Restore city.
    streetStart()
-   notify('Launch deck damaged   /   Starting at street level',3.3)
+   notify('Landing pad blocked   /   Starting at street level',3.3)
  }
  // This shortcut moves the pilot, never the world. Keep the current suit,
  // patrol health, cooldowns, battery, gate progress and all damage intact.
@@ -371,7 +366,7 @@ async function launch(){
    if(course.active)return notify('Gate run   /   R to restart',1.4)
    if(actions.busy||rupture)return notify(actions.holding?'Release the vehicle first':'Finish your move first',1.2)
    const floor=deckFloor()
-   if(!floor)return notify('Launch deck damaged   /   Pause and restore city to rebuild',3.3)
+   if(!floor)return notify('Landing pad blocked   /   Try again in a moment',3.3)
    stats.flush();clearKeys();gear.clear();clearMotion()
    startOnDeck(floor)
    stats.anchor()
@@ -413,7 +408,7 @@ async function launch(){
    if(route||patrol||invade)practiceStart=false
    else if(mode==='home'||renew&&practice)practiceStart=practice
    if(mode==='home'||patrol)hints=12
-   if(renew){carrier.reset();deckFight.reset();works30.reset();blocks.reset();city.reset();port.reset();pier.reset();land.reset();debris.reset();crowd.reset();hitCount=0;padOpen=true;course.clear();reset(true,patrol||actions.incidents.active,invade)}
+   if(renew){carrier.reset();deckFight.reset();works30.reset();blocks.reset();city.reset();port.reset();pier.reset();land.reset();debris.reset();crowd.reset();hitCount=0;course.clear();reset(true,patrol||actions.incidents.active,invade)}
    if(route){actions.clear();reset(false);course.start(pos);beginRun('course')}
    // Leave whatever else is running first. A patrol started from a paused
    // invasion must not inherit its fleet, a thrown car or the old velocity.
@@ -759,12 +754,11 @@ async function launch(){
    const look=+pressed('ArrowLeft')-pressed('ArrowRight')
    yaw+=look*dt*1.96+aero.reversal(dt)
    pitch=clamp(pitch+(+pressed('ArrowUp')-pressed('ArrowDown'))*dt*1.46,-1.43,1.43)
-   // The approach pad and the tunnel share a centerline. Arm on foot,
-   // including after flying in from the river or landing on the open pad.
+   // The penthouse door and the landing pad share a centerline. Arm on foot,
+   // including after flying in from the river and landing on the pad.
    const onDeck=!flying&&Math.abs(pos.x-deck.x)<4.4&&pos.z<=deck.apron&&pos.z>deck.exit&&Math.abs(pos.y-deck.top-.17)<.22
-   if(onDeck&&hitCount&&time>=nextPadCheck)checkPad()
-   if(!onDeck||Math.cos(yaw)<.68||!padOpen)launchAssist=false
-   else if(!launchAssist&&landed&&pos.z>deck.lift&&Math.cos(yaw)>.86&&checkPad()){
+   if(!onDeck||Math.cos(yaw)<.68)launchAssist=false
+   else if(!launchAssist&&landed&&pos.z>deck.lift&&Math.cos(yaw)>.86){
      launchAssist=true;hints=0
    }
    // Straight sprint pulls a slightly off-axis landing onto the centerline.
@@ -1046,13 +1040,6 @@ async function launch(){
    tracking=damp(tracking,+launchAssist,launchAssist?6:3.7,dt)
    opening=Math.max(0,opening-dt*1.52)
    launchAge=Math.min(5,launchAge+dt)
-   const clearRun=flying&&vel.z< -16&&Math.abs(pos.x-deck.x)<4.4&&pos.y>deck.top&&pos.y<deck.top+8.9&&launchAge<2.6
-   const funnel=clearRun?T.MathUtils.smoothstep(pos.z,deck.exit-5,deck.exit+61)*T.MathUtils.smoothstep(launchAge,.12,.362):0
-   launchChase=damp(launchChase,funnel,funnel>launchChase?14:7.8,dt)
-   const gate=deck.exit-pos.z
-   const aperture=clearRun&&Math.cos(yaw)>.86?T.MathUtils.smoothstep(gate,-18,6)*(1-T.MathUtils.smoothstep(gate,8,55)):0
-   scene.userData.inTunnel=Math.abs(pos.x-deck.x)<4.4&&pos.y>=deck.top-1&&pos.y<deck.top+8.9&&pos.z>deck.exit+10&&pos.z<deck.end
-   scene.userData.sunAdapt=damp(scene.userData.sunAdapt||0,aperture,aperture>.05?17:6,dt)
    let contactSoon=braceTimer>0&&flying
    if(!contactSoon&&wasBoost&&vel.lengthSq()>32*32){
      const dir=vel.clone().normalize(),obstacle=blocks.ray(eye(),dir,vel.length()*.15+.48,.24)
@@ -1064,8 +1051,6 @@ async function launch(){
    const ready=tracking*(1-T.MathUtils.smoothstep(vel.length(),.2,6)*(1-sprint))*(1-T.MathUtils.smoothstep(deck.spawnZ-pos.z,2,9))
    const windup=0
    const runwayBound=0
-   const cover=tracking*(1-T.MathUtils.smoothstep(deck.spawnZ-pos.z,32,49))
-   roofTone=cover
    const flatSpeed=Math.hypot(vel.x,vel.z)
    const ranged=['idle','pulse','beam','flame'].includes(actions.state.action)
    const freeFlight=flying&&!acro.name&&!aero.busy&&aero.drift<.15&&(!actions.busy||ranged)
@@ -1079,10 +1064,8 @@ async function launch(){
    sink=damp(sink,+falling,falling?12:7,dt)
    const circuit=acro.name==='Vertical loop',screw=acro.name==='Corkscrew'
    aero.front.move(dt,pos,heading)
-   hero.update(dt,{time,heavy:kit.heavy,sport:kit.sport,rotary:kit.rotary,load:flight.load,trim:flight.trim,sink,transport:port.carry,deckLoad,deckAge:launchAge,kneel,flare,skate:glidePose,skateSide:glideSide,skatePrep:glidePrep,ready,windup,runwayBound,launchChase,
-     glideWing:clearRun?T.MathUtils.smoothstep(launchAge,.04,.22)*(1-T.MathUtils.smoothstep(gate,8,66))*
-       (1-.764*T.MathUtils.smoothstep(launchAge,.27,.54)*(1-T.MathUtils.smoothstep(gate,-64,-16))):0,
-     cover,ignition:opening,chargeLift:Math.max(deckLoad*.62,Math.min(1,preload/.15)),arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,speed:vel.length(),
+   hero.update(dt,{time,heavy:kit.heavy,sport:kit.sport,rotary:kit.rotary,load:flight.load,trim:flight.trim,sink,transport:port.carry,deckLoad,deckAge:launchAge,kneel,flare,skate:glidePose,skateSide:glideSide,skatePrep:glidePrep,ready,windup,runwayBound,
+     ignition:opening,chargeLift:Math.max(deckLoad*.62,Math.min(1,preload/.15)),arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,speed:vel.length(),
      shotDelay,winding,twinPulse:kit.twin&&((winding?hand+1:hand)%3===0),shieldLife:gear.shieldLife,tetherTarget:gear.target,pathPitch:freeFlight&&ranged?actualPitch:undefined,sightPitch:pitch,
       pathYaw:flightAngle,loop:acro.loop,cork:acro.cork,wallKick:acro.kick,liftBurst:boostLift/.34,
      run:landed?run:0,fly:+flying,boost,bank,aim,fire,pitch:circuit||screw?0:fire>.1||['chest','salvo','beam','flame'].includes(actions.state.action)?pitch:actualPitch,suit,
@@ -1142,28 +1125,26 @@ async function launch(){
      const focus=idleAir*(1-T.MathUtils.smoothstep(vel.length(),2,19))*(1-fight)*(1-arch)
      hoverView=damp(hoverView,focus,focus>hoverView?3.7:8,dt)
      const slideView=aero.carve*(1-aim)*(1-orbit),glide=slideView*(1-boost)
-     // Track the last strides through the aperture. Release the narrow
-     // lens as the feet clear the deck or the player aims.
+     // Narrow the lens over the last strides. Release it as the feet
+     // clear the deck or the player aims.
      const runwayLens=pushIn*(1-aim)*(1-orbit)
-     const tunnel=launchChase*(1-aim)*(1-orbit)*(1-fire)
      // Spring arm. The camera carries its own momentum, so thrust pulls the pilot ahead of it, braking
      // brings them back, and the lens opens with the push as well as with the speed.
      const ease=calm.matches?.2:1,push=flight.load.dot(heading)
      trailing.lerp(vel,1-Math.exp(-dt*4.4))
      drag.subVectors(trailing,vel).multiplyScalar(.082*ease*(1-.75*Math.max(aim,orbit,acro.name?1:0)));drag.y*=.55
      drag.addScaledVector(lateral,-.55*drag.dot(lateral)).clampLength(0,1.9)
-     const desired=61+clamp(push*.05,-3.5,5)*ease-2.79*tunnel-8.95*runwayLens-4*glide+5.8*aero.front.gain-8*plantView-6*tracking+8*opening+boost*10-aim*14+fight*3-core*7+aero.drift*6+Math.sin(aero.flip*.5)**2*6+Math.min(3,vel.length()*.066)
+     const desired=61+clamp(push*.05,-3.5,5)*ease-8.95*runwayLens-4*glide+5.8*aero.front.gain-8*plantView-6*tracking+8*opening+boost*10-aim*14+fight*3-core*7+aero.drift*6+Math.sin(aero.flip*.5)**2*6+Math.min(3,vel.length()*.066)
      camera.fov=damp(camera.fov,desired,6,dt)
      const chase=boost*(1-tracking)*(1-aim)*(1-orbit)
-     camDist=damp(camDist,4.4+1.17*tunnel+.39*opening+1.49*sweepView+.47*rollView-.493*glidePose-.97*hoverView-1.82*glide-.873*chase-1.19*tracking-.424*pushIn-.45*boost-1.45*aim+fight*.75+core*.48+(actions.holding?1.18:0)+Math.min(.95,vel.length()*.022)*(1-tracking),6,dt)
+     camDist=damp(camDist,4.4+.39*opening+1.49*sweepView+.47*rollView-.493*glidePose-.97*hoverView-1.82*glide-.873*chase-1.19*tracking-.424*pushIn-.45*boost-1.45*aim+fight*.75+core*.48+(actions.holding?1.18:0)+Math.min(.95,vel.length()*.022)*(1-tracking),6,dt)
      offset=damp(offset,.79*(1-sweepView)*(1-tracking)+.168*hoverView-.73*glide-.24*aero.slip*(1-aim)+aim*.13-.74*boost-.34*fight+.68*core-bank*(flying?.95:0)*(1-aim)*(1-tracking),6,dt)
      const base=pos.clone().addScaledVector(up,1.34+.174*opening*opening)
      const vertical=new V().crossVectors(lateral,heading)
      base.y-=.526*rollView+.388*glidePose+.393*hoverView+.186*glide+.223*chase+.436*tracking+.04*opening-.17*pushIn+.37*plantView
-     base.y+=.331*tunnel
      base.y+=.32*sweepView+.39*fight+(actions.holding?.39:0)+Math.min(.03,vel.length()*.0022)*ease*-Math.cos(4*Math.PI*(hero.stridePhase-.094))*(landed&&!actions.busy?1:0)
      const rise=.113*tracking*(1-Math.max(aim,fire))*(1-T.MathUtils.smoothstep(deck.spawnZ-pos.z,1,14))
-     const delta=heading.clone().multiplyScalar(-camDist-.46*tunnel+.45*opening*(1-tracking)).addScaledVector(lateral,offset).addScaledVector(vertical,.48+boost*.16+rise*camDist).add(drag)
+     const delta=heading.clone().multiplyScalar(-camDist+.45*opening*(1-tracking)).addScaledVector(lateral,offset).addScaledVector(vertical,.48+boost*.16+rise*camDist).add(drag)
      // Track a vertical landing over the leading shoulder. This uses
      // the same wall sweep as flight and returns to aim on any action.
      if(plantView>.001){
@@ -1516,7 +1497,7 @@ async function launch(){
      if(blocks.update(dt))view.shadow()
      stats.update(dt,flying,landed,port.carry)
      debris.update(dt,camera)
-     sound.update(flying,vel.length(),boost,mode==='play',{spill:works30.flood.open?Math.max(0,1-Math.hypot(pos.x-858,pos.z+1116)/260):0,laser:rmb&&!kit.rotary&&actions.canFire,pulse:lmb&&!rmb&&actions.canFire,flame:actions.state.action==='flame',stride:hero.stridePhase,drift:aero.drift,dive:+diving,roll:aero.roll,turn,grounded:landed,suit:kit.voice,altitude:pos.y,action:actions.state.action,vertical:vel.y,charge:Math.max(deckLoad,Math.min(1,preload/.15)),cover:roofTone,glide:wingCarry,runway:launchAssist&&pressed('ShiftLeft','ShiftRight')&&pressed('KeyW')})
+     sound.update(flying,vel.length(),boost,mode==='play',{spill:works30.flood.open?Math.max(0,1-Math.hypot(pos.x-858,pos.z+1116)/260):0,laser:rmb&&!kit.rotary&&actions.canFire,pulse:lmb&&!rmb&&actions.canFire,flame:actions.state.action==='flame',stride:hero.stridePhase,drift:aero.drift,dive:+diving,roll:aero.roll,turn,grounded:landed,suit:kit.voice,altitude:pos.y,action:actions.state.action,vertical:vel.y,charge:Math.max(deckLoad,Math.min(1,preload/.15)),glide:wingCarry,runway:launchAssist&&pressed('ShiftLeft','ShiftRight')&&pressed('KeyW')})
      view.render(time,pos,Math.min(1,vel.length()/110),turn,vel)
    }
    if(!stepping)requestAnimationFrame(frame)

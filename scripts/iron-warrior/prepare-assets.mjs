@@ -20,5 +20,7 @@ for(const suit of catalog){
   if(result.status!==0)throw Error('Asset preparation failed: '+suit.id);
   if(fs.statSync(target).size>=25*1024*1024)throw Error('Asset exceeds static hosting limit: '+suit.id);
 }
+// The home tower is prepared by tower.py, so its credit is kept here.
+credits.push({id:'tower',title:'Avengers Tower 001',author:'Leo.Leung (https://sketchfab.com/Leo.Leung)',license:'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)',source:'https://sketchfab.com/3d-models/avengers-tower-001-7b0df24b9fb84637b5e090883720c3bc',modifications:'Hidden faces removed, windows refitted and given a glass shader, new materials, a street lobby and landing lights added.'});
 fs.writeFileSync(path.join(root,'public/iron-warrior/suit-credits.json'),JSON.stringify(credits,null,2));
 console.log('Prepared '+catalog.length+' supplied suits.');

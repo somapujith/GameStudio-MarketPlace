@@ -41,7 +41,7 @@ describe('Iron Warrior integration',()=>{
   });
   it('retains the model authors and source licenses for every selectable suit',()=>{
     const credits=JSON.parse(fs.readFileSync(path.join(root,'public/iron-warrior/suit-credits.json')));
-    expect(credits.map(c=>c.id)).toEqual(catalog.map(s=>s.id));
+    expect(credits.map(c=>c.id)).toEqual([...catalog.map(s=>s.id),'tower']);
     for(const item of credits){expect(item.author).toBeTruthy();expect(item.license).toContain('CC-BY-4.0');expect(item.source).toMatch(/^https:\/\/sketchfab.com\//);}
   });
   it('builds an external-script game page with the required AEGIS attribution',()=>{

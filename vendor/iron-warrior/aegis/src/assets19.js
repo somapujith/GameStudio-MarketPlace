@@ -6,7 +6,7 @@ const embedded = typeof __ASSETS19__ === 'undefined' ? null : __ASSETS19__
 const fs = !embedded && globalThis.process?.getBuiltinModule?.('node:fs')
 const params = new URLSearchParams(globalThis.location?.search || '')
 const loaded = new Map()
-const files = new Set(['titan','astoria','street','tower','wardrobe','district20','architecture21','vehicles21','people21','rig23'])
+const files = new Set(['titan','astoria','street','wardrobe','district20','architecture21','vehicles21','people21','rig23'])
 const path = key => 'models/glb/' + key + '.glb'
 export function enabled19(key) {
   return files.has(key) && params.get('pilot') !== '0' && params.get(key) !== '0'
