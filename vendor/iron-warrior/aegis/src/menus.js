@@ -33,6 +33,7 @@ export function mountMenus({mode,stats,settings,report}){
    const next=now==='pause'?'pause':now==='play'&&document.body.classList.contains('knocked')?'ko':''
    if(next===screen)return
    screen=next;openedAt=performance.now()
+   if(now==='home')by('iw-launch')?.focus({preventScroll:true})
    if(next==='pause'){
      sortie()
      // A dialog opened by the same key press takes the focus instead.
@@ -56,7 +57,7 @@ export function mountMenus({mode,stats,settings,report}){
      const r=el.getBoundingClientRect(),dx=r.x+r.width/2-from.x-from.width/2,dy=r.y+r.height/2-from.y-from.height/2
      const along=sign*(vertical?dy:dx),across=Math.abs(vertical?dx:dy)
      if(along<4)continue
-     const weight=along+across*2
+     const weight=along+across*4
      if(weight<score){score=weight;best=el}
    }
    return best||(vertical?list[sign>0?0:list.length-1]:null)
@@ -71,7 +72,7 @@ export function mountMenus({mode,stats,settings,report}){
      next?.focus({preventScroll:false})
    }else if(e.code==='Escape'&&screen==='pause'){
      // Leaving pointer lock and the key itself can arrive together.
-     if(!e.repeat&&performance.now()-openedAt>350){e.preventDefault();by('start').click()}
+     if(!e.repeat&&performance.now()-openedAt>350){e.preventDefault();e.stopImmediatePropagation();by('start').click()}
    }else if(e.code==='Tab'&&screen==='ko'){
      const list=items(ko),i=list.indexOf(document.activeElement)
      e.preventDefault()

@@ -40,17 +40,22 @@ body.touch33[data-mode=play]:not(.knocked) #touch33{display:block;position:fixed
 #stick33.boost i,#stick33.boost:before{background:var(--accent)}
 
 /* Helmet display between the thumbs */
-.touch33 #hud{--reach:min(27vw,340px);--side:var(--tl)}
+.touch33 #hud{--reach:min(24vw,340px);--side:var(--tl)}
 .touch33 #hud :is(.equip,#hints),.touch33 #ride kbd{display:none!important}
 .touch33 #hud .gauge.left .read{right:auto;left:calc(36*var(--u))}
 .touch33 #hud .gauge.left .read{text-align:left}
 .touch33 #hud .gauge.right .read{left:auto;right:calc(36*var(--u));text-align:right}
 .touch33 #hud .gauge text{font-size:16px}
+.touch33 #attitude i{width:calc(50*var(--u))}
+.touch33 #attitude i:first-child{right:calc(66*var(--u))}
+.touch33 #attitude i:nth-child(2){left:calc(66*var(--u))}
+.touch33 #hud #pitch{display:none}
 .touch33 #hud .gauge.left .left-text{left:auto;right:calc(-46*var(--u));top:calc(170*var(--u))}
 .touch33 #hud .gauge.right .left-text{right:auto;left:calc(-46*var(--u));top:calc(170*var(--u))}
 .touch33 #hud #mission{max-width:28vw;top:var(--tt)}
 .touch33 #hud #identity{bottom:var(--tb)}
-.touch33 #hud #coach{top:32%;width:min(200px,24vw)}
+.touch33 #hud #coach{top:calc(var(--tt) + 78px);width:min(220px,17vw)}
+.touch33 #coach small{display:none}
 .touch33 #ride:not([hidden]){pointer-events:auto;z-index:7;bottom:calc(var(--tb) + 4px);min-height:44px;max-width:calc(100vw - 2*var(--bank) - 48px);white-space:normal}
 .touch33 #rideChoice:not([hidden]){min-height:42px}
 /* Held upright there is no room between the hands: the arcs rise above them. */

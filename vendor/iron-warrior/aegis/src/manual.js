@@ -29,6 +29,9 @@ const pages=[null,
  ]
 ]
 const by=id=>document.getElementById(id)
+// The pinned tip names the keypad buttons while the game is played by touch.
+const touchNames=[[/double-tap A or D/,'steer and tap Flip'],[/Hold A or D/,'Steer sideways'],[/Hold W \+ C/,'Push forward and hold Lower'],[/hold S and tap V/,'pull back and tap Flip'],[/\bU\b/,'Loop'],[/\bV\b/,'Flip'],[/\bZ\b/,'Reverse'],[/\bSpace\b/g,'Lift'],[/Hold C\b/,'Hold Lower'],[/movement keys/,'the stick']]
+const forTouch=text=>touchNames.reduce((t,[key,name])=>t.replace(key,name),text)
 const keys=text=>text.split(' ').map(k=>['/','+'].includes(k)?k:'<kbd>'+k+'</kbd>').join(' ')
 export function makeManual({mode,pause,play,click,alive}){
  const dialog=by('guide'),list=by('trickList'),coach=by('coach'),ref=by('reference')
@@ -61,7 +64,7 @@ export function makeManual({mode,pause,play,click,alive}){
      if(!pulse)coach.classList.remove('lit')
    }
    const next=pulse?'✓ '+title+' started':needFoot?'Hold C to land. Then hold S and tap V.':needLift?'Tap Space to lift off. '+hint:hint
-   if(message!==next){coach.querySelector('span').textContent=next;message=next}
+   if(message!==next){coach.querySelector('span').textContent=document.body.classList.contains('touch33')?forTouch(next):next;message=next}
  }
  list.innerHTML=moves.map(([,title,code],i)=>'<button role="tab" id="trick'+i+'" aria-controls="trickDetail"><b>'+title+'</b><span>'+keys(code)+'</span></button>').join('')
  const group=tabs(list,i=>{choose(i);click()},true)
