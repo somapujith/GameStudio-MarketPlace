@@ -9,12 +9,14 @@ import * as T from 'three'
 const CELL=104,NEAR=168,BLOCK=460
 /** Fine detail lives on this layer. The river mirror does not look at it: it is far below the size of a wave. */
 export const DETAIL=1
+/** Distances at which models give up their small parts, as a share of the full distance. Below 1 on slower machines. */
+export const reach={scale:1}
 const sites=[]
-const view={x:0,z:0,ux:0,uz:-1,cos:0,all:false,reach:Infinity}
+const view={x:0,z:0,ux:0,uz:-1,cos:0,all:false,edge:Infinity}
 function visible(x,z,r){
  const dx=x-view.x,dz=z-view.z,d=Math.hypot(dx,dz)
  if(d<NEAR+r)return d
- if(d>view.reach+r)return -1
+ if(d>view.edge+r)return -1
  if(view.all)return d
  // Widen the wedge by the angle that the cell's radius covers from here.
  const along=(dx*view.ux+dz*view.uz)/d,reach=Math.min(1,r/d)
@@ -157,6 +159,7 @@ const forward=new T.Vector3(),drawn={x:Infinity,y:0,z:0,ux:0,uz:0,half:0,pixel:0
 /** Runs once per frame before any pass. `pixels` is the height of the picture, `limit` the size in pixels that is dropped. */
 export function select(camera,pixels,limit){
  camera.updateMatrixWorld()
+ reach.scale=Math.min(1,(.6/limit)**.6)
  camera.getWorldDirection(forward)
  const flat=Math.hypot(forward.x,forward.z)
  // Half the diagonal of the view plus the slack that is allowed before the next selection.
@@ -166,15 +169,15 @@ export function select(camera,pixels,limit){
  const ux=flat>1e-4?forward.x/flat:0,uz=flat>1e-4?forward.z/flat:-1
  // Looking down, the top edge of the picture still meets the ground at a finite distance.
  const top=Math.asin(Math.max(-1,Math.min(1,-forward.y)))-half
- const reach=top>.12?(p.y+12)/Math.tan(top)+NEAR:Infinity
+ const edge=top>.12?(p.y+12)/Math.tan(top)+NEAR:Infinity
  const moved=Math.hypot(p.x-drawn.x,p.y-drawn.y,p.z-drawn.z)>12||ux*drawn.ux+uz*drawn.uz<.991||Math.abs(half-drawn.half)>.05||
-   steep!==view.all||reach>view.reach||reach<view.reach*.7||Math.abs(pixel/drawn.pixel-1)>.12
+   steep!==view.all||edge>view.edge||edge<view.edge*.7||Math.abs(pixel/drawn.pixel-1)>.12
  if(moved){
    picks++
    Object.assign(drawn,{x:p.x,y:p.y,z:p.z,ux,uz,half,pixel})
    // Looking up or down widens the wedge: the corners of the view swing outward on the ground plane.
    const spread=Math.min(Math.PI,half/Math.max(.35,flat))
-   Object.assign(view,{x:p.x,z:p.z,ux,uz,cos:Math.cos(spread),all:steep,reach:reach*1.15})
+   Object.assign(view,{x:p.x,z:p.z,ux,uz,cos:Math.cos(spread),all:steep,edge:edge*1.15})
  }
  for(const draw of sites)draw(moved,drawn.pixel)
 }

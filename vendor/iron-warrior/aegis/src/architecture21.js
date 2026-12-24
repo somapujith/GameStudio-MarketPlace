@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {inView,selection} from './cells.js'
+import {inView,selection,reach} from './cells.js'
 import {model19,enabled19} from './assets19.js'
 
 // A cardinal view of the opposite facade in each street, on a 4 m raster.
@@ -503,7 +503,7 @@ export function neighborhood(scene,towers){
         if(!inView(x,z,4))continue
         if(part?.gone||key>=0&&t.grid&&!t.grid[key])continue
         const dist=(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2
-        if(dist>entry.range2)continue
+        if(dist>entry.range2*reach.scale**2)continue
         row.range=dist
         entry.items.push(row)
       }

@@ -1020,7 +1020,7 @@ export function createCity(scene) {
     delete type.data
     delete type.tint
     // Everything keeps editing `mesh`. Large pools draw only what is in view.
-    if(count>700&&type!==shade)cells(mesh,group)
+    if(count>40&&type!==shade)cells(mesh,group)
     else group.add(mesh)
   }
   const movingCars=cars.filter(c=>c.moving)
