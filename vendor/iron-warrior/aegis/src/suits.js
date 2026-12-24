@@ -845,9 +845,10 @@ function driveFx(rig){
   }}
 }
 
-// A pose set per suit: left/right arm pitch, outward opening, elbow bend,
+// An attack style per suit: left/right arm pitch, outward opening, elbow bend,
 // knee differential, shoulder roll, oscillation, release arc and recoil.
 // These describe a whole motion (wind-up, transfer, return) rather than a tint.
+// Free flight does not read them: motion.js flies every suit with one level, even pose.
 const movement=[
   [ .06, .04, .02, .04, .05, .02, 3.2, .08, .03],
   [-.17,-.22,-.16,-.10, .02,-.05, 6.8,-.12, .04],
@@ -894,10 +895,9 @@ export function suitRig(rig){
   function pose(state,dt){
     if(idx<0)set(0)
     const {time:t=0,fly=0,speed=0,boost=0,phase=0,action='idle',fire=0}=state
-    const [left,right,open,bend,knee,roll,freq,sweep,kick]=movement[idx]
+    const [left,right,open,bend,knee,,freq,sweep,kick]=movement[idx]
     const posed=state.statue||state.showcase
     const inAir=posed?0:clip(+fly)
-    const beat=sin(t*freq)
     const active=/^(pulse|beam|flame|salvo|chest|shock|fracture|punch|cross|uppercut|parry|kick|slam)$/.test(action)
     const contact=clip(phase)
     const wind=active?sin(PI*min(1,contact*2.7)):0
@@ -913,8 +913,6 @@ export function suitRig(rig){
     const ease=Math.min(.09,Math.max(0,dt||0))
     recovery=posed?0:max(attack,recovery*exp(-ease*16))
     flight=posed?0:flight+(inAir*strength-flight)*(1-exp(-ease*11))
-    const clean=1-clip(max(recovery,state.dive||0,abs(sin((state.flip||0)*.5)),abs(sin((state.roll||0)*.5))))
-    const sail=flight*clean*inAir*(action==='sweep'?1-clip(phase*6)*clip((1-phase)*9):1)
     k.t=t;k.glide=posed?(state.statue?.02:.13):flight;k.boost=boost;k.hit=recovery
     if(idx>=18){
       const braking=clip(max(state.arrest||0,abs(state.drift||0),state.airReturn||0))
@@ -928,15 +926,11 @@ export function suitRig(rig){
     if(posed)return
     // Keep the head aimed forward even as the torso banks and recoils.
     const recoil=kick*(release-.38*wind)
-    const bank=sail*(roll+.23*open*beat)
-    spine.rotation.z+=bank
     spine.rotation.y+=sweep*(hand===0?1:-1)*(.44*wind-.25*release)
     spine.rotation.x+=recoil
-    head.rotation.z-=bank*.66
     head.rotation.x-=recoil*.53
     for(let i=0;i<limbs.length;i++){
       const {arm,thigh,knee:shin,elbow,wrist,s}=limbs[i]
-      const flap=sin(freq*t+s*1.5)
       // Keep the emitted arc level. Each suit changes how the wrist locks,
       // which shoulder leads the opening and how the knees counterbalance.
       if(action==='sweep'&&idx!==0){
@@ -952,13 +946,6 @@ export function suitRig(rig){
         thigh.rotation.x+=knee*spin*(.38+s*.56)
         shin.rotation.x-=knee*spin*(.77+.28*sin(freq*contact+s))
       }
-      const flex=sail*knee*(.41+.38*flap+.19*s)
-      const wave=sail*(.07*beat+open*.26*flap)
-      thigh.rotation.x+=flex
-      shin.rotation.x-=flex*1.3
-      arm.rotation.x+=sail*(i?right:left)+wave*.41
-      arm.rotation.z+=s*(sail*open+wave)
-      elbow.rotation.x+=bend*sail*(.89+.19*flap)
       if(attack>0){
         const amplitude=sweep*(wind-.48*release)
         const lead=hand===i?1:.6

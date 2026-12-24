@@ -277,10 +277,10 @@ function arms(leg,i,act,loc,pose){
   }
   const flare=Math.min(1,stop+drift)
   const fin=max(0,bank*s),angle=sin(pose.time*3.1+s)
-  const wing=lerp(.312+.063*angle+.21*abs(strafe),.44-.08*boost+.33*fin,prone)+
+  const wing=lerp(.312+.063*angle+.21*abs(strafe),.32-.05*boost+.12*fin,prone)+
     .756*flare+.19*launch+.12*abs(turn)-.12*dive+.122*side
-  poseArm(1-grounded,-.296-.205*prone+.652*flare-.198*launch+.077*wave+.19*side,
-    s*(.075-.278*flare)+bank*.244,s*wing,
+  poseArm(1-grounded,-.296-.02*prone+.652*flare-.198*launch+.077*wave+.19*side,
+    s*(.075-.278*flare)+bank*(.244-.12*prone),s*wing,
     .367-.172*prone+.328*flare+.18*launch+.088*wave+.103*side,
     1.1-.3*flare+.04*angle,s*(2.35-.75*prone-.11*fin),s*.04*wave,.16+.24*boost)
   // Hovering stands on the palms: arms a little out from the hips, wrists bent up, fingers out and forward.
@@ -405,7 +405,7 @@ export function makeMotion(rig){
   let pull=0
   // Flight load follows actual airspeed. The pelvis recoils first, then
   // the shoulders and boots catch up. Times are seconds, independent of FPS.
-  let airspeed=0,responseLoad=0,trail=0,turnLag=0,drive=0,flareBack=0
+  let airspeed=0,responseLoad=0,trail=0,turnLag=0,drive=0,flareBack=0,sleek=0,nose=0,pathLine=0,sightLine=0
   let follow=0,loaded=0,leanInto=0,trimHands=0,trimSoles=0
   const toFrame=new Quaternion(),vector=new Vector3()
   function direct(joint,parent,upper,lower,hand,pitch,roll,weight){
@@ -556,7 +556,8 @@ export function makeMotion(rig){
     const breach=(state.breach||0)*fly*(1-deploying)*(1-tuck)*(1-spiral)*(1-show)
     const free=fly*(1-deploying)*(1-show)*(1-plant)*(1-tuck)*(1-spiral)*(1-breach)*(1-dive)
     const carve=(state.carve||0)*free,slip=(state.slip||0)*free
-    const age=state.brakeAge??3,arrest=(state.arrest||0)*free
+    // Letting go of full boost: the arms open first, then the body rears up into the ordinary brake.
+    const age=state.brakeAge??3,arrest=(state.arrest||0)*free*(1-fade(age,.2,.55))
     const spread=bell(age,0,.142,.298,.492)*arrest
     const catchAir=bell(age,.239,.49,.695,1.094)*arrest
     const lower=bell(age,.704,.982,1.026,1.484)*arrest
@@ -586,6 +587,16 @@ export function makeMotion(rig){
       prone=clamp(prone,lastProne-6.1*dt,lastProne+5.25*dt)
     }
     const hover=flying*(1-prone)
+    // The direction of travel turns over in one tick when a climb becomes a descent. The body and the neck
+    // take a moment to follow.
+    const swingTo=(from,to)=>snap||!fly?to:from+clamp((to-from)*(1-Math.exp(-15*dt)),-6*dt,6*dt)
+    pathLine=swingTo(pathLine,state.pathPitch??pitch);sightLine=swingTo(sightLine,pitch)
+    // The long flying line: chest a little above the path, back arched, legs closed and trailing. The legs
+    // and the trunk hold it while the arms fire. Full boost lies flatter.
+    sleek=damping(sleek,prone*fly*(1-stop)*(1-arrest)*(1-carve)*(1-melee)*(1-tuck)*(1-spiral)*(1-dive)*(1-flare)*(1-prep)*(1-rotor)*(1-min(1,abs(kickOut)))*(1-plant)*(1-show),12)
+    // Straight up there is nothing left to raise, and the head looks up only as far as a neck would.
+    const steep=fade(pathLine,.55,1.45)
+    nose=sleek*(.2-.1*boost)*(1-steep)
     // Acceleration in the pilot's own frame, from the flight model: right, and backwards.
     const push=state.load,cosY=cos(ground.yaw),sinY=sin(ground.yaw)
     const pushX=push?clamp(push.x*cosY-push.z*sinY,-70,70):0,pushZ=push?clamp(push.x*sinY+push.z*cosY,-70,70):0,pushY=push?clamp(push.y,-50,60):0
@@ -624,8 +635,8 @@ export function makeMotion(rig){
     const compress=cos(2*TAU*(phase-cycle*.42))*walk
     const weightShift=cos(TAU*(phase-cycle*.44))*walk*lerp(1,1.9,gait)*(1+.3*heavy)
     heading=damping(heading,-side*(1-2*reverse)*1.28*walk*(1-.475*deploying),16)
-    const flightPitch=state.pathPitch??pitch
-    const lean=(.0075*leanZ*hover*(1-stop)+.144*prep+.012*float+.154*raise-.094*lower-.033*carve+.148*loadBack-.485*driveDown+.092*fan+.109*airWind-.472*airDrive+.223*airReturn+lerp(prone*(-1.511+flightPitch)-.058*hover+.41*stop-.14*launch,-3.067,dive))*(1-squat)
+    const flightPitch=pathLine
+    const lean=(.0075*leanZ*hover*(1-stop)+.144*prep+.012*float+.154*raise-.094*lower-.033*carve+.148*loadBack-.485*driveDown+.092*fan+.109*airWind-.472*airDrive+.223*airReturn+lerp(nose+prone*(-1.511+flightPitch)-.058*hover+.41*stop-.14*launch,-3.067,dive))*(1-squat)
     const roll=(-.0075*leanX*hover*(1-stop)-.068*leanInto-.081*float+.568*slip+.054*raise-.37*breach+bank*(.43+.58*prone)*flying*(1-.81*carve)-.12*strafe*hover+.022*trim)*(1-plant)
     const yawSlip=-.65*drift*(strafe<0?-1:1)*(1-carve)
     const brace=max(guard,block,parry)*(1-carry)
@@ -756,7 +767,7 @@ export function makeMotion(rig){
     // Head leads the turn. The ribcage rides over the loaded hip and
     // eases back as the boot jets take over from the palms.
     hip.rotation.y+=.057*leanInto+.041*loaded
-    const hunch=-.052*loaded+.083*flareBack-.116*raise+.096*carve-1.173*plant+(.27*flare+.046*hover+.066*prone+.009*speedPulse*(1-walk))*(1-plant)+runLean-.605*softLand
+    const hunch=-.052*loaded+.083*flareBack-.116*raise+.096*carve-1.173*plant+(.27*flare+.046*hover+.066*prone+.1*sleek+.009*speedPulse*(1-walk))*(1-plant)+runLean-.605*softLand
       -.117*airWind+.092*airDrive-.132*stop-.548*tuck-.076*brace
       +clip.tilt-.21*fall-.009*bound
     const shoulders=-.098*leanInto+.045*loaded-.072*float-.061*slip+.092*raise+.277*plant+.307*breach-(.196-.125*(state.windup||0))*pump*(1-.89*deploying)-.144*strafe*hover-.038*trim+
@@ -777,8 +788,8 @@ export function makeMotion(rig){
     // Look at something, hold it, look back.
     const look=sin(t*.29)*sin(t*.47+1)
     const glance=(clamp(look*3.2,-1,1)*(stage?.34:.16)+.02*sin(t*.93))*(1-walk)*(1-brace)*(1-deploying)*grounded
-    const gaze=lerp(-.277*plant+.644*pitch*(1-flare)+.052*hover-.73*hunch+.039*compress-.14*stop,
-      1.174,prone)
+    const gaze=lerp(-.277*plant+.644*sightLine*(1-flare)+.052*hover-.73*hunch+.039*compress-.14*stop,
+      1.174+sleek*(.21-.62*steep)-nose,prone)
     head.rotation.set(gaze-.16*windup-.26*loadBack-.31*driveDown-.31*fan-.31*breach-.36*airDrive+.072*fit-.014*speedPulse-.261*tuck-(.045+.068*(state.inspection||0))*show+.125*hurt,
       clamp(-.009*float+.154*slip-shoulders*.78-.61*heading+.26*turn+glance*(1-.82*show)+show*(.049-.074*(state.inspection||0)),-.89,.89),-roll*.344-.57*shouldersZ)
     head.rotation.y+=.18*leanInto
@@ -814,14 +825,14 @@ export function makeMotion(rig){
       const {s,guard:cap,blade,fin}=leg
       const wave=cos(t*2.9+s*1.1)
       loc.step=(phase+(s===1?0:.5))%1
-      const raisedKnee=flare*(s===1?-.22:.63)+hover*((s===1?.37:.096)+.052*wave-.079*vertical+.126*strafe*s-show*((s===1?.325:.046)+.046*wave))
+      const raisedKnee=flare*(s===1?-.22:.63)+hover*(1-.65*stop)*((s===1?.37:.096)+.052*wave-.079*vertical+.126*strafe*s-show*((s===1?.325:.046)+.046*wave))
       const folded=prep*(.414+.267*s)-float*(.103+.072*s)+raise*(.238+.189*s)+spread*(.211+.05*s)+carve*(.061+.047*slip*s)
       const recovery=folded+fall*(.427+.201*s)+airWind*(.516+.286*s)+airReturn*(.176-.103*s)
         +loadBack*(.286+.176*s)+fan*(.234-.12*s)
-      const flex=raisedKnee+recovery+stop*(.745+.28*s)+launch*(.52-.26*s)+.21*drift*s*(1-carve)
+      const flex=raisedKnee+recovery+stop*(.5+.24*s)+launch*(.52-.26*s)+.21*drift*s*(1-carve)
       solveLeg(leg,rig,act,loc,{
         hip:lerp(-driveDown*(.251+.155*s)-airDrive*(.242+.156*s)+.103*prone+flex+.049*trim-.082*dive,1.56-.14*s,tuck),
-        knee:lerp(-.066-.118*prone-1.42*(raisedKnee+recovery)-.934*stop-.993*launch+.066*dive,-1.92+.19*s,tuck),
+        knee:lerp(-.066-.118*prone-1.42*(raisedKnee+recovery)-.74*stop-.993*launch+.066*dive,-1.92+.19*s,tuck),
         spread:s*(.014+.003*hover+.017*prone+.146*stop+(.121-.12*s)*show-.063*dive+.184*fall+.197*airReturn)+.16*strafe+.164*drift*(1-carve)+.084*slip-.012*s*float-.012*float+s*(.117*raise-.022*spread),
         ankle:-.256*hover+.191*show-.193*prone+.21*stop-.216*fall,
         weight:1-grounded
@@ -832,7 +843,7 @@ export function makeMotion(rig){
       // Only free legs receive the offset. Ground contacts stay in IK.
       const drive=(1-grounded)*(1-tuck)*(clip.pose[(s===clip.side)?4:5]*clip.weight+clip.flight[i?4:5]*clip.wing)
       const loose=(1-grounded)*(1-.72*prone)*(1-tuck)*(1-spiral)*(1-dive)*(1-kick)
-      leg.thigh.rotation.x+=loose*(.0068*swayLeg.z*(1+.16*s)-.0022*pushY)
+      leg.thigh.rotation.x+=loose*(.0068*swayLeg.z*(1+.16*s)*(1-.7*stop)-.0022*pushY)
       leg.thigh.rotation.z-=loose*.0062*swayLeg.x
       leg.knee.rotation.x-=loose*(.0042*max(0,swayLeg.z)+.0032*max(0,-swayLeg.z)-.0035*pushY)
       leg.thigh.rotation.x+=bendLoad+.146*liftOff*s+drive
@@ -1004,8 +1015,8 @@ export function makeMotion(rig){
     thrust*=1-springFoot
     thrust=Math.max(thrust,.756*rotor*spreadArms)
     thrust*=1+.38*(state.surge||0)-.5*spread
-    jetPitch=.32*stop-.14*prone-.49*airDrive+.28*airReturn-.37*driveDown+.23*fan
-    handPitch=.75*stop-.17*prone+.046*loaded
+    jetPitch=.32*stop-.14*prone-.14*sleek-.49*airDrive+.28*airReturn-.37*driveDown+.23*fan
+    handPitch=.75*stop-.17*prone+(.5-.18*boost)*sleek+.046*loaded
   }
   function exhaust(state,suit){
     pivot.getWorldQuaternion(axis)
@@ -1040,30 +1051,30 @@ export function makeMotion(rig){
       // The individual kit pose is now applied. Keep the distinctive
       // asymmetry but carry drag in the elbow rather than a bent wrist.
       if(follow>.001){
-        const {arm,elbow,knee,thigh}=l
+        const {arm,elbow}=l
         const heavy=!!state.heavy,comet=!!state.sport
         const inside=s*leanInto
         const returnFlight=follow*(1-fade(releaseTime,.015,.1))
         const load=returnFlight*(.24+.52*boost)
         const angle=arm.rotation.z*s
-        const spread=heavy?.5:comet?.287:.38
-        const hold=heavy?.455:comet?.39:.248
-        const extend=heavy?-.704:comet?-.456:-.378
+        const spread=heavy?.32:comet?.25:.28
+        const hold=heavy?.455:comet?.39:.35
+        const extend=heavy?-.3:comet?-.34:-.29
         arm.rotation.z=lerp(angle,spread,hold*returnFlight+load*.321)*s+
           s*returnFlight*(.152*inside+.151*flareBack-.089*loaded)
         arm.rotation.x=lerp(arm.rotation.x,extend,(hold+.174)*returnFlight)-
           returnFlight*(.142*inside+.146*loaded-.132*flareBack)
-        elbow.rotation.x=lerp(elbow.rotation.x,heavy?.614:.236,.362*returnFlight)+
+        elbow.rotation.x=lerp(elbow.rotation.x,heavy?.26:.16,.6*returnFlight)+
           returnFlight*(.105*inside+.195*loaded+.122*flareBack)
         elbow.rotation.x=max(.055,elbow.rotation.x)
-        // The leg drive locks into extension on boost, leaving the
-        // stabilising knee bent until the trailing boot has caught up.
-        if(comet){
-          const take=follow*boost
-          thigh.rotation.x=lerp(thigh.rotation.x,.098+.114*inside+.027*s,take*.63)
-          knee.rotation.x=lerp(knee.rotation.x,-.14-.09*inside-.026*s,take*.75)
-        }
-        knee.rotation.x=min(-.026,knee.rotation.x)
+      }
+      if(sleek>.001){
+        // Legs together, all but straight, one knee a little softer than the other. clear is the angle at
+        // which the boots of this armor nearly touch. A turn swings both a little behind the hips.
+        const {knee,thigh}=l,sway=sin(t*1.7+s*.9)
+        thigh.rotation.x=lerp(thigh.rotation.x,.03+.022*s+.012*sway,.84*sleek)
+        thigh.rotation.z=lerp(thigh.rotation.z,s*(l.clear??.02)-.05*leanInto,.94*sleek)
+        knee.rotation.x=min(-.026,lerp(knee.rotation.x,-.1-.045*s-.02*sway,.84*sleek))
       }
       const footRoll=.043*s-.115*strafe+.024*leanInto
       // Open the outside jet a little more on the long and broad drives.
@@ -1084,11 +1095,10 @@ export function makeMotion(rig){
       const springLight=.035*(state.runwayBound||0)*(1-flying)
       l.footJet(t+s,springLight+lift+.81*(state.chargeLift||0)+thrust*(1-.59*dive)*wave*(1-.37*(state.launchChase||0)),jetGain,suit,axis,jetPitch,footRoll,flare,state.chargeLift ? .81+.19*state.chargeLift:state.ignition||0)
       const holding=(state.breach||0)>.28||['sweep','carry','lift','throw','kick','uppercut','cross','punch','block'].includes(state.action)
-      const closing=bell(state.brakeAge??3,.226,.399,.81,1.231)*(state.arrest||0)
       const palmsFree=holding?0:state.action==='airdrop'?fade(state.phase,.58,.75):l===limbs[0]?1-pull:1
       const gate=clamp((state.ignition||0)+.88*(state.launchChase||0),0,1)
       const freeHand=clips.name==='launch'||clips.name==='tether'&&s===1?1:1-clips.weight
-      const palmPower=.068*(state.chargeLift||0)+.54*lift+.034*(state.windup||0)*(1-flying)+thrust*(1-l.shot)*(1-show)*wave*palmsFree*freeHand*(1-closing)*(1-.68*gate)
+      const palmPower=.068*(state.chargeLift||0)+.54*lift+.034*(state.windup||0)*(1-flying)+thrust*(1-l.shot)*(1-show)*wave*palmsFree*freeHand*(1-.68*gate)
       l.handJet(t+s*.23,palmPower,jetGain,suit,axis,handPitch,handRoll,0,0)
     }
   }
