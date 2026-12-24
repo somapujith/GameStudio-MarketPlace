@@ -62,7 +62,8 @@ function touchHelp(enabled){
    '<p><b>Moves</b> Steer sideways and tap Flip for a barrel roll. Tap Loop with enough altitude. Open Tactics for focus, dodges, grabs and travel.</p>'+
    '<p><b>Meridian</b> Pause and tap Meridian to visit the skyport above the clouds.</p>'+
    '<p><b>Invasion</b> Destroy six relays. At 50% the core restores its shield. Break three new relays, then finish the core.</p>'+
-   '<p><b>Rides</b> At a ride entrance on Northstar Pier, tap the prompt to board or leave.</p></div>'+
+   '<p><b>Rides</b> At a ride entrance on Northstar Pier, tap the prompt to board or leave.</p>'+
+   '<p><b>Music</b> Tap the record to play or pause.</p></div>'+
    '<button value="manual">Open the flight manual</button></form>'
  document.body.append(dialog)
  const help=document.getElementById('help')

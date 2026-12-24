@@ -12,7 +12,8 @@ body.touch33{
 .touch33 :is(#menu,#ko,dialog) button{touch-action:manipulation}
 body.touch33[data-mode=play]:not(.knocked) #touch33{display:block;position:fixed;inset:var(--tt) var(--tr) var(--tb) var(--tl);z-index:6;pointer-events:none}
 /* The bank stands clear of the music disc in the corner. */
-#touch33 [data-bank]{position:absolute;bottom:60px;right:0;display:grid;grid-template-columns:repeat(3,var(--ts));gap:var(--tg);pointer-events:none}
+#touch33 [data-bank]{position:absolute;bottom:92px;right:0;display:grid;grid-template-columns:repeat(3,var(--ts));gap:var(--tg);pointer-events:none}
+@media(max-height:520px){#touch33 [data-bank]{bottom:60px}}
 .touch33.riding #touch33 [data-bank]{display:none}
 #touch33 button{
  pointer-events:auto;position:relative;width:var(--ts);height:var(--ts);flex-direction:column;justify-content:flex-end;gap:4px;padding:0 0 6px;
@@ -71,8 +72,8 @@ body.touch33[data-mode=play]:not(.knocked) #touch33{display:block;position:fixed
  .touch33 #hud #compass{top:calc(var(--tt) + 84px)}
  .touch33 #hud #place{top:calc(var(--tt) + 122px)}
  .touch33 #hud #status{top:calc(var(--tt) + 142px);max-width:92vw;flex-wrap:wrap;justify-content:center;gap:2px 10px}
- .touch33 #ride:not([hidden]){bottom:calc(var(--tb) + 70px + var(--bank));max-width:92vw}
- .touch33 #hud #bottom{bottom:calc(var(--tb) + 74px + var(--bank))}
+ .touch33 #ride:not([hidden]){bottom:calc(var(--tb) + 102px + var(--bank));max-width:92vw}
+ .touch33 #hud #bottom{bottom:calc(var(--tb) + 106px + var(--bank))}
 }
 
 /* Shell and panels under a finger */

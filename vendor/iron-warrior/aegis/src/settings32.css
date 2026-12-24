@@ -169,7 +169,8 @@ dialog:is(#guide,#settings32,#statistics,#touchHelp33)::backdrop{background:#040
 #practice:disabled{cursor:default}
 #reference{flex:1;min-height:0;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:#5a6a73 transparent;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:0 44px;padding:8px 28px 24px}
 #reference section{padding-top:16px}
-#reference section:first-child{grid-row:span 2}
+#reference{grid-template-rows:auto auto 1fr}
+#reference section:first-child{grid-row:span 3}
 #reference h3{font-size:20px;line-height:1.2;padding-bottom:8px}
 #reference section>div{display:grid;grid-template-columns:112px 1fr;gap:16px;align-items:baseline;border-top:1px solid var(--rule);padding:8px 0}
 #reference kbd{justify-self:start;height:auto;min-height:22px;white-space:normal;text-align:center}

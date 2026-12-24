@@ -133,7 +133,9 @@ function manualPrompts(doc,keys,replace,original){
   F3:['Graphics','Use FPS counter in Settings.'],
   '1 – 9':[l+' / '+r,'Preview the previous or next suit.'],
   Drag:['Right stick','Rotate the suit on the platform. Press '+rt+' to inspect it.'],
-  Y:[y,'Replay the suit assembly.']
+  Y:[y,'Replay the suit assembly.'],
+  '\\':[back+' + '+y,'Hold '+back+' and press '+y+' to play or pause.'],
+  '[ / ]':[back+' + '+l+' / '+r,'Hold '+back+' and press '+l+' for the previous song or '+r+' for the next.']
  }
  return ()=>{
    doc.querySelectorAll('#trickList kbd,#coach kbd').forEach(el=>replace(el,keycap))

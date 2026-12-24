@@ -25,6 +25,7 @@ const pages=[null,
  [
   ['Game',['H','Open this manual. Press H again to return.'],['Esc / P','Pause. Press P to resume. Esc closes this manual to the menu.'],['R','Return to the start or retry the encounter. Invasion restarts with a restored city.'],['M','Toggle game sound.'],['F3','Show FPS, frame time and drawing resolution.'],['N','Switch between daylight and sunset.'],['O','Weather · Auto, clear, cloudy, rain or mist.']],
   ['Armory',['← / →','Step through the suits while one is selected in the collection.'],['Drag','Rotate the suit on the platform.'],['Y','Replay the suit assembly.']],
+  ['Music',['\\','Play or pause. You can also click the record.'],['[ / ]','Previous or next song.']],
   ['Suit traits',['Mark I','Boost recharges faster while you coast above 115 km/h.'],['Mark III','Hard landings throw nearby cars and enemies back.'],['Mark VII Light','Every third palm pulse fires twice.'],['Hulkbuster','Punches land 60% harder and guarding absorbs more damage.']]
  ]
 ]
