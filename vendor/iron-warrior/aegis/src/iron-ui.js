@@ -43,7 +43,7 @@ function showSpecs(suit,before){
     const old=before?spec.of(before):goal[i],diff=goal[i]-old,row=rows[i],better=spec.less?diff<0:diff>0,visible=Math.abs(diff)>=.5*10**-spec.digits;
     row.delta.textContent=visible?(diff>0?'+':'−')+Math.abs(diff).toFixed(spec.digits):'';row.delta.dataset.better=String(better);
     row.fill.style.transform=`scaleX(${Math.min(goal[i],old)/spec.max})`;
-    row.change.style.left=Math.min(goal[i],old)/spec.max*100+'%';row.change.style.width=Math.abs(diff)/spec.max*100+'%';row.change.dataset.better=String(diff>0);
+    row.change.style.left=Math.min(goal[i],old)/spec.max*100+'%';row.change.style.width=Math.abs(diff)/spec.max*100+'%';row.change.dataset.better=String(better);
     row.notch.style.left=old/spec.max*100+'%';row.notch.hidden=!visible;
   });
   cancelAnimationFrame(frame);
@@ -169,6 +169,7 @@ function steer(){
 function keys(event){
   if(mode()!=='home'||event.altKey||event.ctrlKey||event.metaKey||document.querySelector('dialog[open]'))return;
   const key=event.key,focus=document.activeElement,wide=body.classList.contains('overview');
+  if(focus?.closest('input,select,#iw-music'))return;
   if(key==='ArrowLeft'||key==='ArrowRight'){choose(target+(key==='ArrowRight'?1:-1));if(focus?.dataset.armorIndex)by('iw-suit-strip').children[target].focus({preventScroll:true});}
   else if((key==='ArrowUp'||key==='ArrowDown')&&!wide)pickMission(mission+(key==='ArrowDown'?1:-1),focus?.dataset.mission);
   else if((key==='Home'||key==='End')&&focus?.dataset.armorIndex){choose(key==='Home'?0:count-1);by('iw-suit-strip').children[target].focus({preventScroll:true});}

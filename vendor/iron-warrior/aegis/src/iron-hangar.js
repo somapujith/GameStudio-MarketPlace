@@ -14,7 +14,7 @@ export const suitBytes=index=>BYTES[armorCatalog[index].id]||0;
 export const CONTACT=.28;
 // Only suits under a megabyte stand in the background. Order: near, middle, far, left before right.
 const SHOWN=['mark-5','mark-3','mark-1','mark-42','mark-18','bleeding-edge'].map(id=>armorCatalog.findIndex(s=>s.id===id));
-const DEPTH=[-3.1,-5.8,-9.2],TOP=.014,FOV=34,STANCE=2.76;
+const DEPTH=[-3.9,-6.8,-10.6],TOP=.014,FOV=34,STANCE=2.76;
 const mass=index=>clamp(armorCatalog[index].damage,.9,1.8);
 
 // Filled by hangar(). The armory interface drives the bay through it.
@@ -179,14 +179,16 @@ export function hangar(world,hero){
   let chosen=0,expanded=false,dirty=true,shown=null,quality=null,nested=false;
   let yaw=0,spin=0,held=false,zoom=0,zoomTo=0,panX=0,panY=0,panXTo=0,panYTo=0;
   let arrive=9,arrivedAt=-1e5,leaving=-1,waiting=false,flash=0,sink=0,sinkSpeed=0,nudge=0,reveal=1,revealTo=1,landed=true;
-  let size=new V(.83,1.94,.58),height=1.94,distance=5,stamp=0,shadowAge=1,tick=0;
+  let size=new V(.83,1.94,.58),height=1.94,distance=5,stride=1,stamp=0,shadowAge=1,tick=0;
   let insets={left:0,right:0,top:0,bottom:0};
   const stepped=location.hash==='#capture',reduced=matchMedia('(prefers-reduced-motion: reduce)'),contact=new Set();
   const matrix=new T.Matrix4(),turn=new T.Quaternion(),up=new V(0,1,0),at=new V(),grow=new V(),foot=new V();
   const listener=event=>{chosen=event.detail.index;if(waiting)yaw=spin=0;arrive=0;arrivedAt=performance.now();landed=false;leaving=-1;waiting=false;hero.root.visible=true;measure(chosen);dirty=true;};
   addEventListener('iron-warrior:suit-ready',listener);
   async function measure(index){
-    try{const fit=await loadArmor(index);if(index!==chosen)return;fit.bounds.getSize(size);dirty=true;}catch{}
+    try{const fit=await loadArmor(index);if(index!==chosen)return;fit.bounds.getSize(size);dirty=true;
+      // A 400,000-triangle suit is redrawn half as often in the shadow map and the mirror.
+      stride=fit.parts.reduce((n,p)=>n+p.geometry.index.count/3,0)>1.2e5?2:1;}catch{}
   }
   measure(0);
 
@@ -203,7 +205,7 @@ export function hangar(world,hero){
     const centre=(left+right)/2,band=Math.max(120,bottom-top),half=(right-left)/2;
     const frame=tall=>(tall+.12)*h/(band*.94)/2/Math.tan(FOV*PI/360);
     const usual=frame(1.94);
-    distance=Math.max(frame(size.y),(size.x*.56+.1)*w/half/2/Math.tan(FOV*PI/360)/aspect*1.02);
+    distance=Math.max(frame(size.y+size.z*.16),(size.x*.56+.1)*w/half/2/Math.tan(FOV*PI/360)/aspect*1.02);
     height=size.y;
     panXTo=w/2-centre;panYTo=h/2-(top+bottom)/2;
     const px=d=>w/2/spanAt(d,aspect),heroHalf=.5*px(usual);
@@ -214,7 +216,7 @@ export function hangar(world,hero){
     }
     // Near cradles stand clear of the panels, far suits beside the hero. No frame may cross another suit, so the far and middle
     // pairs appear only where the window is wide enough.
-    const frameHalf=INNER.w/2+.19,inner=heroHalf+16,outer=half-2,c0=outer-frameHalf*rows[0].s,c2=inner+rows[2].body;
+    const frameHalf=INNER.w/2+.19,inner=heroHalf+8,outer=half-2,c0=outer-frameHalf*rows[0].s,c2=inner+rows[2].body;
     const nearEdge=c0-frameHalf*rows[0].s,farEdge=c2+rows[2].body,c1=Math.max(farEdge+frameHalf*rows[1].s,(farEdge+nearEdge)/2);
     const centres=[c0,c1,c2],room=[nearEdge>inner-frameHalf*.3*rows[0].s,c1+rows[1].body<nearEdge,farEdge<nearEdge];
     const heroNow=size.x*.54*px(distance)*1.02+6;
@@ -238,12 +240,12 @@ export function hangar(world,hero){
   scene.onBeforeRender=(renderer)=>{
     if(nested)return;
     const urgent=arrive<.7||leaving>=0||held||Math.abs(spin)>.02;
-    if(quality.shadow&&(urgent||shadowAge>=3)){renderer.shadowMap.needsUpdate=true;shadowAge=0;}
+    if(quality.shadow&&shadowAge>=(urgent?stride:3*stride)){renderer.shadowMap.needsUpdate=true;shadowAge=0;}
     shadowAge++;
   };
   floor.onBeforeRender=function(renderer,s,camera){
     if(nested||!quality.mirror)return;
-    if(tick++%(quality.mirror>1?2:3)&&!(arrive<.7))return;
+    if(tick++%((quality.mirror>1?2:3)*stride))return;
     nested=true;for(const o of extras){o.userData.was=o.visible;o.visible=false;}
     const world=floor.matrixWorld;floor.matrixWorld=plane.matrixWorld;
     mirrorPass.call(floor,renderer,s,camera);

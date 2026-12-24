@@ -8,7 +8,7 @@ body[data-mode=home] :is(.intro,#hangarSwitch,.picker,.foot,#stats,#weatherMode,
 #stats,#weatherMode,#lightMode{display:none!important}
 
 /* Header */
-#menu header{top:24px;left:var(--iw-pad);right:var(--iw-pad);align-items:center}
+#menu header{top:24px;left:var(--iw-pad);right:var(--iw-pad);align-items:center;justify-content:space-between}
 .brand{gap:14px;align-items:center;pointer-events:auto}.brand svg{width:30px;height:30px;color:var(--iw-amber)}
 .brand .iw-brand-copy{display:grid;gap:3px}.brand .iw-brand-copy span{font:800 28px/1 Display,Impact,sans-serif;letter-spacing:.05em;color:var(--iw-ink)}.brand .iw-brand-copy small{font-size:12px;letter-spacing:0;text-transform:none;color:var(--iw-soft)}
 .iw-top-tools{display:flex;gap:0;border:1px solid var(--iw-line);background:#0a0f13b8;pointer-events:auto}
@@ -80,7 +80,7 @@ body[data-mode=pause] .intro{left:50%;top:50%;transform:translate(-50%,-50%);pad
 .iw-boot-panel strong{font:800 clamp(34px,5vw,60px)/1 Display,Impact,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--iw-ink);margin-bottom:20px}
 #iw-boot-scale{position:relative;height:3px;background:#cfdbe22e}#iw-boot-scale i{position:absolute;inset:0;background:var(--iw-amber);transform:scaleX(0);transform-origin:0 50%;transition:transform .25s linear}#iw-boot-scale b{position:absolute;top:3px;width:1px;height:6px;background:#cfdbe25c}
 .iw-boot-panel p{display:flex;justify-content:space-between;gap:16px;margin:16px 0 0;font-size:14px;color:var(--iw-soft);font-variant-numeric:tabular-nums}#iw-boot-value{color:var(--iw-ink)}
-#iw-boot-exit{justify-self:start;height:44px;margin-top:22px;font-size:14px;color:var(--iw-soft);text-decoration:underline;text-decoration-color:var(--iw-line);text-underline-offset:5px}#iw-boot-exit:hover{color:var(--iw-ink)}
+#iw-boot-exit{justify-self:start;height:44px;padding:0;margin-top:22px;font-size:14px;color:var(--iw-soft);text-decoration:underline;text-decoration-color:var(--iw-line);text-underline-offset:5px}#iw-boot-exit:hover{color:var(--iw-ink)}
 #iw-boot:is(.open,.shut) .iw-boot-panel{opacity:0;pointer-events:none}
 #iw-boot.open .iw-door:first-child,#iw-boot.shut:not(.closing,.open) .iw-door:first-child{transform:translateY(-101%)}#iw-boot.open .iw-door:nth-child(2),#iw-boot.shut:not(.closing,.open) .iw-door:nth-child(2){transform:translateY(101%)}
 #iw-boot.shut:not(.closing,.open) .iw-door{transition:none}#iw-boot.closing .iw-door{transition:transform .21s cubic-bezier(.5,0,.9,.6)}
@@ -103,5 +103,9 @@ body[data-mode=error] #iw-boot{display:none}
   .iw-roster{right:calc(var(--iw-pad) + 160px);bottom:8px}#iw-suit-strip{gap:4px}#iw-suit-strip button{height:54px;min-width:44px}#iw-suit-strip img{height:42px;top:0}#iw-suit-strip span{bottom:2px}
   #iw-boot-exit{margin-top:10px}
 }
+/* The touch layer centres and shrinks the menu bar for the pause screen; the bay keeps its own. */
+body[data-mode=home].touch33 #menu header{justify-content:space-between;left:var(--iw-pad);right:var(--iw-pad)}
+body[data-mode=home].touch33 #menu .iw-top-tools{gap:0}
+body[data-mode=home].touch33 #menu .iw-top-tools :is(button,#settingsOpen,#full){height:44px;min-height:44px;width:auto;min-width:44px}
 @media(max-width:720px){.iw-details,.iw-deployment{width:172px}.brand .iw-brand-copy{display:none}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
