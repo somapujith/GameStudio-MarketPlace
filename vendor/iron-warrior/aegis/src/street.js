@@ -20,7 +20,8 @@ export async function makeRain(scene,city){
      shader.fragmentShader='varying vec3 streetCoord; uniform sampler2D asphalt,roadBump,roadRough,reflectedRoad;uniform mat4 mirrorMatrix;uniform float wet,wetness,rain,clock;uniform vec3 sunDir;\n'+burnUniforms+shader.fragmentShader
      .replace('#include <map_fragment>',`#include <map_fragment>
       vec2 roadUv=streetCoord.xz/4.5;
-      float grain=texture2D(asphalt,roadUv).g;
+      // Remove the broad blotches of the tile, or they repeat as a plaid.
+      float grain=clamp(.42+texture2D(asphalt,roadUv).g-texture2D(asphalt,roadUv,5.).g,0.,1.);
       vec2 slopes=texture2D(roadBump,roadUv).xy-.5;
       float roughRock=texture2D(roadRough,roadUv).r;
       float stain=texture2D(asphalt,streetCoord.xz/51.3).r;
@@ -53,7 +54,7 @@ export async function makeRain(scene,city){
       vec4 burned=scorched(streetCoord);
       diffuseColor.rgb*=burned.a;
       vec3 diffuseStreet=diffuseColor.rgb;
-      diffuseColor.rgb*=max(.5,grain*1.7+.52)*(stain2*.52+.78);
+      diffuseColor.rgb*=max(.6,grain*1.7+.72)*(stain2*.52+.86);
       // Oil and tyre rubber gather in the lane centres, patched bitumen is
       // darker and smoother than the sun-bleached aggregate around it.
       float mended=smoothstep(.60,.68,sin(floor(streetCoord.x/7.3)*3.1+floor(streetCoord.z/5.1)*5.7)*.5+.5)*isRoad*(1.-paint);

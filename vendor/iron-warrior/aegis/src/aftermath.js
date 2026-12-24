@@ -2,6 +2,7 @@ import {instance} from './instances31.js'
 import * as T from 'three'
 import {rubbleScale} from './ruins.js'
 import {quake} from './effects.js'
+import {masonry} from './masonry.js'
 const V=T.Vector3,rand=Math.random,spin=()=>rand()*2-1,PI=Math.PI
 const clamp=T.MathUtils.clamp
 function noiseMap(){
@@ -55,7 +56,7 @@ function haze(scene,land){
    float fine=texture2D(field,p*2.+n*.18+vec2(0.,-.13*time)).r;
    float d=length(uv)*2.+.47*(n-.5)+.22*(fine-.5);
    float density=(1.-smoothstep(.31,1.,d))*(.32+.54*n+.25*fine);
-   vec3 tint=mix(vec3(.32,.276,.239),vec3(.034,.031,.03),max(0.,par.z));
+   vec3 tint=mix(vec3(.31,.287,.262),vec3(.034,.031,.03),max(0.,par.z));
    vec3 rgb=tint*max(.35,(.67+.88*n+.4*uv.y+.2*fine));
    if(fire>.5){
      float fy=uv.y+.23;
@@ -96,7 +97,7 @@ function haze(scene,land){
      vec3 bump=normalize(vec3(lump,.55+max(0.,1.-dot(lump,lump))));
      float sunny=clamp(.42+.62*dot(bump,key),0.,1.);
      float through=pow(max(0.,-key.z),3.)*(1.-smoothstep(.1,.6,density));
-     vec3 sunlight=mix(vec3(1.62,1.5,1.32),vec3(1.70,.92,.55),dusk)*(1.-.86*storm);
+     vec3 sunlight=mix(vec3(1.62,1.5,1.32),vec3(1.42,.98,.70),dusk)*(1.-.86*storm);
      vec3 skylight=mix(vec3(.50,.58,.68),vec3(.30,.32,.42),dusk)*(1.-.15*storm);
      rgb*=sunlight*(sunny*sunny*1.25+through)+skylight*(.75+.35*bump.y);
      rgb+=vec3(1.5,.40,.06)*smoothstep(.6,.95,par.z)*smoothstep(.20,.46,par.y)*smoothstep(.18,-.42,face.y)*(.3+.7*fine);
@@ -187,13 +188,7 @@ export function aftermath(scene,land,blocks,audio,city){
     v.setXYZ(i,Math.sign(x)*Math.pow(Math.abs(x),.65)*k,Math.sign(y)*Math.pow(Math.abs(y),.6)*k,z*k)
   }
   geo.computeVertexNormals()
-  const mat=new T.MeshLambertMaterial()
-  mat.onBeforeCompile=shader=>{
-   shader.vertexShader='varying vec3 fragLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfragLocal=position;')
-   shader.fragmentShader='varying vec3 fragLocal;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-    float rg=fract(sin(dot(floor(fragLocal*20.),vec3(7.7,288.7,38.3)))*1531.6);
-    diffuseColor.rgb*=(.36+rg*.8)*(.8+.24*fragLocal.y);`)
-  }
+  const mat=masonry(new T.MeshLambertMaterial())
   mesh=new T.InstancedMesh(geo,mat,N);mesh.frustumCulled=false;mesh.receiveShadow=true
   mesh.setColorAt(0,colors[0])
   mesh.name='Impact chips'
@@ -249,6 +244,13 @@ export function aftermath(scene,land,blocks,audio,city){
     const v=new V(spin()*7,rand()*8,spin()*7).addScaledVector(n,rand()*10)
     const start=p.clone().addScaledVector(v,.13)
     cloud.add(start,v, (4+rand()*8)*size,1.17+rand()*1.7,k%4===0?.85:rand()*.32,.75)
+   }
+   // Heavier dust: rolls out along the street, or pours down the wall.
+   const turn=rand()*PI
+   for(let k=0;k<5;k++){
+     const a=turn+k*1.2566,x=Math.sin(a),z=Math.cos(a)
+     if(low)cloud.jet(p.clone().addScaledVector(n,.4),x,z,(9+rand()*6)*size,k*.018,true)
+     else if(k<3)cloud.add(p.clone().addScaledVector(n,.8).add(new V(x*size,-.6*k,z*size)),new V(n.x*3+x,-9-rand()*7,n.z*3+z),(3.4+rand()*2.6)*size,2.1+rand()*1.1,.04,.5)
    }
    for(let j=0;j<3;j++){
     const start=p.clone().addScaledVector(n,-1.36).add(new V(spin()*2,.4,spin()*2).multiplyScalar(size))

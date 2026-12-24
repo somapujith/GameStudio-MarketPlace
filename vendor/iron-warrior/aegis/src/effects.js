@@ -222,10 +222,10 @@ export function effects(scene,hero){
    heat.power=n===2&&detail>.4?Math.min(1,total*.5)*(.65+.35*gain):0
    if(n){
      spot.multiplyScalar(1/n);axis.normalize()
-     driveLight.position.copy(spot).addScaledVector(axis,.42)
+     driveLight.position.copy(spot).addScaledVector(axis,.95)
      // Even strongly coloured gas throws an almost white light up close.
      driveLight.color.lerp(white,.24)
-     driveLight.intensity=total/n*(5+9*gain)*(1+.07*Math.sin(time*47)+.05*Math.sin(time*83))
+     driveLight.intensity=total/n*(7+12*gain)*(1+.07*Math.sin(time*47)+.05*Math.sin(time*83))
    }else driveLight.intensity=0
    if(muzzlePower>.03){
      if(muzzlePower*24>driveLight.intensity){

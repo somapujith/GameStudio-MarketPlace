@@ -12,6 +12,7 @@ import {isDeck,installDeck,drawDeck,attachTrusses,runway,severedBays} from './ru
 import * as THREE from 'three';
 import {cutVolume,hitBay,finishFields,prepareShell,buildShell,refineShell,queryShell,rupturePlan,floorBreaks,tornPlant} from './fracture.js';
 import {impactTraces} from './impact-traces.js';
+import {masonry} from './masonry.js';
 
 // One compact set of rectangular solids drives both rendering and scene queries.
 // An undamaged lot has 1–4 structural boxes and a few rooftop props. Its actual
@@ -1251,7 +1252,7 @@ function rubble(scene,traces) {
   const ownsConcrete=!scene.userData.concreteMap;
   const pools=profiles.map((profile,k)=>{
     const maxCount=[340,113,116,384,400][k];
-    const mat=k===3?new THREE.MeshStandardMaterial({roughness:.085,metalness:.78,envMapIntensity:1.75}):new THREE.MeshLambertMaterial();
+    const mat=k===3?new THREE.MeshStandardMaterial({roughness:.085,metalness:.78,envMapIntensity:1.75}):k===4?new THREE.MeshLambertMaterial():masonry(new THREE.MeshLambertMaterial(),1);
     if(k===4){
       mat.vertexColors=true;
       mat.map=scene.userData.concreteMap??(scene.userData.concreteMap=castConcrete(rnd(1128)));
@@ -1274,7 +1275,7 @@ function rubble(scene,traces) {
   pools.push({mesh:panel,maxCount:96,live:[],cursor:0,k:5});
   const slabPaint=[0xe9ddd2,0x92725e,0xb6b6b3,0x726963,0x8c9398,0xe8e5de,0x645852,0xbab5a8].map(c=>new THREE.Color(c));
   const grit=[0xd2c4a9,0x876855,0xa39d90,0x413e3d,0x6d6b68,0xaaa79c,0x403d38].map(c=>new THREE.Color(c));
-  const glassTones=[0xafdaff,0xd7e9ef,0x7d9bac,0xd7eef9].map(c=>new THREE.Color(c));
+  const glassTones=[0xc9d8de,0xe0e8ea,0x8d9ca4,0xdde7ea].map(c=>new THREE.Color(c));
   let splashWait=0;
   function splash(p,width) {
     if(width<.72||splashWait>0)return;

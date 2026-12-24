@@ -209,7 +209,7 @@ export async function makeView(canvas,video) {
       uv+=norm.xz*vec2(.15,.32)*smoothstep(0.,12.,dist);
       vec2 edge=smoothstep(vec2(.0),vec2(.085),min(uv,1.-uv));
       env=mix(env,texture2D(ref,uv).rgb,edge.x*edge.y*amount);
-      vec3 c=mix(vec3(.014,.085,.115)*(n*.4+.72),env*vec3(.72,.85,1.),.11+.76*pow(1.-max(0.,dot(v,norm)),3.));
+      vec3 c=mix(mix(vec3(.016,.050,.056),vec3(.014,.026,.036),dusk)*(n*.4+.72),env*vec3(.80,.88,.96),.11+.76*pow(1.-max(0.,dot(v,norm)),3.));
       c+=vec3(1.,.61,.28)*pow(clamp(dot(sunDir,d),0.,1.),280.)*3.5*(1.-storm);
       c+=vec3(.51,.78,.85)*fall*(wedge*.79+abs(radial)*.135)*(.33+n*.81);
       c=mix(c,hazeColor,(1.-exp(-dist*(.00026+.00163*rain+.004*mist)))*.9);

@@ -62,14 +62,14 @@ function roadTexture(random, bridge = false) {
     ctx.scale(n / s, n / s)
     rect(0, 0, s, s, '#505256')
     function street() {
+      const stop = bridge ? 0 : 10
       for (const lane of [-6, -2, 2, 6]) {
         for (const wheel of [-.86, .86]) {
           for (let i = 0; i < 9; i++) {
-            rect(lane + wheel - .6 + random() * .65, 0, .65, s, '#080c1406')
+            rect(lane + wheel - .6 + random() * .65, stop, .65, s - 2 * stop, '#0b0b0c06')
           }
         }
       }
-      const stop = bridge ? 0 : 10
       for (const side of [-1, 1]) {
         rect(side * .15 - .06, stop, .12, s - 2 * stop, '#eaba64')
         rect(side * 7.65 - .08, stop, .16, s - 2 * stop, '#cac8be')

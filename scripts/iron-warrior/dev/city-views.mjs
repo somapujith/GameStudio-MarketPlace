@@ -1,11 +1,11 @@
 // Repeatable before/after pictures and GPU timings of the city and its effects.
 //   node scripts/iron-warrior/build.mjs --debug
-//   node scripts/iron-warrior/dev/city-views.mjs outDir [--only=street,hover] [--bench] [--preset=ultra] [--size=1280x720]
+//   node scripts/iron-warrior/dev/city-views.mjs outDir [--only=street,hover] [--bench] [--preset=ultra] [--size=1280x720] [--eval=js run once, P is window.pilot]
 // Random numbers are seeded and the game is stepped at a fixed 60 Hz, so two runs show the same instant.
 // --bench renders each still view repeatedly and prints the median GPU time (timer query) and the submit+finish time, under the shared bench lock.
 import path from 'node:path';import fs from 'node:fs';
 import {serve} from './server.mjs';import {launch,GPU_FLAGS} from '../../perf/cdp.mjs';import {withBenchLock} from '../../perf/lock.mjs';
-const args=process.argv.slice(2),flag=(n,d)=>args.find(a=>a.startsWith('--'+n+'='))?.split('=')[1]??d;
+const args=process.argv.slice(2),flag=(n,d)=>args.find(a=>a.startsWith('--'+n+'='))?.slice(n.length+3)??d;
 const out=path.resolve(args.find(a=>!a.startsWith('--'))||'output/city'),bench=args.includes('--bench'),only=flag('only','').split(',').filter(Boolean);
 const [w,h]=flag('size','1280x720').split('x').map(Number),preset=flag('preset','ultra');
 const seed=`(()=>{let s=9176423;Math.random=()=>((s=Math.imul(s^s>>>15,s|1)+0x6d2b79f5|0,(s^s>>>14)>>>0)/4294967296)})()`;
@@ -71,6 +71,7 @@ try{
   await c.ev(`(async()=>{const o=document.querySelector('#opt-preset');return 0})()`);
   await p('P.play()');await step(.4);
   await c.ev(`(()=>{const P=window.pilot,L={low:[60,0,0,0,0,false,false],medium:[75,1,0,1,1,false,true],high:[90,2,2,1,2,true,true],ultra:[100,3,4,2,2,true,true]}['${preset}'];const v={preset:'${preset}'};['resolution','shadows','aa','reflections','clouds','occlusion','bloom'].forEach((k,i)=>v[k]=L[i]);P.view.configure(v);P.fx.quality('${preset}');P.hero.quality?.('${preset}')})()`);
+  if(flag('eval'))await p(flag('eval'));
   const run=async()=>{
     const table={};
     await hud(false);
