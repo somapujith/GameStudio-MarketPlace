@@ -1,12 +1,115 @@
 import * as T from 'three'
 import {burnUniforms,linkBurns} from './scorch.js'
+
+// Lane paint, kerbs and paving joints are computed, not painted into a texture. A texture over a whole block has seven
+// centimetres to the texel: smeared from the sidewalk, crawling from the air. Every edge below is integrated over the
+// footprint of its pixel instead, so it is as sharp as the screen allows at any height and never flickers.
+const surface=`
+varying vec3 streetCoord;
+uniform sampler2D asphalt,streetNoise;
+uniform float wet,wetness,rain,clock;
+uniform vec3 sunDir;
+// Share of the footprint f around u that lies between lo and hi, and the same for a line of width w every p metres.
+float band(float u,float f,float lo,float hi){return clamp((min(u+.5*f,hi)-max(u-.5*f,lo))/f,0.,1.);}
+float comb(float u,float f,float p,float w){
+  vec2 e=vec2(u+.5*f,u-.5*f),n=floor(e/p),area=n*w+min(e-n*p,w);
+  return clamp((area.x-area.y)/f,0.,1.);
+}
+// White and yellow paint. l is metres right of the centre line, a metres from the junction, f the footprint of both.
+vec2 lanePaint(float l,float a,vec2 f){
+  float d=abs(a),s=a<0.?l:-l,open=clamp((d-15.)/f.y+.5,0.,1.),m=abs(l);
+  float white=open*(band(m,f.x,7.55,7.75)+band(m,f.x,3.9,4.1)*comb(d-16.1,f.y,6.,2.8));
+  if(d<27.){
+    float t=s<4.?s-2.:s-6.,head=.62*clamp((d-19.)/2.5,0.,1.);
+    white+=band(d,f.y,10.2,13.8)*comb(l+7.64,f.x,1.05,.58)*band(m,f.x,-1.,7.66)
+      +band(d,f.y,14.95,15.35)*band(s,f.x,.3,7.5)
+      +step(0.,s)*(band(d,f.y,21.5,25.)*band(t,f.x,-.1,.1)+band(d,f.y,19.,21.5)*band(t,f.x,-head,head));
+  }
+  return vec2(min(white,1.),open*(band(l,f.x,.08,.22)+band(l,f.x,-.22,-.08)));
+}
+// Bitumen with its aggregate, the polish of the wheel tracks, oil between them, grime in the gutter, then worn paint.
+// broad and fine are smooth noise, so nothing on the road has a straight or repeating border.
+vec3 roadway(float l,vec2 paint,vec2 f,float grain,float roughRock,vec4 broad,vec4 fine){
+  float m=abs(l),track=abs(mod(m,4.)-2.),near=1.-smoothstep(.35,1.4,f.x);
+  float wheel=1.-smoothstep(.12,.62,abs(track-.86)),oil=1.-smoothstep(.1,.55,track);
+  vec3 c=vec3(.0845,.080,.0745)*(1.+.2*(broad.r-.5)+.22*(fine.r-.5)+near*(.09*wheel-.16*oil*(.4+1.2*broad.g)));
+  c*=1.-.34*smoothstep(7.8,8.9,m);
+  c*=max(.45,1.+2.5*grain);
+  c+=vec3(.05,.047,.042)*smoothstep(.1,.26,grain);
+  // Hairline cracks from the scan, only where the noise says the street is old.
+  c*=1.-.36*smoothstep(.82,.97,roughRock)*smoothstep(.56,.74,broad.b*.55+fine.b*.45);
+  float worn=clamp(.04+.9*(fine.g-.45)+1.5*max(0.,-grain)+.18*wheel*near,.0,.55);
+  c=mix(c,vec3(.70,.685,.64),paint.x*(1.-worn));
+  return mix(c,vec3(.70,.38,.07),paint.y*(1.-.8*worn));
+}
+`
+const mapped='#include <begin_vertex>'
+const placed=`#include <begin_vertex>
+       vec4 street=vec4(transformed,1.);
+       #ifdef USE_INSTANCING
+       street=instanceMatrix*street;
+       #endif
+       streetCoord=(modelMatrix*street).xyz;`
+const samples=`
+      vec2 spot=streetCoord.xz,alongX=dFdx(spot),alongY=dFdy(spot);
+      vec2 print=max(vec2(.002),1.3*vec2(length(vec2(alongX.x,alongY.x)),length(vec2(alongX.y,alongY.y))));
+      vec2 roadUv=spot/4.5;
+      vec4 scan=texture2D(asphalt,roadUv);
+      float grain=scan.r-.35,roughRock=scan.g;
+      vec4 broad=texture2D(streetNoise,spot/43.),fine=texture2D(streetNoise,spot.yx/12.7+.37);`
+
+// The scanned colour, roughness and slope in one texture: one read per pixel instead of four. Red is the brightness without
+// the broad blotches of the scan, which would repeat as a plaid, stored as .35 plus the difference.
+function pack(images){
+ const n=1024,cells=32,step=n/cells,canvas=document.createElement('canvas')
+ canvas.width=canvas.height=n
+ const pen=canvas.getContext('2d',{willReadFrequently:true})
+ const [tone,slope,rough]=images.map(image=>{pen.drawImage(image,0,0,n,n);return pen.getImageData(0,0,n,n).data})
+ canvas.width=canvas.height=1
+ const mean=new Float32Array(cells*cells),data=new Uint8Array(n*n*4)
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)mean[Math.floor(y/step)*cells+Math.floor(x/step)]+=tone[(y*n+x)*4+1]/(step*step)
+ for(let y=0;y<n;y++){
+   const v=(y+.5)/step-.5,j=Math.floor(v),fv=v-j,above=((j+cells)%cells)*cells,below=((j+1)%cells)*cells
+   for(let x=0;x<n;x++){
+     const u=(x+.5)/step-.5,i=Math.floor(u),fu=u-i,l=(i+cells)%cells,r=(i+1)%cells,k=(y*n+x)*4
+     const base=(mean[above+l]*(1-fu)+mean[above+r]*fu)*(1-fv)+(mean[below+l]*(1-fu)+mean[below+r]*fu)*fv
+     data[k]=Math.max(53,Math.min(191,89+tone[k+1]-base))
+     data[k+1]=rough[k];data[k+2]=slope[k];data[k+3]=slope[k+1]
+   }
+ }
+ const map=new T.DataTexture(data,n,n)
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
+ map.anisotropy=4;map.generateMipmaps=true;map.needsUpdate=true
+ return map
+}
+// Four channels of tileable value noise in three octaves.
+function noise(){
+ const n=128,data=new Uint8Array(n*n*4)
+ let seed=771
+ const rand=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+ for(let channel=0;channel<4;channel++){
+   const sum=new Float32Array(n*n)
+   for(const [cells,gain] of [[8,.55],[16,.29],[32,.16]]){
+     const grid=Float32Array.from({length:cells*cells},rand),step=n/cells
+     for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+       const i=Math.floor(x/step),j=Math.floor(y/step),s=t=>t*t*(3-2*t),u=s(x/step-i),v=s(y/step-j)
+       const at=(a,b)=>grid[a%cells+b%cells*cells]
+       sum[y*n+x]+=gain*((at(i,j)*(1-u)+at(i+1,j)*u)*(1-v)+(at(i,j+1)*(1-u)+at(i+1,j+1)*u)*v)
+     }
+   }
+   for(let i=0;i<sum.length;i++)data[i*4+channel]=Math.max(0,Math.min(255,(.5+(sum[i]-.5)*1.5)*255))
+ }
+ const map=new T.DataTexture(data,n,n)
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
+ map.generateMipmaps=true;map.needsUpdate=true
+ return map
+}
 export async function makeRain(scene,city){
- const maps=await Promise.all(JSON.parse(document.getElementById('street').textContent).map(src=>new T.TextureLoader().loadAsync(src)))
- for(let i=0;i<3;i++){let t=maps[i];t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4}
+ const scans=await Promise.all(JSON.parse(document.getElementById('street').textContent).map(src=>new T.ImageLoader().loadAsync(src)))
  const target=new T.WebGLRenderTarget(768,432,{type:T.HalfFloatType})
  const tilt=new T.Matrix4(),vertical=new T.Vector3(),forward=new T.Vector3(),mirror=new T.PerspectiveCamera()
  const climate=scene.userData.climate
- const active={value:0},textures={...climate,asphalt:{value:maps[0]},roadBump:{value:maps[1]},roadRough:{value:maps[2]},reflectedRoad:{value:target.texture},mirrorMatrix:{value:tilt},wet:active}
+ const active={value:0},textures={...climate,streetNoise:{value:noise()},asphalt:{value:pack(scans)},reflectedRoad:{value:target.texture},mirrorMatrix:{value:tilt},wet:active}
  const plane=new T.Plane()
  const materials=new Set([city.pavement,city.divot])
  for(const mat of materials){
@@ -15,51 +118,42 @@ export async function makeRain(scene,city){
    mat.onBeforeCompile=(shader,renderer)=>{
      prev.call(mat,shader,renderer)
      Object.assign(shader.uniforms,textures);linkBurns(shader)
-     shader.vertexShader='varying vec3 streetCoord;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-       streetCoord=(modelMatrix*vec4(position,1.)).xyz;`)
-     shader.fragmentShader='varying vec3 streetCoord; uniform sampler2D asphalt,roadBump,roadRough,reflectedRoad;uniform mat4 mirrorMatrix;uniform float wet,wetness,rain,clock;uniform vec3 sunDir;\n'+burnUniforms+shader.fragmentShader
-     .replace('#include <map_fragment>',`#include <map_fragment>
-      vec2 roadUv=streetCoord.xz/4.5;
-      // Remove the broad blotches of the tile, or they repeat as a plaid.
-      float grain=clamp(.42+texture2D(asphalt,roadUv).g-texture2D(asphalt,roadUv,5.).g,0.,1.);
-      vec2 slopes=texture2D(roadBump,roadUv).xy-.5;
-      float roughRock=texture2D(roadRough,roadUv).r;
-      float stain=texture2D(asphalt,streetCoord.xz/51.3).r;
-      float stain2=texture2D(asphalt,streetCoord.zx/73.3).r;
+     shader.vertexShader='varying vec3 streetCoord;\n'+shader.vertexShader.replace(mapped,placed)
+     shader.fragmentShader='uniform sampler2D reflectedRoad;uniform mat4 mirrorMatrix;\n'+surface+burnUniforms+shader.fragmentShader
+     .replace('#include <map_fragment>',`${samples}
+      vec2 slopes=scan.ba-.5;
       float distToCam=length(cameraPosition-streetCoord);
-      vec2 blocks=mod(vec2(streetCoord.x,abs(streetCoord.z)-92.)+52.,104.)-52.;
-      float isRoad=1.-step(9.,min(abs(blocks.x),abs(blocks.y)));
-      float coat=mix(.13,1.,isRoad)*(1.-smoothstep(.0,.13,abs(streetCoord.y)));
-      float patchiness=sin(streetCoord.x*.94+sin(streetCoord.z*1.8))*.4+sin(streetCoord.z*1.26+sin(streetCoord.x*1.41))*.32+sin(dot(streetCoord.xz,vec2(.34,.52)))*.32;
-      float pools=smoothstep(.04,.48,patchiness+(stain-stain2)*5.+.43*(grain-.42));
-      float blend=coat*mix(.18,.86,wetness)*(.18+.82*pools)*(1.-.47*smoothstep(.16,.33,diffuseColor.g));
-      // Bevels, worn thermoplastic, sealed joints and wheel polishing all
-      // follow the street grid and fade out before they become subpixel.
-      vec2 curb=abs(blocks);
-      float across=min(curb.x,curb.y),along=max(curb.x,curb.y);
-      float detail=(1.-smoothstep(37.,95.,distToCam))*(1.-smoothstep(.025,.19,abs(streetCoord.y)));
-      vec2 slab=mod(curb-9.25,2.25);
-      vec2 seam=min(slab,2.25-slab);
-      float groove=min(seam.x,seam.y);
-      float pavementMask=step(9.23,across)*step(across,14.4);
-      float rut=abs(mod(across,4.)-2.);
-      float abrasion=1.-smoothstep(.09,.4,abs(rut-.84));
-      float binder=smoothstep(.035,.104,abs(across-4.04+.136*(grain-.4)+.04*sin(along*4.)));
-      float tires=step(10.,along)*isRoad;
-      float paint=smoothstep(.19,.42,diffuseColor.g);
-      float erosion=smoothstep(.49,.73,roughRock*.52+grain*.48);
-      diffuseColor.rgb*=1.+detail*(pavementMask*(.095-.53*(1.-smoothstep(.008,.04,groove))+.18*(1.-smoothstep(.01,.062,abs(groove-.05))))-
-         tires*(.10*abrasion+.15*(1.-binder))-.41*paint*erosion);
-      diffuseColor.rgb+=detail*isRoad*vec3(.023,.021,.017)*smoothstep(.55,.78,grain);
+      // Metres from the nearest centre lines. Both banks count from the river front.
+      vec2 blocks=mod(vec2(spot.x,spot.y-sign(spot.y)*92.)+52.,104.)-52.,curb=abs(blocks);
+      float across=min(curb.x,curb.y);
+      float isRoad=1.-step(9.,across);
+      float level=1.-smoothstep(.0,.13,abs(streetCoord.y));
+      float paint=0.;
+      if(across<9.){
+        bool down=curb.x<curb.y;
+        float l=down?blocks.x:blocks.y,a=down?blocks.y:-blocks.x;
+        vec2 f=down?print:print.yx,lines=lanePaint(l,a,f);
+        paint=max(lines.x,lines.y);
+        // Traffic crosses a junction both ways, so it has no tracks of its own.
+        diffuseColor.rgb=roadway(max(curb.x,curb.y)<9.?mix(l,3.,.8):l,lines,f,grain,roughRock,broad,fine);
+      }else{
+        // Concrete flags with sawn joints behind a granite kerb.
+        vec2 flag=curb-9.25,id=floor(flag/2.25)+floor((spot+52.)/104.)*41.;
+        float broadest=max(print.x,print.y);
+        float tone=fract(sin(dot(id,vec2(12.9898,4.1414)))*43758.5453)-.5;
+        float joint=min(1.,comb(flag.x+.016,print.x,2.25,.032)+comb(flag.y+.016,print.y,2.25,.032));
+        float kerb=1.-smoothstep(9.2,9.24,across);
+        vec3 stone=vec3(.325,.318,.302)*(1.+.2*tone*(1.-smoothstep(.5,1.8,broadest))+.20*(broad.r-.5)+.24*(fine.g-.5));
+        stone*=1.-.17*smoothstep(.56,.74,fine.b);
+        diffuseColor.rgb=mix(stone,vec3(.335,.33,.32),kerb)*(1.+.8*grain)*(1.-.62*joint*(1.-kerb));
+      }
+      // Ground of the pier goes here.
+      float pools=smoothstep(.50,.68,broad.g*.62+fine.r*.38+.3*grain);
+      float blend=mix(.13,1.,isRoad)*level*.9*smoothstep(.0,.9,wetness)*(.18+.82*pools)*(1.-.47*paint);
       vec4 burned=scorched(streetCoord);
       diffuseColor.rgb*=burned.a;
       vec3 diffuseStreet=diffuseColor.rgb;
-      diffuseColor.rgb*=max(.6,grain*1.7+.72)*(stain2*.52+.86);
-      // Oil and tyre rubber gather in the lane centres, patched bitumen is
-      // darker and smoother than the sun-bleached aggregate around it.
-      float mended=smoothstep(.60,.68,sin(floor(streetCoord.x/7.3)*3.1+floor(streetCoord.z/5.1)*5.7)*.5+.5)*isRoad*(1.-paint);
-      diffuseColor.rgb*=1.-.20*mended*detail;
-      diffuseColor.rgb*=vec3(1.,.956,.904)*(1.-blend*.59-.12*wetness);
+      diffuseColor.rgb*=1.-blend*.59-.16*wetness;
      `)
      .replace('#include <opaque_fragment>',`
       vec4 rpos=mirrorMatrix*vec4(streetCoord,1.);
@@ -67,10 +161,10 @@ export async function makeRain(scene,city){
       vec3 axis=normalize(cameraPosition-streetCoord);
       float fres=pow(max(1.-axis.y,0.),2.);
       float spread=(1.07-pools)*.17+mix(.095,.037,wetness);
-      ruv+=slopes*spread+vec2(.0003,stain*.002);
+      ruv+=slopes*spread+vec2(.0003,broad.r*.002);
       // Small capillary waves break the mirror on wet pavement.
       if(rain>.01&&pools>.08&&distToCam<75.){
-        vec2 shift=sin(streetCoord.zx*9.14+clock*5.+stain2*9.);
+        vec2 shift=sin(streetCoord.zx*9.14+clock*5.+broad.b*9.);
         shift+=cos(streetCoord.xz*11.87-clock*3.1+grain*5.);
         ruv+=.0012*rain*shift;
       }
@@ -84,6 +178,20 @@ export async function makeRain(scene,city){
       #include <opaque_fragment>`)
    }
  }
+ // The bridge decks carry the same road. Their paint used to lie on it as thin boxes, which fought with it for depth.
+ city.deckRoad.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,textures);linkBurns(shader)
+   shader.vertexShader='varying vec3 streetCoord;varying vec2 deckUv;\n'+shader.vertexShader.replace(mapped,placed+'deckUv=uv;')
+   shader.fragmentShader='varying vec2 deckUv;\n'+surface+burnUniforms+shader.fragmentShader
+   .replace('#include <map_fragment>',`${samples}
+      float l=(deckUv.x-.5)*18.;
+      vec2 f=vec2(max(.002,fwidth(deckUv.x)*18.),print.y);
+      diffuseColor.rgb=roadway(l,lanePaint(l,mod(spot.y,6.)+34.1,f),f,grain,roughRock,broad,fine);
+      vec4 burned=scorched(streetCoord);
+      diffuseColor.rgb*=burned.a*(1.-.42*wetness);`)
+   .replace('#include <opaque_fragment>','outgoingLight+=burned.rgb;\n#include <opaque_fragment>')
+ }
+ city.deckRoad.customProgramCacheKey=()=>'deck-road'
  function render(renderer,camera,sky,water,where,reflections=2){
    if(!reflections){active.value=0;return}
    target.setSize(384*reflections,216*reflections)

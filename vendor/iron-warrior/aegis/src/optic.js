@@ -57,12 +57,46 @@ const resolveShader=`varying vec2 v;uniform sampler2D src;
    }
    gl_FragColor=vec4(sum/weight,z,0.,1.);
  }`
+// Edge smoothing on the finished picture, after FXAA 3.11 by Timothy Lottes. The levels for weaker chips have no multisampling
+// at all, and where there is some it is resolved in linear light, which leaves a lit edge in front of shade as jagged as before.
+// Luminance arrives in alpha. Flat pixels leave after five reads.
+const smoothShader=`varying vec2 v;uniform sampler2D src;uniform vec2 pixel;
+ float at(vec2 uv){return textureLod(src,uv,0.).a;}
+ void main(){
+   vec4 c=textureLod(src,v,0.);
+   float m=c.a,n=at(v+vec2(0.,pixel.y)),s=at(v-vec2(0.,pixel.y)),e=at(v+vec2(pixel.x,0.)),w=at(v-vec2(pixel.x,0.));
+   float hi=max(m,max(max(n,s),max(e,w))),lo=min(m,min(min(n,s),min(e,w))),range=hi-lo;
+   gl_FragColor=vec4(c.rgb,1.);
+   if(range<max(.045,hi*.125))return;
+   float nw=at(v+vec2(-pixel.x,pixel.y)),ne=at(v+pixel),sw=at(v-pixel),se=at(v+vec2(pixel.x,-pixel.y));
+   float across=abs(nw+sw-2.*w)+2.*abs(n+s-2.*m)+abs(ne+se-2.*e),upright=abs(nw+ne-2.*n)+2.*abs(w+e-2.*m)+abs(sw+se-2.*s);
+   bool flat_=across>=upright;
+   // Isolated pixels, such as a wire that covers half of one, are softened by how far they stand out.
+   float sub=clamp(abs((2.*(n+s+e+w)+nw+ne+sw+se)/12.-m)/range,0.,1.);
+   sub=sub*sub*(3.-2.*sub);sub=sub*sub*.7;
+   float a=flat_?s:w,b=flat_?n:e,stepBy=flat_?pixel.y:pixel.x;
+   float ga=abs(a-m),gb=abs(b-m),slope=.25*max(ga,gb),mean=.5*((ga>=gb?a:b)+m);
+   if(ga>=gb)stepBy=-stepBy;
+   vec2 go=flat_?vec2(pixel.x,0.):vec2(0.,pixel.y),side=flat_?vec2(0.,stepBy):vec2(stepBy,0.);
+   vec2 p=v+side*.5-go,q=v+side*.5+go;
+   float dp=at(p)-mean,dq=at(q)-mean;bool endP=abs(dp)>=slope,endQ=abs(dq)>=slope;
+   for(int i=0;i<5&&!(endP&&endQ);i++){
+     float far=i<1?1.5:i<3?2.:i<4?4.:8.;
+     if(!endP){p-=go*far;dp=at(p)-mean;endP=abs(dp)>=slope;}
+     if(!endQ){q+=go*far;dq=at(q)-mean;endQ=abs(dq)>=slope;}
+   }
+   float lp=flat_?v.x-p.x:v.y-p.y,lq=flat_?q.x-v.x:q.y-v.y;
+   bool good=((lp<lq?dp:dq)<0.)!=(m-mean<0.);
+   float edge=good?.5-min(lp,lq)/(lp+lq):0.;
+   gl_FragColor=vec4(textureLod(src,v+side*max(edge,sub),0.).rgb,1.);
+ }`
 export function optics(renderer){
  const main=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4})
  main.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType)
  const half=()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,format:T.RGFormat,depthBuffer:false})
  const shade=half(),contact=half()
  const glow=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
+ const plain=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
  const ping=glow.clone(),wide=glow.clone(),pong=glow.clone(),full=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const quad=new T.Mesh(new T.PlaneGeometry(2,2))
  quad.frustumCulled=false;full.add(quad)
@@ -87,9 +121,10 @@ export function optics(renderer){
  const resolve=pass2({src:{value:shade.texture}},resolveShader)
  const air=stratus(main.depthTexture)
  const heat=Array.from({length:2},()=>new T.Vector4()),heatBox=new T.Vector4()
- const lens=pass2({contactOn:{value:true},bloomOn:{value:true},cloudsOn:{value:true},cloudTime:{value:0},sunDir:{value:new T.Vector3()},rays:{value:new T.Matrix4()},origin:{value:new T.Vector3()},hazeColor:{value:new T.Color()},atmos:{value:new T.Vector3()},adapt:{value:0},exposure:{value:1},mist:{value:air.target.texture},weather:{value:0},src:{value:main.texture},lights:{value:glow.texture},glare:{value:wide.texture},contact:{value:contact.texture},depth:{value:main.depthTexture},pixel:{value:texel},speedLines:{value:0},clock:{value:0},heat:{value:heat},heatBox:{value:heatBox},heatPower:{value:0}},
+ const lens=pass2({toneMappingExposure:{value:1},contactOn:{value:true},bloomOn:{value:true},cloudsOn:{value:true},cloudTime:{value:0},sunDir:{value:new T.Vector3()},rays:{value:new T.Matrix4()},origin:{value:new T.Vector3()},hazeColor:{value:new T.Color()},atmos:{value:new T.Vector3()},adapt:{value:0},exposure:{value:1},mist:{value:air.target.texture},weather:{value:0},src:{value:main.texture},lights:{value:glow.texture},glare:{value:wide.texture},contact:{value:contact.texture},depth:{value:main.depthTexture},pixel:{value:texel},speedLines:{value:0},clock:{value:0},heat:{value:heat},heatBox:{value:heatBox},heatPower:{value:0}},
  `varying vec2 v;uniform sampler2D src,depth,lights,glare,mist,contact;uniform float weather,adapt,speedLines,exposure,clock,heatPower;uniform bool contactOn,bloomOn,cloudsOn;uniform vec2 pixel;
  uniform vec4 heat[2],heatBox;
+ #include <tonemapping_pars_fragment>
  uniform mat4 rays;uniform vec3 origin,atmos,hazeColor,sunDir;uniform float cloudTime;
  ${depthAt}
  float zAt(vec2 uv){return zOf(textureLod(depth,uv,0.).r);}
@@ -199,13 +234,13 @@ export function optics(renderer){
      float lum=dot(c,vec3(.2126,.7152,.0722));
      c*=mix(vec3(.88,.96,1.12),vec3(1.11,1.025,.929),smoothstep(.044,.69,lum));
      c=mix(vec3(lum),c,1.08);
-     gl_FragColor=vec4(toneMapping(max(c,0.)),1.);
+     gl_FragColor=vec4(ACESFilmicToneMapping(max(c,0.)),1.);
    }else{
      c*=exposure*(1.-.16*dot(q,q)*2.);
      c*=mix(vec3(1.),vec3(.95,.998,1.045),atmos.y);
      gl_FragColor=vec4(film(max(c,0.)),1.);
    }
-   #include <colorspace_fragment>
+   gl_FragColor=sRGBTransferOETF(gl_FragColor);
    if(speedLines>.002){
      float fade=smoothstep(.325,.643,length(q));
      if(fade>0.){
@@ -217,7 +252,9 @@ export function optics(renderer){
    }
    // Under one code value: hides banding in the sky, invisible as grain.
    gl_FragColor.rgb+=.0039*(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5);
+   gl_FragColor.a=dot(gl_FragColor.rgb,vec3(.299,.587,.114));
  }`)
+ const smooth=pass2({src:{value:plain.texture},pixel:{value:texel}},smoothShader)
  let w=0,h=0
  let clouds=2,occlusion=true,last=0,open=2.1
  // Speed streaks, edge blur and heat shimmer stay off for reduced motion.
@@ -274,7 +311,7 @@ export function optics(renderer){
   const next=renderer.domElement,u=lens.uniforms
   if(w!==next.width||h!==next.height){
    w=next.width;h=next.height
-   main.setSize(w,h);glow.setSize(Math.ceil(w/4),Math.ceil(h/4));ping.setSize(glow.width,glow.height)
+   main.setSize(w,h);plain.setSize(w,h);glow.setSize(Math.ceil(w/4),Math.ceil(h/4));ping.setSize(glow.width,glow.height)
    wide.setSize(Math.ceil(w/16),Math.ceil(h/16));pong.setSize(wide.width,wide.height)
    shade.setSize(Math.ceil(w/2),Math.ceil(h/2));contact.setSize(shade.width,shade.height)
    texel.set(1/w,1/h)
@@ -308,7 +345,8 @@ export function optics(renderer){
    blur.uniforms.src.value=glow.texture;copy.set(1/pong.width,0);pass(blur,pong)
    blur.uniforms.src.value=pong.texture;copy.set(0,1/pong.height);pass(blur,wide)
   }
-  pass(lens,null)
+  u.toneMappingExposure.value=renderer.toneMappingExposure
+  pass(lens,plain);pass(smooth,null)
   return info
  }
  function warmClouds(scene,camera){
@@ -318,7 +356,7 @@ export function optics(renderer){
   try{
     air.setup(camera,0,0,w,h,scene.userData.climate,clouds||1)
     pass(air.mat,air.target)
-    pass(occlude,shade);pass(resolve,contact);pass(bright,glow);spread(glow,ping)
+    pass(occlude,shade);pass(resolve,contact);pass(bright,glow);spread(glow,ping);pass(smooth,ping)
   }finally{renderer.setRenderTarget(prior)}
  }
  return {render,configure,warmClouds}

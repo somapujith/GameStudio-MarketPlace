@@ -15,6 +15,8 @@ The prepared GLBs, thumbnails and per-model credits under `public/iron-warrior/`
 
 `node scripts/iron-warrior/dev/thumbs.mjs [indexes]` renders the suit portraits (`public/iron-warrior/thumbnails/<id>.webp`) from the fitted models with one camera and light. Run it after changing a suit, its fit or its neutral pose; it needs local Chrome.
 
+`node scripts/iron-warrior/dev/road-flicker.mjs [outDir] [--level=2]` measures how much the street and the building edges crawl while the camera moves (debug build). Road paint, kerbs and paving joints are computed in `aegis/src/street.js`, not painted into a texture.
+
 `node scripts/iron-warrior/build.mjs --debug` enables the upstream local debugging interface. Standard builds disable it. On a debug build, `node scripts/iron-warrior/dev/smoke.mjs` plays all four modes with bots in about a minute and fails on a console error, a NaN position or a mode that does not end. The Vitest suite makes a standard build, so build again with `--debug` after running it.
 
 ## Controls

@@ -42,11 +42,12 @@ export function boardwalk(city){
     mat.onBeforeCompile=function(shader,renderer){
       before.call(this,shader,renderer)
       shader.uniforms.pierMap={value:map}
-      shader.fragmentShader='uniform sampler2D pierMap;\n'+shader.fragmentShader.replace('vec2 roadUv=streetCoord.xz/4.5;',`
+      shader.fragmentShader='uniform sampler2D pierMap;\n'+shader.fragmentShader.replace('// Ground of the pier goes here.',`
         vec2 wharf=vec2((streetCoord.x+407.)/398.,(-streetCoord.z-1037.)/199.);
         vec3 paving=texture2D(pierMap,wharf).rgb;
-        if(all(lessThan(abs(wharf-.5),vec2(.5)))) diffuseColor.rgb=mix(diffuseColor.rgb,paving,smoothstep(-.24,-.01,streetCoord.y));
-        vec2 roadUv=streetCoord.xz/4.5;`)
+        if(all(lessThan(abs(wharf-.5),vec2(.5)))){
+          diffuseColor.rgb=mix(diffuseColor.rgb,paving*(1.+.8*grain),smoothstep(-.24,-.01,streetCoord.y));paint=0.;
+        }`)
     }
   }
 }

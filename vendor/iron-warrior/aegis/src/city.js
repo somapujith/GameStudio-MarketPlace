@@ -39,13 +39,10 @@ function coachwork(sections, steps=4) {
   return g
 }
 
-// One repeat spans one city block. Markings are baked into the road, so the
-// whole street grid takes two draws, even viewed from above the skyline.
 function texture(size, paint) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
-  // Both asphalt canvases are read back for deterministic surface grain.
-  const ctx = canvas.getContext('2d',{willReadFrequently:size>=512})
+  const ctx = canvas.getContext('2d')
   paint(ctx, size)
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
@@ -53,95 +50,10 @@ function texture(size, paint) {
   return map
 }
 
-function roadTexture(random, bridge = false) {
-  const map = texture(bridge ? 512 : 1536, (ctx, n) => {
-    const s = bridge ? 18 : 104
-    const rect = (x, y, w, h, c) => {
-      ctx.fillStyle = c
-      ctx.fillRect(x, y, w, h)
-    }
-    ctx.scale(n / s, n / s)
-    rect(0, 0, s, s, '#505256')
-    function street() {
-      const stop = bridge ? 0 : 10
-      for (const lane of [-6, -2, 2, 6]) {
-        for (const wheel of [-.86, .86]) {
-          for (let i = 0; i < 9; i++) {
-            rect(lane + wheel - .6 + random() * .65, stop, .65, s - 2 * stop, '#0b0b0c06')
-          }
-        }
-      }
-      for (const side of [-1, 1]) {
-        rect(side * .15 - .06, stop, .12, s - 2 * stop, '#eaba64')
-        rect(side * 7.65 - .08, stop, .16, s - 2 * stop, '#cac8be')
-        for (let y = stop + 1; y < s - stop; y += 6) {
-          rect(side * 4 - .085, y, .17, 2.8, '#d1d2cc')
-        }
-        if (bridge) continue
-        for (let y = 21; y < s - 17; y += 24) {
-          // storm drains
-          rect(side * 8.3 - .36, y, .72, .95, '#27292e')
-          for (let k = 1; k <= 5; k++) rect(side * 8.3 - .33, y + .15*k, .66, .036, '#777a7d')
-        }
-        for (let k = 0; k < 4; k++) rect(side * (8.1 + k * .2) - .12, stop, .24, s - 2*stop, '#12182c2a')
-      }
-      if (bridge) return
-      for (const y of [10.2, s - 13.8]) {
-        for (let x = -7.8; x < 8; x += 1.05) rect(x, y, .58, 3.6, '#d4d3c9')
-      }
-      for (const turn of [0, 1]) {
-        ctx.save()
-        if (turn) {ctx.translate(0, s); ctx.rotate(Math.PI)}
-        rect(.18, s-15.35, 7.5, .38, '#e5e1d5')
-        for (const x of [2, 6]) {
-          rect(x-.11, s-25, .22, 4, '#d3d0c8')
-          ctx.fillStyle = '#d3d0c8'
-          ctx.beginPath()
-          ctx.moveTo(x, s-19)
-          ctx.lineTo(x-.65, s-21.5)
-          ctx.lineTo(x+.65, s-21.5)
-          ctx.fill()
-        }
-        ctx.restore()
-      }
-    }
-    if (bridge) {
-      ctx.translate(9, 0)
-      street()
-      ctx.translate(-9, 0)
-      rect(0, 0, s, .08, '#242833')
-    } else {
-      for (let i = 0; i < 4; i++) {
-        street()
-        ctx.translate(s, 0)
-        ctx.rotate(Math.PI * .5)
-      }
-      rect(9,9,86,86,'#9a9996')
-      rect(9.22,9.22,85.56,85.56,'#797b7c')
-      for (let x = 0; x < 38; x++) for (let y = 0; y < 38; y++) {
-        const g = 145 + Math.floor(random() * 16)
-        rect(9.26+x*2.25,9.26+y*2.25,2.215,2.215,'rgb('+ (g+3)+','+ (g+2)+','+g+')')
-      }
-      for (let i = 0; i < 4; i++) {
-        rect(9.8, 9.8, 3.5, .6, '#c09a5c')
-        for (let k = 0; k < 28; k++) {
-          const x = 1 + random()*6, y = 19 + random()*65
-          rect(x, y, .2 + random()*1.3, .2+random()*2.5, '#12152419')
-        }
-        ctx.translate(s, 0)
-        ctx.rotate(Math.PI * .5)
-      }
-    }
-    const pixels = ctx.getImageData(0, 0, n, n)
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      const f = (random()-.5) * 23
-      pixels.data[i] += f; pixels.data[i+1] += f; pixels.data[i+2] += f
-    }
-    ctx.putImageData(pixels, 0, 0)
-  })
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
-  if (!bridge) map.repeat.set(16,7)
-  return map
+// The road used to be a painted canvas that drew this many numbers. Its look now lives in street.js, but the buildings,
+// trees and cars continue the same stream, so the numbers are still taken: every house stays where it was.
+function skipRoad(random, bridge) {
+  for (let i = bridge ? 72 + 512*512 : 4*72 + 38*38 + 4*28*4 + 1536*1536; i; i--) random()
 }
 
 function leafTexture(random) {
@@ -254,7 +166,8 @@ export function createCity(scene) {
   const matrix = new THREE.Matrix4(), quat = new THREE.Quaternion(), euler = new THREE.Euler()
   const pos = new THREE.Vector3(), size = new THREE.Vector3(), up = new THREE.Vector3(0,1,0)
   const color = new THREE.Color()
-  const pavement = new THREE.MeshLambertMaterial({map:roadTexture(random)})
+  skipRoad(random,false)
+  const pavement = new THREE.MeshLambertMaterial()
   for (const side of [-1,1]) {
     const landGeo = new THREE.PlaneGeometry(1664,side<0?1144:728).rotateX(-Math.PI/2)
     const land = new THREE.Mesh(landGeo, pavement)
@@ -338,9 +251,12 @@ export function createCity(scene) {
     ctx.fillRect(0,0,n,n)
   })
   const shade = pool(new THREE.PlaneGeometry().rotateX(-Math.PI/2),
-    new THREE.MeshBasicMaterial({map:shadeTex,transparent:true,depthWrite:false}))
-  const bridgeRoad = pool(new THREE.PlaneGeometry().rotateX(-Math.PI/2),
-    new THREE.MeshLambertMaterial({map:roadTexture(random,true)}))
+    new THREE.MeshBasicMaterial({map:shadeTex,transparent:true,depthWrite:false,
+      // Two centimetres over the road is less than the depth buffer can tell apart from the air.
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-6}))
+  skipRoad(random,true)
+  const deckRoad=new THREE.MeshLambertMaterial()
+  const bridgeRoad = pool(new THREE.PlaneGeometry().rotateX(-Math.PI/2),deckRoad)
   function object(x,y,z,w,h,d,kind) {
     const obj = {x,y,z,w,h,d,kind,dead:false,parts:[],id:-objects.length-1}
     objects.push(obj)
@@ -590,8 +506,6 @@ export function createCity(scene) {
         put(bridgeRoad,span,x,h+.022,z,18,1,len+.055,0xffffff,rot(tilt,0,0))
         for(const sign of [-1,1]) {
           const edge = x+sign*9.42
-          put(box,span,x+sign*.16,h+.045,z,.145,.012,len+.025,0xe9aa3e,rot(tilt,0,0))
-          put(box,span,x+sign*4,h+.045,z,.18,.012,len*.51,0xe5e4d9,rot(tilt,0,0))
           put(box,span,edge,h+.32,z,1.12,.65,len+.04,pale,rot(tilt,0,0))
           put(box,span,edge,h+1.03,z,.15,.19,len+.03,steel,rot(tilt,0,0))
           put(box,span,edge,h+.61,z,.15,.96,.16,steel)
@@ -1568,7 +1482,7 @@ export function createCity(scene) {
     return result
   }
   function ground(x,z) {return offshore(x,z)?-5:0}
-  return {streets29,lots,bridges,pavement,parks,ground,walks,roadCut,clearRoadCuts,update,ray,damage,reset,gust,
+  return {streets29,lots,bridges,pavement,deckRoad,parks,ground,walks,roadCut,clearRoadCuts,update,ray,damage,reset,gust,
     get bridgeStats(){return crossing.stats()},
     get fleetStats(){return fleet.stats()},
     get trafficStats(){return cars.map(c=>({id:c.id,x:c.x,y:c.y,z:c.z,width:c.w,length:c.d,height:c.h,
