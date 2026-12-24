@@ -1027,6 +1027,13 @@ export function createCity(scene) {
   const surfaceKit=paving(scene)
   const streetDebris=salvage29(scene,(x,z)=>scene.userData.ground?.(x,z)??ground(x,z))
   // Intact models stay instanced. Only damaged fixtures own an editable index.
+  // Those plain meshes need other shaders than the pools. Hand one of each to the warm-up, or the first hit would wait for them.
+  const plain=new Map()
+  for(const {geo,mat} of pools)if(mat!==shade.mat)plain.set(mat.uuid+(geo.attributes.color?.itemSize??0),[geo,mat])
+  for(const [geo,mat] of plain.values()){
+    const mesh=new THREE.Mesh(geo,mat);mesh.castShadow=mesh.receiveShadow=true
+    ;(scene.userData.flightPrograms??=[]).push(mesh)
+  }
   const exposed=new Set()
   // Stages keep both the surviving geometry and the walk / ray proxies.
   const resistance={district:76,news:44,shelter:62,bench:42,hydrant:38,bin:39,bollard:37}

@@ -519,7 +519,8 @@ function traffic(scene,group,cars,paint,glass){
     scales[kind]=new V((max.x-min.x)/2,max.y,(max.z-min.z)/2)
   }
   const distant=farCar().map((geometry,i)=>{
-    const mesh=new T.InstancedMesh(geometry,i?surfaces.lamps:surfaces.paint,list.length)
+    const mesh=new T.InstancedMesh(geometry,(i?surfaces.lamps:surfaces.paint).clone(),list.length)
+    mesh.receiveShadow=!i
     mesh.name='Distant traffic';mesh.frustumCulled=false;mesh.count=0
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     group.add(mesh)
