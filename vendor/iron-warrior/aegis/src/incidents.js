@@ -1,4 +1,5 @@
 import {patrolKit} from './people21.js'
+import {brief,endBrief,aimAt,objective,reportHit,rim} from './hud-link.js'
 import * as T from 'three'
 import {patrolRamp,patrolCalls,patrolSquad,bounty} from './ramp33.js'
 
@@ -10,7 +11,6 @@ const smooth=t=>{t=clip(t);return t*t*(3-2*t)}
 const ahead=a=>new V(sin(a),0,cos(a))
 const offset=(p,h)=>p.clone().addScaledVector(UP,h)
 const flat=v=>v.clone().setY(0)
-const pad=n=>String(n).padStart(2,'0')
 
 // A single rigid-weight skinned draw for each opponent. Primitive profiles
 // describe the *rest* pose, in metres relative to the owning joint. All
@@ -417,35 +417,12 @@ function interfaceLayer(){
  if(!hud)return {clear(){},status(){},marker(){return null}}
  const container=document.createElement('div')
  container.id='incidentDisplay'
- container.innerHTML=`<style>
- #incidentDisplay{position:absolute;inset:0;pointer-events:none;color:#f2f6fa;font:600 12px Type,Arial,sans-serif;text-transform:uppercase;overflow:hidden}
- #incidentDisplay .callout{position:absolute;right:3.5vw;top:4.5vh;text-align:right;padding:8px 13px 10px 24px;border-right:3px solid var(--hot,#ff653d);background:linear-gradient(90deg,transparent,#07101ce8);text-shadow:0 1px 5px #000;min-width:185px}
- #incidentDisplay .callout span{display:block;color:var(--gold,#ffbd52);letter-spacing:.14em;font-size:10px}
- #incidentDisplay .callout b{display:block;font:800 clamp(18px,2.4vh,24px)/1.07 Display,Impact,sans-serif;letter-spacing:.035em;margin:4px 0}
- #incidentDisplay .callout div{font-size:11px;letter-spacing:.065em;color:#eaf4ff}
- #incidentDisplay .callout.secure{border-color:var(--cyan,#89e8ff)}
- #incidentDisplay .callout.secure span{color:var(--cyan,#89e8ff)}
- #incidentDisplay .enemyTag{position:absolute;left:0;top:0;width:58px;line-height:1;text-align:center;will-change:transform;text-shadow:0 1px 3px #090711,0 0 3px #140b00;--tint:#ff653d}
- #incidentDisplay .enemyTag.elite{width:80px;--tint:#ffb84c}
- #incidentDisplay .enemyTag span{display:inline-block;font:600 10px Type,Arial,sans-serif;letter-spacing:.05em;color:white;white-space:nowrap;margin-bottom:3px}
- #incidentDisplay .enemyTag i{display:block;height:4px;background:#1a141add;box-shadow:0 0 0 1px #0f1724aa;overflow:hidden}
- #incidentDisplay .enemyTag b{display:block;height:100%;background:var(--tint);transform-origin:left}
- #incidentDisplay .enemyTag u{display:block;width:0;height:0;margin:6px auto 0;border-style:solid;border-width:6px 5px 0;border-color:var(--tint) transparent transparent;filter:drop-shadow(0 1px 1px #000)}
- #incidentDisplay .enemyTag.danger{--tint:#ff402b}
- #incidentDisplay .enemyTag.danger span{background:#a02111;color:white;padding:2px 6px}
- #incidentDisplay .enemyTag.danger i{box-shadow:0 0 9px #ff4319}
- #incidentDisplay .enemyTag.tracker i{display:none}
- #incidentDisplay .enemyTag.tracker u{border-width:10px 6px 0}
- #incidentDisplay .enemyTag.tracker span{color:#fff3d4}
- @media(max-width:850px){#incidentDisplay .callout{right:1.6vw;top:2.2vh}}
- </style><div class="callout" hidden><span></span><b></b><div></div></div>`
  hud.appendChild(container)
- const panel=container.querySelector('.callout'),reserved=[]
+ const reserved=[],levels=new Float32Array(1)
  function write(el,text){if(el.textContent!==text)el.textContent=text}
- function status(wave,kills,title,detail,complete){
-  panel.hidden=false;panel.classList.toggle('secure',complete)
-  write(panel.children[0],'Patrol '+pad(wave)+'   /   '+pad(kills)+' KO')
-  write(panel.children[1],title);write(panel.children[2],detail)
+ function status(wave,kills,title,detail,complete,relay=-1){
+  levels[0]=relay/100
+  brief('Patrol '+wave+(kills?', '+kills+' down':''),title,detail,levels,relay<0?0:1,-1,complete?'done':relay>=0&&relay<35?'risk':'')
  }
  function marker(rig){
   const el=document.createElement('div')
@@ -461,13 +438,13 @@ function interfaceLayer(){
    const behind=c.z>-.01
    c.z=-max(.01,abs(c.z));c.applyMatrix4(cam.projectionMatrix)
    if(behind&&Math.abs(c.x)<.001)c.x=.1
-   const tracker=behind||abs(c.x)>.905||c.y>.8||c.y<-.78
+   const tracker=behind||abs(c.x)>rim()+.06||c.y>.72||c.y<-.6
    const danger=(state==='draw'||state==='charge')&&e.againstHero
    el.classList.toggle('tracker',tracker);el.classList.toggle('danger',danger)
    let x=c.x,y=c.y
    if(tracker){
     if(behind)y=-.48
-    const f=max(abs(x)/.91,abs(y)/.73)
+    const f=max(abs(x)/rim(),abs(y)/.58)
     x/=f;y/=f
     triangle.style.transform='rotate('+Math.atan2(-x*cam.aspect,-y)+'rad)'
    }else triangle.style.transform=''
@@ -475,7 +452,7 @@ function interfaceLayer(){
    let ty=(1-y)*.5*innerHeight
    // Put distant tags above nearer ones. Keep close-range wind-ups visible
    // when enemies approach along the same sight line or go off screen.
-   const maxY=innerHeight*.86, minY=tx>innerWidth*.91-180?136:53
+   const maxY=innerHeight*.78, minY=innerHeight*.15
    ty=clip(ty,minY,maxY)
    const sign=ty>minY+112?-1:1
    for(let i=0;i<5;i++){
@@ -491,7 +468,7 @@ function interfaceLayer(){
   }
   return {move,hide:()=>el.hidden=true}
  }
- return {begin(){reserved.length=0},status,marker,clear(){panel.hidden=true;for(const m of container.querySelectorAll('.enemyTag'))m.hidden=true}}
+ return {begin(){reserved.length=0},status,marker,clear(){endBrief();for(const m of container.querySelectorAll('.enemyTag'))m.hidden=true}}
 }
 
 // Short-lived encounters run within the existing street map. Combat actors
@@ -769,6 +746,7 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
    }
    e.marker.visible=false
   }
+  if(dealt>0)reportHit(!e.hp)
   if(dealt>0)takeImpact(e,shove,type,point,dealt,flinch)
   if(e.hp>0)fx.flash(offset(e.p,e.h),0xffbd5e,1.135,.19)
   return dealt
@@ -1002,7 +980,8 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
    for(const e of enemies)if(e.used)advanceEnemy(e,dt)
    countdown=max(.001,countdown-dt)
    if(countdown<.002&&slow>.3)dispatch(pos,yaw)
-   else hud.status(wave,kills,title,slow>.3?'Next signal   '+Math.ceil(countdown)+'s':'Scanning district',won)
+   else hud.status(wave,kills,title,slow>.3?'Next signal in '+Math.ceil(countdown)+' s':'Scanning the district',won)
+   objective.on=false
    return
   }
   quota=enemies.filter(e=>e.hp>0&&['draw','charge','strike'].includes(e.state)).length
@@ -1023,8 +1002,9 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
    const distance=min(...alive.map(e=>e.p.distanceTo(hero)))
    away=distance>139?away+dt:0
    if(away>2.82){resolve(false);return}
-   const status=away>.14?'Return to contact':event==='hold'?'Relay   '+relayHP+'%':event==='hunt'?'Elite target':'Hostiles   '+pad(alive.length)
-   hud.status(wave,kills,title,status+'   /   '+Math.round(distance)+' m',false)
+   const status=away>.14?'Return to the fight':event==='hold'?'Relay at '+Math.ceil(relayHP)+'%':alive.length+(alive.length===1?' hostile':' hostiles')
+   hud.status(wave,kills,title,status+', '+Math.round(distance)+' m',false,event==='hold'?relayHP:-1)
+   aimAt(event==='hold'?call.position:event==='hunt'?(alive.find(e=>e.rig.leader)??alive[0]).p:alive[0].p)
   }
  }
  function stats(){

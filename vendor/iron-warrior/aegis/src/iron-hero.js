@@ -38,7 +38,7 @@ function finish(original,suit){
 export function loadArmor(index){
   if(cache.has(index))return cache.get(index);
   const suit=armorCatalog[index];
-  const pending=loader.loadAsync('./suits/'+suit.id+'.glb').then(gltf=>{
+  const pending=loader.loadAsync('./suits/'+suit.id+'.glb',e=>dispatchEvent(new CustomEvent('iron-warrior:suit-progress',{detail:{index,loaded:e.loaded}}))).then(gltf=>{
     const fit=fitArmor(gltf,suit,neutral);
     for(const part of fit.parts)part.material=finish(part.material,suit);
     return fit;

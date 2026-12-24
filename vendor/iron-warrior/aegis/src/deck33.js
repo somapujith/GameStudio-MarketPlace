@@ -1,3 +1,4 @@
+import {reportHit} from './hud-link.js'
 import * as T from 'three'
 import { deckActor, pose } from './deck33-actors.js'
 
@@ -366,6 +367,7 @@ export function deck33(scene,carrier,hooks={}) {
       }
       a.stun=.21
       a.charge=0
+      reportHit(!a.hp)
       if(!a.hp){drop(a);hooks.defeated?.(a.robot?220:100)}
       const aim=delta.copy(a.p)
       aim.y+=1.13*a.height

@@ -7,6 +7,7 @@ import {pick34,multiplier34} from './contacts34.js'
 import {wreck34} from './wreck34.js'
 import {breachArt} from './invasion33-art.js'
 import {invasionHud} from './invasion33-hud.js'
+import {reportHit} from './hud-link.js'
 
 const {min,max,sin,cos,hypot,atan2,abs,sqrt}=Math
 const clamp=MathUtils.clamp
@@ -355,6 +356,7 @@ export function invasion33(scene,hooks={}){
          restoreShield(t)
        }
        if(t.kind==='capital')t.damage=1-t.hp/roster.capital.hp
+       reportHit(!t.hp)
        if(!t.hp)t.maxHp?sever(t):kill(t)
      }
    }

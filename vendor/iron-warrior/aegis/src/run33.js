@@ -81,14 +81,14 @@ const word=s=>s[0].toUpperCase()+s.slice(1)
 export function describeRun(end){
   if(!end)return []
   const lines=[]
-  if(end.mode==='patrol')lines.push('Wave '+end.waves+'  /  '+end.kills+' KO  /  '+end.score+' points')
-  else if(end.mode==='invasion')lines.push(end.kills+' eliminated  /  '+clock(end.seconds)+'  /  '+end.score+' points')
+  if(end.mode==='patrol')lines.push('Wave '+end.waves+', '+end.kills+(end.kills===1?' enemy down, ':' enemies down, ')+end.score+' points')
+  else if(end.mode==='invasion')lines.push(end.kills+(end.kills===1?' invader':' invaders')+' down in '+clock(end.seconds)+', '+end.score+' points')
   else lines.push(clock(end.seconds))
   const notes=[]
   if(end.medal)notes.push(word(end.medal))
-  if(end.record)notes.push('New best')
-  else if(end.best)notes.push('Best '+(end.mode==='course'?clock(end.best.seconds):end.best.score+' points'))
+  if(end.record)notes.push('new best')
+  else if(end.best)notes.push('best '+(end.mode==='course'?clock(end.best.seconds):end.best.score+' points'))
   if(end.shots>=10)notes.push(Math.round(end.accuracy*100)+'% accuracy')
-  if(notes.length)lines.push(notes.join('  /  '))
+  if(notes.length)lines.push(word(notes.join(', ')))
   return lines
 }

@@ -13,7 +13,7 @@ describe('suit capabilities',()=>{
     expect(ironProfiles).toHaveLength(armorCatalog.length);
     for(const p of ironProfiles){
       for(const flag of ['heavy','sport','twin','rotary'])expect(p[flag],p.id+' '+flag).toBeTypeOf('boolean');
-      for(const n of ['armor','guard','gauntlet','throttle','run','sprint','voice','color','cruise','boost','damage','charge'])expect(Number.isFinite(p[n]),p.id+' '+n).toBe(true);
+      for(const n of ['armor','guard','gauntlet','mass','agility','run','sprint','voice','color','cruise','boost','damage','charge'])expect(Number.isFinite(p[n]),p.id+' '+n).toBe(true);
       expect(p.heavy&&p.sport,p.id).toBe(false);
       expect(p.boost).toBeGreaterThan(p.cruise);
     }
@@ -92,13 +92,13 @@ describe('difficulty ramps',()=>{
 
 describe('run results',()=>{
   it('awards gate run medals by time',()=>{
-    expect(courseMedal(25)).toBe('gold');expect(courseMedal(40)).toBe('silver');
-    expect(courseMedal(60)).toBe('bronze');expect(courseMedal(200)).toBe('');expect(courseMedal(0)).toBe('');
+    expect(courseMedal(40)).toBe('gold');expect(courseMedal(55)).toBe('silver');
+    expect(courseMedal(80)).toBe('bronze');expect(courseMedal(200)).toBe('');expect(courseMedal(0)).toBe('');
   });
   it('saves the best gate run with splits and only replaces it with a faster one',()=>{
     const store=memory(),a=runTracker(store);
     a.begin('course','mark-7');expect(a.split(5)).toBeNull();a.split(12);
-    expect(a.finish('won',40)).toMatchObject({record:true,medal:'silver',previous:null});
+    expect(a.finish('won',40)).toMatchObject({record:true,medal:'gold',previous:null});
     const b=runTracker(store);
     b.begin('course');expect(b.split(4)).toBe(-1);expect(b.split(13)).toBe(1);
     expect(b.finish('won',50)).toMatchObject({record:false,best:{seconds:40}});
@@ -126,7 +126,7 @@ describe('run results',()=>{
   });
   it('describes a run in at most two lines',()=>{
     const t=runTracker(null);t.begin('course');
-    expect(describeRun(t.finish('won',30.5))).toEqual(['30.50 s','Gold  /  New best']);
+    expect(describeRun(t.finish('won',30.5))).toEqual(['30.50 s','Gold, new best']);
     expect(describeRun(null)).toEqual([]);expect(clock(125)).toBe('2:05');
   });
 });

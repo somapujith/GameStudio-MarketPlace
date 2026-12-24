@@ -11,7 +11,7 @@ import {mountExpand,mountView} from './sl/controls.js'
 import {makeManual} from './manual.js'
 import * as T from 'three'
 import {createHero} from './iron-hero.js'
-import {mountArmory,syncArmory,savedSuit} from './iron-ui.js'
+import {bootStage,mountArmory,syncArmory,savedSuit} from './iron-ui.js'
 import {runway as deck,runwayIntact} from './runway.js'
 import {createBuildings} from './buildings.js'
 import {harbor} from './harbor.js'
@@ -44,11 +44,20 @@ const up=new V(0,1,0),down=new V(0,-1,0)
 const canvas=by('game')
 import {suits} from './suits.js'
 import {pilotActions} from './pilot-actions.js'
+import {makeHud} from './hud.js'
+import {mountMenus} from './menus.js'
+import {reportShot,reportHit,reportScuff} from './hud-link.js'
 async function launch(){
  const model=readOptions()
+ await bootStage('light')
  const [view]=await Promise.all([makeView(canvas,model.video),prepare19()])
  const {scene,camera}=view
- const city=createCity(scene),blocks=createBuildings(scene,city.lots),hero=await createHero(scene)
+ const helmet=makeHud({camera});helmet.ceiling(CEILING+5)
+ await bootStage('city')
+ const city=createCity(scene),blocks=createBuildings(scene,city.lots)
+ await bootStage('armor')
+ const hero=await createHero(scene)
+ await bootStage('ground')
  view.weather.city(city,blocks)
  const port=harbor(scene)
  const works30=works(scene)
@@ -62,14 +71,17 @@ async function launch(){
  view.primePark(pier)
  scene.userData.rain=await rain
  pier.paint(city)
+  await bootStage('life')
  const fx=effects(scene,hero),sound=audio(),course=makeCourse(scene,{split:seconds=>run.split(seconds),best:()=>run.best('course')?.seconds,
-    finish:seconds=>{finishAge=0;const [time,detail]=describeRun(endRun('won',seconds));sound.trick('clear');notify('Finish   /   '+time+(detail?'   /   '+detail:'')+'   /   R again',8)}})
+    finish:seconds=>{finishAge=0;const [time,detail]=describeRun(endRun('won',seconds));sound.trick('clear');notify('Gate run complete / '+time+(detail?', '+detail.toLowerCase():'')+' / R to fly it again',8)}})
  sound.prepare()
  // Start the audio graph on a real gesture while the button is still down.
  // Direct keyboard/gamepad actions retain the normal init path.
  by('menu').addEventListener('pointerdown',()=>sound.init(),{once:true,passive:true})
  const debris=aftermath(scene,land,blocks,sound,city)
- const crowd=createCrowd(scene,city),aero=maneuvers(scene,sound),bay=hangar(scene,hero,suits)
+ const crowd=createCrowd(scene,city),aero=maneuvers(scene,sound)
+ await bootStage('bay')
+ const bay=hangar(scene,hero,suits)
  function alarm(p,r){pier.alarm(p,r);return crowd.alarm(p,r)}
  scene.userData.alarm=alarm
  let lighting=null
@@ -100,15 +112,14 @@ async function launch(){
  const home=new V(0,78,324),pos=home.clone(),vel=new V()
  let mode='home',time=0,suit=0,yaw=0,pitch=-.066,turn=0,bank=0,flying=true,landed=false
  let lmb=false,rmb=false,boost=0,aim=0,fire=0,shotDelay=0,hand=0,shockCD=0,power=1,lockedOut=false
- let shake=0,stepLeg=-1,glare=0,notice=0,hints=0,kit=suits[0],ramDelay=0,hitCount=0
+ let shake=0,stepLeg=-1,glare=0,hints=0,kit=suits[0],ramDelay=0,hitCount=0
  let since=0,frameCount=0,scale=1,lastfps=60
  let wingCarry=false
  let deckLoad=0,launchAssist=false,tracking=0,opening=0,launchChase=0,launchAge=5
- const launchTip='Hold W + Shift   /   Lean and launch',jumpTip='Take off with Space, then tap U'
- const padLaunch='Left stick ↑ + RB   /   Lean and launch',psLaunch=padLaunch.replace('RB','R1')
+ const jumpTip='Take off with Space, then tap U'
  const padJump='Take off with A, then LB + LT',psJump='Take off with ✕, then L1 + L2'
  let touch,carrier,deckFight,invasion,encounterVisible=false
- const hintFor=(keys,ps,xbox)=>touch?.enabled?(keys===launchTip?'Push the stick fully forward to launch':'Tap Lift, then Moves'): document.body.dataset.input==='gamepad'?document.body.dataset.pad==='ps'?ps:xbox:keys
+ const hintFor=(keys,ps,xbox)=>touch?.enabled?'Tap Lift, then Moves': document.body.dataset.input==='gamepad'?document.body.dataset.pad==='ps'?ps:xbox:keys
  let koDeck=false,finishAge=9,practiceStart=false,padOpen=true,nextPadCheck=0
  let brace=0,braceTimer=0,preload=0,lastGust=-20
  let winding=false,queuedShot=false,orbit=0,orbitHold=0,ramTargetCD=0
@@ -118,8 +129,7 @@ async function launch(){
  let rupture=null,ruptureCD=0,stutter=0,sprint=0,gripTravel=0
  const heading=new V(),lateral=new V(),motionEntry=new V()
  // The current mission attempt. Its summary goes out once, when it is over.
- const run=runTracker(stepping?null:savedRuns()),koRun=document.createElement('p')
- koRun.id='koRun';by('koTitle').after(koRun)
+ const run=runTracker(stepping?null:savedRuns()),knockout={text:'',retry:''}
  function beginRun(name){finishAge=9;run.begin(name,kit.id)}
  function endRun(outcome,seconds){
    const end=run.finish(outcome,seconds)
@@ -141,10 +151,9 @@ async function launch(){
    kick:(amount,light,hold=0)=>{shake=Math.max(shake,amount);glare=Math.max(glare,light);stutter=Math.max(stutter,hold)},
   damaged:n=>run.hurt(n),defeated,cleared:n=>run.wave(n),
   knocked:()=>{
-    const [score='',detail='']=describeRun(endRun('lost'))
-    koRun.textContent=score+(detail?'\n'+detail:'')
+    knockout.text=describeRun(endRun('lost')).join('\n')
     koDeck=deckFight.active
-    by('retry').firstElementChild.textContent=invasion.active?'Retry invasion':actions.incidents.active?'Retry patrol':'Retry encounter'
+    knockout.retry=invasion.active?'Retry invasion':actions.incidents.active?'Retry patrol':'Retry the skyport'
     document.body.classList.add('knocked');gear.clear();clearKeys()
     flying=false;landed=true;diving=false;vel.setScalar(0)
     acro.reset();aero.reset();rupture=null
@@ -215,27 +224,17 @@ async function launch(){
  }
  const direction=(a,b)=>new V(-Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b))
  function eye(){return pos.clone().addScaledVector(up,1.03)}
- function notify(text,seconds=2){by('status').textContent=text;notice=seconds}
+ function notify(text,seconds=2){helmet.notify(text,seconds)}
  function setSuit(n,init=false){
    if(mode!=='home')return
    lockSuit()
    if(!init){sound.init();sound.click()}
    suit=(n+suits.length)%suits.length;kit=suits[suit]
    hero.setSuit(suit);bay.select(suit);fx.tint(kit.color,kit);sound.suit(kit.voice)
-   if(by('boostStat')){
-     by('boostStat').textContent=Math.round(kit.boost*3.6)
-     by('forceStat').textContent=kit.damage.toFixed(2)
-     by('timeStat').textContent=(1/kit.charge).toFixed(1)
-   }
-   by('suitName').textContent=by('suitHud').textContent=kit.title.toUpperCase()
+   helmet.setSuit(kit)
+   by('suitName').textContent=kit.title.toUpperCase()
    by('suitLabel').textContent=String(suit+1).padStart(2,'0')+' / '+suits.length
    by('spec').textContent=kit.spec
-   const detail=by('driveInfo')
-   if(detail){
-     detail.hidden=!kit.tip
-     detail.querySelector('dt').textContent=kit.spec
-     detail.querySelector('dd').textContent=kit.tip||''
-   }
    syncArmory(suit)
  }
  function trace(o,d,max,r=0,terrain=false,body=false,skipInvasion=false){
@@ -275,6 +274,7 @@ async function launch(){
    if(breakAt(target,8.75*scale,axis))debris.hit(target,n,1.1)
    sound.impact(false,'salvo')
    shake=Math.max(shake,.062*Math.min(1,45/Math.max(1,pos.distanceTo(target))))
+   reportScuff()
  })
  carrier=carrier33(scene,{notify,ground:land.ground,lots:city.lots,roof:(o,d,l)=>blocks.ray(o,d,l),
    collapse:(p,r,d,lot)=>{
@@ -323,7 +323,7 @@ async function launch(){
    aim=fire=glare=shake=ramDelay=0
    glideAge=2;glidePrep=glidePose=rollView=scuff=0;glideSide=1;rollPulse=false
    landing=braking=lastSpeed=strafe=kneel=flare=plantView=0;dropView=impactAge=2;trailing.setScalar(0)
-   aero.reset();hoverView=0;wasBoost=false;fx.clear();notice=0;by('status').textContent=''
+   aero.reset();hoverView=0;wasBoost=false;fx.clear();helmet.clearNotice()
  }
  function reset(jump=true,patrol=actions.incidents.active,invade=invasion.active){
    if(invasion.active)invasion.reset()
@@ -373,14 +373,13 @@ async function launch(){
    stats.anchor()
  }
  function startOnDeck(floor){
-   deckLoad=0;launchAssist=true;tracking=1;hints=0;by('hints').style.opacity=0
+   deckLoad=0;launchAssist=true;tracking=1;hints=0
    pos.copy(floor);pos.y+=.018
    vel.setScalar(0);yaw=0;pitch=.025;turn=bank=0
    flying=false;landed=true;camDist=3.21;offset=0
    heading.copy(direction(yaw,pitch));lateral.set(1,0,0)
    camera.fov=55;view.shadow()
    if(lighting==null&&!view.dusk)view.sunset(true)
-   notify(hintFor(launchTip,psLaunch,padLaunch),3.4)
  }
  function streetStart(){
    launchAssist=false;tracking=opening=0
@@ -471,7 +470,7 @@ async function launch(){
    by('waves').setAttribute('d',enabled?'M15 8q4 4 0 8m3-11q7 7 0 14':'M16 9l6 6m0-6-6 6')
  }
  by('start').onclick=()=>play()
- by('pier').onclick=()=>{if(mode==='home'){play();visitPier()}}
+ by('pier').onclick=()=>{play();visitPier()}
  // A sealed rift leaves the city open to explore again.
   function freeRoam(){return !actions.dead&&!course.active&&!actions.incidents.active&&(!invasion.active||invasion.won)}
  function visitMeridian(){
@@ -561,7 +560,7 @@ async function launch(){
  function changeWeather(){
    const w=view.weather
    const name=w.next(mode!=='play')
-   const caption=w.label==='Auto'?'Weather':w.label
+   const caption=w.label
    const ui=by('weatherMode')
    ui.dataset.weather=name
    ui.querySelector('span').textContent=caption
@@ -691,7 +690,7 @@ async function launch(){
    }
  })
  addEventListener('keyup',e=>{if(pad.down(e.code)||touch?.down(e.code))return;keys.delete(e.code);if(e.code==='Digit6')gear.release()})
- addEventListener('mousemove',e=>lookMove(e.movementX,e.movementY))
+ addEventListener('mousemove',e=>{const {mouse,invertY}=model.controls;lookMove(e.movementX*mouse,e.movementY*(invertY?-mouse:mouse))})
  function lookMove(mx,my){
    if(mode!=='play'||actions.dead)return
    if(pier.riding){pier.look(clamp(mx,-160,160),clamp(my,-160,160));return}
@@ -758,7 +757,6 @@ async function launch(){
    if(!onDeck||Math.cos(yaw)<.68||!padOpen)launchAssist=false
    else if(!launchAssist&&landed&&pos.z>deck.lift&&Math.cos(yaw)>.86&&checkPad()){
      launchAssist=true;hints=0
-     notify(hintFor(launchTip,psLaunch,padLaunch),3.4)
    }
    // Straight sprint pulls a slightly off-axis landing onto the centerline.
    // Strafing, aiming and manual turns keep full control.
@@ -1276,7 +1274,7 @@ async function launch(){
    else fx.shot(a,target,false)
    if(shotDelay>0)return
    hand++
-   winding=queuedShot=false
+   winding=queuedShot=false;reportShot()
    if(!rmb)run.shot(!!(hit?.enemy||hit?.unit||hit?.foe))
    const twin=kit.twin&&!laser&&hand%3===0
    if(twin)fx.shot(hero.palms[hand%2].getWorldPosition(new V()),target,false)
@@ -1296,35 +1294,32 @@ async function launch(){
      }else{
        if(broke)debris.hit(target,hit.normal,laser?.88:1.1)
        fx.hit(target,hit.normal,laser?.8:1,laser)
-       sound.impact()
+       sound.impact();reportScuff()
      }
      shake=Math.max(shake,laser?.009:.037)
    }
    shotDelay=rotary?.073:laser?.092:.151
  }
- function setText(el,text){
-   const next=String(text)
-   if(el.textContent!==next)el.textContent=next
- }
+ // Everything the helmet display reads, refilled in place each frame.
+ const readout={pos,places:[{name:'Tower',on:true,x:deck.x,z:deck.z},{name:'Northstar Pier',on:true,x:-208,z:-987},{name:'Meridian',on:true,x:0,z:0}]}
  function hud(dt){
-   hints-=dt;notice-=dt
-   const status=by('status')
-   if(notice<=0||(!launchAssist&&[launchTip,padLaunch,psLaunch].includes(status.textContent))||(flying&&[jumpTip,padJump,psJump].includes(status.textContent)))setText(status,'')
+   hints-=dt
+   const s=readout,skyport=s.places[2],cd=actions.cooldowns,action=actions.state.action,combat=actions.incidents.active||externalFight()
    manual.update(dt,acro.name||aero.label||(glidePose>.45?'Skid':''),flying&&!diving,landed&&!flying)
-   by('hints').style.opacity=!manual.pinned&&hints>0&&!course.active&&!launchAssist?1:0
-   setText(by('km'),Math.round(vel.length()*3.6))
-   setText(by('alt'),Math.round(Math.max(0,pos.y+5)))
-   by('charge').style.transform='scaleX('+power+')'
-   by('charge').style.background=lockedOut?'#ff7626':''
-   setText(by('stance'),(acro.name||aero.label||actions.label||(gear.latched?'Tether':null)||(glidePose>.45?'Skid':null)||(diving?'Diving':flying?(wingCarry?'Glide':boost>.36?'Boost':vel.length()>3?'Flight':'Hover'):(landed?'Ground':'Free fall'))).toUpperCase())
-   by('pulse').classList.toggle('hot',lmb&&!rmb);by('laser').classList.toggle('hot',rmb)
-   by('burst').classList.toggle('hot',shockCD>3.12)
-   setText(by('burst').lastElementChild,shockCD>0?shockCD.toFixed(1):'Q')
-   by('rift').classList.toggle('hot',!!rupture)
-   setText(by('rift').lastElementChild,ruptureCD>0?ruptureCD.toFixed(1):'X')
+   skyport.x=carrier.root.position.x;skyport.z=carrier.root.position.z;skyport.on=!carrier.falling&&!carrier.wrecked
+   s.speed=vel.length();s.climb=vel.y;s.side=vel.dot(lateral);s.yaw=yaw;s.pitch=pitch;s.bank=bank;s.flying=flying&&!diving
+   s.stunt=!!acro.name||aero.busy||aero.flip>0;s.power=power;s.locked=lockedOut;s.hp=actions.hp;s.combat=combat
+   s.aim=aim;s.fire=fire;s.beam=rmb;s.sight=(1-plantView)*(1-orbit)*(1-tracking*(1-Math.max(aim,fire)))
+   s.ready=launchAssist&&landed;s.load=deckLoad;s.hints=hints;s.pinned=manual.pinned;s.course=course.active
+   s.stance=acro.name||aero.label||actions.label||(gear.latched?'Tether':'')||(glidePose>.45?'Skid':'')||(diving?'Diving':flying?(wingCarry?'Glide':boost>.36?'Boost':s.speed>3?'Flight':'Hover'):(landed?'Ground':'Free fall'))
+   helmet.slot(0,0,lmb&&!rmb);helmet.slot(1,0,rmb)
+   helmet.slot(2,cd.chest,action==='chest');helmet.slot(3,cd.salvo,action==='salvo')
+   helmet.slot(4,cd.flame,action==='flame');helmet.slot(5,cd.sweep,action==='sweep')
+   helmet.slot(6,gear.shieldLife||gear.shieldCD,gear.shieldLife>0)
+   helmet.slot(7,gear.latched?0:gear.tetherCD,gear.latched,gear.latched?Math.round(gear.target.distanceTo(pos))+' m':'')
+   helmet.slot(8,shockCD,shockCD>3.12);helmet.slot(9,ruptureCD,!!rupture)
+   helmet.update(dt,s)
    scene.userData.speedLines=boost*boost;by('flash').style.opacity=glare
-   by('reticle').style.opacity=String((1-plantView)*(1-orbit)*(1-tracking*(1-Math.max(aim,fire))))
-   by('reticle').style.transform='translate(-50%,-50%) scale('+(1-.34*aim)+')'
  }
  const meter=by('meter19')
  let msTotal=0,frames=0
@@ -1342,6 +1337,7 @@ async function launch(){
  const options=makeOptions({model,sound,graphics,muted:syncMute,
    meter:on=>{meter.hidden=!on;msTotal=frames=0},
    before:()=>{if(mode==='play')pause();clearKeys()}})
+ mountMenus({mode:()=>mode,knockout,stats,settings:options,report:()=>invasion.active?invasion.stats():actions.incidents.active?actions.incidents.stats():null})
  const pad=gamepad32({mode:()=>mode,riding:()=>!!pier.riding,dead:()=>actions.dead,
    overview:()=>bay.isOverview,pause,rotate:angle=>{displayYaw+=angle},aim:lookMove,shoot:shootButton,
    options:()=>model.controls,changed:(label,family)=>options.connection(label,family)})

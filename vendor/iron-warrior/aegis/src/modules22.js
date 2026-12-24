@@ -61,12 +61,6 @@ export function equipment({scene,hero,pos,vel,eye,camera,trace,heading,notify,fx
  const field=barrier(scene),rope=cable(scene)
  const hitPoint=new V(),surface=new V(),dir=new V(),palm=new V(),probe=new V()
  let remaining=0,reserve=0,fieldCD=0,tetherCD=0,impact=1,link=null,elapsed=0,check=0,absorbed=0
- const guard=document.getElementById('fieldSkill'),hook=document.getElementById('tetherSkill')
- function label(el,active,cd,key){
-   el.classList.toggle('hot',active)
-   const s=cd>0?cd.toFixed(1):key
-   if(el.lastElementChild.textContent!==s)el.lastElementChild.textContent=s
- }
  function release(silent=false){
    if(link===null)return
    if(!silent)sound.combat('unlink')
@@ -166,10 +160,8 @@ export function equipment({scene,hero,pos,vel,eye,camera,trace,heading,notify,fx
      core.scale.setScalar(1+distance*.012)
      rope.clock.value=elapsed;rope.length.value=distance
    }
-   label(guard,on,on?remaining:fieldCD,'5')
-   label(hook,latched,latched?0:tetherCD,latched?Math.round(pos.distanceTo(hitPoint))+'m':'6')
  }
  return {tick,draw,pull,intercept,shield,attach,release,clear,
-   get shieldLife(){return remaining},get latched(){return link!==null},get target(){return link===null?null:hitPoint},
+   get shieldLife(){return remaining},get shieldCD(){return fieldCD},get tetherCD(){return tetherCD},get latched(){return link!==null},get target(){return link===null?null:hitPoint},
    stats:()=>({remaining,reserve,absorbed,fieldCD,tetherCD,latched:link!==null,target:link,anchor:link===null?null:hitPoint.toArray()})}
 }
