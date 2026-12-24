@@ -12,6 +12,7 @@ window.sheet=async(list,opt={})=>{
   r.setSize(cols*W,rows*H);r.setScissorTest(true);r.toneMapping=T.ACESFilmicToneMapping;
   const scene=new T.Scene();scene.background=new T.Color(0x7d8794);
   scene.add(new T.HemisphereLight(0xffffff,0x667788,3));const d=new T.DirectionalLight(0xffffff,4);d.position.set(2,4,5);scene.add(d);const d2=d.clone();d2.position.set(-2,3,-5);scene.add(d2);
+  const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');scene.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.6;
   const hero=await createHero(scene);scene.add(hero.root);hero.root.traverse(o=>o.frustumCulled=false);
   const cam=new T.PerspectiveCamera(26,W/H,.1,50);
   const out=[];
@@ -34,7 +35,7 @@ window.sheet=async(list,opt={})=>{
       scene.updateMatrixWorld(true);
       const o=hero.root.position;
       for(let c=0;c<views.length;c++){
-        const y=views[c];cam.position.set(o.x+Math.sin(y)*5.6,o.y+1.75,o.z+Math.cos(y)*5.6);cam.lookAt(o.x,o.y+1,o.z);
+        const y=views[c];const far=opt.far||(armorCatalog[list[a]].height?7:5.6);cam.position.set(o.x+Math.sin(y)*far,o.y+1.75,o.z+Math.cos(y)*far);cam.lookAt(o.x,o.y+1,o.z);
         const X=(b*views.length+c)*W,Y=(rows-1-a)*H;r.setViewport(X,Y,W,H);r.setScissor(X,Y,W,H);r.render(scene,cam);
       }
     }

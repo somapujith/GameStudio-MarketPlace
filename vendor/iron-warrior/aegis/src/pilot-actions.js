@@ -202,7 +202,8 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
       if(phase<.2)vel.addScaledVector(lateral,dodgeSide*Math.max(0,11-vel.dot(lateral)*dodgeSide)*Math.min(1,dt*38))
    }else if(combo.includes(action)){
       if(air&&(intercept||windTime||recoil.lengthSq())){pursuit(dest,dt);return}
-      dest.multiplyScalar(.23)
+      // On foot the legs keep running under the strike. A lunge still closes on its target.
+      dest.multiplyScalar(air?.23:target?.45:.84)
       if(target&&phase<.48){
         const d=target.clone().sub(eye())
         if(!air)d.y=0
@@ -377,6 +378,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
    get state(){return {action,phase,kneeDrive,stance,dodgeSide,airWind,airDrive,airReturn}},get dead(){return hp<=0},get label(){return names[action]},
    get canFire(){return hp>0&&['idle','pulse','beam','launch'].includes(action)},
    get rangedFire(){return action==='beam'||moveSkills.includes(action)},
+   get striking(){return combo.includes(action)},
    get busy(){return !free()||carrying||action==='block'},get holding(){return carrying},
    stats:()=>({action,phase,hp,cd:{...cd},focused,commands,carrying,launched,kneeDrive,airHits,airWind,airDrive,airReturn,...effects.stats(),patrol:incidents.stats()})}
 }
