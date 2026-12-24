@@ -1,11 +1,9 @@
 import * as T from 'three'
 import {brief,endBrief,aimAt,rim} from './hud-link.js'
 const V=T.Vector3
-const bestKey='iron-warrior:gate-best'
-function bestTime(){try{return +localStorage.getItem(bestKey)||0}catch{return 0}}
 // The air gates follow two avenues and the open river channel.
 const locations=[[0,69,192],[0,46,68],[0,40,-89],[0,55,-196],[104,51,-196],[208,35,-196],[208,17,-92],[208,5,0],[91,4,0],[0,3,0],[-100,4,0],[-208,12,0],[-208,30,92],[-208,56,196],[-208,76,300],[-104,80,300],[0,80,300]]
-export function makeCourse(scene){
+export function makeCourse(scene,{split=()=>null,best=()=>null,finish=()=>{}}={}){
  const gates=locations.map(p=>new V(...p))
  const plane=new T.Group()
  const material=(color,opacity)=>new T.MeshBasicMaterial({color,transparent:true,opacity,toneMapped:false,depthWrite:false,side:T.DoubleSide})
@@ -19,21 +17,20 @@ export function makeCourse(scene){
  scene.add(plane,next)
  const marker=document.getElementById('marker'),passed=new Float32Array(locations.length)
  const point=new V()
- let i=-1,seconds=0,prev=new V(),best=0,shown=-1,last=-1
+ let i=-1,seconds=0,prev=new V(),goal=0,gap=null,shown=-1,last=-1
  function clear(){plane.visible=false;next.visible=false;if(i>=0)endBrief();i=shown=last=-1;marker.hidden=true}
- function start(pos){clear();i=0;seconds=0;marker.hidden=false;prev.copy(pos);passed.fill(0);best=bestTime()}
- function update(dt,pos,camera,notify,ping){
+ function start(pos){clear();i=0;seconds=0;marker.hidden=false;prev.copy(pos);passed.fill(0);goal=best()||0;gap=null}
+ function update(dt,pos,camera,ping){
   if(i<0)return
   seconds+=dt
   let g=gates[i]
   const catchR=g.y<=6?6.8:10
   const closest=new T.Line3(prev,pos).closestPointToPoint(g,true,new V())
   if(closest.distanceTo(g)<catchR&&dt>0){
-    passed[i]=1;i++;ping()
-    if(i===gates.length){
-      const record=!best||seconds<best
-      if(record)try{localStorage.setItem(bestKey,seconds.toFixed(2))}catch{}
-      clear();notify('Gate run complete / '+seconds.toFixed(2)+' s, '+(record?'your best time':'best '+best.toFixed(2)+' s'),7)
+     passed[i]=1;i++;ping();gap=split(seconds)
+     if(i===gates.length){
+       const result=seconds
+       clear();finish(result)
       return
     }
     g=gates[i]
@@ -47,7 +44,7 @@ export function makeCourse(scene){
   const tenth=Math.floor(seconds*10)
   if(tenth!==shown||i!==last){
     shown=tenth;last=i
-    brief('Gate run','Gate '+(i+1)+' of '+gates.length,(tenth/10).toFixed(1)+' s'+(best?', best '+best.toFixed(1)+' s':''),passed,gates.length,i)
+    brief('Gate run','Gate '+(i+1)+' of '+gates.length,(tenth/10).toFixed(1)+' s'+(gap!==null?', '+Math.abs(gap).toFixed(1)+' s '+(gap<0?'ahead':'behind'):goal?', best '+goal.toFixed(1)+' s':''),passed,gates.length,i)
   }
   aimAt(g)
   point.copy(g).applyMatrix4(camera.matrixWorldInverse)

@@ -131,7 +131,7 @@ export function optics(renderer){
    float z=zAt(at);
    // A rolling-shutter smear at the frame edge, only at full boost.
    vec2 q=v-.5;
-   float rush=weather>=0.?speedLines*smoothstep(.27,.66,length(q)):0.;
+   float rush=weather>=0.&&bloomOn?speedLines*smoothstep(.27,.66,length(q)):0.;
    if(rush>.04){
      vec2 pull=-q*rush*.009;
      c=(c*1.4+texture2D(src,v+pull).rgb*1.2+texture2D(src,v+pull*2.).rgb+texture2D(src,v+pull*3.).rgb*.7)/4.3;
@@ -312,11 +312,13 @@ export function optics(renderer){
   return info
  }
  function warmClouds(scene,camera){
-  if(!clouds)return
+  // Every pass, also those the present level leaves out: the governor can
+  // switch them on in mid-flight, and then nothing may be left to compile.
   const prior=renderer.getRenderTarget()
   try{
-    air.setup(camera,0,0,w,h,scene.userData.climate,clouds)
+    air.setup(camera,0,0,w,h,scene.userData.climate,clouds||1)
     pass(air.mat,air.target)
+    pass(occlude,shade);pass(resolve,contact);pass(bright,glow);spread(glow,ping)
   }finally{renderer.setRenderTarget(prior)}
  }
  return {render,configure,warmClouds}

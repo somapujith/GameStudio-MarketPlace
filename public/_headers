@@ -86,3 +86,6 @@
   Cache-Control: no-cache
 /iron-warrior/runtime.css
   Cache-Control: no-cache
+# Models, textures, light and sounds of the game carry a content hash in the name: cache for a year.
+/iron-warrior/data/*
+  Cache-Control: public, max-age=31536000, immutable

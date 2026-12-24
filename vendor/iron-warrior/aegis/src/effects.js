@@ -34,6 +34,8 @@ function dustMask(){
 // this event into camera motion. Contacts within a tenth of a second belong to
 // one shock: only a clearly stronger one is reported on top of it.
 let shockAt=-1e4,shockPower=0
+/** Share of the full effects, set by the quality level. The wreckage module follows it too. */
+export let richness=1
 export function quake(p,strength=1){
  const at=performance.now()
  if(!(strength>.01)||at-shockAt<100&&strength<shockPower*1.25)return
@@ -484,7 +486,7 @@ export function effects(scene,hero){
    }
  }
  function quality(level){
-   detail=level==='low'?0:level==='medium'?.49:level==='high'?.77:1
+   richness=detail=level==='low'?0:level==='medium'?.49:level==='high'?.77:1
  }
  return {quake,pressure:pressure.strip,wash,shot,laserTo,hit,scuff,shatter,wave,update,clear,flash,tint,quality,get detail(){return detail}}
 }

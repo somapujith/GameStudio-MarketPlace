@@ -6,7 +6,7 @@ const visible=el=>!el.disabled&&el.getClientRects().length>0
 const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 const plural=(n,one,many=one+'s')=>n+' '+(n===1?one:many)
 
-export function mountMenus({mode,stats,settings,report}){
+export function mountMenus({mode,stats,settings,report,knockout}){
  const panel=document.querySelector('#menu .intro'),ko=by('ko'),values=[...document.querySelectorAll('#sortie dd')]
  let screen='',openedAt=0
  const items=scope=>[...scope.querySelectorAll('button')].filter(visible)
@@ -40,8 +40,9 @@ export function mountMenus({mode,stats,settings,report}){
      queueMicrotask(()=>{if(screen==='pause'&&!document.querySelector('dialog[open]'))by('start').focus({preventScroll:true})})
    }
    if(next==='ko'){
-     by('koDetail').textContent=summary()||'Your armor is gone.'
-     by('retry').firstElementChild.textContent=report()&&!('wave' in report())?'Retry invasion':'Retry patrol'
+     // What the run came to, else where the mission stood.
+     by('koDetail').textContent=knockout.text||summary()||'Your armor is gone.'
+     by('retry').firstElementChild.textContent=knockout.retry
      by('retry').focus({preventScroll:true})
    }
  }

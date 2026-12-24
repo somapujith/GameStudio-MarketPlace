@@ -1,7 +1,7 @@
 import {instance} from './instances31.js'
 import * as T from 'three'
 import {rubbleScale} from './ruins.js'
-import {quake} from './effects.js'
+import {quake,richness} from './effects.js'
 import {masonry} from './masonry.js'
 const V=T.Vector3,rand=Math.random,spin=()=>rand()*2-1,PI=Math.PI
 const clamp=T.MathUtils.clamp
@@ -249,7 +249,7 @@ export function aftermath(scene,land,blocks,audio,city){
    // beam reports many hits a second and keeps one such fall going.
    const turn=rand()*PI,heavy=t-heavyAt>.45
    if(heavy)heavyAt=t
-   for(let k=0;heavy&&k<5;k++){
+   for(let k=0;heavy&&k<2+3*richness;k++){
      const a=turn+k*1.2566,x=Math.sin(a),z=Math.cos(a)
      if(low)cloud.jet(p.clone().addScaledVector(n,.4),x,z,(9+rand()*6)*size,k*.018,true)
      else if(k<3)cloud.add(p.clone().addScaledVector(n,.8).add(new V(x*size,-.6*k,z*size)),new V(n.x*3+x,-9-rand()*7,n.z*3+z),(3.4+rand()*2.6)*size,2.1+rand()*1.1,.04,.5)
@@ -355,7 +355,7 @@ export function aftermath(scene,land,blocks,audio,city){
    if(!opening&&t-bankAt>.35){
      bankAt=t
      const floor=Math.max(p.y,land.ground(p.x,p.z)),reach=clamp(w*.5,5,24)
-     for(let i=0;i<16;i++){
+     for(let i=0;i<7+9*richness;i++){
        const a=2.39996*i+spin()*.2,far=.35+.65*Math.sqrt(rand())
        const x=Math.sin(a),z=Math.cos(a),v=(15+rand()*17)*Math.min(1.5,size*.55)
        cloud.add(new V(p.x+x*reach*far,floor+1.5+rand()*3,p.z+z*reach*far),new V(x*v,1.2+rand()*3.4,z*v),(8+rand()*7)*Math.min(1.3,size*.45),3.4+rand()*2.8,rand()*.14,.62)

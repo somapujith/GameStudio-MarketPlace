@@ -189,6 +189,10 @@ export function breachArt(scene,portal,hooks={}){
     if(u.attack>0&&u.attack<.5&&u.kind==='capital'){
       a.set(0,-2.16,-5.7).applyQuaternion(u.hull.q).add(u.hull.lobes[0].p)
       line(a,u.aim,.17+u.attack*.33,0xff4630,.52)
+    }else if(u.attack>0&&u.attack<.5&&!u.city&&u.kind!=='spear'&&u.kind!=='blade'){
+      // Sight line of a locked shot. It tightens until it fires: leave it.
+      a.copy(u.pos).y+=u.ground?1.6:0
+      line(a,u.aim,.085-u.attack*.11,0xff4a2e,.35+u.attack*1.5)
     }
     if(u.death>0&&u.death<1){
       a.copy(u.pos).y+=u.death*19

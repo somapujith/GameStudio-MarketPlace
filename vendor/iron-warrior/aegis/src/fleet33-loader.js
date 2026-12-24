@@ -1,16 +1,19 @@
-import {hulls} from '../models/generated/fleet33-data.js'
+import {file,index} from '../models/generated/fleet33-data.js'
+import {load} from './stream.js'
 
 // Convert just the requested LOD, once per pool. This costs no startup time in
 // other modes. Guides and Blender-only source never enter the web bundle.
 const loaded=new Map()
+let hulls
+/** The hull file (4 MB) is only needed for the invasion. It downloads in the background once the armory is up. */
+export function loadFleet(){return load(file,true).then(bytes=>{hulls=bytes})}
+export const fleetReady=()=>!!hulls
 export function readUnit(kind,fine){
  const key=kind+'#'+fine
  if(loaded.has(key))return loaded.get(key)
  const hero=fine==='hero'
- const str=atob(hulls[kind+(hero?'_hero':fine?'':'_far')])
- const bytes=new Uint8Array(str.length)
- for(let i=0;i<str.length;i++)bytes[i]=str.charCodeAt(i)
- const reader=new DataView(bytes.buffer)
+ const [start,size]=index[kind+(hero?'_hero':fine?'':'_far')],bytes=hulls.subarray(start,start+size)
+ const reader=new DataView(bytes.buffer,bytes.byteOffset,size)
  const wide=reader.getUint16(0,true)===65535,header=wide?10:6
  const n=wide?reader.getUint32(6,true):reader.getUint16(0,true),m=reader.getUint16(2,true),scale=reader.getUint16(4,true)
  const pos=new Float32Array(3*n),tint=new Uint16Array(3*n),part=new Float32Array(3*n)

@@ -2,16 +2,17 @@ import * as T from 'three'
 import {optics} from './optic.js'
 import {seasonalLight} from './weather21.js'
 import {lightProbes} from './lighting.js'
+import {load,picture} from './stream.js'
+import {primer} from './prime.js'
+import {uploadsTo} from './upload.js'
+import {select,reach,DETAIL} from './cells.js'
 
 // Direct sun, sky tint and haze vary in play. Rebuild PMREM only when
 // the sky or the studio lamps change (test/bake-lighting.mjs). Both probes
 // decode in parallel with the original 4K sky. Keep their typed arrays alive
 // for WebGL context restoration.
-async function decodeProbe([width,height,hdr,encoded]){
-  const raw=atob(encoded),compressed=new Uint8Array(raw.length)
-  for(let i=0;i<raw.length;i++)compressed[i]=raw.charCodeAt(i)
-  const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))
-  const planes=new Uint8Array(await new Response(stream).arrayBuffer()),n=width*height
+async function decodeProbe([width,height,hdr,file]){
+  const planes=await load(file),n=width*height
   if(planes.length!==n*(hdr?6:3))throw Error('Invalid lighting probe length')
   const rgba=hdr?new Uint16Array(n*4):new Uint8Array(n*4)
   for(let c=0;c<3;c++){
@@ -33,6 +34,9 @@ async function decodeProbe([width,height,hdr,encoded]){
 const V=T.Vector3
 export async function makeView(canvas,video) {
   const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false})
+  // Reading the shader log waits for the driver. Release builds only look at it when something fails to draw.
+  renderer.debug.checkShaderErrors=DEBUG
+  uploadsTo(renderer)
   const fx=optics(renderer)
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.07,4200)
   renderer.toneMapping=T.ACESFilmicToneMapping
@@ -41,7 +45,7 @@ export async function makeView(canvas,video) {
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.autoUpdate=false
   const [sky,cityLight,bayLight]=await Promise.all([
-    new T.TextureLoader().loadAsync(document.getElementById('sky').textContent),
+    picture(document.getElementById('sky').textContent,380000).then(image=>{const t=new T.Texture(image);t.needsUpdate=true;return t}),
     ...(typeof DecompressionStream==='function'?lightProbes.map(decodeProbe):[])
   ])
   sky.wrapS=T.RepeatWrapping
@@ -49,6 +53,7 @@ export async function makeView(canvas,video) {
   sky.colorSpace=T.SRGBColorSpace
   scene.userData.steelSky=sky
   scene.userData.crowdCamera=camera
+  camera.layers.enable(DETAIL)
   if(cityLight){
     scene.environment=cityLight
     scene.userData.hangarLight=bayLight
@@ -221,7 +226,7 @@ export async function makeView(canvas,video) {
   }))
   water.rotation.x=-Math.PI/2;water.position.y=-5.02;scene.add(water)
   const last=new V(1e5,0,0)
-  let ratio=1,renderScale=1,reflections=2,shadowInterval=.079,dirty=true,lastShadow=-Infinity
+  let ratio=1,renderScale=1,budget=8294400,detail=.6,wetStamp=-Infinity,reflections=2,shadowInterval=.079,dirty=true,lastShadow=-Infinity
   function sunset(value){
     dusk.value=+value
     weather.apply()
@@ -230,7 +235,7 @@ export async function makeView(canvas,video) {
   function resize(){
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt((matchMedia('(pointer:coarse)').matches?1850000:8294400)/(innerWidth*innerHeight)))*ratio*renderScale)
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(Math.min(budget,matchMedia('(pointer:coarse)').matches?1850000:8294400)/(innerWidth*innerHeight)))*ratio*renderScale)
     renderer.setSize(innerWidth,innerHeight,false)
   }
   function configure(v){
@@ -247,9 +252,10 @@ export async function makeView(canvas,video) {
     reflections=v.reflections;stamp=-Infinity
     reflected.setSize(384*(reflections||1),216*(reflections||1))
     fx.configure(v)
-    const next=v.resolution/100
-    if(renderScale!==next||ratio!==1){
-      renderScale=next;ratio=1;resize()
+    detail=v.detail??({low:2.2,medium:1.4,high:.8}[v.preset]??.6)
+    const next=v.resolution/100,pixels=v.pixels??8294400
+    if(renderScale!==next||ratio!==1||budget!==pixels){
+      renderScale=next;ratio=1;budget=pixels;resize()
     }
   }
 
@@ -259,8 +265,19 @@ export async function makeView(canvas,video) {
   let stamp=-Infinity,lastFov=0
   if(video)configure(video)
   resize();addEventListener('resize',resize)
+  // Waves and puddles blur a reflection more than the trim of a house measures.
+  function simply(draw){const full=reach.scale;reach.scale=Math.min(full,.4);draw();reach.scale=full}
+  const wetEye=new V(),wetAngle=new T.Quaternion(),frustum=new T.Frustum(),clip=new T.Matrix4()
+  // The river runs along x. Outside the district the open sea starts, which only matters near the shore.
+  const strips=[[-3000,3000,-96,96],[828,3000,-3000,3000],[-3000,-828,-3000,3000]].map(([a,b,c,d])=>new T.Box3(new V(a,-7,c),new V(b,1,d)))
+  function riverInView(){
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const flooded=scene.userData.flood?.open>0
+    return flooded||strips.some((s,i)=>(!i||Math.abs(camera.position.x)>420)&&frustum.intersectsBox(s))
+  }
   function render(time,where,speed=0,turn=0,velocity){
     const updateShelter=dirty
+    select(camera,renderer.domElement.height,detail)
     if(weather.update(time))dirty=true
     weather.hide()
     const uniforms=water.material.uniforms
@@ -281,9 +298,10 @@ export async function makeView(canvas,video) {
     }
     refStrength.value=!reflections||scene.userData.inTunnel?0:1-T.MathUtils.smoothstep(Math.abs(where.z),110,225)
     if(refStrength.value===0)stamp=-Infinity
-    else if(time<stamp||time-stamp>=1/(reflections===2?45:28)||
-      camera.position.distanceToSquared(refEye)>2.25||Math.abs(camera.quaternion.dot(refAngle))<.99972||
-      Math.abs(camera.fov-lastFov)>1||mirror.aspect!==camera.aspect){
+    // The picture is kept together with the matrix that made it, so it stays in place on the water between two samples.
+    else if(riverInView()&&(time<stamp||time-stamp>=1/(reflections===2?32:22)||
+      camera.position.distanceToSquared(refEye)>90||Math.abs(camera.quaternion.dot(refAngle))<.9994||
+      Math.abs(camera.fov-lastFov)>2||mirror.aspect!==camera.aspect)){
       stamp=time;lastFov=camera.fov;refEye.copy(camera.position);refAngle.copy(camera.quaternion)
       camera.getWorldDirection(dir)
       camUp.set(0,1,0).applyQuaternion(camera.quaternion)
@@ -294,82 +312,61 @@ export async function makeView(canvas,video) {
       mirror.updateProjectionMatrix();mirror.updateMatrixWorld()
       reflection.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
       skybox.position.copy(mirror.position)
-      water.visible=false;renderer.setRenderTarget(reflected);renderer.render(scene,mirror);renderer.setRenderTarget(null)
+      // A shadow map drawn during this pass still needs the street furniture.
+      mirror.layers.mask=renderer.shadowMap.needsUpdate?camera.layers.mask:1
+      water.visible=false;renderer.setRenderTarget(reflected);simply(()=>renderer.render(scene,mirror));renderer.setRenderTarget(null)
       skybox.position.copy(camera.position);water.visible=true
     }
-    if(scene.userData.rain)scene.userData.rain.render(renderer,camera,skybox,water,where,reflections)
+    // The wet road uses the same scheme. Taking turns keeps both mirrors out of the same frame.
+    if(scene.userData.rain&&(time<wetStamp||stamp!==time&&time-wetStamp>=1/(reflections===2?32:22)||time-wetStamp>.09||
+      camera.position.distanceToSquared(wetEye)>90||Math.abs(camera.quaternion.dot(wetAngle))<.9994)){
+      wetStamp=time;wetEye.copy(camera.position);wetAngle.copy(camera.quaternion)
+      simply(()=>scene.userData.rain.render(renderer,camera,skybox,water,where,reflections))
+    }
     weather.rain(renderer,camera,updateShelter)
     scene.userData.frameInfo=fx.render(scene,camera,speed,turn,dusk.value,time)
     weather.hide()
   }
-  // Compile the actual linear-light programs while the hangar is visible.
-  // Never reparent the pilot or render the city over the menu during preflight.
-  let preparing
-  function warm(lead,active,deck,preload){
-    if(preparing)return preparing
-    const next=()=>new Promise(done=>requestAnimationFrame(done))
-    const queue=async()=>{
-      await next();await next()
-      if(!active()||!renderer.extensions.has('KHR_parallel_shader_compile'))return
-      const extra=[...(scene.userData.flightPrograms||[]),...(preload?.()||[])]
-      const prev=renderer.getRenderTarget(),jobs=[]
-      try{
-        renderer.setRenderTarget(reflected)
-        jobs.push(renderer.compileAsync(scene,camera))
-        for(const root of extra)jobs.push(renderer.compileAsync(root,camera,scene))
-        if(lead&&lead.parent!==scene)jobs.push(renderer.compileAsync(lead,camera,scene))
-      }finally{
-        renderer.setRenderTarget(prev)
-      }
-      await Promise.all(jobs)
-      if(!active())return
-      fx.warmClouds(scene,camera)
-      // KHR finishes program compilation, but VAOs and instance buffers
-      // are still lazy. Exercise the launch views offscreen, one per RAF.
-      const probe=new T.PerspectiveCamera(83,1.78,.07,4200)
-      for(const [x,y,z,fall] of [[deck.x,deck.top+2,deck.spawnZ+3,0],[deck.x,deck.top+3,deck.exit,-12],[0,9,306,-4]]){
-        await next()
-        if(!active())break
-        probe.position.set(x,y,z);probe.lookAt(x,y+fall,z-80)
-        const dest=renderer.getRenderTarget(),prior=reflected.viewport.clone(),skyPos=skybox.position.clone()
-        try{
-          if(z===deck.spawnZ+3&&sun.castShadow){
-            sun.target.position.copy(probe.position)
-            sun.position.copy(probe.position).addScaledVector(lightDir,335)
-            renderer.shadowMap.needsUpdate=true
-          }
-          skybox.position.copy(probe.position);water.visible=false
-          reflected.viewport.set(0,0,96,54);renderer.setRenderTarget(reflected)
-          renderer.render(scene,probe)
-        }finally{
-          reflected.viewport.copy(prior);water.visible=true;skybox.position.copy(skyPos)
-          renderer.setRenderTarget(dest)
-        }
-      }
-    }
-    preparing=queue()
-    return preparing
-  }
-  // The driver defers buffer allocation and shader binding until a real
-  // draw. Warm only the pier in a small corner of the offscreen target.
-  function primePark(pier){
-    const target=renderer.getRenderTarget(),previous=reflected.viewport.clone()
-    const first=new T.PerspectiveCamera(82,1.77,.1,480)
-    first.position.set(-166,31,-997);first.lookAt(-192,11,-1123);first.updateMatrixWorld()
-    const hidden=scene.children.filter(m=>m.visible&&!m.isLight&&m!==pier.root)
+  /** Time in ms that this machine needs for the city itself, measured offscreen at a fixed small size. */
+  async function measure(){
+    const target=new T.WebGLRenderTarget(960,540,{type:T.HalfFloatType}),eye=camera.clone(),pixel=new Uint16Array(4)
+    eye.clearViewOffset();eye.aspect=16/9;eye.fov=61;eye.updateProjectionMatrix()
+    eye.position.set(0,60,320);eye.rotation.set(-.1,-.575,0,'YXZ');eye.updateMatrixWorld()
+    select(eye,540,detail)
+    let best=Infinity
     try{
-      for(const m of hidden)m.visible=false
-      reflected.viewport.set(0,0,96,54)
-      renderer.setRenderTarget(reflected)
-      // Allocate the depth texture before any shadow sampler is bound.
-      renderer.shadowMap.needsUpdate=true
-      pier.update(0,first.position,0);pier.drawGuests(first.position,first)
-      renderer.render(scene,first)
-    }finally{
-      for(const m of hidden)m.visible=true
-      reflected.viewport.copy(previous)
-      renderer.setRenderTarget(target)
-    }
+      for(let i=0;i<4;i++){
+        await new Promise(requestAnimationFrame)
+        const shadows=renderer.shadowMap.needsUpdate,prior=renderer.getRenderTarget();renderer.shadowMap.needsUpdate=false
+        // Whatever is still in the queue must not count.
+        renderer.setRenderTarget(target);renderer.clear();renderer.readRenderTargetPixels(target,0,0,1,1,pixel)
+        const from=performance.now()
+        renderer.render(scene,eye)
+        renderer.readRenderTargetPixels(target,0,0,1,1,pixel)
+        renderer.setRenderTarget(prior);renderer.shadowMap.needsUpdate=shadows
+        if(i)best=Math.min(best,performance.now()-from)
+      }
+    }finally{target.dispose()}
+    return best
   }
-  return {scene,camera,renderer,render,configure,sunset,warm,primePark,weather,get dusk(){return dusk.value===1},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(s!==ratio){ratio=s;resize()}}}
+  // All programs of a scene at once on the driver's own threads. The render target only selects the linear-light variants.
+  function compile(root,target=root){
+    const prior=renderer.getRenderTarget()
+    try{renderer.setRenderTarget(reflected);return renderer.compileAsync(root,camera,target)}
+    finally{renderer.setRenderTarget(prior)}
+  }
+  // The first shadow of the city needs a drawn depth map: PCF samplers must never see an empty fallback texture.
+  const prime=primer(renderer,scene,camera,reflected,compile,()=>{lastShadow=-Infinity;dirty=true})
+  let drawn=new WeakSet()
+  /** Gets the world (and the given detached roots) onto the GPU while a menu covers it. rush() finishes it without pauses. */
+  async function warm(roots=[]){
+    await prime.run([...(scene.userData.flightPrograms||[]),...roots],drawn)
+    await new Promise(requestAnimationFrame)
+    fx.warmClouds(scene,camera)
+  }
+  /** After a lost context three.js uploads everything again on demand. Shadows and mirrors have to start over. */
+  function restore(){drawn=new WeakSet();lastShadow=stamp=wetStamp=-Infinity;dirty=true}
+  const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
+  const gpu=String(gl.getParameter(info?info.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'')
+  return {gpu,measure,restore,scene,camera,renderer,render,configure,sunset,warm,rush:prime.rush,compile,weather,get dusk(){return dusk.value===1},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(s!==ratio){ratio=s;resize()}}}
 }

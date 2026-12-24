@@ -54,12 +54,47 @@ export function streets(cars,signals,world={}){
     if(dx&&(abs(node)>728||abs(nextZ)<196||nextZ>716||nextZ< -1028))return false
     return (-c.id*17+13*c.route)%7<3
   }
+  // What one car sees ahead. Shared by the helpers below, so that planning 400 cars a frame leaves nothing to collect.
+  const look={c:null,dist:0,gap:Infinity,obstacle:Infinity,reason:'',outer:false,merge:false,passed:true}
+  function brake(d,why){if(d<look.gap){look.gap=d;look.reason=why}}
+  function inspect(o){
+    const {c,dist}=look,{x,z,dx,dz,base,offset}=c,h=!!dx
+    const a=o.x-x,b=o.z-z,u=a*dx+b*dz,v=b*dx-a*dz+offset
+    const rx=o.r??(h?o.w:o.d)*.5,rz=o.r??(h?o.d:o.w)*.5
+    if(u< -rx-10||u>26+rx)return
+    if(abs(v-4)<rz+1.23&&u> -rx-9&&u<rx+25)look.outer=true
+    if(abs(v)<rz+1.23&&u> -rx-8&&u<rx+12)look.merge=true
+    if(abs(v)<rz+1.12&&u> -rx-5&&u<rx+24){
+      look.passed=false
+      if(o.r||o.wreck||o.toss||!o.moving)look.obstacle=min(look.obstacle,u-rx)
+    }
+    // Two right turns must never merge into the same outgoing lane.
+    // Keep entry order even if the front car reached a different lane.
+    if(dist<45&&o.moving&&o.dx===dx&&o.dz===dz&&base===o.base&&
+      (u>.001||abs(u)<=.001&&o.id<c.id)&&(c.setup||o.setup||c.arc||o.arc))
+      brake(u-8.1,'merge')
+    if(u<=0||abs(v-offset)>=rz+1.05)return
+    if(o.r&&u<rx&&a*a+b*b<rx*rx)return
+    if(o.r){
+      const side=max(0,abs(v-offset)-1.04)
+      brake(u-Math.sqrt(max(0,rx*rx-side*side))-3.2,'crater')
+    }else brake(u-rx-3.39,o.crosswalk?'walk':'traffic')
+  }
+  function check(c,nx,nz,q,r,why){
+    const {x,z,dx,dz,arc}=c,scale=5+arc.r*.5
+    if(abs(q.x-x)>15+r||abs(q.z-z)>15+r)return
+    for(let ahead=0;ahead<10;ahead+=.5){
+      const angle=(arc.u+ahead)/scale,over=max(0,angle-PI/2)*scale
+      const u=10*sin(min(angle,PI/2))-12,v=12-arc.r*cos(min(angle,PI/2))+over
+      const tx=nx+dx*u-dz*v,tz=nz+dz*u+dx*v
+      if((tx-q.x)**2+(tz-q.z)**2<(r+1.23)**2){brake(ahead-2.45,why);break}
+    }
+  }
   function plan(c,dt,p){
     const {x,z,dx,dz,base,node,offset}=c,h=!!dx,s=dx||dz
     const dist=(node-(h?x:z))*s
     const nx=h?node:base,nz=h?base:node
-    let gap=Infinity,reason='',outer=false,merge=false
-    const brake=(d,why)=>{if(d<gap){gap=d;reason=why}}
+    look.c=c;look.dist=dist;look.gap=look.obstacle=Infinity;look.reason='';look.outer=look.merge=false;look.passed=true
     const f=world.flood
     if(f?.level>.25&&f.front>0){
       const clearance=Math.hypot(x-858,z+1116)-f.front
@@ -69,35 +104,13 @@ export function streets(cars,signals,world={}){
       const a=aspect(phase(time,nx,nz),h)
       if(a===0||a===1&&dist-17.55>c.drive*c.drive/14)brake(dist-17.55,'signal')
     }
-    let obstacle=Infinity,passed=true
-    function inspect(o){
-      const a=o.x-x,b=o.z-z,u=a*dx+b*dz,v=b*dx-a*dz+offset
-      const rx=o.r??(h?o.w:o.d)*.5,rz=o.r??(h?o.d:o.w)*.5
-      if(u< -rx-10||u>26+rx)return
-      if(abs(v-4)<rz+1.23&&u> -rx-9&&u<rx+25)outer=true
-      if(abs(v)<rz+1.23&&u> -rx-8&&u<rx+12)merge=true
-      if(abs(v)<rz+1.12&&u> -rx-5&&u<rx+24){
-        passed=false
-        if(o.r||o.wreck||o.toss||!o.moving)obstacle=min(obstacle,u-rx)
-      }
-      // Two right turns must never merge into the same outgoing lane.
-      // Keep entry order even if the front car reached a different lane.
-      if(dist<45&&o.moving&&o.dx===dx&&o.dz===dz&&base===o.base&&
-        (u>.001||abs(u)<=.001&&o.id<c.id)&&(c.setup||o.setup||c.arc||o.arc))
-        brake(u-8.1,'merge')
-      if(u<=0||abs(v-offset)>=rz+1.05)return
-      if(o.r&&u<rx&&a*a+b*b<rx*rx)return
-      if(o.r){
-        const side=max(0,abs(v-offset)-1.04)
-        brake(u-Math.sqrt(max(0,rx*rx-side*side))-3.2,'crater')
-      }else brake(u-rx-3.39,o.crosswalk?'walk':'traffic')
-    }
     const k=cell(x,z)
     for(let i=-128;i<=128;i+=128)for(let j=-1;j<=1;j++){
       const list=bins.get(k+i+j)
       if(list)for(const o of list)if(o!==c)inspect(o)
     }
     for(const q of cuts)if(abs(q.x-x)<q.r+28&&abs(q.z-z)<q.r+28)inspect(q)
+    const {outer,merge,obstacle,passed}=look
     if(p&&p.y<c.y+c.h*.5+.03&&p.y+1.94>c.y-c.h*.5){
       const a=p.x-x,b=p.z-z,u=a*dx+b*dz
       if(u>=0&&abs(b*dx-a*dz)<1.65)brake(u-3.22,'player')
@@ -115,19 +128,10 @@ export function streets(cars,signals,world={}){
     // On the bend, probe the swept front instead of the incoming axis.
     // The approach is straight until twelve metres from the junction.
     if(c.arc){
-      const arc=c.arc,scale=5+arc.r*.5
-      const check=(q,r,why)=>{
-        if(abs(q.x-x)>15+r||abs(q.z-z)>15+r)return
-        for(let ahead=0;ahead<10;ahead+=.5){
-          const angle=(arc.u+ahead)/scale,over=max(0,angle-PI/2)*scale
-          const u=10*sin(min(angle,PI/2))-12,v=12-arc.r*cos(min(angle,PI/2))+over
-          const tx=nx+dx*u-dz*v,tz=nz+dz*u+dx*v
-          if((tx-q.x)**2+(tz-q.z)**2<(r+1.23)**2){brake(ahead-2.45,why);break}
-        }
-      }
-      if(pNear(p,x,z)&&p.y> -1.94)check(p,.52,'player')
-      for(const q of cuts)check(q,q.r,'crater')
+      if(pNear(p,x,z)&&p.y> -1.94)check(c,nx,nz,p,.52,'player')
+      for(const q of cuts)check(c,nx,nz,q,q.r,'crater')
     }
+    const {gap,reason}=look
     const speed=abs(c.drive),limit=gap<.00001?0:gap
     const target=min(c.arc?6.6:c.bypass||offset>.01?7:10,speed+4*dt,Math.sqrt(12*limit),limit/max(dt,.00001))
     if(target<.001&&reason==='signal'&&c.brake!=='signal')stops++

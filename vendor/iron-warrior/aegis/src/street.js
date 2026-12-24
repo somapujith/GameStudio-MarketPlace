@@ -94,6 +94,7 @@ export async function makeRain(scene,city){
    vertical.set(0,1,0).applyQuaternion(camera.quaternion);vertical.y*=-1
    mirror.up.copy(vertical);mirror.lookAt(forward.add(mirror.position))
    mirror.fov=Math.min(camera.fov+7,120);mirror.aspect=camera.aspect;mirror.near=.08;mirror.far=4100
+   mirror.layers.mask=camera.layers.mask
    mirror.updateProjectionMatrix();mirror.updateMatrixWorld()
    // Reflect around the asphalt. Using the reflected camera's oblique near
    // plane clips the submerged half-space in hardware and shares shader

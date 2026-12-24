@@ -264,7 +264,7 @@ export function deck33(scene,carrier,hooks={}) {
     cheer=max(0,cheer-dt)
     target.copy(player)
     target.y+=1
-    const ready=!hooks.dead?.()
+    const ready=!hooks.dead?.()&&(hooks.open?.()??true)
     if(ready&&!visited&&player.y>=-.36&&player.y<10&&carrier.deckAt(player.x,player.z)) {
       visited=true
       for(let i=0;i<foes.length;i++)spawn(foes[i],entries[i])
@@ -326,7 +326,7 @@ export function deck33(scene,carrier,hooks={}) {
     if(!active||carrier.falling||carrier.wrecked)return null
     trace.origin.copy(carrier.local(origin))
     trace.direction.copy(carrier.local(delta.copy(origin).add(dir))).sub(trace.origin).normalize()
-    let found=false
+    let found=null
     for(const a of foes) {
       if(!a.hp)continue
       sphere.radius=.427*a.height+radius
@@ -337,15 +337,15 @@ export function deck33(scene,carrier,hooks={}) {
         const d=trace.origin.distanceTo(hit)
         if(d>limit)continue
         limit=d
-        found=true
         best.copy(hit)
         center.copy(sphere.center)
+        found=a
       }
     }
     if(!found)return null
     const point=carrier.world(best)
     const normal=carrier.world(center).sub(point).normalize().negate()
-    return {point,normal,distance:limit,deckEnemy:true}
+    return {point,normal,distance:limit,foe:found}
   }
   function damage(point,radius=0,dir) {
     if(!active||carrier.falling||carrier.wrecked)return 0
@@ -368,7 +368,7 @@ export function deck33(scene,carrier,hooks={}) {
       a.stun=.21
       a.charge=0
       reportHit(!a.hp)
-      if(!a.hp)drop(a)
+      if(!a.hp){drop(a);hooks.defeated?.(a.robot?220:100)}
       const aim=delta.copy(a.p)
       aim.y+=1.13*a.height
       hooks.spark?.(carrier.world(aim),a.robot?0xff9432:0xffe491)

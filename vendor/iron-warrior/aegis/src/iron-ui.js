@@ -1,4 +1,5 @@
 import {armorCatalog} from './iron-suits.js';
+import {externalPause} from './external-pause.js';
 import {stage,suitBytes} from './iron-hangar.js';
 import {loadArmor} from './iron-hero.js';
 const by=id=>document.getElementById(id),count=armorCatalog.length,body=document.body;
@@ -24,11 +25,6 @@ let mission=0,target=0,shown=-1,timer=0,pending=false,loaded=0,frame=0;
 const rows=[],now=[];
 
 export function savedSuit(){try{const id=localStorage.getItem('iron-warrior:suit');return Math.max(0,armorCatalog.findIndex(s=>s.id===id));}catch{return 0;}}
-export async function bootStage(id){
-  window.ironBoot?.stage(id);
-  // Give the browser one paint, so the stage on screen is the one being built.
-  if(!capture)await new Promise(done=>{const end=setTimeout(done,80);requestAnimationFrame(()=>setTimeout(()=>{clearTimeout(end);done();}));});
-}
 
 function specRow(spec){
   const row=make('div','iw-spec'),value=make('dd'),figure=make('b'),delta=make('span','iw-delta'),scale=make('div','iw-scale');
@@ -231,21 +227,18 @@ export function mountArmory({select,launch,retry,pause,mode:readMode,clearKeys,s
   new MutationObserver(()=>{
     const is=body.dataset.mode;readiness();
     if(is!==was){
-      if(is==='home'){measure();if(was==='boot')enter();else stage.configure();}
+      if(is==='home'){measure();if(was==='boot')enter();else{stage.configure();stage.wake();}}
       else if(is==='play'&&was==='home')stage.sleep();
       was=is;
     }
     if(wide!==body.classList.contains('overview')){wide=!wide;measure();}
   }).observe(body,{attributes:true,attributeFilter:['class','data-mode']});
   readiness();
-  let externalResume=false;
+  const outer=externalPause({mode,pause,clearKeys,resume:()=>launchSuit('resume')});
   addEventListener('message',event=>{
     if(event.source!==parent||event.origin!==location.origin)return;
-    if(event.data?.type==='iron-warrior:pause'){
-      externalResume=mode()==='play';clearKeys();if(externalResume)pause();sound.suspend?.();
-    }else if(event.data?.type==='iron-warrior:resume'&&externalResume){
-      externalResume=false;launchSuit('resume');
-    }
+    if(event.data?.type==='iron-warrior:pause')outer.pause();
+    else if(event.data?.type==='iron-warrior:resume')outer.resume();
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearKeys();pause();}});
   parent.postMessage({type:'iron-warrior:ready'},location.origin);

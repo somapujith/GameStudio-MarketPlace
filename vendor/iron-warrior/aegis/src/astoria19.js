@@ -1,4 +1,5 @@
 import { enabled19, model19 } from './assets19.js'
+import {reach} from './cells.js'
 
 // A part has one or more material primitives. Compile the palette and hold
 // references to the imported arrays once, not one Mesh per pier or lamp.
@@ -134,7 +135,7 @@ export function astoriaLOD(mesh,t){
   mesh.onBeforeRender=(_renderer,_scene,camera)=>{
     const p=camera.position
     const d=(p.x-t.x)**2+(p.y-t.top*.5)**2+(p.z-t.z)**2
-    low=!t.grid&&d>(far-(low?18:0))**2
+    low=!t.grid&&d>((far-(low?18:0))*reach.scale)**2
     g.setDrawRange(low?t.end:0,low?lowCount:t.end)
   }
   mesh.onBeforeShadow=(_renderer,_scene,camera)=>mesh.onBeforeRender(null,null,camera)

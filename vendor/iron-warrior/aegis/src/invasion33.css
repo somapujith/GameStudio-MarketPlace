@@ -17,7 +17,7 @@ body:not([data-mode=play]) #iv33,body.knocked #iv33,#iv33:not([data-phase=won]) 
 .iv33-win{position:absolute;left:50%;top:22%;transform:translateX(-50%);text-align:center;font-weight:500;font-size:max(14px,calc(18*var(--u)));white-space:nowrap}
 .iv33-win:before{content:'';position:absolute;z-index:-1;inset:calc(-60*var(--u)) calc(-110*var(--u));background:radial-gradient(closest-side,#070c107a,#070c103d 55%,#070c1000)}
 .iv33-win strong{display:block;font-weight:600;font-size:calc(52*var(--u));line-height:1.05}
-.iv33-win small{font-size:1em}
+.iv33-win small{display:block;font-size:1em;white-space:pre-line}
 .iv33-again{margin-top:calc(8*var(--u));color:#dbe4e8}
 
 .enemyTag{position:absolute;left:0;top:0;width:calc(54*var(--u));line-height:1;text-align:center;will-change:transform;--tint:var(--ink)}

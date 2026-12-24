@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {breathe} from './upload.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Fits a supplied armor to the pilot's animation without borrowing the pilot's
@@ -129,7 +130,7 @@ export function pilotFrame(pilot){
 }
 
 // Bakes one loaded GLB into the pilot's neutral stance.
-export function fitArmor(gltf,suit,neutral){
+export async function fitArmor(gltf,suit,neutral){
   const scene=gltf.scene;scene.updateMatrixWorld(true);
   const meshes=[];
   // The downloaded Hulkbuster includes a diorama slab.
@@ -236,6 +237,7 @@ export function fitArmor(gltf,suit,neutral){
     const table=mesh.isSkinnedMesh?mesh.skeleton.bones.map(nodeWeights):null,fixed=table||weigh?null:nodeWeights(mesh);
     const boneNormal=new T.Matrix3(),bm=new T.Matrix4();
     for(let i=0;i<count;i++){
+      if(!(i&1023)){const rest=breathe();if(rest)await rest;}
       mesh.getVertexPosition(i,v).applyMatrix4(matrix);
       if(at.normal){
         n.fromBufferAttribute(at.normal,i);
@@ -349,6 +351,8 @@ export function wearArmor(fit,pilot,frame,neutral,neutralFlex){
   for(const part of fit.parts){
     const mesh=new T.SkinnedMesh(part.geometry,part.material);
     mesh.userData.ironArmor=true;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;
+    // Only used for sorting. Left empty, three.js would pose every vertex on the processor to measure it.
+    mesh.boundingSphere=part.geometry.boundingSphere;
     mesh.bind(skeleton,new T.Matrix4());group.add(mesh);
   }
   const D=rest.map(()=>new Q()),P=rest.map(p=>p.clone()),undo=neutral.rotation.map(q=>q.clone().invert());
