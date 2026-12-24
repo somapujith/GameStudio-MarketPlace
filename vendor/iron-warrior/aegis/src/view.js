@@ -223,7 +223,7 @@ export async function makeView(canvas,video) {
   }))
   water.rotation.x=-Math.PI/2;water.position.y=-5.02;scene.add(water)
   const last=new V(1e5,0,0)
-  let ratio=1,renderScale=1,reflections=2,shadowInterval=.079,dirty=true,lastShadow=-Infinity
+  let ratio=1,renderScale=1,budget=8294400,detail=.6,wetStamp=-Infinity,reflections=2,shadowInterval=.079,dirty=true,lastShadow=-Infinity
   function sunset(value){
     dusk.value=+value
     weather.apply()
@@ -232,7 +232,7 @@ export async function makeView(canvas,video) {
   function resize(){
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt((matchMedia('(pointer:coarse)').matches?1850000:8294400)/(innerWidth*innerHeight)))*ratio*renderScale)
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(Math.min(budget,matchMedia('(pointer:coarse)').matches?1850000:8294400)/(innerWidth*innerHeight)))*ratio*renderScale)
     renderer.setSize(innerWidth,innerHeight,false)
   }
   function configure(v){
@@ -249,9 +249,10 @@ export async function makeView(canvas,video) {
     reflections=v.reflections;stamp=-Infinity
     reflected.setSize(384*(reflections||1),216*(reflections||1))
     fx.configure(v)
-    const next=v.resolution/100
-    if(renderScale!==next||ratio!==1){
-      renderScale=next;ratio=1;resize()
+    detail=v.detail??({low:2.2,medium:1.4,high:.8}[v.preset]??.6)
+    const next=v.resolution/100,pixels=v.pixels??8294400
+    if(renderScale!==next||ratio!==1||budget!==pixels){
+      renderScale=next;ratio=1;budget=pixels;resize()
     }
   }
 
@@ -261,9 +262,17 @@ export async function makeView(canvas,video) {
   let stamp=-Infinity,lastFov=0
   if(video)configure(video)
   resize();addEventListener('resize',resize)
+  const wetEye=new V(),wetAngle=new T.Quaternion(),frustum=new T.Frustum(),clip=new T.Matrix4()
+  // The river runs along x. Outside the district the open sea starts, which only matters near the shore.
+  const strips=[[-3000,3000,-96,96],[828,3000,-3000,3000],[-3000,-828,-3000,3000]].map(([a,b,c,d])=>new T.Box3(new V(a,-7,c),new V(b,1,d)))
+  function riverInView(){
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const flooded=scene.userData.flood?.open>0
+    return flooded||strips.some((s,i)=>(!i||Math.abs(camera.position.x)>420)&&frustum.intersectsBox(s))
+  }
   function render(time,where,speed=0,turn=0,velocity){
     const updateShelter=dirty
-    select(camera,renderer.domElement.height,.6)
+    select(camera,renderer.domElement.height,detail)
     if(weather.update(time))dirty=true
     weather.hide()
     const uniforms=water.material.uniforms
@@ -284,9 +293,10 @@ export async function makeView(canvas,video) {
     }
     refStrength.value=!reflections||scene.userData.inTunnel?0:1-T.MathUtils.smoothstep(Math.abs(where.z),110,225)
     if(refStrength.value===0)stamp=-Infinity
-    else if(time<stamp||time-stamp>=1/(reflections===2?45:28)||
-      camera.position.distanceToSquared(refEye)>2.25||Math.abs(camera.quaternion.dot(refAngle))<.99972||
-      Math.abs(camera.fov-lastFov)>1||mirror.aspect!==camera.aspect){
+    // The picture is kept together with the matrix that made it, so it stays in place on the water between two samples.
+    else if(riverInView()&&(time<stamp||time-stamp>=1/(reflections===2?32:22)||
+      camera.position.distanceToSquared(refEye)>90||Math.abs(camera.quaternion.dot(refAngle))<.9994||
+      Math.abs(camera.fov-lastFov)>2||mirror.aspect!==camera.aspect)){
       stamp=time;lastFov=camera.fov;refEye.copy(camera.position);refAngle.copy(camera.quaternion)
       camera.getWorldDirection(dir)
       camUp.set(0,1,0).applyQuaternion(camera.quaternion)
@@ -302,10 +312,33 @@ export async function makeView(canvas,video) {
       water.visible=false;renderer.setRenderTarget(reflected);renderer.render(scene,mirror);renderer.setRenderTarget(null)
       skybox.position.copy(camera.position);water.visible=true
     }
-    if(scene.userData.rain)scene.userData.rain.render(renderer,camera,skybox,water,where,reflections)
+    // The wet road uses the same scheme. Taking turns keeps both mirrors out of the same frame.
+    if(scene.userData.rain&&(time<wetStamp||stamp!==time&&time-wetStamp>=1/(reflections===2?32:22)||time-wetStamp>.09||
+      camera.position.distanceToSquared(wetEye)>90||Math.abs(camera.quaternion.dot(wetAngle))<.9994)){
+      wetStamp=time;wetEye.copy(camera.position);wetAngle.copy(camera.quaternion)
+      scene.userData.rain.render(renderer,camera,skybox,water,where,reflections)
+    }
     weather.rain(renderer,camera,updateShelter)
     scene.userData.frameInfo=fx.render(scene,camera,speed,turn,dusk.value,time)
     weather.hide()
+  }
+  /** Time in ms that this machine needs for the city itself, measured offscreen at a fixed small size. */
+  function measure(){
+    const target=new T.WebGLRenderTarget(960,540,{type:T.HalfFloatType}),eye=camera.clone(),pixel=new Uint16Array(4),prior=renderer.getRenderTarget()
+    eye.clearViewOffset();eye.aspect=16/9;eye.fov=61;eye.updateProjectionMatrix()
+    eye.position.set(0,60,320);eye.rotation.set(-.1,-.575,0,'YXZ');eye.updateMatrixWorld()
+    select(eye,540,detail)
+    const shadows=renderer.shadowMap.needsUpdate;renderer.shadowMap.needsUpdate=false
+    let best=Infinity
+    try{
+      for(let i=0;i<4;i++){
+        const from=performance.now()
+        renderer.setRenderTarget(target);renderer.render(scene,eye)
+        renderer.readRenderTargetPixels(target,0,0,1,1,pixel)
+        if(i)best=Math.min(best,performance.now()-from)
+      }
+    }finally{renderer.setRenderTarget(prior);renderer.shadowMap.needsUpdate=shadows;target.dispose()}
+    return best
   }
   // All programs of a scene at once on the driver's own threads. The render target only selects the linear-light variants.
   function compile(root,target=root){
@@ -315,11 +348,15 @@ export async function makeView(canvas,video) {
   }
   // The first shadow of the city needs a drawn depth map: PCF samplers must never see an empty fallback texture.
   const prime=primer(renderer,scene,camera,reflected,compile,()=>{lastShadow=-Infinity;dirty=true})
-  const drawn=new WeakSet()
+  let drawn=new WeakSet()
   /** Gets the world (and the given detached roots) onto the GPU while a menu covers it. rush() finishes it without pauses. */
   async function warm(roots=[]){
     await prime.run([...(scene.userData.flightPrograms||[]),...roots],drawn)
     fx.warmClouds(scene,camera)
   }
-  return {scene,camera,renderer,render,configure,sunset,warm,rush:prime.rush,compile,weather,get dusk(){return dusk.value===1},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(s!==ratio){ratio=s;resize()}}}
+  /** After a lost context three.js uploads everything again on demand. Shadows and mirrors have to start over. */
+  function restore(){drawn=new WeakSet();lastShadow=stamp=wetStamp=-Infinity;dirty=true}
+  const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
+  const gpu=String(gl.getParameter(info?info.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'')
+  return {gpu,measure,restore,scene,camera,renderer,render,configure,sunset,warm,rush:prime.rush,compile,weather,get dusk(){return dusk.value===1},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(s!==ratio){ratio=s;resize()}}}
 }

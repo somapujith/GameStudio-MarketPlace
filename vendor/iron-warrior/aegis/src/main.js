@@ -5,6 +5,7 @@ import {deck33} from './deck33.js'
 import {invasion33} from './invasion33.js'
 import {gamepad32} from './gamepad32.js'
 import {makeOptions,readOptions} from './settings32.js'
+import {governor,levels,levelFor,levelFrom} from './governor.js'
 import {arcs} from './arc31.js'
 import {works} from './hydro30.js'
 import {mountExpand,mountView} from './sl/controls.js'
@@ -107,13 +108,13 @@ async function launch(){
  let mode='home',time=0,suit=0,yaw=0,pitch=-.066,turn=0,bank=0,flying=true,landed=false
  let lmb=false,rmb=false,boost=0,aim=0,fire=0,shotDelay=0,hand=0,shockCD=0,power=1,lockedOut=false
  let shake=0,glare=0,notice=0,hints=0,kit=suits[0],ramDelay=0,hitCount=0
- let since=0,frameCount=0,scale=1,shakeTime=0,lastfps=60
+ let shakeTime=0
  let wingCarry=false
  let deckLoad=0,launchAssist=false,tracking=0,opening=0,launchChase=0,launchAge=5
  const launchTip='Hold W + Shift   /   Lean and launch',jumpTip='Take off with Space, then tap U'
  const padLaunch='Left stick ↑ + RB   /   Lean and launch',psLaunch=padLaunch.replace('RB','R1')
  const padJump='Take off with A, then LB + LT',psJump='Take off with ✕, then L1 + L2'
- let touch,carrier,deckFight,invasion,encounterVisible=false
+ let touch,carrier,deckFight,invasion,encounterVisible=false,fightTier='high'
  const hintFor=(keys,ps,xbox)=>touch?.enabled?(keys===launchTip?'Push the stick fully forward to launch':'Tap Lift, then Moves'): document.body.dataset.input==='gamepad'?document.body.dataset.pad==='ps'?ps:xbox:keys
  let practiceStart=false,padOpen=true,nextPadCheck=0
  let brace=0,braceTimer=0,preload=0,lastGust=-20
@@ -280,7 +281,7 @@ async function launch(){
  deckFight=deck33(scene,carrier,{notify,dead:()=>actions.dead,
    hurt:(n,from,d)=>actions.hurt(n,d??pos.clone().sub(from).normalize()),
    sound:name=>sound.combat(name),spark:(p,c)=>fx.flash(p,c,1,.1)})
- invasion=invasion33(scene,{camera,notify,ground:land.ground,quality:()=>model.video.preset,
+ invasion=invasion33(scene,{camera,notify,ground:land.ground,quality:()=>fightTier,
    phone:()=>touch?.enabled??false,
    block:(o,d,l,r)=>blocks.ray(o,d,l,r),
    support:(o,d,l)=>blocks.ray(o,d,l,0)??city.ray(o,d,l,0,true),
@@ -403,14 +404,14 @@ async function launch(){
    else if(patrol&&!actions.incidents.active){course.clear();streetStart();pitch=-.075;actions.start(yaw)}
    else if(mode==='home'&&!renew)startFreeFlight()
    if(mode==='home')setLighting(lighting)
-   mode='play';document.body.dataset.mode=mode;stats.anchor()
+   mode='play';document.body.dataset.mode=mode;stats.anchor();quality.begin()
    if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
    if(!actions.dead)requestLock()
  }
  function pause(){
    if(mode!=='play')return
    if(pier.riding)leaveRide()
-   mode='pause';document.body.dataset.mode=mode;clearKeys();stats.flush()
+   mode='pause';document.body.dataset.mode=mode;clearKeys();stats.flush();remember()
    if(document.pointerLockElement===canvas)document.exitPointerLock()
    by('meridian').disabled=carrier.falling||carrier.wrecked||actions.dead
    by('meridian').querySelector('small').textContent=carrier.falling||carrier.wrecked?'Skyport down':'Visit the skyport'
@@ -472,7 +473,12 @@ async function launch(){
    if(course.active)course.update(0,eye(),camera)
  }
  by('meridian').onclick=()=>{play();visitMeridian()}
- by('invasion').onclick=()=>play(false,true,false,false,true)
+ async function fleetIn(){
+   if(fleetReady())return true
+   try{notify('Downloading the invasion fleet',4);await loadFleet();return true}
+   catch{notify('The invasion could not be downloaded   /   Check your connection',3);return false}
+ }
+ by('invasion').onclick=async()=>{if(await fleetIn())play(false,true,false,false,true)}
  function visitPier(){
    if(!freeRoam())return notify('Northstar Pier   /   Switch to Free flight',2.1)
    if(actions.busy||rupture)return notify('Finish your move first',1.2)
@@ -1247,17 +1253,29 @@ async function launch(){
  const meter=by('meter19')
  let msTotal=0,frames=0
  meter.hidden=new URLSearchParams(location.search).get('fps')!=='1'&&!model.video.meter
- let recovery=0,lastVideo=''
+ let lastVideo='',tier='ultra'
+ // The size of an invasion depends on the quality. Settle it when the mission starts, not in the middle of the fight.
+ const levelKey='iron-warrior.level',memory=(()=>{try{return JSON.parse(localStorage.getItem(levelKey))}catch{}})()
+ const known=memory?.gpu===view.gpu&&levels[memory.level]?memory.level:null
+ const quality=governor({start:known??levelFor(view.gpu),apply(index,scale,chosen){
+   const v=model.video,level=levels[index]
+   if(!level&&!chosen){view.scale(scale);return}
+   if(level)for(const k of ['resolution','shadows','aa','reflections','clouds','occlusion','bloom'])v[k]=level[k]
+   tier=level?.tier??v.preset
+   view.configure(level??v)
+   if(mode!=='play'||!invasion.active)fightTier=tier==='low'&&level?'medium':tier
+   scene.userData.crowdDetail=level?.crowd??({low:.35,medium:.6}[tier]??1)
+   fx.quality(tier);hero.quality?.(tier)
+ }})
+ function remember(){if(quality.auto)try{localStorage.setItem(levelKey,JSON.stringify({gpu:view.gpu,level:quality.level}))}catch{}}
  function graphics(v){
-   const key=JSON.stringify({...v,meter:false})
+   const key=JSON.stringify(v.preset==='auto'?[v.adaptive,v.limit]:{...v,meter:false})
    if(lastVideo===key)return
    lastVideo=key
-   scale=1;since=frameCount=recovery=0
-   view.configure(v)
-   fx.quality(v.preset);hero.quality?.(v.preset)
+   quality.choose(v)
    if(mode==='pause')view.render(time,pos,0,0,vel)
  }
- const options=makeOptions({model,sound,graphics,muted:syncMute,
+ const options=makeOptions({model,sound,graphics,muted:syncMute,tier:()=>tier,
    meter:on=>{meter.hidden=!on;msTotal=frames=0},
    before:()=>{if(mode==='play')pause();clearKeys()}})
  const pad=gamepad32({mode:()=>mode,riding:()=>!!pier.riding,dead:()=>actions.dead,
@@ -1284,6 +1302,7 @@ async function launch(){
    const near=new V(-166,31,-997)
    pier.update(0,near,0);pier.drawGuests(near,camera)
    core??=view.warm([hero.root,...(touch.enabled?[]:[deckFight.preflight()])])
+   if(known===null)core.then(()=>{if(quality.auto&&mode==='home')quality.level=levelFrom(levelFor(view.gpu),view.measure())}).catch(()=>{})
    host??=core.then(()=>loadFleet()).then(async()=>{const roots=touch.enabled?[]:invasion.prepare();if(roots.length)await view.warm(roots)})
    loadSounds().catch(e=>console.warn('Iron Warrior sounds:',e.message))
    core.catch(e=>console.warn('Iron Warrior warm-up:',e.message));host.catch(e=>console.warn('Iron Warrior fleet:',e.message))
@@ -1300,12 +1319,12 @@ async function launch(){
    waiting=true;view.rush();if(label)label.textContent='Preparing the city'
    try{
      await job.catch(()=>{})
-     if(fleet&&!fleetReady())await loadFleet()
-   }catch{notify('The invasion could not be downloaded   /   Check your connection',3);return false}
-   finally{waiting=false;if(label)label.textContent=was}
+     if(fleet&&!await fleetIn())return false
+   }finally{waiting=false;if(label)label.textContent=was}
    return mode==='home'
  }
- if(!stepping)preflight()
+ if(stepping)await Promise.all([loadFleet(),loadSounds()])
+ else preflight()
  by('start').disabled=false;by('start').firstElementChild.textContent='Free flight'
  document.body.dataset.mode=mode
  function drawMeter(dt){
@@ -1317,23 +1336,32 @@ async function launch(){
    meter.innerHTML='<strong>'+Math.round(1000/ms)+' FPS</strong><span>'+ms.toFixed(1)+' ms</span><span>'+canvas.width+' × '+canvas.height+'</span>'
    frames=msTotal=0
  }
- let prev=performance.now()
+ let prev=performance.now(),touched=0,lost=false
+ for(const type of ['pointermove','pointerdown','keydown','wheel','touchstart'])addEventListener(type,()=>{touched=performance.now()},{passive:true})
+ // Menus never need the full rate: 60 while the player turns the armor or changes something, 30 while it only stands there.
+ const uncapped=DEBUG&&location.hash==='#uncapped'
+ const rate=stamp=>uncapped?0:mode==='play'?model.video.limit:mode==='pause'?30:Math.min(model.video.limit||60,stamp-touched<4000||!hero.ready?60:30)
+ canvas.addEventListener('webglcontextlost',()=>{
+   if(lost)return
+   lost=true;pause()
+   const box=by('error');box.textContent='The graphics driver was reset. Restoring the city.';box.hidden=false
+ })
+ canvas.addEventListener('webglcontextrestored',()=>{
+   view.restore();lost=false
+   view.warm([hero.root]).catch(e=>console.warn('Iron Warrior restore:',e.message)).then(()=>{by('error').hidden=true;if(mode==='pause')view.render(time,pos,0,0,vel)})
+ })
+ // Give the memory back at once when the player leaves. A page kept for the back button keeps its context.
+ addEventListener('pagehide',e=>{
+   remember()
+   if(e.persisted||stepping)return
+   lost=true;view.renderer.dispose();view.renderer.forceContextLoss()
+ })
  function frame(stamp){
+   if(!stepping&&(lost||!quality.due(stamp,rate(stamp)))){requestAnimationFrame(frame);return}
    const raw=Math.max(.0001,(stamp-prev)*.001);prev=stamp
    pad.poll(raw)
    drawMeter(raw)
-   if(!stepping&&mode==='play'&&model.video.adaptive&&!document.hidden){
-     since+=Math.min(.1,raw);frameCount++
-     if(since>=1.6){
-       lastfps=frameCount/since
-       recovery=lastfps>=58?recovery+1:0
-       const floor=Math.min(1,50/model.video.resolution)
-       if(lastfps<49&&scale>floor)scale=Math.max(floor,scale-(lastfps<31?.2:.1))
-       else if(recovery>=3&&scale<1){scale=Math.min(1,scale+.05);recovery=0}
-       view.scale(scale)
-       frameCount=since=0
-     }
-   }
+   if(!stepping&&mode==='play')quality.tick(raw)
    // Motion is substepped at 60 Hz. Keep the time of slow frames, but
    // never integrate an entire background-tab suspension on return.
    const dt=Math.min(.2,raw)*(stutter>0?.11:1)
@@ -1410,7 +1438,7 @@ async function launch(){
  }
  addEventListener('resize',()=>{if(mode==='pause')view.render(time,pos)})
  if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,visitMeridian,sound,options,pad,fx,projectiles,works30,pier,stats,acro,bay,port,actions,setSuit,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,play,pause,pose,motion,cameraFrame,shoot,step(sec){frame(prev+sec*1000)},
-  look(a,b){yaw=a;pitch=b}, setFly(v){flying=v},state:()=>({mode,suit,dusk:view.dusk,wingCarry,launchAssist,kneel,flare,brace,glideAge,glidePose,glidePrep,glideSide,combat:actions.stats(),equipment:gear.stats(),hitCount,drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,maneuver:acro.name||aero.label,position:pos.toArray(),speed:vel.length(),flying,landed,power,boost,shockCD,time,yaw,pitch,scale,lastfps,render:{...scene.userData.frameInfo},mem:{...view.renderer.info.memory}})}
+  look(a,b){yaw=a;pitch=b}, setFly(v){flying=v},state:()=>({mode,suit,dusk:view.dusk,wingCarry,launchAssist,kneel,flare,brace,glideAge,glidePose,glidePrep,glideSide,combat:actions.stats(),equipment:gear.stats(),hitCount,drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,maneuver:acro.name||aero.label,position:pos.toArray(),speed:vel.length(),flying,landed,power,boost,shockCD,time,yaw,pitch,scale:quality.scale,level:quality.level,render:{...scene.userData.frameInfo},mem:{...view.renderer.info.memory}})}
  if(!stepping)requestAnimationFrame(frame)
 }
 addEventListener('error',event=>{

@@ -602,7 +602,7 @@ function figures(scene) {
       if(p.distance<=68)nearby.push(p)
       if(p.distance<29)close++
     }
-    const free=239_900-base*list.length
+    const free=239_900*(scene.userData.crowdDetail??1)-base*list.length
     if(nearby.length*articulated+close*detailed<=free)return
     const faces=min(close,Math.floor(free/(detailed+3.3*articulated)))
     const bodies=Math.floor((free-faces*detailed)/articulated)

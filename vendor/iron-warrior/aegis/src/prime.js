@@ -10,7 +10,8 @@ export function primer(renderer,scene,camera,target,compile,shadowsDirty){
  const eye=new T.PerspectiveCamera(80,1.78,.07,4200)
  eye.layers.set(LAYER)
  const frame=()=>new Promise(done=>{
-   if(!hurry&&!document.hidden){requestAnimationFrame(done);return}
+   // In a hidden tab this waits: nothing is drawn until the player comes back.
+   if(!hurry||document.hidden){requestAnimationFrame(done);return}
    const c=new MessageChannel();c.port1.onmessage=done;c.port2.postMessage(0)
  })
  function draw(batch){
