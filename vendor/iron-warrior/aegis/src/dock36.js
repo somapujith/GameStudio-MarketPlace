@@ -116,7 +116,7 @@ export function createDock(scene,{hero,fx,sound,kit,notify,done}){
     await hero.dress.meet()
     if(!hero.dress.figure)return
     const bones=new T.Skeleton([new T.Bone()]),stage=new T.Group()
-    for(const {geometry,material} of hero.dress.figure.parts){const m=new T.SkinnedMesh(geometry,material);m.bind(bones,new T.Matrix4());m.castShadow=m.receiveShadow=true;stage.add(m)}
+    for(const {geometry,material} of hero.dress.figure.parts){const m=new T.SkinnedMesh(geometry,material);m.bind(bones,new T.Matrix4());m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.boundingSphere=geometry.boundingSphere;stage.add(m)}
     await warm([stage]);bones.dispose()
   }
   function slide(){for(const leaf of leaves)leaf.position.x=X+leaf.userData.s*(.61+1.08*doors)}
