@@ -5,6 +5,7 @@ const bit=n=>1<<n
 const buttons=['Space','KeyC','KeyJ','KeyK',null,'ShiftLeft','beam','pulse',null,'KeyP','AltLeft','Tab','Digit1','Digit3','Digit4','Digit2','KeyW','KeyS','KeyA','KeyD']
 const shifted=['KeyV','KeyE','KeyL','KeyT',null,'ShiftLeft','KeyU','KeyB',null,'KeyP','KeyZ','KeyF','Digit5','KeyQ','KeyX','Digit6']
 const travel=['KeyI','KeyG','KeyN','KeyO']
+const music=[[4,'BracketLeft'],[5,'BracketRight'],[3,'Backslash']]
 const ps=['×','○','□','△','L1','R1','L2','R2','Create','Options','L3','R3']
 const xbox=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS']
 const caps=(family,label)=>family==='ps'?(label==='DualShock 4'?ps.map((x,i)=>i===8?'Share':x):ps):xbox
@@ -344,7 +345,7 @@ function panelInput(doc,key,rotate,ctx,pressed,held,dt,right,repeat){
    if(doc.activeElement!==by('equipArmor'))focus(by('equipArmor'))
    return
  }
- const list=controls(scope)
+ const list=[...controls(scope),...(modal?[]:controls(by('iw-music')))]
  const current=list.includes(doc.activeElement)?doc.activeElement:
    (!modal&&list.includes(by('start'))?by('start'):list[0])
  if(!current)return
@@ -420,6 +421,8 @@ export function gamepad32({
      if(hit(8))backTap=true
      if((last&bit(8))&&!(bits&bit(8))&&backTap){tap('KeyH');return}
      if(bits&bit(8)){
+       // View + LB / RB / Y: previous song, next song, play or pause.
+       for(const [i,code] of music)if(hit(i)){backTap=false;tap(code);clear();mask|=bits;return}
        for(let i=12;i<16;i++)if(hit(i)){
          backTap=false;tap(travel[i-12]);clear();mask|=bits;return
        }

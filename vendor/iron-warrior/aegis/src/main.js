@@ -21,6 +21,7 @@ import {makeCourse} from './course.js'
 import {effects} from './effects.js'
 import {equipment} from './modules22.js'
 import {audio} from './sound.js'
+import {mountMusic} from './iron-music.js'
 import {terrain} from './terrain.js'
 import {makePier} from './pier25.js'
 import {makeRain} from './street.js'
@@ -1252,6 +1253,7 @@ async function launch(){
      else if(mission==='course')play(true)
      else play()
    }})
+ mountMusic({sound,mode:()=>mode})
  setSuit(savedSuit(),true);menu()
  pose(.8);cameraFrame(.01);view.showcase(bay.scene)
  function preflight(){
