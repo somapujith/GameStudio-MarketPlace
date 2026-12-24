@@ -50,9 +50,11 @@ export function primer(renderer,scene,camera,target,compile,shadowsDirty){
    for(let i=0;i<list.length;i+=BATCH*(hurry?6:1)){
      await frame()
      const batch=list.slice(i,i+BATCH*(hurry?6:1)),added=guests.filter(r=>batch.some(o=>{for(let p=o;p;p=p.parent)if(p===r)return true}))
+     // The pilot stands in the armory meanwhile: borrow it for this draw only.
+     const homes=added.map(r=>r.parent)
      for(const r of added)scene.add(r)
      draw(batch)
-     for(const r of added)scene.remove(r)
+     added.forEach((r,i)=>homes[i]?homes[i].add(r):scene.remove(r))
    }
    shadowsDirty()
  }

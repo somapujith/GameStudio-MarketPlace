@@ -115,7 +115,7 @@ async function round(n){
 }
 function videoFor(name){
  const v={low:[60,0,0,0,0,false,false],medium:[75,1,0,1,1,false,true],high:[90,2,2,1,2,true,true],ultra:[100,3,4,2,2,true,true]}[name==='auto'?'ultra':name];
- return {preset:name==='auto'?'ultra':name,...Object.fromEntries(['resolution','shadows','aa','reflections','clouds','occlusion','bloom'].map((k,i)=>[k,v[i]])),adaptive:!args.fixed,meter:false,...(args.video?JSON.parse(args.video):{})};
+ return {preset:name==='auto'?'ultra':name,...Object.fromEntries(['resolution','shadows','aa','reflections','clouds','occlusion','bloom'].map((k,i)=>[k,v[i]])),limit:60,adaptive:!args.fixed,meter:false,...(args.video?JSON.parse(args.video):{})};
 }
 const all=[];
 for(let n=0;n<rounds;n++){
