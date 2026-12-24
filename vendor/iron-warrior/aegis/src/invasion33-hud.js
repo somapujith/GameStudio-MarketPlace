@@ -20,8 +20,8 @@ export function invasionHud(camera){
  const p=new Vector3()
  // Bars ease on the HUD clock, so a hit never starts a CSS transition.
  const levels=new Float32Array(6)
- let then=-1,lock=null,ship=null,ttl=0
- function reset(){if(!root.hidden)endBrief();root.hidden=true;then=-1;lock=null;ship=null;ttl=0}
+ let then=-1,lock=null,ship=null,ttl=0,wonAt=0,lines=null
+ function reset(){if(!root.hidden)endBrief();root.hidden=true;then=-1;lock=null;ship=null;ttl=0;wonAt=0;lines=null;win.hidden=false}
  reset()
  function paint(towers,phase,eye,links,kills,age,portal,units,charge,elapsed){
    if(age-then<1/36&&phase===root.dataset.phase)return
@@ -33,7 +33,7 @@ export function invasionHud(camera){
    if(phase==='won'){
      endBrief()
      win.lastElementChild.textContent=document.body.classList.contains('touch33')?'Open the pause menu to play it again':'Press R to play it again'
-     win.querySelector('small').textContent=kills+' ships and walkers down in '+Math.floor(age/60)+':'+String(Math.floor(age%60)).padStart(2,'0')
+     win.querySelector('small').textContent=lines?lines.join('\n'):kills+' ships and walkers down in '+Math.floor(age/60)+':'+String(Math.floor(age%60)).padStart(2,'0')
      return
    }
    const closing=phase==='closing',core=towers[6]
@@ -101,5 +101,7 @@ export function invasionHud(camera){
      }
    }
  }
- return {reset,paint,dispose(){root.remove()}}
+ return {reset,paint,report(text){lines=text;win.querySelector('small').textContent=text.join('\n')},
+  // The result leaves the middle of the view after a while, the city is open again.
+  fade(dt){if((wonAt+=dt)>11)win.hidden=true},dispose(){root.remove()}}
 }

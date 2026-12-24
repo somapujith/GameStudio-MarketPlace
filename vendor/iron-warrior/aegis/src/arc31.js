@@ -28,8 +28,7 @@ export function arcs(scene,trace,impact){
     return true
   }
   // Shoulder contacts stay synchronous. Only their light accumulates age.
-  function volley(from,to,n,color,hit,emitter){
-    if(emitter)emitter.userData.cast=emitter.userData.poseTime
+  function volley(from,to,n,color,hit){
     visuals().volley(from,to,n,color,hit)
     fx.draw(pool)
   }

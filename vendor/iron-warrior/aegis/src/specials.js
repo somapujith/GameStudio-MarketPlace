@@ -12,7 +12,7 @@ function fillRod(mesh,a,b,r){
   mesh.scale.set(r,u.length(),r)
   mesh.quaternion.setFromUnitVectors(up,u.normalize())
 }
-export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
+export function specials({scene,hero,sound,fx,trace,hit,assist,combat}){
  const group=new T.Group();scene.add(group)
  const ball=new T.IcosahedronGeometry(1,2)
  const ring=new T.TorusGeometry(1,.018,6,40)
@@ -82,7 +82,7 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
    const finish=span?clamp((end-prior.phase)/span,0,1):1
    const travel=(range+Math.max(pose.arm,prior.arm))*Math.abs(turn)+center.distanceTo(prior.center)
    const steps=Math.max(1,Math.ceil(travel*(finish-begin)/.56))
-   const enemies=patrol?.()??true
+   const enemies=combat()
    for(let j=enter&&finish>begin?0:1;j<=steps;j++){
      const f=T.MathUtils.lerp(begin,finish,j/steps)
      const theta=prior.angle+turn*f,arm=T.MathUtils.lerp(prior.arm,pose.arm,f)
@@ -99,12 +99,13 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
        dir.y=-.043;dir.normalize()
        const h=trace(a,dir,range,.13,true)
        if(h){
+         const foe=h.enemy??h.foe
          // One contact per opponent and per hand. Space out scenery
          // cuts independently so frame rate cannot multiply damage.
-         if(h.enemy&&!blade.struck.has(h.enemy)){
-           blade.struck.add(h.enemy);reports.sweepHits++
+         if(foe&&!blade.struck.has(foe)){
+           blade.struck.add(foe);reports.sweepHits++
            hit({...h,dir,radius:2.4,damage:47,type:'sweep'})
-         }else if(!h.enemy&&t-blade.cut>=.046&&(blade.cut<0||blade.last.distanceToSquared(h.point)>5.76)){
+         }else if(!foe&&t-blade.cut>=.046&&(blade.cut<0||blade.last.distanceToSquared(h.point)>5.76)){
            blade.cut=t;blade.last.copy(h.point);reports.sweepCuts++
            hit({...h,dir,radius:2.4,damage:47,type:'sweep'})
          }
@@ -272,7 +273,7 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
        const d=aim(r.pos,heading,camera,250,true)
        const h=trace(r.pos,d,250,0,true)
        if(h)r.goal.copy(h.point);else r.goal.copy(r.pos).addScaledVector(d,250)
-       if(!h?.enemy)r.goal.addScaledVector(lateral,sign*(1+i*.36)).addScaledVector(up,(i%3-1)*1.6)
+       if(!h?.enemy&&!h?.foe)r.goal.addScaledVector(lateral,sign*(1+i*.36)).addScaledVector(up,(i%3-1)*1.6)
        r.vel.copy(d).multiplyScalar(15).addScaledVector(up,8+(i%3)*3).addScaledVector(lateral,sign*10)
        r.o.scale.set(.075,.075,.27);fx.flash(r.pos,0xffe6aa,1,.11);sound.combat('salvo',sign)
      }
@@ -286,7 +287,7 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
       axis.copy(r.vel).normalize()
       const h=trace(r.pos,axis,travel+.13,.09,true)
       if(h||r.clock>3.1||meters<travel+.14&&r.clock>.1){
-         if(h||meters<8)hit({point:h?.point??r.goal,normal:h?.normal??axis.clone().negate(),enemy:h?.enemy,dir:axis.clone(),radius:4.15,damage:42,type:'salvo'})
+         if(h||meters<8)hit({...h,point:h?.point??r.goal,normal:h?.normal??axis.clone().negate(),dir:axis.clone(),radius:4.15,damage:42,type:'salvo'})
          r.active=r.o.visible=r.exhaust.visible=false
          continue
       }

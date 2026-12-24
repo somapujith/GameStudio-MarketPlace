@@ -64,7 +64,7 @@ body[data-mode=pause] #menu .conditions button{display:flex!important;justify-co
 #ko{display:grid;place-items:center start;padding:0 var(--iw-pad,var(--pad));background:linear-gradient(90deg,#120605f2 0,#170706d9 38%,#1d09074d 70%,#1d090733);z-index:5}
 #ko>div{width:min(470px,46vw)}
 #ko h2{font-size:clamp(46px,8vh,82px);line-height:.95}
-#ko p{margin:12px 0 26px;font-size:18px;color:#d9c9c5}
+#ko p{margin:12px 0 26px;font-size:18px;color:#d9c9c5;white-space:pre-line}
 #ko .actions{border-bottom:1px solid var(--rule)}
 #ko .actions button{height:54px}
 

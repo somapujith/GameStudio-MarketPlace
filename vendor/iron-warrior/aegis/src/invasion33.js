@@ -1,6 +1,7 @@
 import {PORTAL_Y,RELAY_HP,CAPITAL_HP,deflect} from './altitude36.js'
 import {Vector3 as V,MathUtils,Quaternion,Euler} from 'three'
 import {arrive,reinforcements} from './defense35.js'
+import {invasionRamp} from './ramp33.js'
 import {fleet33,fleetBay33,fleetSpine33} from './fleet33.js'
 import {pick34,multiplier34} from './contacts34.js'
 import {wreck34} from './wreck34.js'
@@ -179,11 +180,11 @@ export function invasion33(scene,hooks={}){
      // Aiming uses animated triangles. Keep body movement and area sweeps cheap.
      if(!body&&u.matrix34&&r<.2){
        const h=pick34(u,o,d,len)
-       if(h){hit=h;continue}
+       if(h){hit=h;hit.foe=u;continue}
        if(r===0)continue
      }
      const h=u.hull?hullHit(u,o,d,len,r):cylinder(o,d,len,u,r)
-     if(h)hit={...h,unit:u}
+     if(h)hit={...h,unit:u,foe:u}
    }
    return hit
  }
@@ -212,7 +213,7 @@ export function invasion33(scene,hooks={}){
  }
  function kill(u){
    u.hp=0;u.attack=0;u.death=.001
-   kills++
+   kills++;hooks.defeated?.({capital:1500,fighter:300,bike:180}[u.kind]??90,u.kind==='capital')
    if(u.kind==='capital'){
      wrecks.kill(u)
      u.death=1
@@ -292,7 +293,7 @@ export function invasion33(scene,hooks={}){
  function sever(t){
    for(const u of units)if(u.post===t){u.post=null;u.guard=false}
    const top=t.pos.clone();top.y+=t.height*.78
-   burst(top,t.core?3:1.8)
+   burst(top,t.core?3:1.8);hooks.relay?.(t.core)
    hooks.cue?.(t.core?'chest':'unlink')
    if(t.core){
      phase='closing';closing=.001;lock.charge=0
@@ -305,6 +306,16 @@ export function invasion33(scene,hooks={}){
      hooks.cue?.('charge')
      watch(towers[6]);next=min(next,1.05)
    }else hooks.notify?.('Relay offline  /  '+links+' left',1.2)
+ }
+ // Hits have to read on the target. Infantry is shoved back and drops its
+ // shot, small craft lurch and only a heavy hit spoils their aim.
+ function stagger(u,force,point,dir){
+   if(u.ground||force>u.hp*.3){u.attack=0;u.cool=max(u.cool,u.ground?.7:.9)}
+   const push=u.shove??=new V()
+   if(dir)push.copy(dir).setY(0)
+   if(!dir||push.lengthSq()<.01)push.subVectors(u.pos,point).setY(0)
+   if(push.lengthSq()<.01)push.set(sin(u.seed),0,cos(u.seed))
+   push.setLength(min(u.ground?13:9,3+force*.3));u.jolt=.4
  }
  function damage(point,radius=1,dir,contact=null){
    if(!live()||!Number.isFinite(radius)||radius<0)return 0
@@ -339,6 +350,7 @@ export function invasion33(scene,hooks={}){
        t.hp=max(0,t.hp-force*(direct?multiplier34(t,contact.zone):1)*(1-.64*gap/reach))
        if(t.maxHp&&!t.core)t.stage=t.hp<=t.maxHp/3?2:t.hp<=t.maxHp*2/3?1:0
        count++
+       if(t.kind&&t.hp&&t.kind!=='capital')stagger(t,force,point,dir)
        if(t.core&&!t.restored&&t.hp<=t.maxHp*.5){
          t.hp=t.maxHp*.5
          restoreShield(t)
@@ -524,7 +536,7 @@ export function invasion33(scene,hooks={}){
      if(hooks.crater?.(end,12,fwd))cityHits++
      burst(end,1.3)
    }else if(!hit&&grace<=0&&eye.distanceToSquared(end)<(big?6:close?2.6:1.8)**2){
-     const lost=hooks.hurt?.(cfg.impact,fwd)
+     const lost=hooks.hurt?.(cfg.impact*invasionRamp(age,towers[6].restored).damage,fwd)
      damageTaken+=Number(lost)||0
      grace=.46
    }
@@ -536,7 +548,7 @@ export function invasion33(scene,hooks={}){
       orb.t+=dt/orb.duration
       if(orb.t<1)continue
       if(grace<=0&&!orb.blocked&&eye.distanceToSquared(orb.to)<2.1**2){
-        damageTaken+=Number(hooks.hurt?.(roster.archer.impact,orb.dir))||0
+        damageTaken+=Number(hooks.hurt?.(roster.archer.impact*invasionRamp(age,towers[6].restored).damage,orb.dir))||0
         grace=.46
       }
       orbs.splice(i,1)
@@ -627,6 +639,10 @@ export function invasion33(scene,hooks={}){
         x=eye.x+1.26*sin(angle);z=eye.z+1.26*cos(angle)
       }
    }
+   if(u.shove?.lengthSq()>.04){
+     x+=u.shove.x*dt;z+=u.shove.z*dt
+     u.shove.multiplyScalar(Math.exp(-6*dt))
+   }
    if(abs(z)<73)z=Math.sign(u.dest.z)*73
    const y=ground(x,z)
    if(abs(y-p.y)<1.9){
@@ -683,6 +699,11 @@ export function invasion33(scene,hooks={}){
    }
    p.addScaledVector(delta,dt*u.speed/max(.001,len))
    if(big)return
+   if(u.jolt>0){
+     u.jolt=max(0,u.jolt-dt)
+     p.addScaledVector(u.shove,dt);u.shove.multiplyScalar(Math.exp(-5*dt))
+     u.roll+=u.side*1.5*u.jolt*sin(u.jolt*26)
+   }
    // Avoid the core and the span of the bridge, including during dives.
    if(abs(p.z)<118&&abs(p.x)<30&&p.y<80)p.y=min(80,p.y+dt*56)
    if(abs(p.z)<118&&abs(p.x)<22&&p.y<74)p.x=(p.x<0?-1:1)*22
@@ -723,7 +744,7 @@ export function invasion33(scene,hooks={}){
      const last=u.attack
      u.attack+=dt/cfg.wind
      if(last<.5&&u.attack>=.5)strike(u,cfg)
-     if(u.attack>=1){u.attack=0;u.cool=cfg.delay*(u.guard?.69:1)}
+     if(u.attack>=1){u.attack=0;u.cool=cfg.delay*(u.guard?.69:1)*invasionRamp(age,towers[6].restored).delay}
    }else if((u.cool-=dt)<=0){
      u.cool=.27
      startAttack(u,cfg)
@@ -733,7 +754,7 @@ export function invasion33(scene,hooks={}){
    if(phase==='idle')return
    const quality=phone?'low':hooks.quality?.()??'high'
    if(phase==='won'){
-      art.remains?.(dt)
+      art.remains?.(dt);hud?.fade(dt)
       fleet.update(dt,units,pos,quality,wrecks.update(dt,units,pos,quality))
       return
    }
@@ -812,7 +833,7 @@ export function invasion33(scene,hooks={}){
    if(phase==='idle'||phase==='won'||closing>=1.94)return false
    return deflect(p,v,portal,min(1,.75+age*.39)*(1-(closing/1.94)**3))
  }
- return {start,prepare,reset,update,ray,target,damage,stats,reject,
+ return {start,prepare,reset,update,report(lines){hud?.report(lines)},ray,target,damage,stats,reject,
    get active(){return phase!=='idle'},get closing(){return phase==='closing'},
    get won(){return phase==='won'},get towers(){return towers},get units(){return units},
    dispose(){reset();wrecks?.dispose();wrecks=null;fleet?.dispose();art?.dispose();hud?.dispose();fleet=art=hud=null}}
