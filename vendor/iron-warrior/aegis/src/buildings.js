@@ -328,6 +328,10 @@ function atlas() {
   // Overwrite it only after those have been painted.
   for(const [i,s] of [7,16,17,18].entries())pixels.set(roomPanel(g,i,rnd),s*n*n*4);
   const tex=new THREE.DataArrayTexture(pixels,n,n,layers);
+  // Average colour of the grime layer, in linear light: what it amounts to beyond a readable distance.
+  const mean=new THREE.Color(0,0,0),texel=new THREE.Color();let seen=0;
+  for(let i=14*n*n*4;i<15*n*n*4;i+=4*37){mean.add(texel.setRGB(pixels[i]/255,pixels[i+1]/255,pixels[i+2]/255,THREE.SRGBColorSpace));seen++}
+  tex.userData.grime=mean.multiplyScalar(1/seen);
   tex.colorSpace=THREE.SRGBColorSpace;
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
   tex.magFilter=THREE.LinearFilter; tex.minFilter=THREE.LinearMipmapLinearFilter;
@@ -387,19 +391,30 @@ function architectureMaterial(scene,field) {
         diffuseColor.rgb *= wall.rgb;
         vec4 burned=scorched(faceWorld);
         diffuseColor.rgb*=burned.a;
-        if(layer.z<10. && layer.z!=-2.){
+        // Texels of the skin below one pixel, per repeat and metre. A finer mip would only shimmer and miss the cache.
+        float away=length(faceWorld-cameraPosition),grainLod=log2(away*.0011*float(textureSize(citySkin,0).x));
+        // The launch tube is dry and swept: neither soot nor puddles in there.
+        vec3 tube=faceWorld-vec3(${runway.x.toFixed(1)},${runway.top.toFixed(1)},0.);
+        float bore=1.+1.86*clamp((133.-tube.z)/116.,0.,1.);
+        bool indoors=abs(tube.x)<6.6*bore&&tube.y>-.4&&tube.y<8.5*bore&&tube.z>${runway.exit.toFixed(1)}&&tube.z<${runway.apron.toFixed(1)};
+        if(!indoors && layer.z<10. && layer.z!=-2.){
           // Rain washes soot down the wall. The streaks are long and faint high
           // up and close to a solid splash band where the street begins.
-          vec2 wearCoord=vec2((faceWorld.x+faceWorld.z)*.105,faceWorld.y*-.024);
-          vec3 patina=textureLod(citySkin,vec3(wearCoord,14.),1.2).rgb;
+          // Beyond a readable distance only their average tone is left.
+          vec3 patina=vec3(${(tex.userData.grime??new THREE.Color()).toArray().map(x=>x.toFixed(4))});
+          float legible=1.-smoothstep(105.,170.,away);
+          if(legible>0.){
+            vec2 wearCoord=vec2((faceWorld.x+faceWorld.z)*.105,faceWorld.y*-.024);
+            patina=mix(patina,textureLod(citySkin,vec3(wearCoord,14.),max(1.2,grainLod-3.25)).rgb,legible);
+          }
           diffuseColor.rgb*=mix(vec3(1.),patina*1.17,.86-.42*smoothstep(12.,80.,faceWorld.y));
         }
         // Flat roofs collect dirt in low spots, and the same spots hold water.
         // Welded seams of the membrane show from close by.
         float ponding=0.;
-        if(faceDir.y>.7&&faceWorld.y>6.&&layer.z>=8.&&layer.z<15.){
+        if(!indoors&&faceDir.y>.7&&faceWorld.y>6.&&layer.z>=8.&&layer.z<15.){
           vec2 deck=faceWorld.xz;
-          float low=textureLod(citySkin,vec3(deck*.021+.13,14.),2.).g,mottle=textureLod(citySkin,vec3(deck.yx*.083,14.),1.).g;
+          float low=textureLod(citySkin,vec3(deck*.021+.13,14.),max(2.,grainLod-5.57)).g,mottle=textureLod(citySkin,vec3(deck.yx*.083,14.),max(1.,grainLod-3.59)).g;
           float basin=smoothstep(.40,.62,low*.7+mottle*.3);
           float weld=abs(fract(deck.x*.3)-.5)*3.33,soft=clamp(length(fwidth(deck))*1.2,.03,.6);
           diffuseColor.rgb*=mix(.70,1.10,basin)*(.86+.28*mottle)*(1.-.24*(1.-smoothstep(0.,.03+soft,weld))*(1.-smoothstep(.10,.30,soft)));
@@ -475,9 +490,7 @@ function architectureMaterial(scene,field) {
         outgoingLight*=.61+.39*smoothstep(0.,33.,faceWorld.y);
         // Inside the launch tube only its own running lights reach the ribs:
         // blue strips on the left, amber on the right, one pair per two bays.
-        vec3 tube=faceWorld-vec3(${runway.x.toFixed(1)},${runway.top.toFixed(1)},0.);
-        float bore=1.+1.86*clamp((133.-tube.z)/116.,0.,1.);
-        if(layer.z!=-2.&&abs(tube.x)<6.6*bore&&tube.y>-.4&&tube.y<8.5*bore&&tube.z>${runway.exit.toFixed(1)}&&tube.z<${runway.apron.toFixed(1)}){
+        if(indoors&&layer.z!=-2.){
           vec3 nn=normalize(faceDir);
           float bay=mod(tube.z+2.25,9.)-4.5;
           vec3 toBlue=vec3(-3.*bore-tube.x,4.2*bore-tube.y,-bay),toAmber=vec3(3.*bore-tube.x,4.2*bore-tube.y,-bay);
