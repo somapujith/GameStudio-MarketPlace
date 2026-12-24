@@ -1,6 +1,8 @@
 import {describe,it,expect,beforeAll} from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import manifest from './manifest.js';
 import catalog from './suit-catalog.json';
@@ -34,7 +36,7 @@ describe('Iron Warrior integration',()=>{
       expect(gltf.extensionsRequired||[],suit.id).not.toContain('EXT_meshopt_compression');
       expect(gltf.extensionsRequired||[],suit.id).not.toContain('KHR_draco_mesh_compression');
       expect((gltf.buffers||[]).every(b=>!b.uri||b.uri.startsWith('data:')),suit.id).toBe(true);
-      expect(fs.statSync(path.join(root,'public/iron-warrior/thumbnails',suit.id+'.jpg')).size).toBeGreaterThan(100);
+      expect(fs.statSync(path.join(root,'public/iron-warrior/thumbnails',suit.id+'.webp')).size).toBeGreaterThan(2000);
     }
   });
   it('retains the model authors and source licenses for every selectable suit',()=>{
@@ -45,10 +47,29 @@ describe('Iron Warrior integration',()=>{
   it('builds an external-script game page with the required AEGIS attribution',()=>{
     const html=fs.readFileSync(path.join(root,'public/iron-warrior/index.html'),'utf8');
     const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
-    expect(scripts.some(m=>/src="\.\/runtime\.js"/.test(m[1]))).toBe(true);
+    // The boot script downloads the runtime itself, so its bar can count real bytes.
+    expect(scripts.some(m=>/src="\.\/boot\.js"/.test(m[1]))).toBe(true);
+    expect(html).toContain('data-runtime="./runtime.js" data-bytes="'+fs.statSync(path.join(root,'public/iron-warrior/runtime.js')).size+'"');
+    expect(fs.readFileSync(path.join(root,'public/iron-warrior/boot.js'),'utf8')).toContain('createElement("script")');
     for(const script of scripts)if(!/type="(?:text\/plain|application\/json)"/.test(script[1]))expect(script[2].trim()).toBe('');
     expect(html).toContain('https://github.com/Mnilax/aegis');
     expect(html).toContain('https://x.com/mnilax');
     expect(html).toContain('id="iw-credits-dialog"');
+  });
+  it('ships its data as separate cacheable files instead of text inside the engine',()=>{
+    const base=path.join(root,'public/iron-warrior'),html=fs.readFileSync(path.join(base,'index.html'),'utf8'),engine=fs.readFileSync(path.join(base,'runtime.js'),'utf8');
+    const files=fs.readdirSync(path.join(base,'data'));
+    expect(files.length).toBeGreaterThan(15);
+    for(const file of files){
+      // The hash in the name is what allows an endless cache life.
+      const [,hash]=/\.([0-9a-f]{10})\.(?:bin|jpg|webp)$/.exec(file)||[];
+      const bytes=fs.readFileSync(path.join(base,'data',file));
+      expect(crypto.createHash('sha256').update(bytes).digest('hex').slice(0,10),file).toBe(hash);
+      expect(engine.includes('./data/'+file)||html.includes('./data/'+file),file).toBe(true);
+      if(file.endsWith('.bin'))expect(zlib.gunzipSync(bytes).length,file).toBeGreaterThan(1000);
+    }
+    expect(engine.split(/[^A-Za-z0-9+/]+/).some(s=>s.length>200000)).toBe(false);
+    expect(engine.length).toBeLessThan(4*1024*1024);
+    expect(html.length).toBeLessThan(200*1024);
   });
 });

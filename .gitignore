@@ -24,6 +24,7 @@ WhatsApp Image*
 
 # Rebuilt from the vendored engine by npm run dev / build.
 public/iron-warrior/runtime.js
+public/iron-warrior/boot.js
 public/iron-warrior/runtime.css
 public/iron-warrior/index.html
 public/iron-warrior/data/

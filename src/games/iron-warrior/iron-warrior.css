@@ -1,7 +1,14 @@
-.iron-warrior-game{position:fixed;inset:0;background:#060e18;color:#d7e8ee;isolation:isolate}
-.iron-warrior-game>iframe{display:block;width:100%;height:100%;border:0;background:#060e18}
-.iron-warrior-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:17px;background:#060e18;font-family:'Inter Variable',Arial,sans-serif;text-align:center;padding:24px}
-.iron-warrior-loading>strong{font-size:clamp(24px,4vw,39px);letter-spacing:.13em;font-weight:650}.iron-warrior-loading>p{color:#819eb3;font-size:12px;margin:0 0 12px;line-height:1.7;max-width:50ch}
-.iron-warrior-loading a{color:#a3cbd9;text-decoration:none;font-size:11px;border-bottom:1px solid #496579;padding-bottom:6px}.iron-warrior-loading a:hover{color:white}.iron-warrior-reactor{width:49px;height:49px;border:1px solid #345567;border-top:2px solid #a5e4f0;border-radius:50%;animation:iw-loading-spin 1.4s linear infinite;box-shadow:0 0 30px #7bdce918}
-.iron-warrior-error>strong{font-size:25px;letter-spacing:0}.iron-warrior-error>div{display:flex;align-items:center;gap:22px}.iron-warrior-error button{border:1px solid #cfb086;color:#20170f;background:#d7af75;border-radius:4px;padding:10px 24px;font:inherit;cursor:pointer}
-@keyframes iw-loading-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.iron-warrior-reactor{animation:none}}
+.iron-warrior-game{position:fixed;inset:0;background:#070b0e;isolation:isolate}
+.iron-warrior-game>iframe{display:block;width:100%;height:100%;border:0;background:#070b0e}
+/* The closed bay door. Keep in step with #iw-boot in vendor/iron-warrior/aegis/src/iron-armory.css. */
+.iron-warrior-door{position:absolute;inset:0;font:600 14px/1.15 Oxanium,Arial,sans-serif;color:#a7b4bd;background:repeating-linear-gradient(90deg,#000 0 1px,#1b2227 1px 2px,transparent 2px 12.5%),linear-gradient(180deg,#0b1013,#12181c 50%,#2b343a 50%,#2b343a calc(50% + 1px),#12181c calc(50% + 1px),#0b1013)}
+.iron-warrior-door>div{position:absolute;left:50%;top:50%;width:min(560px,calc(100% - 48px));transform:translate(-50%,-50%);display:grid}
+.iron-warrior-door strong{font:800 clamp(34px,5vw,60px)/1 'Barlow Condensed',Impact,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#eef2f4;margin-bottom:20px}
+.iron-warrior-door i{height:3px;background:#cfdbe22e}
+.iron-warrior-door p{display:flex;justify-content:space-between;gap:16px;margin:16px 0 0;font-variant-numeric:tabular-nums}.iron-warrior-door p span+span{color:#eef2f4}
+.iron-warrior-door a{justify-self:start;display:inline-flex;align-items:center;height:44px;margin-top:22px;color:#a7b4bd;text-decoration:underline;text-decoration-color:#cfdbe22e;text-underline-offset:5px}.iron-warrior-door a:hover{color:#eef2f4}
+.iron-warrior-door[role=alert] p{display:block;font-size:15px;line-height:1.55;margin:0}
+.iron-warrior-door nav{display:flex;align-items:center;gap:24px;margin-top:22px}.iron-warrior-door nav a{margin:0}
+.iron-warrior-door button{height:48px;padding:0 24px;border:0;background:#f0b35a;color:#17110a;font:inherit;font-size:15px;cursor:pointer}
+.iron-warrior-door :is(a,button):focus-visible{outline:2px solid #f0b35a;outline-offset:3px}
+@media(max-height:520px){.iron-warrior-door a{margin-top:10px}}

@@ -4,6 +4,7 @@ import {seasonalLight} from './weather21.js'
 import {lightProbes} from './lighting.js'
 import {load,picture} from './stream.js'
 import {primer} from './prime.js'
+import {uploadsTo} from './upload.js'
 import {select,reach,DETAIL} from './cells.js'
 
 // Direct sun, sky tint and haze vary in play. Rebuild PMREM only when
@@ -35,6 +36,7 @@ export async function makeView(canvas,video) {
   const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false})
   // Reading the shader log waits for the driver. Release builds only look at it when something fails to draw.
   renderer.debug.checkShaderErrors=DEBUG
+  uploadsTo(renderer)
   const fx=optics(renderer)
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.07,4200)
   renderer.toneMapping=T.ACESFilmicToneMapping
@@ -325,21 +327,25 @@ export async function makeView(canvas,video) {
     weather.hide()
   }
   /** Time in ms that this machine needs for the city itself, measured offscreen at a fixed small size. */
-  function measure(){
-    const target=new T.WebGLRenderTarget(960,540,{type:T.HalfFloatType}),eye=camera.clone(),pixel=new Uint16Array(4),prior=renderer.getRenderTarget()
+  async function measure(){
+    const target=new T.WebGLRenderTarget(960,540,{type:T.HalfFloatType}),eye=camera.clone(),pixel=new Uint16Array(4)
     eye.clearViewOffset();eye.aspect=16/9;eye.fov=61;eye.updateProjectionMatrix()
     eye.position.set(0,60,320);eye.rotation.set(-.1,-.575,0,'YXZ');eye.updateMatrixWorld()
     select(eye,540,detail)
-    const shadows=renderer.shadowMap.needsUpdate;renderer.shadowMap.needsUpdate=false
     let best=Infinity
     try{
       for(let i=0;i<4;i++){
+        await new Promise(requestAnimationFrame)
+        const shadows=renderer.shadowMap.needsUpdate,prior=renderer.getRenderTarget();renderer.shadowMap.needsUpdate=false
+        // Whatever is still in the queue must not count.
+        renderer.setRenderTarget(target);renderer.clear();renderer.readRenderTargetPixels(target,0,0,1,1,pixel)
         const from=performance.now()
-        renderer.setRenderTarget(target);renderer.render(scene,eye)
+        renderer.render(scene,eye)
         renderer.readRenderTargetPixels(target,0,0,1,1,pixel)
+        renderer.setRenderTarget(prior);renderer.shadowMap.needsUpdate=shadows
         if(i)best=Math.min(best,performance.now()-from)
       }
-    }finally{renderer.setRenderTarget(prior);renderer.shadowMap.needsUpdate=shadows;target.dispose()}
+    }finally{target.dispose()}
     return best
   }
   // All programs of a scene at once on the driver's own threads. The render target only selects the linear-light variants.
@@ -354,6 +360,7 @@ export async function makeView(canvas,video) {
   /** Gets the world (and the given detached roots) onto the GPU while a menu covers it. rush() finishes it without pauses. */
   async function warm(roots=[]){
     await prime.run([...(scene.userData.flightPrograms||[]),...roots],drawn)
+    await new Promise(requestAnimationFrame)
     fx.warmClouds(scene,camera)
   }
   /** After a lost context three.js uploads everything again on demand. Shadows and mirrors have to start over. */

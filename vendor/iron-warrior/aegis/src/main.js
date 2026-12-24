@@ -22,6 +22,7 @@ import {makeCourse} from './course.js'
 import {effects} from './effects.js'
 import {equipment} from './modules22.js'
 import {audio} from './sound.js'
+import {mountMusic} from './iron-music.js'
 import {terrain} from './terrain.js'
 import {makePier} from './pier25.js'
 import {makeRain} from './street.js'
@@ -30,6 +31,8 @@ import {aftermath} from './aftermath.js'
 import {createStats} from './stats.js'
 import {flightMoves} from './stunts.js'
 import {maneuvers} from './aero.js'
+import {makeFlight,footing,GRAVITY} from './flight-model.js'
+import {makeTremor} from './tremor.js'
 import {assemblyDuration,latches} from './assembly.js'
 import {prepare19} from './assets19.js'
 import {plan,step} from './stream.js'
@@ -43,12 +46,16 @@ const up=new V(0,1,0),down=new V(0,-1,0)
 const canvas=by('game')
 import {suits} from './suits.js'
 import {pilotActions} from './pilot-actions.js'
+import {makeHud} from './hud.js'
+import {mountMenus} from './menus.js'
+import {reportShot,reportHit,reportScuff} from './hud-link.js'
 async function launch(){
  const model=readOptions()
  plan(6)
  await step('light')
  const [view]=await Promise.all([makeView(canvas,model.video),prepare19()])
  const {scene,camera}=view
+ const helmet=makeHud({camera});helmet.ceiling(CEILING+5)
  // The armory comes first: the driver compiles its shaders on other threads while the city is built here.
  const hero=await createHero(scene)
  await step('armor')
@@ -101,21 +108,19 @@ async function launch(){
  function lockSuit(){
    suitTime=-1;hero.assembly.close()
  }
- let zoom=0,zoomTarget=0,displayYaw=2.76,grab=null,poseFlash=0
+ let zoom=0,zoomTarget=0,displayYaw=2.76,grab=null
  const stepping=DEBUG&&location.hash==='#capture'
  const keys=new Set(),pressed=(...k)=>k.some(c=>keys.has(c))
  const home=new V(0,78,324),pos=home.clone(),vel=new V()
  let mode='home',time=0,suit=0,yaw=0,pitch=-.066,turn=0,bank=0,flying=true,landed=false
  let lmb=false,rmb=false,boost=0,aim=0,fire=0,shotDelay=0,hand=0,shockCD=0,power=1,lockedOut=false
- let shake=0,glare=0,notice=0,hints=0,kit=suits[0],ramDelay=0,hitCount=0
- let shakeTime=0
+ let shake=0,stepLeg=-1,glare=0,hints=0,kit=suits[0],ramDelay=0,hitCount=0
  let wingCarry=false
  let deckLoad=0,launchAssist=false,tracking=0,opening=0,launchChase=0,launchAge=5
- const launchTip='Hold W + Shift   /   Lean and launch',jumpTip='Take off with Space, then tap U'
- const padLaunch='Left stick ↑ + RB   /   Lean and launch',psLaunch=padLaunch.replace('RB','R1')
+ const jumpTip='Take off with Space, then tap U'
  const padJump='Take off with A, then LB + LT',psJump='Take off with ✕, then L1 + L2'
  let touch,carrier,deckFight,invasion,encounterVisible=false,fightTier='high'
- const hintFor=(keys,ps,xbox)=>touch?.enabled?(keys===launchTip?'Push the stick fully forward to launch':'Tap Lift, then Moves'): document.body.dataset.input==='gamepad'?document.body.dataset.pad==='ps'?ps:xbox:keys
+ const hintFor=(keys,ps,xbox)=>touch?.enabled?'Tap Lift, then Moves': document.body.dataset.input==='gamepad'?document.body.dataset.pad==='ps'?ps:xbox:keys
  let practiceStart=false,padOpen=true,nextPadCheck=0
  let brace=0,braceTimer=0,preload=0,lastGust=-20
  let winding=false,queuedShot=false,orbit=0,orbitHold=0,ramTargetCD=0
@@ -123,7 +128,7 @@ async function launch(){
  let glideAge=2,glidePose=0,glideSide=1,glidePrep=0,rollPulse=false,scuff=0,rollView=0
  let landing=0,braking=0,lastSpeed=0,strafe=0,kneel=0,dropView=2,impactAge=2,flare=0,plantView=0
  let rupture=null,ruptureCD=0,stutter=0,sprint=0,gripTravel=0
- const heading=new V(),lateral=new V()
+ const heading=new V(),lateral=new V(),motionEntry=new V()
  const gear=equipment({scene,hero,pos,vel,eye,camera,trace,heading,notify,fx,sound,
    recharge:inc=>{power=Math.min(1,power+inc)}})
  const externalFight=()=>!!(deckFight?.active||invasion?.active&&!invasion.won)
@@ -139,8 +144,8 @@ async function launch(){
     if(document.pointerLockElement===canvas)document.exitPointerLock()
   }})
  const stats=createStats({pos,vel,city,actions,blocks,enabled:!stepping,click:()=>sound.click()})
- const acro=flightMoves(sound)
- let boostLift=0,flightAngle=0,roofTone=0
+ const acro=flightMoves(sound),flight=makeFlight(),tremor=makeTremor()
+ let sink=0,shotsFelt=0,arrival=5,arrivedAt=0,boostLift=0,flightAngle=0,roofTone=0
  function overview(on){
    if(mode!=='home')return
    if(on)lockSuit()
@@ -204,27 +209,17 @@ async function launch(){
  }
  const direction=(a,b)=>new V(-Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b))
  function eye(){return pos.clone().addScaledVector(up,1.03)}
- function notify(text,seconds=2){by('status').textContent=text;notice=seconds}
+ function notify(text,seconds=2){helmet.notify(text,seconds)}
  function setSuit(n,init=false){
    if(mode!=='home')return
    lockSuit()
-   if(!init){sound.init();sound.click();poseFlash=1}
+   if(!init){sound.init();sound.click()}
    suit=(n+suits.length)%suits.length;kit=suits[suit]
    hero.setSuit(suit);bay.select(suit);fx.tint(suit?kit.color:null,kit);sound.suit(suit)
-   if(by('boostStat')){
-     by('boostStat').textContent=Math.round(kit.boost*3.6)
-     by('forceStat').textContent=kit.damage.toFixed(2)
-     by('timeStat').textContent=(1/kit.charge).toFixed(1)
-   }
-   by('suitName').textContent=by('suitHud').textContent=kit.title.toUpperCase()
+   helmet.setSuit(kit)
+   by('suitName').textContent=kit.title.toUpperCase()
    by('suitLabel').textContent=String(suit+1).padStart(2,'0')+' / '+suits.length
    by('spec').textContent=kit.spec
-   const detail=by('driveInfo')
-   if(detail){
-     detail.hidden=!kit.tip
-     detail.querySelector('dt').textContent=kit.spec
-     detail.querySelector('dd').textContent=kit.tip||''
-   }
    syncArmory(suit)
  }
  function trace(o,d,max,r=0,terrain=false,body=false,skipInvasion=false){
@@ -264,6 +259,7 @@ async function launch(){
    if(breakAt(target,8.75*scale,axis))debris.hit(target,n,1.1)
    sound.impact(false,'salvo')
    shake=Math.max(shake,.062*Math.min(1,45/Math.max(1,pos.distanceTo(target))))
+   reportScuff()
  })
  carrier=carrier33(scene,{notify,ground:land.ground,lots:city.lots,roof:(o,d,l)=>blocks.ray(o,d,l),
    collapse:(p,r,d,lot)=>{
@@ -302,7 +298,7 @@ async function launch(){
    return n+extra
  }
  function clearMotion(){
-   acro.reset();boostLift=flightAngle=roofTone=0
+   acro.reset();flight.reset();tremor.reset();boostLift=flightAngle=roofTone=0
    wingCarry=false;launchAssist=false;tracking=opening=0
    preload=brace=braceTimer=0;lastGust=-20;sprint=stutter=orbit=orbitHold=ramTargetCD=0;winding=queuedShot=false
    pos.copy(home);vel.set(0,0,0);yaw=0;pitch=-.066;turn=0;bank=0;boost=0
@@ -310,8 +306,8 @@ async function launch(){
    deckLoad=0;launchChase=0;launchAge=5;scene.userData.sunAdapt=0
    aim=fire=glare=shake=ramDelay=0
    glideAge=2;glidePrep=glidePose=rollView=scuff=0;glideSide=1;rollPulse=false
-   landing=braking=lastSpeed=strafe=kneel=flare=plantView=0;dropView=impactAge=2
-   aero.reset();hoverView=0;wasBoost=false;fx.clear();notice=0;by('status').textContent=''
+   landing=braking=lastSpeed=strafe=kneel=flare=plantView=0;dropView=impactAge=2;trailing.setScalar(0)
+   aero.reset();hoverView=0;wasBoost=false;fx.clear();helmet.clearNotice()
  }
  function reset(jump=true,patrol=actions.incidents.active,invade=invasion.active){
    if(invasion.active)invasion.reset()
@@ -362,14 +358,13 @@ async function launch(){
    if(course.active)course.update(0,eye(),camera)
  }
  function startOnDeck(floor){
-   deckLoad=0;launchAssist=true;tracking=1;hints=0;by('hints').style.opacity=0
+   deckLoad=0;launchAssist=true;tracking=1;hints=0
    pos.copy(floor);pos.y+=.018
    vel.setScalar(0);yaw=0;pitch=.025;turn=bank=0
    flying=false;landed=true;camDist=3.21;offset=0
    heading.copy(direction(yaw,pitch));lateral.set(1,0,0)
    camera.fov=55;view.shadow()
    if(lighting==null&&!view.dusk)view.sunset(true)
-   notify(hintFor(launchTip,psLaunch,padLaunch),3.4)
  }
  function streetStart(){
    launchAssist=false;tracking=opening=0
@@ -458,7 +453,7 @@ async function launch(){
    by('waves').setAttribute('d',enabled?'M15 8q4 4 0 8m3-11q7 7 0 14':'M16 9l6 6m0-6-6 6')
  }
  by('start').onclick=()=>play()
- by('pier').onclick=()=>{if(mode==='home'){play();visitPier()}}
+ by('pier').onclick=()=>{play();visitPier()}
  function freeRoam(){return !actions.dead&&!course.active&&!actions.incidents.active&&!invasion.active}
  function visitMeridian(){
    if(carrier.falling||carrier.wrecked||actions.dead)return notify('Skyport down   /   Restore city',1.8)
@@ -547,7 +542,7 @@ async function launch(){
  function changeWeather(){
    const w=view.weather
    const name=w.next(mode!=='play')
-   const caption=w.label==='Auto'?'Weather':w.label
+   const caption=w.label
    const ui=by('weatherMode')
    ui.dataset.weather=name
    ui.querySelector('span').textContent=caption
@@ -659,8 +654,8 @@ async function launch(){
    if(k==='Escape'||k==='KeyP')pause()
    if(k==='KeyF'){
      diving=false
-     flying=!flying
-     if(flying){if(landed)depart(0);landed=false;vel.y=Math.max(vel.y,11);pos.y+=.12}
+     if(landed&&!flying)preload=.001
+     else flying=!flying
    }
    if(k==='KeyQ'&&shockCD<=0&&actions.startAction('shock')){
      const center=eye(),r=17*kit.damage
@@ -671,7 +666,7 @@ async function launch(){
    }
  })
  addEventListener('keyup',e=>{if(pad.down(e.code)||touch?.down(e.code))return;keys.delete(e.code);if(e.code==='Digit6')gear.release()})
- addEventListener('mousemove',e=>lookMove(e.movementX,e.movementY))
+ addEventListener('mousemove',e=>{const {mouse,invertY}=model.controls;lookMove(e.movementX*mouse,e.movementY*(invertY?-mouse:mouse))})
  function lookMove(mx,my){
    if(mode!=='play'||actions.dead)return
    if(pier.riding){pier.look(clamp(mx,-160,160),clamp(my,-160,160));return}
@@ -690,10 +685,12 @@ async function launch(){
    requestLock();shootButton(e.button,true)
  })
  addEventListener('mouseup',e=>{if(e.button===0)lmb=false;if(e.button===2)rmb=false})
+ // Heavier frames sit deeper into the knees before the thrust can lift them.
+ const loadTime=()=>.15/Math.sqrt(kit.agility)
  function depart(forward){
-   boostLift=.22;vel.y=20
-   if(forward)vel.addScaledVector(direction(yaw,0),forward*6.2)
-   fx.wash(pos,kit.color,1,false);shake=Math.max(shake,.081)
+   boostLift=.34;flight.takeoff()
+   if(forward)vel.addScaledVector(direction(yaw,0),forward*2.6)
+   fx.wash(pos,kit.color,1,false);shake=Math.max(shake,.05)
    glare=Math.max(glare,.094)
  }
  function wallKick(side){
@@ -714,6 +711,10 @@ async function launch(){
      return
    }
    const priorAir=flying||!landed,fall=vel.y,approachSpeed=Math.hypot(vel.x,vel.z)
+   const priorLanded=landed,entry=motionEntry.copy(vel)
+   flight.mark(vel)
+   // Every shot shoves a suit that has nothing to stand on. Station keeping brings it back.
+   if(hand!==shotsFelt){if(flying&&!diving&&!acro.name&&!aero.busy)vel.addScaledVector(heading,-(rmb?.12:.95)*kit.agility);shotsFelt=hand}
    let side=touch.side||pad.side||(+pressed('KeyD')-pressed('KeyA')),forward=touch.forward||pad.forward||(+pressed('KeyW')-pressed('KeyS'))
    acro.update(dt,flying&&!diving)
    if(acro.name&&actions.busy)acro.cancel()
@@ -729,7 +730,6 @@ async function launch(){
    if(!onDeck||Math.cos(yaw)<.68||!padOpen)launchAssist=false
    else if(!launchAssist&&landed&&pos.z>deck.lift&&Math.cos(yaw)>.86&&checkPad()){
      launchAssist=true;hints=0
-     notify(hintFor(launchTip,psLaunch,padLaunch),3.4)
    }
    // Straight sprint pulls a slightly off-axis landing onto the centerline.
    // Strafing, aiming and manual turns keep full control.
@@ -761,38 +761,44 @@ async function launch(){
    if(!rolling)rollPulse=false
    if((climb>0||preload>0)&&!flying&&!rolling){
      preload+=dt
-     if(preload>=.115||!landed&&preload<.02){
-       const pushed=landed&&!launchAssist
-       actions.startAction('launch');flying=true;landed=false;vel.y=10;preload=0
-       if(pushed)depart(forward)
-       if(vel.y>0)pos.y+=.035
+     if(preload>=loadTime()||!landed&&preload<.02){
+       const pushed=landed
+       actions.startAction('launch');flying=true;landed=false;preload=0
+       if(pushed){vel.y=3;pos.y+=.035;depart(forward)}
      }
    }
    // Ranged attacks own the arms. Keep steering and the flight motor live.
-   const fast=pressed('ShiftLeft','ShiftRight')&&(!actions.busy||actions.rangedFire)
+   const fast=pressed('ShiftLeft','ShiftRight')&&(!actions.busy||actions.rangedFire||!flying&&actions.striking)
    sprint=damp(sprint,+(!flying&&fast),10,dt)
    if(climb>0)diving=false
    const skid=pressed('AltLeft','AltRight')
    aero.update(dt,flying&&!diving,skid,vel)
    const burning=flying&&((fast&&!lockedOut&&!skid)||aero.dash)&&!diving
-   if(!flying||diving||acro.name||actions.busy&&!actions.rangedFire) aero.levelBank(dt)
-   else aero.steer(dt,burning&&!lmb,side||-look,-turn,vel.length())
    if(burning&&!forward&&!side&&!climb)forward=1
    aero.trim(dt,!forward&&!climb&&!side&&!burning&&!lmb&&!rmb&&!actions.busy,skid,vel,lateral,heading,flying&&!diving)
    if(!wasBoost&&burning&&!aero.dash&&opening<.6)aero.ignition(pos,heading,vel,suit?kit.color:null)
    wasBoost=burning
    power=clamp(power+(burning?-kit.charge:.245)*dt,0,1)
-   if(suit===1&&flying&&!burning&&vel.length()>32)power=Math.min(1,power+.44*dt)
+   if(kit.sport&&flying&&!burning&&vel.length()>32)power=Math.min(1,power+.44*dt)
    if(power===0)lockedOut=true
    if(power>.28)lockedOut=false
    boost=damp(boost,+burning,burning?9:5,dt)
    turn=damp(turn,0,7,dt)
-   bank=damp(bank,(turn-side*.39+look*.37)*(flying?1:.18),7,dt)
+   // Lean until the thrust line carries both the weight and the turn. The stick adds a little at once,
+   // so the roll starts on the same frame as the input and the load finishes it.
+   const lean=flying?clamp(-Math.atan2(flight.load.dot(lateral),GRAVITY*1.5)*.82+turn*.3-side*.1+look*.12,-1.05,1.05):(turn-side*.39+look*.37)*.18
+   bank=damp(bank,lean,7.5,dt)
    let dest=direction(yaw,flying?pitch:0).multiplyScalar(forward).addScaledVector(lateral,side*.96)
    if(flying)dest.y+=climb*.93
    if(dest.lengthSq()>1)dest.normalize()
-   const speed=flying?(burning?kit.boost:kit.cruise):(fast?kit.sprint:kit.run)*(forward<0?.72:1)
+   const speed=flying?(burning?kit.boost:kit.cruise):(fast?kit.sprint:climb<0?kit.walk:kit.run)*(forward<0?.72:1)
    dest.multiplyScalar(speed)
+   // Coming down on the jets, the pilot flares and lets the thrust take the weight before the boots touch.
+   const settling=flying&&climb<0&&!forward&&!side&&!burning
+   if(settling){
+     const below=trace(eye(),down,46,0,true)
+     if(below)dest.clampLength(0,2.8+Math.sqrt(22*kit.agility*Math.max(0,below.distance-1.05)))
+   }
    // Spread wings conserve forward speed. A turn, brake, landing or losing
    // forward input lets the pilot stop normally. No thrust is added at rest.
    wingCarry=false
@@ -803,26 +809,30 @@ async function launch(){
        wingCarry=extra>3
      }
    }
+   // The solar sweep is thrown from a planted stance, so a runner brakes into it.
+   if(!flying&&actions.state.action==='sweep')dest.multiplyScalar(.18)
    actions.move(dest,dt)
    if(gear.latched&&(!flying||diving||acro.name||actions.holding||actions.busy&&!actions.rangedFire))gear.release()
-   if(diving)vel.set(0,-91,0)
+   if(diving){vel.x=damp(vel.x,0,7,dt);vel.z=damp(vel.z,0,7,dt);vel.y=Math.max(-91,Math.min(vel.y,-24)-210*dt)}
    else if(flying){
      if(gear.latched){
        // Retain lateral momentum, allow steering around building corners.
        vel.lerp(dest,1-Math.exp(-dt*1.84))
        gear.pull(dt)
      }else if(!acro.move(dt,vel,dest)&&!aero.move(dt,vel,dest,burning)){
-       if(boostLift>0&&climb>=0)dest.y=Math.max(dest.y,8.5*boostLift/.22)
-       vel.lerp(dest,1-Math.exp(-dt*(burning?kit.throttle:dest.lengthSq()<.01?6.6:5.8)))
+       flight.step(dt,pos,vel,dest,kit,burning,settling)
      }
    }
    else{
-     vel.x=damp(vel.x,dest.x,15,dt);vel.z=damp(vel.z,dest.z,15,dt)
+     footing(dt,vel,dest,kit,priorLanded)
      vel.y=Math.max(-68,vel.y-34*dt)
    }
    boostLift=Math.max(0,boostLift-dt)
    landed=false
-   const delta=vel.clone().multiplyScalar(dt)
+   // Average the two ends of the tick so 30, 60 and 144 Hz fly the same path.
+   const delta=vel.clone()
+   if(flying&&!diving&&!acro.name&&!aero.busy)delta.lerp(entry,.5)
+   delta.multiplyScalar(dt)
    if(delta.lengthSq()>1e-10){
      let v=delta.clone().normalize(),len=delta.length(),impact
      // Three vertical samples keep the boots and torso out of intact floors.
@@ -915,7 +925,7 @@ async function launch(){
    landing=damp(landing,0,6,dt)
    if(landed&&priorAir&&fall<-3){
      if(fall< -8)alarm(pos,clamp(11-fall*.61,16,42))
-     if(suit===2&&fall< -17){
+     if(kit.heavy&&fall< -17){
        fx.wave(pos,11);sound.combat('absorb')
        actions.incidents.area(pos,9,28,up)
        city.gust(pos,10)
@@ -967,8 +977,9 @@ async function launch(){
    // The wings bleed speed in level flight. Do not interpret that drag
    // as an air brake while W is still held or the pilot pitches up.
    const trim=braced||wingCarry
-   braking=damp(braking,trim?0:clamp((lastSpeed-current)/dt/160,0,1),trim?24:7,dt)
+   braking=damp(braking,trim?0:flying?flight.brake:clamp((lastSpeed-current)/dt/160,0,1),trim?24:12,dt)
    strafe=damp(strafe,side,9,dt);lastSpeed=current
+   flight.watch(dt,vel)
    shotDelay-=dt;ramDelay-=dt;shockCD-=dt;ramTargetCD-=dt
    if(burning&&actions.incidents.active&&ramTargetCD<=0&&current>33){
      const n=actions.incidents.area(eye(),2.15,78*kit.damage,heading,'ram')
@@ -978,14 +989,18 @@ async function launch(){
  function pose(dt){
    hero.root.position.copy(pos);hero.root.rotation.set(0,yaw,0)
    if(mode==='home'){
-     hero.root.position.set(0,.028,0)
-     hero.root.rotation.set(0,displayYaw+.045*Math.sin(time*.47)+.18*poseFlash,0)
+     // A new suit drops the last 60 cm on its own weight. Its boots touch 280 ms after the event.
+     arrival=stepping?arrival+dt:(performance.now()-arrivedAt)/1000
+     const airborne=arrival<.28&&!calm.matches,after=arrival-.28,depth=.62/kit.agility**.6
+     hero.root.position.set(0,.014+(airborne?.6*(1-(arrival/.28)**2):0),0)
+     hero.root.rotation.set(0,displayYaw,0)
+     const land=airborne||calm.matches?0:Math.min(1,depth*T.MathUtils.smoothstep(after,-.02,.095)*Math.exp(-4.6*Math.max(0,after-.095)))
      if(suitTime>=0){
        suitTime+=dt
        while(latchIndex<latches.length&&suitTime>=latches[latchIndex])sound.latch(latchIndex++)
        if(suitTime>=assemblyDuration)lockSuit()
      }
-     hero.update(dt,{time,suit,showcase:true,inspection:zoom,fly:1,assembly:suitTime})
+     hero.update(dt,{time,suit,heavy:kit.heavy,sport:kit.sport,showcase:true,inspection:zoom,fly:0,grounded:!airborne,land,assembly:suitTime})
      return
    }
    // Arm the wrist before emitting the bolt. Keep a short tap until contact.
@@ -1023,34 +1038,50 @@ async function launch(){
    if(!flying||flatSpeed<1)flightAngle=0
    else flightAngle+=Math.atan2(Math.sin(desiredYaw-flightAngle),Math.cos(desiredYaw-flightAngle))*(1-Math.exp(-dt*12))
    flightAngle=Math.atan2(Math.sin(flightAngle),Math.cos(flightAngle))
+   // Straight down on the jets is feet first. Only a dive with forward input goes in head first.
+   const falling=flying&&!diving&&vel.y<-2&&flatSpeed<-vel.y*.55&&(pressed('KeyC','ControlLeft')||!pressed('KeyW'))
+   sink=damp(sink,+falling,falling?12:7,dt)
    const circuit=acro.name==='Vertical loop',screw=acro.name==='Corkscrew'
    aero.front.move(dt,pos,heading)
-   hero.update(dt,{time,transport:port.carry,deckLoad,deckAge:launchAge,kneel,flare,skate:glidePose,skateSide:glideSide,skatePrep:glidePrep,ready,windup,runwayBound,launchChase,
+   hero.update(dt,{time,heavy:kit.heavy,sport:kit.sport,rotary:kit.rotary,load:flight.load,trim:flight.trim,sink,transport:port.carry,deckLoad,deckAge:launchAge,kneel,flare,skate:glidePose,skateSide:glideSide,skatePrep:glidePrep,ready,windup,runwayBound,launchChase,
      glideWing:clearRun?T.MathUtils.smoothstep(launchAge,.04,.22)*(1-T.MathUtils.smoothstep(gate,8,66))*
        (1-.764*T.MathUtils.smoothstep(launchAge,.27,.54)*(1-T.MathUtils.smoothstep(gate,-64,-16))):0,
-     cover,ignition:opening,chargeLift:Math.max(deckLoad*.62,Math.min(1,preload/.105)),arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,speed:vel.length(),
+     cover,ignition:opening,chargeLift:Math.max(deckLoad*.62,Math.min(1,preload/.15)),arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,speed:vel.length(),
      shotDelay,winding,twinPulse:suit===11&&((winding?hand+1:hand)%3===0),shieldLife:gear.shieldLife,tetherTarget:gear.target,pathPitch:freeFlight&&ranged?actualPitch:undefined,sightPitch:pitch,
-      pathYaw:flightAngle,loop:acro.loop,cork:acro.cork,wallKick:acro.kick,liftBurst:boostLift/.22,
+      pathYaw:flightAngle,loop:acro.loop,cork:acro.cork,wallKick:acro.kick,liftBurst:boostLift/.34,
      run:landed?run:0,fly:+flying,boost,bank,aim,fire,pitch:circuit||screw?0:fire>.1||['chest','salvo','beam','flame'].includes(actions.state.action)?pitch:actualPitch,suit,
      ...actions.state,breach:brace,grounded:landed,sprint,turn,vy:vel.y,hand:winding?hand%2:Math.max(0,hand-1)%2,
-     strafe,brake:braking,land:Math.max(landing,preload*.36*8),drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,dive:+diving,vertical:clamp(vel.y/20,-1,1)})
+     strafe,brake:braking,land:Math.max(landing,Math.min(1,preload/loadTime())*.72),drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,dive:+diving,vertical:clamp(vel.y/20,-1,1)})
    if(preload>0){
      for(const foot of hero.feet){
        const sole=foot.getWorldPosition(new V());sole.y+=.076
        fx.flash(sole,kit.color,.52+5.1*preload,.061)
      }
    }
-   if(mode!=='home')contact()
+   contact();footfall()
    scuff-=dt
    if(glideAge<.32&&scuff<=0&&vel.lengthSq()>6){
      scuff=.042
      fx.scuff(hero.feet[glideSide>0?0:1].getWorldPosition(new V()),vel)
    }
  }
+ const calm=matchMedia('(prefers-reduced-motion: reduce)'),trailing=new V(),drag=new V()
+ addEventListener('iron-warrior:suit-ready',()=>{arrival=0;arrivedAt=performance.now()})
+ addEventListener('iron-warrior:quake',e=>{if(mode==='play'&&!pier.riding)tremor.quake(e.detail,camera)})
+ // Boots landing: a nudge through the camera, and dust once the frame is fast or heavy enough to raise it.
+ function footfall(){
+   const pace=Math.hypot(vel.x,vel.z),leg=hero.stridePhase<.5?0:1
+   if(landed&&!flying&&pace>1&&leg!==stepLeg&&stepLeg>=0){
+     const force=Math.sqrt(kit.mass/200)*(.35+pace/13)
+     tremor.hit(.0065*force)
+     if(force>1.05)fx.scuff(hero.feet[leg].getWorldPosition(new V()),vel)
+   }
+   stepLeg=landed&&pace>.3?leg:-1
+ }
  function moveIsRanged(action){return ['pulse','beam','chest','salvo','flame','sweep','fracture','lift','carry','throw','airdrop'].includes(action)}
  function cameraFrame(dt){
    if(mode==='home'){
-     zoom=damp(zoom,zoomTarget,8,dt);poseFlash=damp(poseFlash,0,5,dt)
+     zoom=damp(zoom,zoomTarget,8,dt)
      bay.update(camera,time,zoom,dt)
      return
    }else{
@@ -1079,18 +1110,24 @@ async function launch(){
      // lens as the feet clear the deck or the player aims.
      const runwayLens=pushIn*(1-aim)*(1-orbit)
      const tunnel=launchChase*(1-aim)*(1-orbit)*(1-fire)
-     const desired=61-2.79*tunnel-8.95*runwayLens-4*glide+5.8*aero.front.gain-8*plantView-6*tracking+8*opening+boost*10-aim*14+fight*3-core*7+aero.drift*6+Math.sin(aero.flip*.5)**2*6+Math.min(3,vel.length()*.066)
+     // Spring arm. The camera carries its own momentum, so thrust pulls the pilot ahead of it, braking
+     // brings them back, and the lens opens with the push as well as with the speed.
+     const ease=calm.matches?.2:1,push=flight.load.dot(heading)
+     trailing.lerp(vel,1-Math.exp(-dt*4.4))
+     drag.subVectors(trailing,vel).multiplyScalar(.082*ease*(1-.75*Math.max(aim,orbit,acro.name?1:0)));drag.y*=.55
+     drag.addScaledVector(lateral,-.55*drag.dot(lateral)).clampLength(0,1.9)
+     const desired=61+clamp(push*.05,-3.5,5)*ease-2.79*tunnel-8.95*runwayLens-4*glide+5.8*aero.front.gain-8*plantView-6*tracking+8*opening+boost*10-aim*14+fight*3-core*7+aero.drift*6+Math.sin(aero.flip*.5)**2*6+Math.min(3,vel.length()*.066)
      camera.fov=damp(camera.fov,desired,6,dt)
      const chase=boost*(1-tracking)*(1-aim)*(1-orbit)
      camDist=damp(camDist,4.4+1.17*tunnel+.39*opening+1.49*sweepView+.47*rollView-.493*glidePose-.97*hoverView-1.82*glide-.873*chase-1.19*tracking-.424*pushIn-.45*boost-1.45*aim+fight*.75+core*.48+(actions.holding?1.18:0)+Math.min(.95,vel.length()*.022)*(1-tracking),6,dt)
-     offset=damp(offset,.79*(1-sweepView)*(1-tracking)+.168*hoverView-.73*glide-.24*aero.slip*(1-aim)+aim*.13-.74*boost-.34*fight+.68*core,6,dt)
+     offset=damp(offset,.79*(1-sweepView)*(1-tracking)+.168*hoverView-.73*glide-.24*aero.slip*(1-aim)+aim*.13-.74*boost-.34*fight+.68*core-bank*(flying?.95:0)*(1-aim)*(1-tracking),6,dt)
      const base=pos.clone().addScaledVector(up,1.34+.174*opening*opening)
      const vertical=new V().crossVectors(lateral,heading)
      base.y-=.526*rollView+.388*glidePose+.393*hoverView+.186*glide+.223*chase+.436*tracking+.04*opening-.17*pushIn+.37*plantView
      base.y+=.331*tunnel
-     base.y+=.32*sweepView+.39*fight+(actions.holding?.39:0)+Math.min(.018,vel.length()*.0015)*-Math.cos(4*Math.PI*(hero.stridePhase-.094))*(landed&&!actions.busy?1:0)
+     base.y+=.32*sweepView+.39*fight+(actions.holding?.39:0)+Math.min(.03,vel.length()*.0022)*ease*-Math.cos(4*Math.PI*(hero.stridePhase-.094))*(landed&&!actions.busy?1:0)
      const rise=.113*tracking*(1-Math.max(aim,fire))*(1-T.MathUtils.smoothstep(deck.spawnZ-pos.z,1,14))
-     const delta=heading.clone().multiplyScalar(-camDist-.46*tunnel+.45*opening*(1-tracking)).addScaledVector(lateral,offset).addScaledVector(vertical,.48+boost*.16+rise*camDist)
+     const delta=heading.clone().multiplyScalar(-camDist-.46*tunnel+.45*opening*(1-tracking)).addScaledVector(lateral,offset).addScaledVector(vertical,.48+boost*.16+rise*camDist).add(drag)
      // Track a vertical landing over the leading shoulder. This uses
      // the same wall sweep as flight and returns to aim on any action.
      if(plantView>.001){
@@ -1123,7 +1160,7 @@ async function launch(){
      camera.position.copy(base).addScaledVector(delta,d)
      camera.position.y=Math.max(camera.position.y,land.ground(camera.position.x,camera.position.z)+.21)
      hero.root.visible=d>.78
-     camera.rotation.set(pitch-rise-0.0405*runwayLens+shake*Math.sin(shakeTime*83)*.047,yaw,bank*(.13+aero.drift*.27)-.26*aero.slip*(1-aim)+.062*Math.sin(aero.roll)+shake*Math.cos(shakeTime*95)*.045,'YXZ')
+     camera.rotation.set(pitch-rise-0.0405*runwayLens,yaw,ease*(bank*(.14+aero.drift*.27)-.26*aero.slip*(1-aim)+.062*Math.sin(aero.roll)),'YXZ')
      if(pass>.001){
        const saved=camera.quaternion.clone()
        camera.lookAt(eye())
@@ -1146,6 +1183,10 @@ async function launch(){
        camera.lookAt(eye().addScaledVector(direction(yaw,0),.91))
        camera.quaternion.slerp(saved,1-orbit)
      }
+     if(shake>0){tremor.hit(shake);shake=0}
+     tremor.update(dt,camera)
+     camera.position.add(drag.copy(tremor.offset).applyQuaternion(camera.quaternion))
+     camera.rotateX(tremor.angle.x);camera.rotateY(tremor.angle.y);camera.rotateZ(tremor.angle.z)
    }
    camera.updateProjectionMatrix();camera.updateMatrixWorld()
  }
@@ -1207,7 +1248,7 @@ async function launch(){
    else fx.shot(a,target,false)
    if(shotDelay>0)return
    hand++
-   winding=queuedShot=false
+   winding=queuedShot=false;reportShot()
    const twin=suit===11&&!laser&&hand%3===0
    if(twin)fx.shot(hero.palms[hand%2].getWorldPosition(new V()),target,false)
    if(rotary){
@@ -1221,34 +1262,31 @@ async function launch(){
    }else if(hit){
      if(breakAt(target,(rotary?2.45:twin?6.7:laser?5.15:3.88)*kit.damage,d,laser,'',hit))debris.hit(target,hit.normal,laser?.88:1.1)
      fx.hit(target,hit.normal,laser?.8:1,laser)
-     sound.impact()
+     sound.impact();reportScuff()
      shake=Math.max(shake,laser?.009:.037)
    }
    shotDelay=rotary?.073:laser?.092:.151
  }
- function setText(el,text){
-   const next=String(text)
-   if(el.textContent!==next)el.textContent=next
- }
+ // Everything the helmet display reads, refilled in place each frame.
+ const readout={pos,places:[{name:'Tower',on:true,x:deck.x,z:deck.z},{name:'Northstar Pier',on:true,x:-208,z:-987},{name:'Meridian',on:true,x:0,z:0}]}
  function hud(dt){
-   hints-=dt;notice-=dt
-   const status=by('status')
-   if(notice<=0||(!launchAssist&&[launchTip,padLaunch,psLaunch].includes(status.textContent))||(flying&&[jumpTip,padJump,psJump].includes(status.textContent)))setText(status,'')
+   hints-=dt
+   const s=readout,skyport=s.places[2],cd=actions.cooldowns,action=actions.state.action,combat=actions.incidents.active||externalFight()
    manual.update(dt,acro.name||aero.label||(glidePose>.45?'Skid':''),flying&&!diving,landed&&!flying)
-   by('hints').style.opacity=!manual.pinned&&hints>0&&!course.active&&!launchAssist?1:0
-   setText(by('km'),Math.round(vel.length()*3.6))
-   setText(by('alt'),Math.round(Math.max(0,pos.y+5)))
-   by('charge').style.transform='scaleX('+power+')'
-   by('charge').style.background=lockedOut?'#ff7626':''
-   setText(by('stance'),(acro.name||aero.label||actions.label||(gear.latched?'Tether':null)||(glidePose>.45?'Skid':null)||(diving?'Diving':flying?(wingCarry?'Glide':boost>.36?'Boost':vel.length()>3?'Flight':'Hover'):(landed?'Ground':'Free fall'))).toUpperCase())
-   by('pulse').classList.toggle('hot',lmb&&!rmb);by('laser').classList.toggle('hot',rmb)
-   by('burst').classList.toggle('hot',shockCD>3.12)
-   setText(by('burst').lastElementChild,shockCD>0?shockCD.toFixed(1):'Q')
-   by('rift').classList.toggle('hot',!!rupture)
-   setText(by('rift').lastElementChild,ruptureCD>0?ruptureCD.toFixed(1):'X')
+   skyport.x=carrier.root.position.x;skyport.z=carrier.root.position.z;skyport.on=!carrier.falling&&!carrier.wrecked
+   s.speed=vel.length();s.climb=vel.y;s.side=vel.dot(lateral);s.yaw=yaw;s.pitch=pitch;s.bank=bank;s.flying=flying&&!diving
+   s.stunt=!!acro.name||aero.busy||aero.flip>0;s.power=power;s.locked=lockedOut;s.hp=actions.hp;s.combat=combat
+   s.aim=aim;s.fire=fire;s.beam=rmb;s.sight=(1-plantView)*(1-orbit)*(1-tracking*(1-Math.max(aim,fire)))
+   s.ready=launchAssist&&landed;s.load=deckLoad;s.hints=hints;s.pinned=manual.pinned;s.course=course.active
+   s.stance=acro.name||aero.label||actions.label||(gear.latched?'Tether':'')||(glidePose>.45?'Skid':'')||(diving?'Diving':flying?(wingCarry?'Glide':boost>.36?'Boost':s.speed>3?'Flight':'Hover'):(landed?'Ground':'Free fall'))
+   helmet.slot(0,0,lmb&&!rmb);helmet.slot(1,0,rmb)
+   helmet.slot(2,cd.chest,action==='chest');helmet.slot(3,cd.salvo,action==='salvo')
+   helmet.slot(4,cd.flame,action==='flame');helmet.slot(5,cd.sweep,action==='sweep')
+   helmet.slot(6,gear.shieldLife||gear.shieldCD,gear.shieldLife>0)
+   helmet.slot(7,gear.latched?0:gear.tetherCD,gear.latched,gear.latched?Math.round(gear.target.distanceTo(pos))+' m':'')
+   helmet.slot(8,shockCD,shockCD>3.12);helmet.slot(9,ruptureCD,!!rupture)
+   helmet.update(dt,s)
    scene.userData.speedLines=boost*boost;by('flash').style.opacity=glare
-   by('reticle').style.opacity=String((1-plantView)*(1-orbit)*(1-tracking*(1-Math.max(aim,fire))))
-   by('reticle').style.transform='translate(-50%,-50%) scale('+(1-.34*aim)+')'
  }
  const meter=by('meter19')
  let msTotal=0,frames=0
@@ -1265,7 +1303,7 @@ async function launch(){
    view.configure(level??v)
    if(mode!=='play'||!invasion.active)fightTier=tier==='low'&&level?'medium':tier
    scene.userData.crowdDetail=level?.crowd??({low:.35,medium:.6}[tier]??1)
-   fx.quality(tier);hero.quality?.(tier)
+   fx.quality(tier);hero.quality?.(tier);bay.stage.configure(v)
  }})
  function remember(){if(quality.auto)try{localStorage.setItem(levelKey,JSON.stringify({gpu:view.gpu,level:quality.level}))}catch{}}
  function graphics(v){
@@ -1278,6 +1316,7 @@ async function launch(){
  const options=makeOptions({model,sound,graphics,muted:syncMute,tier:()=>tier,
    meter:on=>{meter.hidden=!on;msTotal=frames=0},
    before:()=>{if(mode==='play')pause();clearKeys()}})
+ mountMenus({mode:()=>mode,stats,settings:options,report:()=>invasion.active?invasion.stats():actions.incidents.active?actions.incidents.stats():null})
  const pad=gamepad32({mode:()=>mode,riding:()=>!!pier.riding,dead:()=>actions.dead,
    overview:()=>bay.isOverview,pause,rotate:angle=>{displayYaw+=angle},aim:lookMove,shoot:shootButton,
    options:()=>model.controls,changed:(label,family)=>options.connection(label,family)})
@@ -1293,7 +1332,9 @@ async function launch(){
      else if(mission==='course')play(true)
      else play()
    }})
+ mountMusic({sound,mode:()=>mode})
  setSuit(savedSuit(),true);menu()
+ if(!touch.enabled)invasion.build()
  await step('bay');await armory
  pose(.8);cameraFrame(.01);view.showcase(bay.scene)
  // The armory is up. Finish the city behind it: first everything a flight needs, then the invasion fleet.
@@ -1302,7 +1343,7 @@ async function launch(){
    const near=new V(-166,31,-997)
    pier.update(0,near,0);pier.drawGuests(near,camera)
    core??=view.warm([hero.root,...(touch.enabled?[]:[deckFight.preflight()])])
-   if(known===null)core.then(()=>{if(quality.auto&&mode==='home')quality.level=levelFrom(levelFor(view.gpu),view.measure())}).catch(()=>{})
+   if(known===null)core.then(()=>view.measure()).then(ms=>{if(quality.auto&&mode==='home')quality.level=levelFrom(levelFor(view.gpu),ms)}).catch(()=>{})
    host??=core.then(()=>loadFleet()).then(async()=>{const roots=touch.enabled?[]:invasion.prepare();if(roots.length)await view.warm(roots)})
    loadSounds().catch(e=>console.warn('Iron Warrior sounds:',e.message))
    core.catch(e=>console.warn('Iron Warrior warm-up:',e.message));host.catch(e=>console.warn('Iron Warrior fleet:',e.message))
@@ -1409,7 +1450,7 @@ async function launch(){
          encounterVisible=!encounterVisible
          document.body.classList.toggle('encounter33',encounterVisible)
        }
-       shakeTime+=dt;shake*=Math.exp(-dt*5.5);glare*=Math.exp(-dt*5)
+       glare*=Math.exp(-dt*5)
      }
      port.update(dt,pos,vel,flying,!flying&&landed)
      port.separate(pos,vel)
@@ -1431,7 +1472,7 @@ async function launch(){
      if(blocks.update(dt))view.shadow()
      stats.update(dt,flying,landed,port.carry)
      debris.update(dt,camera)
-     sound.update(flying,vel.length(),boost,mode==='play',{spill:works30.flood.open?Math.max(0,1-Math.hypot(pos.x-858,pos.z+1116)/260):0,laser:rmb&&suit!==26&&actions.canFire,pulse:lmb&&!rmb&&actions.canFire,flame:actions.state.action==='flame',stride:hero.stridePhase,drift:aero.drift,dive:+diving,roll:aero.roll,turn,grounded:landed,suit,altitude:pos.y,action:actions.state.action,vertical:vel.y,charge:Math.max(deckLoad,Math.min(1,preload/.105)),cover:roofTone,glide:wingCarry,runway:launchAssist&&pressed('ShiftLeft','ShiftRight')&&pressed('KeyW')})
+     sound.update(flying,vel.length(),boost,mode==='play',{spill:works30.flood.open?Math.max(0,1-Math.hypot(pos.x-858,pos.z+1116)/260):0,laser:rmb&&suit!==26&&actions.canFire,pulse:lmb&&!rmb&&actions.canFire,flame:actions.state.action==='flame',stride:hero.stridePhase,drift:aero.drift,dive:+diving,roll:aero.roll,turn,grounded:landed,suit,altitude:pos.y,action:actions.state.action,vertical:vel.y,charge:Math.max(deckLoad,Math.min(1,preload/.15)),cover:roofTone,glide:wingCarry,runway:launchAssist&&pressed('ShiftLeft','ShiftRight')&&pressed('KeyW')})
      view.render(time,pos,Math.min(1,vel.length()/110),turn,vel)
    }
    if(!stepping)requestAnimationFrame(frame)

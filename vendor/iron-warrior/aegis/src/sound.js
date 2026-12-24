@@ -806,6 +806,14 @@ export function audio(){
     setMuted(!muted)
     return !muted
   }
-  return {init,prepare,suit,update,impact,prime,shot,click,latch,toggle,trick,collapse,combat,
+  // Music joins at the master bus: the mute switch and master volume apply, the gameplay pause gate does not.
+  function output(){init();return ctx&&{ctx,bus:buses.master}}
+  // How hard explosions, collapses and a held beam lean on the mix right now (0 to 1).
+  function pressure(){
+    if(!ctx||!active||!enabled)return 0
+    const t=ctx.currentTime
+    return t-lastShock<.45||t-lastCollapse<1.1?1:beam?.6:0
+  }
+  return {output,pressure,init,prepare,suit,update,impact,prime,shot,click,latch,toggle,trick,collapse,combat,
     getMix:()=>({...mix}),setMix,setMuted,get muted(){return muted}}
 }

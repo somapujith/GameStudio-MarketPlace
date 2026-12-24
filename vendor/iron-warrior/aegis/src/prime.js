@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {upload} from './upload.js'
 
 // A linked program is not ready to draw. The driver still builds the machine code, the vertex layout and the buffers on the
 // first real draw of every object, which showed up as half-second stops on the first boost, the first shot and the first
@@ -42,8 +43,9 @@ export function primer(renderer,scene,camera,target,compile,shadowsDirty){
    scene.traverse(o=>{if(o.isLight)o.layers.enable(LAYER)})
    const list=[]
    for(const root of [scene,...guests])root.traverse(o=>{
-     if((o.isMesh||o.isLine||o.isPoints)&&o.geometry?.attributes.position?.count&&!seen.has(o)&&flat(o).some(m=>m.visible)){seen.add(o);list.push(o)}
+     if((o.isMesh||o.isLine||o.isPoints)&&o.geometry?.attributes.position?.count&&!seen.has(o)&&o.layers.test(camera.layers)&&flat(o).some(m=>m.visible)){seen.add(o);list.push(o)}
    })
+   await upload(new Set(list.flatMap(flat)),()=>hurry)
    eye.position.copy(camera.position).setY(40)
    for(let i=0;i<list.length;i+=BATCH*(hurry?6:1)){
      await frame()

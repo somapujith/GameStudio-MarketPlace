@@ -6,6 +6,7 @@ import {pick34,multiplier34} from './contacts34.js'
 import {wreck34} from './wreck34.js'
 import {breachArt} from './invasion33-art.js'
 import {invasionHud} from './invasion33-hud.js'
+import {reportHit} from './hud-link.js'
 
 const {min,max,sin,cos,hypot,atan2,abs,sqrt}=Math
 const clamp=MathUtils.clamp
@@ -132,9 +133,10 @@ export function invasion33(scene,hooks={}){
    lastShield=-2
  }
  reset()
+ function build(){art??=breachArt(scene,portal,hooks)}
  function prepare(){
    if(phone||hooks.quality?.()==='low')return []
-   art??=breachArt(scene,portal,hooks)
+   build()
    fleet??=fleet33(scene)
    wrecks??=wreck34(scene,hooks)
    fleet.prime()
@@ -343,6 +345,7 @@ export function invasion33(scene,hooks={}){
          restoreShield(t)
        }
        if(t.kind==='capital')t.damage=1-t.hp/roster.capital.hp
+       reportHit(!t.hp)
        if(!t.hp)t.maxHp?sever(t):kill(t)
      }
    }
@@ -810,7 +813,7 @@ export function invasion33(scene,hooks={}){
    if(phase==='idle'||phase==='won'||closing>=1.94)return false
    return deflect(p,v,portal,min(1,.75+age*.39)*(1-(closing/1.94)**3))
  }
- return {start,prepare,reset,update,ray,target,damage,stats,reject,
+ return {start,build,prepare,reset,update,ray,target,damage,stats,reject,
    get active(){return phase!=='idle'},get closing(){return phase==='closing'},
    get won(){return phase==='won'},get towers(){return towers},get units(){return units},
    dispose(){reset();wrecks?.dispose();wrecks=null;fleet?.dispose();art?.dispose();hud?.dispose();fleet=art=hud=null}}

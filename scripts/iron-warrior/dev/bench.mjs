@@ -1,7 +1,7 @@
 // Frame time, draw calls, triangles, GPU time, video memory and garbage of the real game, scene by scene, on the real GPU.
 // Needs a debug build (node scripts/iron-warrior/build.mjs --debug).
 //   node scripts/iron-warrior/dev/bench.mjs [--dir public] [--size 1920x1080] [--dpr 1] [--cpu 1] [--preset auto|low|medium|high|ultra] [--fixed]
-//        [--scenes armory,deck,hover,streets,patrol,invasion] [--rounds 3] [--seconds 5] [--leak 60] [--shots dir] [--label name] [--out file.jsonl] [--paced]
+//        [--scenes armory,hulkbuster,deck,hover,streets,patrol,invasion] [--rounds 3] [--seconds 5] [--leak 60] [--shots dir] [--label name] [--out file.jsonl] [--paced]
 // --dir     another built copy of public/ to compare with (it must contain iron-warrior/)
 // --fixed   adaptive quality off, so two builds draw the same picture; without it the numbers are what a first-time player gets
 // --leak N  after the scenes, N s of patrol: heap after a full collection at both ends, and the allocation rate
@@ -61,12 +61,13 @@ const recorder=passes=>`(()=>{
  G.start=()=>{G.frames=[];G.cpu=[];G.calls=[];G.triangles=[];G.gpu=[];G.long=[];G.programs=[];G.alloc=heap=last=0;if(G.passes)G.passes={};G.t=performance.now();G.on=true;};
  G.stop=()=>{G.on=false;const s=(performance.now()-G.t)/1000,q=(a,p)=>{const b=[...a].sort((x,y)=>x-y);return b.length?+b[Math.min(b.length-1,Math.floor(b.length*p))].toFixed(1):0;};
   const st=window.pilot.state(),c=document.getElementById('game');
-  return {fps:+(G.frames.length/s).toFixed(1),p50:q(G.frames,.5),p95:q(G.frames,.95),p99:q(G.frames,.99),max:q(G.frames,1),cpu:q(G.cpu,.5),cpu95:q(G.cpu,.95),gpu:q(G.gpu,.5),
+  return {fps:+(G.frames.length/s).toFixed(1),p10:q(G.frames,.1),p50:q(G.frames,.5),p95:q(G.frames,.95),p99:q(G.frames,.99),max:q(G.frames,1),cpu:q(G.cpu,.5),cpu95:q(G.cpu,.95),gpu:q(G.gpu,.5),
    calls:q(G.calls,.5),ktris:Math.round(q(G.triangles,.5)/1000),texMB:Math.round(G.tex/1048576),bufMB:Math.round(G.buf/1048576),allocMBs:+(G.alloc/1048576/s).toFixed(1),
    long:G.long.length,longest:Math.max(0,...G.long.map(l=>l[1])),programs:G.programs.length,scale:+(st.scale??1).toFixed(2),level:st.level,buffer:c.width+'x'+c.height,mode:st.mode,speed:Math.round(st.speed),...(G.passes?{passes:Object.fromEntries(Object.entries(G.passes).map(([k,m])=>[k,{perFrame:+(m.n/G.frames.length).toFixed(2),draws:Math.round(m.draws/m.n),ktris:Math.round(m.tris/m.n/1000),ms:+(m.ms/m.n).toFixed(2),msPerFrame:+(m.ms/G.frames.length).toFixed(2)}]))}:{})};};
 })()`;
 const drive={
  armory:'0',
+ hulkbuster:`document.querySelector('[data-armor-index="8"]').click()`,
  deck:'P.play()',
  hover:'(P.play(),P.setFly(true),P.pos.set(0,60,320),P.vel.set(0,0,0),P.look(-.575,-.1))',
  streets:`(P.play(),window.__loop=setInterval(()=>{if(P.pos.z<-60||P.pos.y>60||P.state().speed<25){P.setFly(true);P.pos.set(0,13,330);P.look(0,0);P.vel.set(0,0,-80);}P.keys.add('KeyW');P.keys.add('ShiftLeft');},1200),P.setFly(true),P.pos.set(0,13,330),P.look(0,0))`,
@@ -95,7 +96,7 @@ async function round(n){
    return result;
   }
   for(const s of scenes){
-   await p(drive[s]);await c.sleep(s==='armory'?500:3000);
+   await p(drive[s]);await c.sleep(s==='armory'?500:s==='hulkbuster'?9000:3000);
    await c.ev('__bench.start()');await c.sleep(seconds*1000);
    result.scenes[s]=await c.ev('__bench.stop()');
    if(args.shots)await c.shot(path.join(path.resolve(args.shots),`${label}-${s}.jpg`),{quality:84});
@@ -124,7 +125,7 @@ for(let n=0;n<rounds;n++){
  if(r.profile)console.log(r.profile.map(f=>`${String(f.ms).padStart(8)} ms ${String(f.pct).padStart(5)}%  ${f.fn}`).join('\n'));
 }
 const mid=a=>{const b=a.filter(v=>v!==undefined).sort((x,y)=>x-y);return b[Math.floor(b.length/2)];};
-const cols=['fps','p50','p95','p99','max','cpu','cpu95','gpu','calls','ktris','texMB','bufMB','allocMBs','long','longest','programs','scale'];
+const cols=['fps','p10','p50','p95','p99','max','cpu','cpu95','gpu','calls','ktris','texMB','bufMB','allocMBs','long','longest','programs','scale'];
 console.log(`${label}: ${preset}${args.fixed?' fixed':''}, ${w}x${h}@${dpr}, cpu/${args.cpu||1}, ${all.length} round(s), medians`);
 console.log('load ms',mid(all.map(r=>r.load?.ms)),'MB',mid(all.map(r=>r.load?.MB)),'then',mid(all.map(r=>r.load?.settledMB)),'long tasks',JSON.stringify(all[0].load?.long));
 console.log('scene'.padEnd(10)+cols.map(c=>c.padStart(9)).join('')+'  buffer');

@@ -15,7 +15,7 @@ function defaults(preset){
 const fresh=()=>({
  video:{...defaults('auto'),limit:60,adaptive:true,meter:false},
  audio:{master:1,ambience:1,flight:1,effects:1,ui:1,muted:false},
- controls:{sensitivity:1,deadzone:.16,invertY:false,enabled:true}
+ controls:{mouse:1,sensitivity:1,deadzone:.16,invertY:false,enabled:true}
 })
 const by=id=>document.getElementById(id)
 const audioRows=[['master','Master volume','All in-game audio'],['ambience','Ambience','Wind, water and rides'],['flight','Flight','Turbines, boost and tricks'],['effects','Effects','Attacks, debris and impacts'],['ui','Interface','Menus and suit assembly']]
@@ -43,7 +43,7 @@ export function readOptions(){
     if(Object.hasOwn(selectOptions,id)&&!selectOptions[id].some(([n])=>v===n))continue
     if(typeof v==='number'&&!Number.isFinite(v))continue
     if(group==='audio'&&typeof v==='number'&&(v<0||v>1))continue
-    if(id==='deadzone'&&(v<.04||v>.35)||id==='sensitivity'&&(v<.3||v>2.5))continue
+    if(id==='deadzone'&&(v<.04||v>.35)||(id==='sensitivity'||id==='mouse')&&(v<.3||v>2.5))continue
     s[group][id]=v
   }
  }catch{}
@@ -53,8 +53,7 @@ const ico=id=>'<svg aria-hidden="true"><use href="#i-'+id+'"/></svg>'
 const check=(id,title,sub='')=>'<label class="s-row"><span>'+title+(sub?'<small>'+sub+'</small>':'')+'</span><input id="opt-'+id+'" type="checkbox" role="switch"></label>'
 const range=(id,title,sub,min=0,max=100,step=1)=>'<label class="s-row s-track"><span>'+title+'<small>'+sub+'</small></span><input type="range" min="'+min+'" max="'+max+'" step="'+step+'" id="opt-'+id+'"><output for="opt-'+id+'"></output></label>'
 const select=(id,title)=>'<label class="s-row"><span>'+title+'</span><select id="opt-'+id+'">'+selectOptions[id].map(([n,txt])=>'<option value="'+n+'">'+txt+'</option>').join('')+'</select></label>'
-const tabs={video:'Graphics',audio:'Audio',controls:'Controller'}
-const icons={video:'M3 4h18v13H3zM8 21h8M12 17v4M7 13l3-3 2 2 5-5',audio:'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14',controls:'M7 6h10c3 0 4 4 5 10 0 4-3 4-5 1l-2-2H9l-2 2c-2 3-5 3-5-1C3 10 4 6 7 6zM6 11h4m-2-2v4m7-1h.1m2-2h.1'}
+const tabs={video:'Graphics',audio:'Audio',controls:'Controls'}
 export function makeOptions({model,sound,graphics,muted,meter,before,tier}){
  const dlg=by('settings32')
  let tab='video',pad='',family='xbox',origin
@@ -62,15 +61,15 @@ export function makeOptions({model,sound,graphics,muted,meter,before,tier}){
  const choose=p=>{if(levels.includes(p)){Object.assign(video(),defaults(p));sync();applyVideo();persist()}}
  dlg.innerHTML=`
  <div class="s-shell">
-  <div class="s-top"><div>${ico('wing')}<h2 id="s-title">Settings</h2></div>
-    <button id="closeSettings" title="Close [Esc]" aria-label="Close settings">${ico('x')}</button>
-  </div>
-  <div class="s-tabs" role="tablist" aria-label="Settings">
-   ${Object.keys(tabs).map(t=>'<button id="s-tab-'+t+'" role="tab" aria-controls="s-'+t+'" data-tab="'+t+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[t]+'"/></svg>'+tabs[t]+'</button>').join('')}
+  <div class="s-top"><h2 id="s-title">Settings</h2>
+   <div class="s-tabs" role="tablist" aria-label="Settings">
+   ${Object.keys(tabs).map(t=>'<button id="s-tab-'+t+'" role="tab" aria-controls="s-'+t+'" data-tab="'+t+'">'+tabs[t]+'</button>').join('')}
+   </div>
+   <button id="closeSettings" title="Close [Esc]" aria-label="Close settings">${ico('x')}</button>
   </div>
   <section id="s-video" role="tabpanel" aria-labelledby="s-tab-video">
     <div class="s-kicker">Quality preset <span id="s-size"></span></div>
-    <div class="s-presets">${levels.map((p,i)=>'<button data-preset="'+p+'">'+(i?'<i style="--level:'+i+'"></i>':'')+cap(p)+'</button>').join('')}</div>
+    <div class="s-presets">${levels.map(p=>'<button data-preset="'+p+'">'+cap(p)+'</button>').join('')}</div>
     <div class="s-pairs">
      ${select('resolution','Render scale')}${select('shadows','Shadows')}
      ${select('aa','Anti-aliasing')}${select('reflections','Reflections')}
@@ -85,14 +84,15 @@ export function makeOptions({model,sound,graphics,muted,meter,before,tier}){
     ${check('muted','Mute all','Keep your individual levels.')}
   </section>
   <section id="s-controls" role="tabpanel" aria-labelledby="s-tab-controls" hidden>
-    <div class="s-pairs">${check('enabled','Controller input')}${check('invertY','Invert look Y')}</div>
-    ${range('sensitivity','Look sensitivity','Right stick',30,250,5)}
+    ${range('mouse','Mouse sensitivity','Turning and aiming',30,250,5)}
+    ${range('sensitivity','Look sensitivity','Right stick and touch',30,250,5)}
     ${range('deadzone','Stick dead zone','Increase if the camera drifts',4,35)}
+    <div class="s-pairs">${check('invertY','Invert vertical look')}${check('enabled','Controller input')}</div>
     <div class="s-kicker">Button guide <span id="s-pad"></span></div>
     <div id="s-layout"><button data-family="xbox">Xbox</button><button data-family="ps">PlayStation</button></div>
     <dl id="s-guide"></dl>
   </section>
-  <div class="s-bottom"><button id="s-reset">${ico('restore')}Reset tab</button><small id="s-save">Saved on this device</small><button id="s-done">Done</button></div>
+  <div class="s-bottom"><button id="s-reset">Reset this tab</button><small id="s-save">Saved on this device</small><button id="s-done">Done</button></div>
  </div>`
  function persist(){
   try{localStorage.setItem(key,JSON.stringify(model));by('s-save').textContent='Saved on this device'}

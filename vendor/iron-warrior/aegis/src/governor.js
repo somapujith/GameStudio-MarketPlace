@@ -69,18 +69,17 @@ export function governor({apply,start=3}){
    if(trial){
      // Less work that brings no speed means that the processor is the limit. Give the picture back.
      if(fps<trial.fps*1.04)trial.idle++;else trial.idle=0
-     if(trial.idle>=3&&fps>goal*.52){const back=trial.from;trial=null;hold=90;move(back);return}
+     if(trial.idle>=3&&fps<trial.first*1.08&&fps>goal*.45){const back=trial.from;trial=null;hold=90;move(back);return}
      trial.fps=fps
    }
    const limitOf=auto?patience[level]:.82
    if(fps<goal*limitOf){
      good=0
      if(raised<10){wait=Math.min(240,wait*2.5);raised=Infinity}
-     if(hold&&fps>goal*.52)return
-     if(fps<goal*.55||++bad>=2){
-       const from=at()
-       trial??={from,fps,idle:0}
-       if(!move(from-(fps<goal*.55?2:1)))trial=null
+     if(hold&&fps>goal*.45)return
+     if(fps<goal*.45||++bad>=2){
+       trial??={from:at(),first:fps,fps,idle:0}
+       move(at()-(fps<goal*.45?2:1))
      }
      return
    }

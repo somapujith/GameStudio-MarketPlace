@@ -36,9 +36,6 @@
   <div class="tools">
    <button id="settingsOpen" title="Settings [,]" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings32"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.6 2.8 1.8 1 2.7-.85 2 3.5-2.1 2v3.1l2.1 2-2 3.5-2.7-.85-1.8 1L14 22h-4l-.6-2.8-1.8-1-2.7.85-2-3.5 2.1-2v-3.1l-2.1-2 2-3.5 2.7.85 1.8-1Z"/><circle cx="12" cy="12" r="3.3"/></svg></button>
    <button id="pauseSettings" class="paused" title="Settings [,]" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings32"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.6 2.8 1.8 1 2.7-.85 2 3.5-2.1 2v3.1l2.1 2-2 3.5-2.7-.85-1.8 1L14 22h-4l-.6-2.8-1.8-1-2.7.85-2-3.5 2.1-2v-3.1l-2.1-2 2-3.5 2.7.85 1.8-1Z"/><circle cx="12" cy="12" r="3.3"/></svg></button>
-   <button id="stats" title="Statistics" aria-label="Statistics" aria-haspopup="dialog" aria-controls="statistics"><svg aria-hidden="true"><use href="#i-stats"/></svg><span>Statistics</span></button>
-   <button id="lightMode" title="City light [N] · Auto selects sunset at the launch deck" aria-label="City light · Auto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17h20M6 20h12M6 14a6 6 0 0 1 12 0M12 2v3M4 5l2 2M1 12l2 .4M20 5l-2 2m5 5-2 .4"/></svg><span>Auto</span></button>
-   <button type="button" id="weatherMode" title="Weather [O] · Auto" aria-label="Weather · Auto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16h11a4 4 0 0 0 .1-8 6.1 6.1 0 0 0-11.45 1A3.55 3.55 0 0 0 7 16Z"/><path d="m8 19-1 2m6-2-1 2m6-2-1 2"/></svg><span>Weather</span></button>
    <button id="sound" title="Mute sound [M]" aria-label="Game sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" stroke="none"/><path id="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
    <section class="sl-component" data-kind="buttons-expand-toggle" data-active="false" aria-label="Fullscreen">
     <button id="full" title="Fullscreen" class="motion-button" type="button" data-action aria-label="Enter fullscreen" aria-pressed="false">
@@ -48,25 +45,28 @@
   </section>
   </div>
  </header>
- <section class="intro">
-  <h1 aria-label="AEGIS"><!--WORDMARK--></h1>
-  <dl class="stats">
-   <div><dt>Top speed</dt><dd><b id="boostStat"></b> km/h</dd></div>
-   <div><dt>Impact</dt><dd><b id="forceStat"></b> ×</dd></div>
-   <div><dt>Full boost</dt><dd><b id="timeStat"></b> s</dd></div>
-   <div id="driveInfo" hidden><dt></dt><dd></dd></div>
-  </dl>
-  <h2 class="paused">Paused</h2>
+ <section class="intro" aria-labelledby="pauseTitle">
+  <div class="pause-head paused"><h2 id="pauseTitle">Paused</h2><p id="pauseMission"></p></div>
   <div class="actions">
-   <button id="start" disabled><span>Starting systems</span><small>Explore the city</small><i><svg aria-hidden="true"><use href="#i-flight"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="patrol"><span>City patrol</span><small>Fight street gangs</small><i><svg aria-hidden="true"><use href="#i-badge"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="invasion"><span>Invasion</span><small>Close the rift</small><i><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 20a9.5 9.5 0 1 1 10 0M5 12a7 7 0 1 1 14 0M12 9v13m-4-7 4-6 4 6"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="course"><span>Gate run</span><small>Race the clock</small><i><svg aria-hidden="true"><use href="#i-gate"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="pier"><span>Northstar Pier</span><small>Explore the rides</small><i><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="10" r="8"/><circle cx="12" cy="10" r="2"/><path d="M12 2v6m-7 6 5-3m4-2 5-3M5 6l5 3m4 2 5 3M6 22l6-10 6 10M5 22h14"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="meridian" class="paused"><span>Meridian</span><small>Visit the skyport</small><i><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="5" cy="5" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="m7 7 10 10M7 17 17 7M12 4l3 8-3 8-3-8z"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="restart" class="paused"><span>Restore city</span><small>Rebuild and restart</small><i><svg aria-hidden="true"><use href="#i-restore"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="hangar" class="paused"><span>Main menu</span><small>Change your armor</small><i><svg aria-hidden="true"><use href="#i-home"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+   <button id="start" type="button" disabled><span>Starting systems</span><small>Explore the city</small><kbd>Esc</kbd></button>
+   <button id="patrol" type="button"><span>City patrol</span><small>Street fights</small></button>
+   <button id="invasion" type="button"><span>Invasion</span><small>Close the rift</small></button>
+   <button id="course" type="button"><span>Gate run</span><small>Race the clock</small></button>
+   <button id="pier" type="button"><span>Northstar Pier</span><small>The rides</small></button>
+   <button id="meridian" type="button" class="paused"><span>Meridian</span><small>Visit the skyport</small></button>
+   <button id="restart" type="button" class="paused"><span>Restore city</span><small>Start over</small></button>
+   <button id="pauseManual" type="button" class="paused"><span>Flight manual</span><kbd>H</kbd></button>
+   <button id="pauseOptions" type="button" class="paused"><span>Settings</span><kbd>,</kbd></button>
+   <button id="stats" type="button" class="paused" aria-haspopup="dialog" aria-controls="statistics"><span>Statistics</span></button>
+   <button id="hangar" type="button" class="paused"><span>Armory</span><small>Change suit</small></button>
   </div>
+  <div class="conditions paused">
+   <button id="lightMode" type="button" aria-label="City light · Auto">City light <span>Auto</span></button>
+   <button id="weatherMode" type="button" aria-label="Weather · Auto">Weather <span>Auto</span></button>
+  </div>
+  <dl id="sortie" class="paused" aria-label="This session">
+   <div><dt>Flown</dt><dd></dd></div><div><dt>Top speed</dt><dd></dd></div><div><dt>Peak altitude</dt><dd></dd></div><div><dt>Time</dt><dd></dd></div>
+  </dl>
    <section id="hangarSwitch" class="sl-component" data-kind="buttons-view-switch" data-active="false" aria-label="Hangar view">
     <button id="gallery" title="Hangar [G]" class="motion-button" type="button" data-action aria-label="Hangar" aria-pressed="false">
       <span class="button-surface" aria-hidden="true"><span class="button-icon"><svg viewBox="0 0 24 24" focusable="false"><g class="view-grid"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></g><g class="view-list"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="5" cy="6" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="5" cy="18" r="1"/></g></svg></span><span class="button-label" data-label>Hangar</span><kbd>G</kbd></span>
@@ -93,38 +93,55 @@
 </main>
 <div id="ride" hidden><span id="rideChoice" hidden><kbd>Y</kbd> Next ride</span><kbd>Enter</kbd><span></span></div>
 <div id="hud">
- <div class="suitinfo"><svg aria-hidden="true"><use href="#i-wing"/></svg><span id="suitHud"></span><small id="stance"></small></div>
- <div id="race"></div><div id="marker"></div>
- <div id="reticle"><i></i></div>
+ <div id="attitude" aria-hidden="true"><i></i><i></i><span id="pitch">0°</span></div>
+ <section class="gauge left" id="speedo" aria-label="Speed and boost">
+  <p class="read"><b id="km">0</b><span>km/h</span></p>
+  <p class="left-text" id="boostText">Boost ready</p>
+ </section>
+ <section class="gauge right" id="altimeter" aria-label="Altitude and armor">
+  <p class="read"><b id="alt">0</b><span>m</span></p>
+  <p class="left-text">Armor <b id="hpText">100</b></p>
+ </section>
+ <div id="compass" aria-hidden="true"><i class="lubber"></i><i class="goal" hidden></i><i class="place" hidden></i><i class="place" hidden></i><i class="place" hidden></i></div>
+ <p id="place" hidden></p>
+ <section id="mission" hidden aria-label="Mission">
+  <h2></h2><strong></strong><p></p><div class="mission-bar" hidden></div>
+ </section>
+ <div id="marker" hidden><i></i><span></span></div>
+ <div id="blows" aria-hidden="true"></div>
+ <div id="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b><svg class="hit" viewBox="-20 -20 40 40"><path class="case" d="M-14-14-7-7M14-14 7-7M14 14 7 7M-14 14-7 7" stroke-width="4.6"/><path d="M-14-14-7-7M14-14 7-7M14 14 7 7M-14 14-7 7" stroke-width="2"/></svg></div>
+ <p id="status" role="status" hidden><strong></strong><span></span></p>
+ <aside id="coach" hidden role="status"></aside>
+ <div id="identity"><strong id="suitHud"></strong><span id="stance"></span></div>
  <div id="bottom">
-  <div class="meters">
-   <div class="vital"><div>Armor <span id="hpText">100</span></div><div class="track"><div id="health"></div></div></div>
-   <div class="velocity"><b id="km">0</b> <small>KM/H</small><span class="divider"></span><b id="alt">5</b> <small>M</small></div>
-   <div class="track"><div id="charge"></div></div>
+  <div id="launch" hidden data-input="keys">
+   <p data-for="keys">Hold <kbd>W</kbd> <kbd>Shift</kbd> to launch</p>
+   <p data-for="xbox">Hold <kbd>Left stick ↑</kbd> <kbd>RB</kbd> to launch</p>
+   <p data-for="ps">Hold <kbd>Left stick ↑</kbd> <kbd>R1</kbd> to launch</p>
+   <p data-for="touch">Push the stick fully forward to launch</p>
+   <i></i>
+  </div>
+  <div id="hints">
+   <div><span>Space</span> Lift <span>Shift</span> Boost <span>U</span> Loop <span>V</span> Flip <span>H</span> Manual</div>
+   <div><span>J</span> Strike <span>K</span> Guard <span>L</span> Dodge <span>Tab</span> Focus <span>H</span> Manual</div>
   </div>
   <div class="equip">
-   <div id="pulse" aria-label="Palm pulse"><svg aria-hidden="true"><use href="#i-pulse"/></svg><span>LMB</span></div>
-   <div id="laser" aria-label="Twin beams"><svg aria-hidden="true"><use href="#i-lasers"/></svg><span>RMB</span></div>
-   <div id="coreSkill" aria-label="Chest beam"><svg aria-hidden="true"><use href="#i-core"/></svg><span>1</span></div>
-   <div id="swarmSkill" aria-label="Shoulder salvo"><svg aria-hidden="true"><use href="#i-swarm"/></svg><span>2</span></div>
-   <div id="burnSkill" aria-label="Fire jets"><svg aria-hidden="true"><use href="#i-fire"/></svg><span>3</span></div>
-   <div id="sweepSkill" aria-label="Solar sweep"><svg aria-hidden="true"><use href="#i-sweep"/></svg><span>4</span></div>
-   <div id="fieldSkill" aria-label="Aegis field"><svg aria-hidden="true"><use href="#i-field"/></svg><span>5</span></div>
-   <div id="tetherSkill" aria-label="Flux tether"><svg aria-hidden="true"><use href="#i-tether"/></svg><span>6</span></div>
-   <div id="burst" aria-label="Shock wave"><svg aria-hidden="true"><use href="#i-shock"/></svg><span>Q</span></div>
-   <div id="rift" aria-label="Fracture"><svg aria-hidden="true"><use href="#i-fracture"/></svg><span>X</span></div>
+   <div id="pulse" aria-label="Palm pulse"><em>Pulse</em><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-pulse"/></svg><span>LMB</span></div>
+   <div id="laser" aria-label="Twin beams"><em>Beams</em><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-lasers"/></svg><span>RMB</span></div>
+   <div id="coreSkill" aria-label="Chest beam"><em>Core</em><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-core"/></svg><span>1</span></div>
+   <div id="swarmSkill" aria-label="Salvo"><em>Salvo</em><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-swarm"/></svg><span>2</span></div>
+   <div id="burnSkill" aria-label="Fire jets"><em>Flame</em><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-fire"/></svg><span>3</span></div>
+   <div id="sweepSkill" aria-label="Solar sweep"><em>Sweep</em><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-sweep"/></svg><span>4</span></div>
+   <div id="fieldSkill" aria-label="Shield"><em>Shield</em><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-field"/></svg><span>5</span></div>
+   <div id="tetherSkill" aria-label="Tether"><em>Tether</em><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-tether"/></svg><span>6</span></div>
+   <div id="burst" aria-label="Shock wave"><em>Shock</em><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-shock"/></svg><span>Q</span></div>
+   <div id="rift" aria-label="Fracture"><em>Rift</em><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-fracture"/></svg><span>X</span></div>
   </div>
  </div>
- <aside id="coach" hidden role="status"></aside>
- <div id="hints">
-   <div><span>Space</span> Lift <span>Shift</span> Boost <span>U</span> Loop <span>V</span> Flip <span>H</span> Controls &amp; tricks</div>
-   <div><span>J</span> Strike <span>K</span> Guard <span>L</span> Dodge <span>Tab</span> Focus <span>H</span> Controls &amp; tricks</div>
-  </div>
- <div id="status" role="status"></div>
 </div>
-<section id="ko" role="dialog" aria-modal="true" aria-labelledby="koTitle">
- <div><h2 id="koTitle">Armor offline</h2><p>Press <kbd>R</kbd> to restart the encounter.</p>
- <div class="actions"><button id="retry"><span>Retry patrol</span><svg aria-hidden="true"><use href="#i-restore"/></svg><svg aria-hidden="true"><use href="#i-chev"/></svg></button></div>
+<section id="ko" role="dialog" aria-modal="true" aria-labelledby="koTitle" aria-describedby="koDetail">
+ <div><h2 id="koTitle">Armor offline</h2><p id="koDetail"></p>
+  <div class="actions"><button id="retry" type="button"><span>Retry patrol</span><kbd>R</kbd></button><button id="koArmory" type="button"><span>Armory</span></button></div>
  </div>
 </section>
 <dialog id="guide" hidden aria-labelledby="helpTitle">
