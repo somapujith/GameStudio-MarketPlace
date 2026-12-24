@@ -34,4 +34,20 @@ describe('painted covers', () => {
     expect(backdropArt({ id: 'a-new-plugin' })).toBeNull();
     expect(publisherArt(undefined)).toBeNull();
   });
+  it('uses a plugin supplied poster and wide backdrop independently', () => {
+    const poster={src:'/iron-warrior/cover.png',pos:'68% 50%'};
+    const backdrop={src:'/iron-warrior/gallery/workshop-hero.png',pos:'64% 50%'};
+    const game={id:'iron-warrior',art:{poster,backdrop}};
+    expect(publisherArt(game)).toBe(poster);
+    expect(backdropArt(game)).toBe(backdrop);
+    expect(backdropArt(game,{detail:true})).toBe(backdrop);
+  });
+  it('accepts a separate detail backdrop while rejecting external plugin image paths', () => {
+    const detailBackdrop={src:'/own/detail.png'};
+    expect(backdropArt({id:'own',art:{detailBackdrop}},{detail:true})).toBe(detailBackdrop);
+    for(const src of ['https://outside.test/art.png','//outside.test/art.png']){
+      expect(publisherArt({id:'own',art:{poster:{src}}})).toBeNull();
+      expect(backdropArt({id:'own',art:{backdrop:{src}}})).toBeNull();
+    }
+  });
 });

@@ -172,6 +172,7 @@ export function mountMusic({sound,mode}){
 <div class="mu-panel" id="mu-panel" role="dialog" aria-label="Choose a song" hidden>
   <header><strong>Record shelf</strong><button type="button" class="mu-close" aria-label="Close song list">${ICONS.close}</button></header>
   <div class="mu-scroll">
+    <h3 id="mu-h3">Provided recordings</h3><ul data-list="provided" aria-labelledby="mu-h3"></ul>
     <h3 id="mu-h0">Original score</h3><ul data-list="score" aria-labelledby="mu-h0"></ul>
     <h3 id="mu-h1">Your songs</h3><ul data-list="own" aria-labelledby="mu-h1"></ul>
     <p class="mu-note">Kept on this device only. Never uploaded.</p>
@@ -196,7 +197,7 @@ export function mountMusic({sound,mode}){
 
   let saved={};try{saved=JSON.parse(localStorage.getItem(STORE))||{};}catch{}
   let level=Number.isFinite(saved.volume)?clamp(saved.volume):.6,muted=!!saved.muted,want=saved.on!==false;
-  const lists={score:[],own:[],spotify:[]};
+  const lists={provided:[],score:[],own:[],spotify:[]};
   let song=null,armed=false,held=false,down=false,running=false,seeking=false,change=0,wake=0;
   let audio,gain,duck,meter,bins,url='',failures=0;
   let frame=null,remote=null,watch=0; // the Spotify iframe and its last reported state
@@ -260,7 +261,7 @@ export function mountMusic({sound,mode}){
   function halt(){running=down=false;audio.pause();audio.playbackRate=1;}
   function source(){
     url=song.blob?URL.createObjectURL(song.blob):'./music/'+song.file;
-    audio.src=url;audio.playbackRate=1;audio.loop=lists.score.length+lists.own.length<2;
+    audio.src=url;audio.playbackRate=1;audio.loop=lists.provided.length+lists.score.length+lists.own.length<2;
   }
   function release(){
     if(!audio)return;
@@ -324,7 +325,7 @@ export function mountMusic({sound,mode}){
     if(!first){say(song.title+' by '+song.artist);wake=performance.now()+4200;}
     settle();rows();save();run();
   }
-  const shelfOf=()=>song.kind==='spotify'?lists.spotify:[...lists.score,...lists.own];
+  const shelfOf=()=>song.kind==='spotify'?lists.spotify:[...lists.provided,...lists.score,...lists.own];
   function step(by){if(!song)return;const all=shelfOf();choose(all[(all.indexOf(song)+by+all.length)%all.length]);if(all.length===1&&audio){audio.currentTime=0;running=false;settle();}}
   function toggle(){
     if(!song)return;
@@ -488,9 +489,10 @@ export function mountMusic({sound,mode}){
   (async()=>{
     const catalog=await fetch('./music/tracks.json').then(r=>{if(!r.ok)throw Error('Track list unavailable');return r.json();}).catch(()=>({}));
     lists.score=(catalog.tracks||[]).map(t=>({...t,kind:'score'}));
+    lists.provided=(catalog.provided||[]).map(t=>({...t,kind:'provided'}));
     lists.spotify=(catalog.spotify||[]).filter(t=>/^[A-Za-z0-9]{22}$/.test(t.id)).map(t=>({...t,kind:'spotify'}));
     try{lists.own=(await shelf.all()).sort((a,b)=>a.added-b.added).map(s=>({...s,kind:'own'}));}catch{}
-    const all=[...lists.score,...lists.own];
+    const all=[...lists.provided,...lists.score,...lists.own];
     if(!all.length){root.remove();return;}
     await choose(all.find(s=>s.id===saved.song)||all[0],false);
     root.dataset.mode='';screen();table.size();position();

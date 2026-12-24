@@ -1,4 +1,8 @@
 {
+  "provided": [
+    {"id":"back-in-black","title":"Back In Black","artist":"AC/DC","file":"back-in-black.mp3","seconds":252,"label":{"art":"bands","ink":"#dfc593","paper":"#18191c"},"license":"User-supplied local recording; original copyright retained"},
+    {"id":"if-you-want-blood","title":"If You Want Blood (You've Got It)","artist":"AC/DC","file":"if-you-want-blood.mp3","seconds":274,"label":{"art":"rays","ink":"#edc18b","paper":"#69221e"},"license":"User-supplied local recording; original copyright retained"}
+  ],
   "tracks": [
     {"id": "cold-start", "title": "Cold Start", "artist": "Jalebi Games", "file": "cold-start.mp3", "seconds": 127, "label": {"art": "rays", "ink": "#e9b765", "paper": "#7c1f1c"}, "license": "Original work, copyright Jalebi Games"},
     {"id": "reactor-hymn", "title": "Reactor Hymn", "artist": "Jalebi Games", "file": "reactor-hymn.mp3", "seconds": 123, "label": {"art": "core", "ink": "#d7eef2", "paper": "#27404c"}, "license": "Original work, copyright Jalebi Games"},

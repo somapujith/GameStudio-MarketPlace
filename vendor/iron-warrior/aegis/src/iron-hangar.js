@@ -252,9 +252,12 @@ export function hangar(world,hero){
     if(nested||!quality.mirror)return;
     if(tick++%((quality.mirror>1?2:3)*stride))return;
     nested=true;for(const o of extras){o.userData.was=o.visible;o.visible=false;}
-    const world=floor.matrixWorld;floor.matrixWorld=plane.matrixWorld;
-    mirrorPass.call(floor,renderer,s,camera);
-    floor.matrixWorld=world;for(const o of extras)o.visible=o.userData.was;nested=false;
+    const world=floor.matrixWorld,texture=shared.mirror.value;floor.matrixWorld=plane.matrixWorld;
+    // The hall shares this sampler with the floor. Unbind the target while
+    // drawing into it, even for materials whose mirror branch is inactive.
+    shared.mirror.value=null;
+    try{mirrorPass.call(floor,renderer,s,camera);}
+    finally{shared.mirror.value=texture;floor.matrixWorld=world;for(const o of extras)o.visible=o.userData.was;nested=false;}
   };
 
   function depart(){if(waiting)return;leaving=0;waiting=true;shared.react.value.y=0;}

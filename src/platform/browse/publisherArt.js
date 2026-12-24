@@ -11,6 +11,8 @@ const COVERS = {
 
 /** `{ src, number }` of a game's painted cover (720x480 or 2:1), or null. */
 export function publisherArt(game) {
+  const own = game?.art?.poster;
+  if (typeof own?.src === 'string' && own.src.startsWith('/') && !own.src.startsWith('//')) return own;
   const cover = COVERS[game?.id];
   return cover ? { src: `/art/cinematic/${cover[0]}.webp`, number: cover[1] } : null;
 }
@@ -31,6 +33,8 @@ const DETAIL_BACKDROPS = {
 
 export function backdropArt(game, { detail = false } = {}) {
   const id = game?.id;
+  const supplied = (detail && game?.art?.detailBackdrop) || game?.art?.backdrop;
+  if (typeof supplied?.src === 'string' && supplied.src.startsWith('/') && !supplied.src.startsWith('//')) return supplied;
   const own = (detail && DETAIL_BACKDROPS[id]) || BACKDROPS[id];
   if (own) return own;
   const art = publisherArt(game);
