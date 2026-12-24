@@ -398,6 +398,8 @@ export function wearArmor(fit,pilot,frame,neutral,neutralFlex){
     group.updateMatrixWorld(true);
   }
   // Leg length against the pilot's, for strides that match the ground covered.
-  const leg=at=>at(THIGH).distanceTo(at(KNEE))+at(KNEE).distanceTo(at(BOOT)),ratio=leg(k=>rest[k])/leg(k=>neutral.position[k]);
+  // Thighs and shins can differ by different amounts (Hulkbuster 1.18 and 1.37), so the hip height counts as well.
+  const leg=at=>at(THIGH).distanceTo(at(KNEE))+at(KNEE).distanceTo(at(BOOT)),limbs=leg(k=>rest[k])/leg(k=>neutral.position[k]);
+  const ratio=(limbs+rest[THIGH].y/neutral.position[THIGH].y)/2;
   return {group,update,legs:ratio,release(){group.removeFromParent();skeleton.dispose();}};
 }
