@@ -380,7 +380,7 @@ export function mountMusic({sound,mode}){
   }
   function open(show){
     if(panel.hidden!==show)return;
-    panel.hidden=!show;$('.mu-list').setAttribute('aria-expanded',String(show));
+    panel.hidden=!show;root.classList.toggle('open',show);$('.mu-list').setAttribute('aria-expanded',String(show));
     if(show){rows();(panel.querySelector('[aria-current]')||$('.mu-close')).focus({preventScroll:true});panel.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});}
     else if(panel.contains(document.activeElement))$('.mu-list').focus({preventScroll:true});
   }
@@ -466,7 +466,7 @@ export function mountMusic({sound,mode}){
   },true);
   // Browsers only allow sound after a gesture, so the first one anywhere in the game starts the record.
   const gesture=()=>{if(armed)return;armed=true;settle();run();};
-  for(const name of ['pointerup','keydown'])addEventListener(name,e=>{if(!root.contains(e.target))gesture();},true);
+  for(const name of ['pointerup','keydown'])addEventListener(name,e=>{if(e.target===window||!root.contains(e.target))gesture();},true);
   document.addEventListener('visibilitychange',()=>{settle();run();});
   addEventListener('message',e=>{
     if(e.source!==parent||e.origin!==location.origin)return;

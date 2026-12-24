@@ -319,7 +319,7 @@ def loudness(x):
     return -.691 + 10 * np.log10(blocks[(l > -70) & (l > gate)].mean())
 
 
-def limit(x, ceiling=-1.4, look=.0035, release=.09):
+def limit(x, ceiling=-2.2, look=.0035, release=.09):
     c = db(ceiling)
     over = np.maximum(1, np.abs(sg.resample_poly(x, 4, 1, axis=-1)).max(0).reshape(-1, 4).max(1) / c)
     w = int(look * SR)

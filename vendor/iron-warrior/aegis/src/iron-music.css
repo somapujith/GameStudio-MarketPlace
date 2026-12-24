@@ -65,8 +65,10 @@
   .mu-keys{margin:0 0 0 -4px}.mu-keys :is(.mu-time,.mu-prev){display:none}.mu-keys button{width:40px;height:32px}
   .mu-panel,.spotify .mu-panel{right:8px;bottom:60px;width:290px;max-height:calc(100vh - 70px)}
   #iw-music .mu-panel li>button:first-child{min-height:44px}
-  .mu-embed,#iw-music[data-mode=play] .mu-embed{right:8px;bottom:60px;width:280px}
-  .spotify .mu-panel{right:296px}
+  /* Left of the deploy panel, clear of its button and of the open song list. */
+  .mu-embed{right:212px;bottom:78px;width:250px}
+  .open .mu-embed{right:306px}
+  #iw-music[data-mode=play] .mu-embed{right:8px;bottom:60px}
   .touch33 #iw-music[data-mode=play] .mu-embed{position:fixed;bottom:auto;top:max(9px,env(safe-area-inset-top));right:calc(max(10px,env(safe-area-inset-right)) + 54px);width:250px}
 }
 @media(prefers-reduced-motion:reduce){.mu-deck{transition:none}}
