@@ -44,6 +44,24 @@ describe('Iron Warrior integration',()=>{
     expect(credits.map(c=>c.id)).toEqual(catalog.map(s=>s.id));
     for(const item of credits){expect(item.author).toBeTruthy();expect(item.license).toContain('CC-BY-4.0');expect(item.source).toMatch(/^https:\/\/sketchfab.com\//);}
   });
+  it('ships the two requested local recordings unchanged',()=>{
+    const music=JSON.parse(fs.readFileSync(path.join(root,'public/iron-warrior/music/tracks.json'),'utf8')).provided;
+    const hashes=['9dba1a54507757128f8c41bb87d3d3621dbffbc4fcc4caafe6c6e9c289e97721','72d00cd874e47b073427f53fe4783263f43086e31a9633f6de33d11443dbb66b'];
+    expect(music).toHaveLength(2);
+    music.forEach((track,i)=>{
+      const data=fs.readFileSync(path.join(root,'public/iron-warrior/music',track.file));
+      expect(crypto.createHash('sha256').update(data).digest('hex')).toBe(hashes[i]);
+      expect(data.length).toBeLessThan(25*1024*1024);
+    });
+  });
+  it('provides a populated cover, wide backdrop and six gallery images',()=>{
+    expect(manifest.gallery).toHaveLength(6);
+    for(const src of [manifest.art.poster.src,manifest.art.backdrop.src,...manifest.gallery.map(g=>g.src)]){
+      const data=fs.readFileSync(path.join(root,'public',src));
+      expect(data.subarray(1,4).toString()).toBe('PNG');
+      expect(data.length).toBeGreaterThan(20000);
+    }
+  });
   it('builds an external-script game page with the required AEGIS attribution',()=>{
     const html=fs.readFileSync(path.join(root,'public/iron-warrior/index.html'),'utf8');
     const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];

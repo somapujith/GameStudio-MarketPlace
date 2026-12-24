@@ -6,7 +6,11 @@ import {upload} from './upload.js'
 // street. So draw every object of the world once, a few per frame, into a corner of an offscreen target while the armory is up.
 const LAYER=30,BATCH=5
 const flat=o=>[].concat(o.material||[])
-export function primer(renderer,scene,camera,target,compile,shadowsDirty){
+export function primer(renderer,scene,camera,reflectionTarget,compile,shadowsDirty){
+ // The water is among the objects being warmed and samples reflectionTarget.
+ // Draw warm-up batches into a separate tiny target to avoid sampling the
+ // same texture that is currently attached as the framebuffer destination.
+ const target=reflectionTarget.clone();target.setSize(16,9)
  let hurry=false
  const eye=new T.PerspectiveCamera(80,1.78,.07,4200)
  eye.layers.set(LAYER)

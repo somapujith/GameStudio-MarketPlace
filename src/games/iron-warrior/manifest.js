@@ -12,7 +12,11 @@ export default {
   players: {min:1,max:1},
   duration: 'Free flight',
   theme: {accent:'#d5a565',accent2:'#7bdce9',bg:'#081521'},
-  art: {cover:IronWarriorCover,icon:IronWarriorIcon},
+  art: {
+    cover:IronWarriorCover,icon:IronWarriorIcon,
+    poster:{src:'/iron-warrior/cover.png',pos:'68% 50%'},
+    backdrop:{src:'/iron-warrior/gallery/workshop-hero.png',pos:'64% 50%',phonePos:'58% 50%'},
+  },
   modes: {friends:false,open:false},
   loaders: {soloGame:()=>import('./IronWarriorGame.jsx')},
   features: ['13 armor models','Workshop armory','Open-city flight','Destructible city','Flight and combat','Keyboard, controller and touch'],
@@ -31,5 +35,12 @@ export default {
     {icon:'bolt',title:'Bring the firepower',text:'Left mouse fires a palm pulse; right mouse fires beams. Press 2 for a shoulder salvo. H opens the complete flight and combat manual.'},
     {icon:'play',title:'Return to the workshop',text:'Press Escape to pause, then Main menu to change armor. On touch devices, use the on-screen flight controls.'},
   ],
-  gallery: [{kind:'cover',caption:'The Iron Warrior workshop and armor collection'},{kind:'board',caption:'Iron Warrior armor emblem'}],
+  gallery: [
+    {kind:'image',src:'/iron-warrior/cover.png',caption:'Iron Warrior · promotional cover artwork'},
+    {kind:'image',src:'/iron-warrior/gallery/armory.png',caption:'The workshop · choose from 13 supplied armor models'},
+    {kind:'image',src:'/iron-warrior/gallery/hulkbuster.png',caption:'Hulkbuster · heavy containment platform'},
+    {kind:'image',src:'/iron-warrior/gallery/tower.png',caption:'Tower launch deck · prepare for takeoff'},
+    {kind:'image',src:'/iron-warrior/gallery/flight.png',caption:'Open-city flight · boost above the harbor'},
+    {kind:'image',src:'/iron-warrior/gallery/missiles.png',caption:'Shoulder salvo · aerial combat'},
+  ],
 };

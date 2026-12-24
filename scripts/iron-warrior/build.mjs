@@ -76,7 +76,7 @@ html=html.replace('<div id="error" hidden></div>',`<div id="error" hidden></div>
 html=html.replace('SKY_TEXTURE',asset('clouds.jpg')).replace('ASPHALT_TEXTURES',JSON.stringify(['Diffuse','nor_gl','Rough'].map(n=>asset('asphalt-'+n+'.webp'))));
 html=html.replace(/<script>\s*\{[\s\S]*?<\/script>\s*<script>[\s\S]*?<\/script>/,'');
 // Start the large downloads with the page instead of after the engine has been parsed and run.
-html=html.replace('</head>',[...kept].filter(f=>!/^(fleet|sounds)/.test(f)).map(f=>`<link rel="preload" href="./data/${f}" as="${f.endsWith('.bin')?'fetch" crossorigin':'image"'}>`).join('')+'</head>');
+html=html.replace('</head>',[...kept].filter(f=>!/^(fleet|sounds)/.test(f)).map(f=>`<link rel="preload" href="./data/${f}" as="${f.endsWith('.bin')?'fetch':'image'}"${f.endsWith('.jpg')?'':' crossorigin'}>`).join('')+'</head>');
 for(const old of fs.readdirSync(dataDir))if(!kept.has(old))fs.rmSync(path.join(dataDir,old));
 if(/\/\*STYLE\*\/|\/\/!GAME|__ASSETS19__|<script>/.test(html))throw Error('Unresolved or inline executable script in game HTML');
 fs.writeFileSync(path.join(out,'index.html'),html);
