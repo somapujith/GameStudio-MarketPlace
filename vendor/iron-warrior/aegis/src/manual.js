@@ -5,7 +5,7 @@ import {diagram} from './maneuvers.js'
 // (altitude, busy pilot, cooldown) must not trigger practice feedback.
 const moves=[
  ['loop','Vertical loop','U','In flight','Tap U in open air. The suit flies a full circle and levels out.', 'Start over the river below 500 m. Leave 65 m overhead. Slow to a hover for a smaller loop.','Tap U in open air. Allow 65 m overhead.'],
- ['roll','Barrel roll','A A / D D','In flight','Boost with Shift and turn left or right to roll automatically.', 'Steer with A or D, the arrows or the mouse. For a sideways dodge, double-tap A or D within 0.32 s, even from a hover.','Turn on boost, or double-tap A or D.'],
+ ['roll','Barrel roll','A A / D D','In flight','Double-tap A or D to roll clear of a shot. A boosted turn banks the suit instead.', 'Steer with A or D, the arrows or the mouse. The second tap must come within 0.32 s. It works from a hover too.','Double-tap A or D.'],
  ['screw','Corkscrew','A / D + V','In flight','Hold A and tap V to spin left. Hold D and tap V to spin right.', 'Leave 12 m clear on that side. This move shifts your flight path even from a hover.','Hold A or D, then tap V. Leave 12 m to the side.'],
  ['kick','Wall kick','Space','At a wall','Fly into a wall and tap Space on contact to kick away.', 'Let go of Space before contact if you are climbing. You have 0.32 s after impact. Steer away from the wall.','Fly at a wall. Tap Space as you hit it.'],
  ['flip','Front flip','V','Ground or air','Release the direction keys and tap V to flip forward.', 'On foot, the flip takes you into flight. In the air, holding A or D changes the move to a corkscrew.','Release movement keys and tap V.','Flip'],
@@ -15,7 +15,7 @@ const moves=[
 ]
 const pages=[null,
  [
-  ['Movement',['W A S D','Move on foot or in the air.'],['Mouse / ↑ ↓ ← →','Steer and aim.'],['Space','Tap to lift off. Hold to climb.'],['C / Left Ctrl','Descend. Keep holding to land.'],['Shift','Sprint or boost. Turn on boost to roll.'],['F','Toggle flight. Cut the jets to free-fall.']],
+  ['Movement',['W A S D','Move on foot or in the air.'],['Mouse / ↑ ↓ ← →','Steer and aim.'],['Space','Tap to lift off. Hold to climb.'],['C / Left Ctrl','Descend. Keep holding to land. On foot, hold it to walk.'],['Shift','Sprint or boost. Turn on boost to roll.'],['F','Toggle flight. Cut the jets to free-fall.']],
   ['Flight techniques',['7','Visit Meridian above the clouds. Also available in the pause menu.'],['G','Northstar Pier. Y selects a ride at the gate. Enter boards or exits. Move the mouse to look around.'],['I / Home','Return to Iron Warrior Tower. You can also land on the open apron.'],['W + Shift','Hold on the tower deck to lean forward and blast out of the tunnel.'],['Release','Let go of movement and boost to hover. At 140+ km/h, release all controls to brake.'],['Alt','Hold while steering at speed to drift. Release and boost out of the turn.'],['B','Air dash toward the reticle. Shares a cooldown with Z.'],['C','Hover 20 m above the road. Hold C without steering or firing to land on one knee.']]
  ],
  [
