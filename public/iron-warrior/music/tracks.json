@@ -1,0 +1,18 @@
+{
+  "tracks": [
+    {"id": "cold-start", "title": "Cold Start", "artist": "Jalebi Games", "file": "cold-start.mp3", "seconds": 127, "label": {"art": "rays", "ink": "#e9b765", "paper": "#7c1f1c"}, "license": "Original work, copyright Jalebi Games"},
+    {"id": "reactor-hymn", "title": "Reactor Hymn", "artist": "Jalebi Games", "file": "reactor-hymn.mp3", "seconds": 123, "label": {"art": "core", "ink": "#d7eef2", "paper": "#27404c"}, "license": "Original work, copyright Jalebi Games"},
+    {"id": "ninety-below", "title": "Ninety Below", "artist": "Jalebi Games", "file": "ninety-below.mp3", "seconds": 123, "label": {"art": "grid", "ink": "#28313a", "paper": "#c3ccd0"}, "license": "Original work, copyright Jalebi Games"},
+    {"id": "overtorque", "title": "Overtorque", "artist": "Jalebi Games", "file": "overtorque.mp3", "seconds": 121, "label": {"art": "chevron", "ink": "#1b1a18", "paper": "#d18f33"}, "license": "Original work, copyright Jalebi Games"},
+    {"id": "skyline-static", "title": "Skyline Static", "artist": "Jalebi Games", "file": "skyline-static.mp3", "seconds": 121, "label": {"art": "skyline", "ink": "#efe3cb", "paper": "#4d4f63"}, "license": "Original work, copyright Jalebi Games"}
+  ],
+  "spotify": [
+    {"id": "08mG3Y1vljYA6bvDt4Wqkj", "title": "Back in Black", "artist": "AC/DC"},
+    {"id": "0C80GCp0mMuBzLf3EAXqxv", "title": "Shoot to Thrill", "artist": "AC/DC"},
+    {"id": "2zYzyRzz6pRmhPzyfMEC8s", "title": "Highway to Hell", "artist": "AC/DC"},
+    {"id": "3IOQZRcEkplCXg6LofKqE9", "title": "Iron Man", "artist": "Black Sabbath"},
+    {"id": "4Ii5X4KjrP5UrDdsImdxkT", "title": "Slept on Tony", "artist": "Ghostface Killah", "explicit": true},
+    {"id": "1lvc8VXqvqvySTbaAzjxqs", "title": "Groovetronic", "artist": "Terry Devine-King"},
+    {"id": "26kXeKuiQKn02awx4US5VR", "title": "Make Way for Tomorrow Today", "artist": "The Stark Expo Singers"}
+  ]
+}
