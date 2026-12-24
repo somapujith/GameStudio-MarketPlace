@@ -1,32 +1,33 @@
-body:not([data-mode=play]) #iv33,body.knocked #iv33,#iv33 [hidden],#iv33[hidden],#iv33:not([data-phase=won]) .iv33-win,#iv33[data-phase=won] :is(.iv33-title,.iv33-mark,.iv33-contact){display:none}
-#iv33{position:fixed;inset:0;pointer-events:none;color:#f5fbff;font:600 12px/1.1 Type,sans-serif;letter-spacing:.105em;text-transform:uppercase;text-shadow:0 2px 6px #030e24;z-index:2;--signal:#ffd18e;--bar:#f4ae59}
-#iv33[data-phase=closing],#iv33[data-phase=won]{--signal:#95eeff}
-.iv33-title,.iv33-contact,.iv33-win{position:absolute;left:50%;transform:translateX(-50%);background:linear-gradient(100deg,#081529b8,#081125ec 66%,#1a2543bb);clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px))}
-.iv33-title{top:max(2.8vh,env(safe-area-inset-top));width:236px;display:grid;grid-template-columns:1fr auto;align-items:center;padding:9px 16px 10px;gap:6px;border-top:1px solid #d5faff50}
-.iv33-title b{color:var(--signal);font-variant-numeric:tabular-nums}
-.iv33-title div{grid-column:span 2;display:flex;gap:3px;transform:skewX(-19deg)}
-.iv33-title i{flex:1;background:#bbd5ff36;height:4px}
-.iv33-title i:before{content:'';display:block;height:100%;background:var(--signal);transform-origin:left;transform:scaleX(var(--fill))}
-.iv33-contact{top:63%;font-size:11px;padding:7px 12px}
-.iv33-contact i{display:block;height:3px;background:var(--signal);margin-top:5px;transform-origin:left}
-.iv33-mark{position:absolute;left:50%;top:50%;color:var(--signal)}
-.iv33-mark i{display:block;position:absolute;left:-4px;top:-4px;width:8px;height:8px;background:#1f131bb3;box-shadow:0 0 4px #010924c7;border:1px solid}
-.iv33-mark.focus i{left:-7px;top:-7px;width:14px;height:14px;border:2px solid;background:#1b19353d}
-.iv33-mark.edge i{clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%);background:currentColor}
+/* Marks in the world: relays, core, dreadnoughts, patrol hostiles. */
+body:not([data-mode=play]) #iv33,body.knocked #iv33,#iv33:not([data-phase=won]) .iv33-win,#iv33[data-phase=won] :is(.iv33-mark,.iv33-contact){display:none}
+#iv33,#incidentDisplay{--u:min(calc(.4px + .0833vh),calc(.25px + .0586vw));position:fixed;inset:0;pointer-events:none;overflow:hidden;color:var(--ink);font:600 max(12px,calc(14*var(--u)))/1.15 var(--cond);font-feature-settings:'tnum';text-shadow:0 0 2px #050a0e,0 0 4px #050a0ea6,0 0 14px #050a0e8c}
+#iv33{z-index:2}
+#incidentDisplay{position:absolute}
+.iv33-mark{position:absolute;left:50%;top:50%;will-change:transform}
+.iv33-mark i{position:absolute;display:block;left:calc(-4*var(--u));top:calc(-4*var(--u));width:calc(8*var(--u));height:calc(8*var(--u));border:calc(1.5*var(--u)) solid var(--ink);box-shadow:0 0 0 1px #050a0e8f,inset 0 0 0 1px #050a0e8f}
+.iv33-mark.focus i{left:calc(-7*var(--u));top:calc(-7*var(--u));width:calc(14*var(--u));height:calc(14*var(--u));border-color:var(--accent)}
+.iv33-mark.edge i{border:0;box-shadow:none;background:var(--accent);clip-path:polygon(50% 0,100% 100%,50% 74%,0 100%)}
 .iv33-mark span{display:none}
-.iv33-mark.focus span{display:block;position:absolute;white-space:nowrap;transform:translateX(-50%);background:#05132dbf;letter-spacing:.04em;font-size:11px;padding:3px 5px}
-.iv33-win{top:24%;min-width:300px;text-align:center;padding:18px 40px;border-top:2px solid var(--signal)}
-.iv33-win strong{display:block;font:800 clamp(26px,4vw,48px)/1.2 Display,sans-serif;margin:4px 0}
-.iv33-win span{color:var(--signal);letter-spacing:.22em}
-.iv33-win small{font-size:11px}
-@media(max-height:550px),(max-width:760px){
- #iv33{font-size:10px;letter-spacing:.055em}
- .iv33-title{top:max(5px,env(safe-area-inset-top));padding:5px 10px;width:172px;gap:4px}
- .iv33-title i{height:3px}
- .iv33-mark.focus span{font-size:10px}
- .iv33-contact{top:62%;font-size:9px}
-}
-@media(max-width:520px){.iv33-title{top:calc(42px + env(safe-area-inset-top))}}
+.iv33-mark.focus span{display:block;position:absolute;left:0;white-space:nowrap;transform:translateX(-50%)}
+.iv33-contact{position:absolute;left:50%;top:64%;transform:translateX(-50%);width:calc(234*var(--u));text-align:center;font-size:max(13px,calc(17*var(--u)));padding:calc(7*var(--u)) calc(12*var(--u)) calc(9*var(--u));background:#070c10c7;text-shadow:none}
+.iv33-contact i{display:block;height:calc(4*var(--u));margin-top:calc(5*var(--u));background:#eef3f540;box-shadow:0 0 0 1px #050a0e73}
+.iv33-contact b{display:block;height:100%;background:var(--ink);transform-origin:left}
+.iv33-contact.danger{color:#ff7466}
+.iv33-contact.danger b{background:var(--danger)}
+.iv33-win{position:absolute;left:50%;top:22%;transform:translateX(-50%);text-align:center;font-weight:500;font-size:max(14px,calc(18*var(--u)));white-space:nowrap}
+.iv33-win:before{content:'';position:absolute;z-index:-1;inset:calc(-60*var(--u)) calc(-110*var(--u));background:radial-gradient(closest-side,#070c107a,#070c103d 55%,#070c1000)}
+.iv33-win strong{display:block;font-weight:600;font-size:calc(52*var(--u));line-height:1.05}
+.iv33-win small{font-size:1em}
+.iv33-again{margin-top:calc(8*var(--u));color:#dbe4e8}
 
-.iv33-again{margin-top:13px;font-size:10px;color:var(--signal)}
-@media(max-width:520px){.touch33:has(#iv33:not([hidden])) #status{top:calc(79px + env(safe-area-inset-top))}}
+.enemyTag{position:absolute;left:0;top:0;width:calc(54*var(--u));line-height:1;text-align:center;will-change:transform;--tint:var(--ink)}
+.enemyTag.elite{width:calc(78*var(--u))}
+.enemyTag span{display:inline-block;white-space:nowrap;margin-bottom:calc(3*var(--u));font-size:max(12px,calc(13*var(--u)))}
+.enemyTag i{display:block;height:calc(3*var(--u));background:#eef3f540;box-shadow:0 0 0 1px #050a0e99}
+.enemyTag b{display:block;height:100%;background:var(--tint);transform-origin:left}
+.enemyTag u{display:block;width:calc(9*var(--u));height:calc(6*var(--u));margin:calc(5*var(--u)) auto 0;background:var(--tint);clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 0 1px #050a0e)}
+.enemyTag.danger{--tint:var(--danger)}
+.enemyTag.danger span{color:var(--danger);font-size:max(13px,calc(16*var(--u)))}
+.enemyTag.danger i{height:calc(4*var(--u))}
+.enemyTag.tracker i{display:none}
+.enemyTag.tracker u{width:calc(12*var(--u));height:calc(10*var(--u));clip-path:polygon(0 0,50% 26%,100% 0,50% 100%)}

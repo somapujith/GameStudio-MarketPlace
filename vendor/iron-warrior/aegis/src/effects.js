@@ -326,7 +326,7 @@ export function effects(scene,hero){
      flash(c,color,2.1,.145);flash(c,0xf1ffff,1.31,.087)
      impactLight.position.copy(c);impactLight.color.set(color);impactLight.intensity=28
    }
-   if(landing)quake(p,.35*strength)
+   if(landing)quake(p,.16*strength)
    for(let i=0;i<22;i++){
      const smoke=i%3===0,a=2.39996*i+.07*rand(),x=Math.cos(a),z=Math.sin(a)
      const s=particles[smoke?(dust++%32):32+(spark++%88)]
@@ -345,7 +345,7 @@ export function effects(scene,hero){
   // A small white-hot kernel and a wide, quickly fading fireball around it.
   flash(flare,0xff6a1c,8.6*scale*spread,continuous?.125:.30,1.15);flash(flare,0xffd9a0,2.9*scale*spread,continuous?.09:.15,5)
   burn(p,(continuous?1.05:1.75)*Math.min(1.8,scale))
-  if(!continuous)quake(p,.5*scale)
+  if(!continuous)quake(p,.10*scale)
   impactLight.position.copy(p).addScaledVector(n,2.7);impactLight.intensity=(continuous?144:380)*scale*scale
   for(let j=0;j<(continuous?10:18+scale*6);j++){
    const smoke=j<(continuous?1:3)

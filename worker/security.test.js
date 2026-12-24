@@ -13,8 +13,10 @@ function parseHeadersFile(text) {
   for (const raw of text.split(/\r?\n/)) {
     if (!raw.trim() || raw.trim().startsWith('#')) continue;
     if (!/^\s/.test(raw)) {
-      cur = { pattern: raw.trim(), headers: {} };
+      cur = { pattern: raw.trim(), headers: {}, detached: [] };
       rules.push(cur);
+    } else if (cur && raw.trim().startsWith('!')) {
+      cur.detached.push(raw.trim().slice(1).trim()); // "! Name" removes a header set by an earlier rule
     } else if (cur) {
       const i = raw.indexOf(':');
       cur.headers[raw.slice(0, i).trim()] = raw.slice(i + 1).trim();
@@ -66,6 +68,18 @@ describe('public/_headers', () => {
     expect(csp['frame-src']).toEqual(["'self'", 'https://accounts.google.com/gsi/']);
     expect(csp['object-src']).toEqual(["'none'"]);
     expect(csp['base-uri']).toEqual(["'self'"]);
+  });
+
+  it('only the Iron Warrior page may frame Spotify, and nothing else in its policy differs', () => {
+    expect(JSON.stringify(csp)).not.toContain('spotify');
+    // Cloudflare redirects /iron-warrior/index.html to /iron-warrior/, so the served page matches the second rule.
+    for (const pattern of ['/iron-warrior/index.html', '/iron-warrior/']) {
+      const rule = rules.find((r) => r.pattern === pattern);
+      expect(rule.detached, pattern).toEqual(['Content-Security-Policy']);
+      const game = parseCsp(rule.headers['Content-Security-Policy']);
+      expect(game).toEqual({ ...csp, 'frame-src': ['https://open.spotify.com'] });
+    }
+    expect(rules.filter((r) => /spotify/.test(r.headers['Content-Security-Policy'] || ''))).toHaveLength(2);
   });
 
   it('hashed assets are immutable, the HTML shell is never cached stale', () => {

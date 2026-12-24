@@ -236,7 +236,7 @@ export function aftermath(scene,land,blocks,audio,city){
  function hit(p,n,intensity=1,force=false){
    if(t-last<.068&&!force)return
    last=t
-   quake(p,.55*intensity)
+   quake(p,.2*intensity)
    const size=clamp(intensity,.62,2.4)
    scatter(p,n,size,Math.ceil(43*size),false)
    const low=p.y<1

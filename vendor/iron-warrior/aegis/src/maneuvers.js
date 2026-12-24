@@ -1,18 +1,16 @@
-// Projected paths for the flight manual. The amber line tracks the pilot's
-// position. Short blue arcs show rotation in place, independent of travel.
-const amber='#ffc358',ice='#93deff',white='#effbff',ink='#091727'
+// Projected paths for the flight manual. The line in the suit's accent tracks
+// the pilot's position. Short grey arcs show rotation in place, independent of travel.
+const track='currentColor',ice='#a9b8c0',white='#eef3f5',ink='#070b0e'
 const group=(transform,body,opacity=1)=>`<g transform="${transform}" opacity="${opacity}">${body}</g>`
 const line=(d,color=ice,width=1,opacity=1,dash='')=>
   `<path d="${d}" stroke="${color}" stroke-width="${width}" opacity="${opacity}"${dash?' stroke-dasharray="'+dash+'"':''}/>`
 const area=(d,color,opacity=1)=>`<path d="${d}" fill="${color}" opacity="${opacity}"/>`
 const dot=(x,y,r,color=ice,opacity=1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" opacity="${opacity}"/>`
 const pose=(x,y,a,s=1)=>`translate(${x} ${y}) rotate(${a}) scale(${s})`
-const arrow=(x,y,a,color=amber,s=1)=>group(pose(x,y,a,s),area('M2 0 -12 -6 -9 0 -12 6Z',color))
+const arrow=(x,y,a,color=track,s=1)=>group(pose(x,y,a,s),area('M2 0 -12 -6 -9 0 -12 6Z',color))
 const cross=(x,y)=>line(`M${x-4} ${y}h8m-4 -4v8`,ice,1,.46)
-const origin=(x,y)=>dot(x,y,6,amber,.22)+dot(x,y,3.8,amber)+dot(x,y,1.8,ink)
+const origin=(x,y)=>dot(x,y,3.8,track)+dot(x,y,2,ink)
 const striae=(x,y,n,pitch=11)=>line(Array.from({length:n},(_,i)=>`M${x+i*pitch} ${y}l-6 6`).join(''),ice,1,.34)
-const grid=line('M8 78H352 M180 8V148 M94 20V136 M266 20V136 M24 35H336 M24 121H336',ice,.7,.13,'2 5')+
-  cross(14,14)+cross(346,14)+cross(14,142)+cross(346,142)
 
 // Two projections of the same miniature armour. Rear view makes an axial
 // roll legible even when the path is nearly horizontal.
@@ -27,9 +25,9 @@ const rear=area('M-19 2 -9 -6 -5 -6 -3 -10 3 -10 5 -6 9 -6 19 2 17 6 8 2 6 10 -6
 const ghost=(x,y,a,glyph=flyer,s=.88)=>group(pose(x,y,a,s),glyph,.77)
 const ground=(x,y,w)=>area(`M${x} ${y}h${w}v8h-${w}Z`,ice,.06)+
   line(`M${x} ${y}h${w}`,ice,1.5,.67)+striae(x+8,y+1,Math.floor(w/11))
-const spark=(x,y,a)=>group(pose(x,y,a),dot(0,0,13,amber,.19)+dot(0,0,4,white)+
-  line('M-5 -3 -20 -10 M-3 -6 -7 -19 M-6 1 -27 4 M-4 5 -17 16 M-1 6 -4 12',amber,1.6)+
-  dot(-23,-12,1.8,amber)+dot(-29,-4,1.2,white)+dot(-10,16,1.3,amber))
+const spark=(x,y,a)=>group(pose(x,y,a),dot(0,0,4,white)+
+  line('M-5 -3 -20 -10 M-3 -6 -7 -19 M-6 1 -27 4 M-4 5 -17 16 M-1 6 -4 12',track,1.6)+
+  dot(-23,-12,1.8,track)+dot(-29,-4,1.2,white)+dot(-10,16,1.3,track))
 const spin=(x,y,scale=1)=>group(`translate(${x} ${y}) scale(${scale} ${Math.abs(scale)})`,
   line('M-37 -11A39 39 0 0 1 33 -21 M37 11A39 39 0 0 1 -33 21',ice,1.6,.89)+
   arrow(36,-14,64,ice,.87)+arrow(-36,14,-116,ice,.87))
@@ -69,7 +67,7 @@ const diagrams={
       area('M298 32H313V48H298Z M315 86H329V102H315Z M281 104H296V120H281Z',ice,.21)+
       line('M280 89H178',ice,1,.53,'3 5'),
     phases:ghost(97,113,-7)+ghost(176,52,-161),
-    marks:arrow(196,100,-7,amber,.9)+spark(280,89,0)
+    marks:arrow(196,100,-7,track,.9)+spark(280,89,0)
   }),
   flip:()=>({
     path:'M37 113C94 113 113 66 180 66S255 113 309 113',
@@ -92,7 +90,7 @@ const diagrams={
   }),
   skid:()=>({
     path:'M38 31C111 31 146 115 207 115H306',from:[38,31],to:[317,115,0],
-    backdrop:ground(29,120,305)+line('M225 114H294 M218 118H278 M196 118H222',amber,1.3,.52)+
+    backdrop:ground(29,120,305)+line('M225 114H294 M218 118H278 M196 118H222',track,1.3,.52)+
       line('M71 31H242 M218 109V32',ice,1,.36,'4 6')+
       line('M59 19H22 M47 24H30 M273 89H241 M273 95H221',ice,1.4,.53),
     phases:ghost(81,40,22)+ghost(143,83,37)+ghost(272,103,-63,flyer,.85),
@@ -111,7 +109,7 @@ export function diagram(id){
     <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.04;.95;1" dur="3.2s" repeatCount="indefinite"/>
     <g>${height?`<animateTransform attributeName="transform" type="translate" values="${height}" keyTimes="0;.54;.63;1" dur="3.2s" repeatCount="indefinite"/>`:''}
     <g>${turn||tilt?`<animateTransform attributeName="transform" type="rotate" values="${tilt||'0;0;'+turn+';'+turn}" keyTimes="${timing||'0;.08;.92;1'}" dur="3.2s" repeatCount="indefinite"/>`:''}
-      ${dot(0,0,15,ice,.15)}${body}
+      ${body}
     </g></g></g>`
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="width:100%;height:100%;fill:none;stroke:none" viewBox="0 0 360 156" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${grid}${backdrop}${line(path,amber,7,.1)}${line(path,amber,2.3)}${origin(...from)}${arrow(...to)}${marks}<g opacity="${still?1:.32}">${phases}</g>${motion}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="width:100%;height:100%;fill:none;stroke:none" viewBox="0 0 360 156" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${backdrop}${line(path,track,2.3)}${origin(...from)}${arrow(...to)}${marks}<g opacity="${still?1:.32}">${phases}</g>${motion}</svg>`
 }

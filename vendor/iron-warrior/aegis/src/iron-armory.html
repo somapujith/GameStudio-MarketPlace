@@ -1,31 +1,17 @@
 <section class="iw-details" id="iw-suit-info" role="tabpanel" aria-labelledby="iw-suit-title">
-  <div class="iw-eyebrow"><i></i> THE ARMORY <span>01 / SYSTEM ONLINE</span></div>
-  <p class="iw-section-label">SELECTED FRAME</p>
   <h2 id="iw-suit-title">Mark VII</h2>
-  <p class="iw-role" id="iw-suit-role">Avengers-class armor</p>
-  <p class="iw-description" id="iw-suit-description">Your armor. Your city. Suit up and make the skyline yours.</p>
-  <dl class="iw-specs">
-    <div><dt>MAX VELOCITY</dt><dd id="iw-max-speed">414 km/h</dd></div>
-    <div><dt>IMPACT RATING</dt><dd id="iw-impact">1.00×</dd></div>
-    <div><dt>BOOST CYCLE</dt><dd id="iw-recharge">6.3 s</dd></div>
-  </dl>
-  <div class="iw-model-state"><i></i><span id="iw-model-status" role="status">Initializing armor systems…</span></div>
-  <button id="iw-retry" hidden type="button">Retry suit download</button>
+  <p class="iw-role" id="iw-suit-role"></p>
+  <p class="iw-description" id="iw-suit-description"></p>
+  <dl class="iw-specs" id="iw-specs"></dl>
+  <p class="iw-model-state" id="iw-model-status" role="status">Preparing the armory</p>
+  <button id="iw-retry" hidden type="button">Try the download again</button>
 </section>
-<section class="iw-deployment" aria-label="Choose a game mode">
-  <div class="iw-eyebrow">FLIGHT OPERATIONS <span>● STANDBY</span></div>
-  <div class="iw-missions">
-    <button type="button" data-mission="flight" aria-pressed="true"><span>01</span> Free flight <small>EXPLORE</small></button>
-    <button type="button" data-mission="patrol" aria-pressed="false"><span>02</span> City patrol <small>COMBAT</small></button>
-    <button type="button" data-mission="invasion" aria-pressed="false"><span>03</span> Invasion <small>DEFEND</small></button>
-    <button type="button" data-mission="course" aria-pressed="false"><span>04</span> Gate run <small>RACE</small></button>
-  </div>
-  <p id="iw-mission-description">An open city. Your suit. No mission timer.</p>
-  <button id="iw-launch" type="button" disabled><span id="iw-launch-label">Starting systems</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
-  <p class="iw-launch-hint">WASD TO MOVE <span>·</span> SHIFT TO BOOST</p>
+<section class="iw-deployment" aria-label="Mission">
+  <div class="iw-missions" id="iw-missions" role="radiogroup" aria-label="Choose a mission"></div>
+  <button id="iw-launch" type="button" disabled><i aria-hidden="true"></i><span id="iw-launch-label">Starting</span><small id="iw-launch-mission"></small></button>
 </section>
+<p class="iw-hint" id="iw-hint" aria-hidden="true"></p>
 <section class="iw-roster" aria-label="Armor collection">
-  <div class="iw-roster-heading"><span>HALL OF ARMOR <small id="iw-roster-count">13 FRAMES</small></span><div><button id="iw-strip-prev" type="button" aria-label="Scroll to earlier suits">←</button><button id="iw-strip-next" type="button" aria-label="Scroll to later suits">→</button></div></div>
-  <div id="iw-suit-strip" role="tablist" aria-label="Select your armor"></div>
+  <div id="iw-suit-strip" role="tablist" aria-label="Choose your armor"></div>
+  <div class="iw-rail" aria-hidden="true"><i id="iw-rail-mark"><b></b></i></div>
 </section>
-<div class="iw-utility"><button id="iw-controls" type="button">H <span>Flight manual</span></button><button id="iw-credits" type="button">Credits</button></div>

@@ -66,6 +66,22 @@ describe('vercel.json', () => {
     expect(JSON.stringify(csp)).not.toContain('unsafe-eval');
   });
 
+  it('lets the site show the Iron Warrior page in its own iframe, and nobody else', () => {
+    const site = parseCsp(headersFor('/(.*)')['Content-Security-Policy']);
+    const game = headersFor('/iron-warrior/index.html');
+    expect(site['frame-src']).toContain("'self'");
+    expect(parseCsp(game['Content-Security-Policy'])['frame-ancestors']).toEqual(["'self'"]);
+    expect(game['X-Frame-Options']).toBe('SAMEORIGIN');
+  });
+
+  it('only the Iron Warrior page may frame Spotify, and nothing else in its policy differs', () => {
+    const site = parseCsp(headersFor('/(.*)')['Content-Security-Policy']);
+    expect(JSON.stringify(site)).not.toContain('spotify');
+    const game = headersFor('/iron-warrior/index.html');
+    expect(Object.keys(game)).toEqual(['X-Frame-Options', 'Content-Security-Policy']);
+    expect(parseCsp(game['Content-Security-Policy'])).toEqual({ ...site, 'frame-src': ['https://open.spotify.com'], 'frame-ancestors': ["'self'"] });
+  });
+
   it('the CSP of the Worker-served bundle (public/_headers) is not weakened by the split mode', () => {
     expect(read('public/_headers')).toContain("connect-src 'self' https://accounts.google.com wss:");
   });
