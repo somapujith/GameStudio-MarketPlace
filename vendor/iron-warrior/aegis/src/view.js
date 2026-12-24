@@ -4,7 +4,7 @@ import {seasonalLight} from './weather21.js'
 import {lightProbes} from './lighting.js'
 import {load,picture} from './stream.js'
 import {primer} from './prime.js'
-import {select,DETAIL} from './cells.js'
+import {select,reach,DETAIL} from './cells.js'
 
 // Direct sun, sky tint and haze vary in play. Rebuild PMREM only when
 // the sky or the studio lamps change (test/bake-lighting.mjs). Both probes
@@ -262,6 +262,8 @@ export async function makeView(canvas,video) {
   let stamp=-Infinity,lastFov=0
   if(video)configure(video)
   resize();addEventListener('resize',resize)
+  // Waves and puddles blur a reflection more than the trim of a house measures.
+  function simply(draw){const full=reach.scale;reach.scale=Math.min(full,.4);draw();reach.scale=full}
   const wetEye=new V(),wetAngle=new T.Quaternion(),frustum=new T.Frustum(),clip=new T.Matrix4()
   // The river runs along x. Outside the district the open sea starts, which only matters near the shore.
   const strips=[[-3000,3000,-96,96],[828,3000,-3000,3000],[-3000,-828,-3000,3000]].map(([a,b,c,d])=>new T.Box3(new V(a,-7,c),new V(b,1,d)))
@@ -309,14 +311,14 @@ export async function makeView(canvas,video) {
       skybox.position.copy(mirror.position)
       // A shadow map drawn during this pass still needs the street furniture.
       mirror.layers.mask=renderer.shadowMap.needsUpdate?camera.layers.mask:1
-      water.visible=false;renderer.setRenderTarget(reflected);renderer.render(scene,mirror);renderer.setRenderTarget(null)
+      water.visible=false;renderer.setRenderTarget(reflected);simply(()=>renderer.render(scene,mirror));renderer.setRenderTarget(null)
       skybox.position.copy(camera.position);water.visible=true
     }
     // The wet road uses the same scheme. Taking turns keeps both mirrors out of the same frame.
     if(scene.userData.rain&&(time<wetStamp||stamp!==time&&time-wetStamp>=1/(reflections===2?32:22)||time-wetStamp>.09||
       camera.position.distanceToSquared(wetEye)>90||Math.abs(camera.quaternion.dot(wetAngle))<.9994)){
       wetStamp=time;wetEye.copy(camera.position);wetAngle.copy(camera.quaternion)
-      scene.userData.rain.render(renderer,camera,skybox,water,where,reflections)
+      simply(()=>scene.userData.rain.render(renderer,camera,skybox,water,where,reflections))
     }
     weather.rain(renderer,camera,updateShelter)
     scene.userData.frameInfo=fx.render(scene,camera,speed,turn,dusk.value,time)
