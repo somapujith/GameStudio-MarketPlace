@@ -84,6 +84,7 @@ export function loadArmor(index){
       const material=original.clone();
       material.roughness=Math.max(.24,Math.min(.7,material.roughness??.4));
       material.envMapIntensity=1;
+      for(const map of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap'])if(material[map])material[map].anisotropy=8;
       material.emissiveIntensity=Math.min(1.2,material.emissiveIntensity??1);
       if(suit.id==='hulkbuster'){
         if(material.name==='Object033__0'){material.color.set(0xa81818);material.metalness=.75;material.roughness=.3;}

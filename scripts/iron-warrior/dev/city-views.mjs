@@ -1,6 +1,6 @@
 // Repeatable before/after pictures and GPU timings of the city and its effects.
 //   node scripts/iron-warrior/build.mjs --debug
-//   node scripts/iron-warrior/dev/city-views.mjs outDir [--only=street,hover] [--bench] [--preset=ultra] [--size=1280x720] [--eval=js run once, P is window.pilot]
+//   node scripts/iron-warrior/dev/city-views.mjs outDir [--only=street,hover] [--bench] [--preset=ultra] [--size=1280x720] [--eval=js run once, P is window.pilot] [--runtime=other/runtime.js to compare two builds]
 // Random numbers are seeded and the game is stepped at a fixed 60 Hz, so two runs show the same instant.
 // --bench renders each still view repeatedly and prints the median GPU time (timer query) and the submit+finish time, under the shared bench lock.
 import path from 'node:path';import fs from 'node:fs';
@@ -27,7 +27,7 @@ const stills={
   storm:[0,60,330,34,38,262,'rain',1],
   mist:[0,60,330,-60,44,230,'mist',0],
 };
-const {server,url}=await serve();
+const {server,url}=await serve(flag('runtime')?{'/iron-warrior/runtime.js':fs.readFileSync(flag('runtime'))}:{});
 const c=await launch({port:9000+Math.floor(Math.random()*900),w,h:h+90,gl:GPU_FLAGS});
 const p=e=>c.ev(`(async()=>{const P=window.pilot;return (${e})})()`);
 // Only every sixth simulated frame is drawn (and always the last one): the game state is identical and a run takes a fraction of the time.

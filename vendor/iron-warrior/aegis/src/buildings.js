@@ -393,6 +393,18 @@ function architectureMaterial(scene,field) {
           vec2 wearCoord=vec2((faceWorld.x+faceWorld.z)*.105,faceWorld.y*-.024);
           vec3 patina=textureLod(citySkin,vec3(wearCoord,14.),1.2).rgb;
           diffuseColor.rgb*=mix(vec3(1.),patina*1.17,.86-.42*smoothstep(12.,80.,faceWorld.y));
+        }
+        // Flat roofs collect dirt in low spots, and the same spots hold water.
+        // Welded seams of the membrane show from close by.
+        float ponding=0.;
+        if(faceDir.y>.7&&faceWorld.y>6.&&layer.z>=8.&&layer.z<15.){
+          vec2 deck=faceWorld.xz;
+          float low=textureLod(citySkin,vec3(deck*.021+.13,14.),2.).g,mottle=textureLod(citySkin,vec3(deck.yx*.083,14.),1.).g;
+          float basin=smoothstep(.40,.62,low*.7+mottle*.3);
+          float weld=abs(fract(deck.x*.3)-.5)*3.33,soft=clamp(length(fwidth(deck))*1.2,.03,.6);
+          diffuseColor.rgb*=mix(.70,1.10,basin)*(.86+.28*mottle)*(1.-.24*(1.-smoothstep(0.,.03+soft,weld))*(1.-smoothstep(.10,.30,soft)));
+          diffuseColor.rgb*=1.-.28*buildingWet;
+          ponding=buildingWet*(.25+.75*smoothstep(.55,.30,low*.7+mottle*.3));
         }`)
       // Paint and cladding fade outdoors. Keep signs and lamps saturated.
       .replace('#include <color_fragment>',`
@@ -402,6 +414,13 @@ function architectureMaterial(scene,field) {
         roomLight*=burned.a;
         ${facadeLight(sky)}
         outgoingLight+=burned.rgb;
+        ${sky?`if(ponding>.01){
+          vec3 view=normalize(faceWorld-cameraPosition);
+          float graze=.04+.70*pow(1.-abs(view.y),4.);
+          vec2 mirrorUV=vec2(atan(view.x,-view.z)*.159154943+.678,.5+max(0.,asin(clamp(-view.y,-1.,1.))-.047)*.318309886);
+          vec3 above=textureLod(citySky,mirrorUV,2.).rgb*mix(1.,.34,buildingStorm);
+          outgoingLight=mix(outgoingLight*(1.-.35*ponding),above,graze*ponding);
+        }`:''}
         if (wall.a<0.995 && roomGlass) {
           vec3 viewRay=normalize(faceWorld-cameraPosition);
           vec3 reflected=reflect(viewRay,normalize(faceDir));

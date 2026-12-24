@@ -219,6 +219,8 @@ export function optics(renderer){
  }`)
  let w=0,h=0
  let clouds=2,occlusion=true,last=0,open=2.1
+ // Speed streaks, edge blur and heat shimmer stay off for reduced motion.
+ const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
  const projected=new T.Vector3()
  function configure(v){
   const u=lens.uniforms
@@ -240,7 +242,7 @@ export function optics(renderer){
  function haze(scene,camera,u){
   const source=scene.userData.heat
   u.heatPower.value=0
-  if(!source||source.power<.01)return
+  if(!source||source.power<.01||calm?.matches)return
   for(let i=0;i<2;i++){
     projected.copy(source.from[i]).project(camera)
     if(projected.z>1||projected.z<-1)return
@@ -269,7 +271,7 @@ export function optics(renderer){
    shade.setSize(Math.ceil(w/2),Math.ceil(h/2));contact.setSize(shade.width,shade.height)
    texel.set(1/w,1/h)
   }
-  u.speedLines.value=scene.userData.speedLines||0
+  u.speedLines.value=calm?.matches?0:scene.userData.speedLines||0
   renderer.setRenderTarget(main);renderer.render(scene,camera)
   const info={...renderer.info.render}
   u.adapt.value=scene.userData.sunAdapt||0
