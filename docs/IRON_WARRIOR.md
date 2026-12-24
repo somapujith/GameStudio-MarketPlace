@@ -19,6 +19,10 @@ The prepared GLBs, thumbnails and per-model credits under `public/iron-warrior/`
 
 Hold **W + Shift** on the tower deck to launch. Use WASD and the mouse to steer, Shift to boost, Space to lift, C to descend/land, and F to toggle flight. Left mouse fires palm pulses, right mouse fires twin beams, and **2** launches a shoulder salvo. **Escape** pauses; **Main menu** returns to the armory. **H** opens the complete flight manual. Controller and touch input use the retained engine controls. Phones use Jalebi's landscape orientation gate.
 
+The **Soundtrack** button opens the music player. The two user-provided local recordings are shipped unchanged under `public/iron-warrior/music/`: Back In Black and If You Want Blood (You've Got It). Playback starts only on a user gesture. Track selection, previous/next, play/pause and a separate music volume are supported; the main game sound switch also mutes music. Playback pauses with gameplay, hidden tabs and the orientation gate, and stops when the embedded game is destroyed. Original source MP3 files remain untouched in the workspace.
+
+The website uses a generated promotional cover for portrait cards and a clean in-game workshop capture as its wide backdrop. Its six-image gallery distinguishes promotional art from actual armory, tower, flight and combat captures. The cover prompt and generation details are recorded in `docs/IRON_WARRIOR_ART.md`.
+
 ## Implementation and provenance
 
 `src/games/iron-warrior/` registers the solo game, metadata and iframe lifecycle. The same-origin embedded document isolates the engine's input, audio, workers and rendering; leaving the game destroys that browsing context. Orientation messages validate their origin and source before pausing/resuming. Runtime scripts and styles are external so the game operates under Jalebi's existing script policy; GLB textures use image elements instead of broadening `connect-src` for blob fetches.
