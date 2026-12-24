@@ -349,7 +349,7 @@ function panelInput(doc,key,rotate,ctx,pressed,held,dt,right,repeat){
  }
  const list=[...controls(scope),...(modal?[]:controls(by('iw-music')))]
  const current=list.includes(doc.activeElement)?doc.activeElement:
-   (!modal&&list.includes(by('start'))?by('start'):list[0])
+   (!modal&&['start','iw-launch'].map(by).find(el=>list.includes(el))||(!modal&&by('iw-launch')?.disabled?null:list[0]))
  if(!current)return
  if(doc.activeElement!==current)focus(current)
  if(step)navigate(list,current,dir,scope.id==='settings32')

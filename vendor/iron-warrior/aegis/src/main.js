@@ -11,7 +11,7 @@ import {mountExpand,mountView} from './sl/controls.js'
 import {makeManual} from './manual.js'
 import * as T from 'three'
 import {createHero} from './iron-hero.js'
-import {mountArmory,syncArmory,savedSuit} from './iron-ui.js'
+import {bootStage,mountArmory,syncArmory,savedSuit} from './iron-ui.js'
 import {runway as deck,runwayIntact} from './runway.js'
 import {createBuildings} from './buildings.js'
 import {harbor} from './harbor.js'
@@ -47,10 +47,15 @@ import {mountMenus} from './menus.js'
 import {reportShot,reportHit,reportScuff} from './hud-link.js'
 async function launch(){
  const model=readOptions()
+ await bootStage('light')
  const [view]=await Promise.all([makeView(canvas,model.video),prepare19()])
  const {scene,camera}=view
  const helmet=makeHud({camera});helmet.ceiling(CEILING+5)
- const city=createCity(scene),blocks=createBuildings(scene,city.lots),hero=await createHero(scene)
+ await bootStage('city')
+ const city=createCity(scene),blocks=createBuildings(scene,city.lots)
+ await bootStage('armor')
+ const hero=await createHero(scene)
+ await bootStage('ground')
  view.weather.city(city,blocks)
  const port=harbor(scene)
  const works30=works(scene)
@@ -64,13 +69,16 @@ async function launch(){
  view.primePark(pier)
  scene.userData.rain=await rain
  pier.paint(city)
+ await bootStage('life')
  const fx=effects(scene,hero),sound=audio(),course=makeCourse(scene)
  sound.prepare()
  // Start the audio graph on a real gesture while the button is still down.
  // Direct keyboard/gamepad actions retain the normal init path.
  by('menu').addEventListener('pointerdown',()=>sound.init(),{once:true,passive:true})
  const debris=aftermath(scene,land,blocks,sound,city)
- const crowd=createCrowd(scene,city),aero=maneuvers(scene,sound),bay=hangar(scene,hero,suits)
+ const crowd=createCrowd(scene,city),aero=maneuvers(scene,sound)
+ await bootStage('bay')
+ const bay=hangar(scene,hero,suits)
  function alarm(p,r){pier.alarm(p,r);return crowd.alarm(p,r)}
  scene.userData.alarm=alarm
  let lighting=null
