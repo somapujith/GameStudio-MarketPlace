@@ -344,10 +344,12 @@ export const cityBays=`
   }
 `
 
+// Everything a window adds to its wall: lamps, sky and sun in the glass. It goes into the emissive term before the light
+// loop, so none of the state of the bays has to stay in registers while the lights and shadows are worked out.
 export function facadeLight(sky){
   return `
     if(facade||retail){
-      outgoingLight+=roomLight;
+      totalEmissiveRadiance+=roomLight;
       vec3 n=normalize(faceDir), incident=normalize(faceWorld-cameraPosition);
       vec3 refl=reflect(incident,n);
       float fresnel=1.-clamp(-dot(incident,n),0.,1.);
@@ -367,7 +369,7 @@ export function facadeLight(sky){
         float boost=fresnel*fresnel;
         float gain=.73+.58*boost+.21*buildingWet;
         reflected*=mix(vec3(.84,.91,.96),vec3(1.,.88,.76),float(layer.z==3.));
-        outgoingLight+=reflected*reflectivity*glassMask*gain*skinTint;
+        totalEmissiveRadiance+=reflected*reflectivity*glassMask*gain*skinTint;
       }
     }
   `

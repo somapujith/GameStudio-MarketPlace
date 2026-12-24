@@ -390,7 +390,7 @@ function architectureMaterial(scene,field) {
         ${cityBays}
         diffuseColor.rgb *= wall.rgb;
         vec4 burned=scorched(faceWorld);
-        diffuseColor.rgb*=burned.a;
+        diffuseColor.rgb*=burned.a;roomLight*=burned.a;totalEmissiveRadiance+=burned.rgb;
         // Texels of the skin below one pixel, per repeat and metre. A finer mip would only shimmer and miss the cache.
         float away=length(faceWorld-cameraPosition),grainLod=log2(away*.0011*float(textureSize(citySkin,0).x));
         // The launch tube is dry and swept: neither soot nor puddles in there.
@@ -424,11 +424,20 @@ function architectureMaterial(scene,field) {
       // Paint and cladding fade outdoors. Keep signs and lamps saturated.
       .replace('#include <color_fragment>',`
         vec3 skinTint=layer.z==-2.?vColor.rgb:mix(vec3(dot(vColor.rgb,vec3(.2126,.7152,.0722))),vColor.rgb,layer.z<0.?.62:.55);
-        diffuseColor.rgb*=skinTint;`)
-      .replace('#include <opaque_fragment>',`
-        roomLight*=burned.a;
+        diffuseColor.rgb*=skinTint;
         ${facadeLight(sky)}
-        outgoingLight+=burned.rgb;
+        // Inside the launch tube only its own running lights reach the ribs:
+        // blue strips on the left, amber on the right, one pair per two bays.
+        if(indoors&&layer.z!=-2.){
+          float bay=mod(tube.z+2.25,9.)-4.5;
+          vec3 toBlue=vec3(-3.*bore-tube.x,4.2*bore-tube.y,-bay),toAmber=vec3(3.*bore-tube.x,4.2*bore-tube.y,-bay);
+          float b2=dot(toBlue,toBlue),a2=dot(toAmber,toAmber);
+          vec3 lamps=vec3(.16,.48,1.)*(.25+max(0.,dot(faceDir,toBlue)*inversesqrt(b2)))/(2.4+b2)+
+            (tube.z<132.?vec3(1.,.46,.11):vec3(.16,.48,1.))*(.25+max(0.,dot(faceDir,toAmber)*inversesqrt(a2)))/(2.4+a2);
+          float inside=max(0.,1.-abs(tube.x)/(6.6*bore));
+          totalEmissiveRadiance+=(diffuseColor.rgb*2.+.030)*lamps*(1.6+1.1*smoothstep(0.,.2,inside));
+        }`)
+      .replace('#include <opaque_fragment>',`
         ${sky?`if(ponding>.01){
           vec3 view=normalize(faceWorld-cameraPosition);
           float graze=.04+.70*pow(1.-abs(view.y),4.);
@@ -488,18 +497,6 @@ function architectureMaterial(scene,field) {
         }
         if(layer.z<0. && vColor.r>.9 && vColor.g<.14) outgoingLight+=vColor.rgb*3.;
         outgoingLight*=.61+.39*smoothstep(0.,33.,faceWorld.y);
-        // Inside the launch tube only its own running lights reach the ribs:
-        // blue strips on the left, amber on the right, one pair per two bays.
-        if(indoors&&layer.z!=-2.){
-          vec3 nn=normalize(faceDir);
-          float bay=mod(tube.z+2.25,9.)-4.5;
-          vec3 toBlue=vec3(-3.*bore-tube.x,4.2*bore-tube.y,-bay),toAmber=vec3(3.*bore-tube.x,4.2*bore-tube.y,-bay);
-          float b2=dot(toBlue,toBlue),a2=dot(toAmber,toAmber);
-          vec3 lamps=vec3(.16,.48,1.)*(.25+max(0.,dot(nn,toBlue)*inversesqrt(b2)))/(2.4+b2)+
-            (tube.z<132.?vec3(1.,.46,.11):vec3(.16,.48,1.))*(.25+max(0.,dot(nn,toAmber)*inversesqrt(a2)))/(2.4+a2);
-          float inside=max(0.,1.-abs(tube.x)/(6.6*bore));
-          outgoingLight+=(diffuseColor.rgb*2.+.030)*lamps*(1.6+1.1*smoothstep(0.,.2,inside));
-        }
         #include <opaque_fragment>`);
   };
   mat.addEventListener('dispose',()=>tex.dispose());
