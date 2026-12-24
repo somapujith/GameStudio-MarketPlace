@@ -74,7 +74,7 @@ export function makeFlight(){
      }else{
        // Flare: palms and boots swing forward and the pilot sits on the thrust. The share that brakes
        // is not holding weight, so the suit sinks, then climbs back to the height it was given.
-       const flat=hypot(v.x,v.z),stop=min(flat*3.3,38*agility+min(42,.005*flat*flat))
+       const flat=hypot(v.x,v.z),stop=min(flat*3.3,38*agility+min(78,.011*flat*flat))
        const hard=clamp(stop/(38*agility),0,1)
        brake+=((flat>2.5?hard:0)-brake)*(1-exp(-h*13))
        support+=((1-.34*hard*(flat>4?1:0))-support)*(1-exp(-h*9))
