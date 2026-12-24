@@ -31,6 +31,9 @@ import {flightMoves} from './stunts.js'
 import {maneuvers} from './aero.js'
 import {assemblyDuration,latches} from './assembly.js'
 import {prepare19} from './assets19.js'
+import {plan,step} from './stream.js'
+import {loadFleet,fleetReady} from './fleet33-loader.js'
+import {loadSounds} from './audio24/sampler.js'
 import {hangar} from './iron-hangar.js'
 import {createCrowd} from './pedestrians.js'
 const V=T.Vector3,clamp=T.MathUtils.clamp,by=id=>document.getElementById(id)
@@ -41,20 +44,29 @@ import {suits} from './suits.js'
 import {pilotActions} from './pilot-actions.js'
 async function launch(){
  const model=readOptions()
+ plan(6)
+ await step('light')
  const [view]=await Promise.all([makeView(canvas,model.video),prepare19()])
  const {scene,camera}=view
- const city=createCity(scene),blocks=createBuildings(scene,city.lots),hero=await createHero(scene)
+ // The armory comes first: the driver compiles its shaders on other threads while the city is built here.
+ const hero=await createHero(scene)
+ await step('armor')
+ const bay=hangar(scene,hero,suits),armory=Promise.all([view.compile(bay.scene),view.compile(hero.root,bay.scene)])
+ await step('city')
+ const city=createCity(scene)
+ await step('ground')
+ const blocks=createBuildings(scene,city.lots)
  view.weather.city(city,blocks)
  const port=harbor(scene)
  const works30=works(scene)
  const land=terrain(scene,city)
  scene.userData.ground=land.ground
  scene.userData.walks=city.walks
+ await step('life')
  // Build the ride meshes while road textures decode. Crossing the northern
  // district boundary during boost should only switch visibility.
  const rain=makeRain(scene,city)
  const pier=makePier(scene)
- view.primePark(pier)
  scene.userData.rain=await rain
  pier.paint(city)
  const fx=effects(scene,hero),sound=audio(),course=makeCourse(scene)
@@ -63,7 +75,7 @@ async function launch(){
  // Direct keyboard/gamepad actions retain the normal init path.
  by('menu').addEventListener('pointerdown',()=>sound.init(),{once:true,passive:true})
  const debris=aftermath(scene,land,blocks,sound,city)
- const crowd=createCrowd(scene,city),aero=maneuvers(scene,sound),bay=hangar(scene,hero,suits)
+ const crowd=createCrowd(scene,city),aero=maneuvers(scene,sound)
  function alarm(p,r){pier.alarm(p,r);return crowd.alarm(p,r)}
  scene.userData.alarm=alarm
  let lighting=null
@@ -1255,18 +1267,43 @@ async function launch(){
    riding:()=>!!pier.riding,dead:()=>actions.dead,options:()=>model.controls})
  graphics(model.video)
  mountArmory({select:setSuit,retry:()=>hero.retry(),pause,mode:()=>mode,clearKeys,sound,
-   launch:mission=>{
+   launch:async mission=>{
      if(!hero.ready)return notify('Wait for armor systems to finish loading',2)
+     if(mode==='home'&&!await cityReady(mission==='invasion'))return
      if(mission==='patrol')play(false,false,true)
      else if(mission==='invasion')play(false,true,false,false,true)
      else if(mission==='course')play(true)
      else play()
    }})
  setSuit(savedSuit(),true);menu()
+ await step('bay');await armory
  pose(.8);cameraFrame(.01);view.showcase(bay.scene)
+ // The armory is up. Finish the city behind it: first everything a flight needs, then the invasion fleet.
+ let core,host
  function preflight(){
-   return view.warm?.(hero.root,()=>mode==='home',deck,
-     ()=>touch.enabled?[]:[deckFight.preflight(),...invasion.prepare()])
+   const near=new V(-166,31,-997)
+   pier.update(0,near,0);pier.drawGuests(near,camera)
+   core??=view.warm([hero.root,...(touch.enabled?[]:[deckFight.preflight()])])
+   host??=core.then(()=>loadFleet()).then(async()=>{const roots=touch.enabled?[]:invasion.prepare();if(roots.length)await view.warm(roots)})
+   loadSounds().catch(e=>console.warn('Iron Warrior sounds:',e.message))
+   core.catch(e=>console.warn('Iron Warrior warm-up:',e.message));host.catch(e=>console.warn('Iron Warrior fleet:',e.message))
+   return host
+ }
+ let waiting=false
+ /** Holds a launch until its world has been drawn once, so the flight starts smoothly instead of with a second-long stop. */
+ async function cityReady(fleet){
+   if(waiting)return false
+   const settled=async job=>{let open=true;job.catch(()=>{}).then(()=>{open=false});await null;await null;return !open}
+   const job=fleet?host:core
+   if(!job||await settled(job)&&(!fleet||fleetReady()))return true
+   const label=by('iw-launch-label'),was=label?.textContent
+   waiting=true;view.rush();if(label)label.textContent='Preparing the city'
+   try{
+     await job.catch(()=>{})
+     if(fleet&&!fleetReady())await loadFleet()
+   }catch{notify('The invasion could not be downloaded   /   Check your connection',3);return false}
+   finally{waiting=false;if(label)label.textContent=was}
+   return mode==='home'
  }
  if(!stepping)preflight()
  by('start').disabled=false;by('start').firstElementChild.textContent='Free flight'

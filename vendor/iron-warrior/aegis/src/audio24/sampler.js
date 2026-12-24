@@ -1,17 +1,20 @@
 import {renderMotor} from './motors30.js'
-import bank from './bank31.json' with {type:'json'}
+import bank from './bank31.json'
+import {load} from '../stream.js'
 
 // Mono 32 kHz IMA ADPCM, high nibble first, initial predictor and index 0.
 // Each clip is decoded once on demand. No fetch, timers or codec promises
 // can move a transient past the visual event or the offline render clock.
 const steps=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767]
 const delta=[-1,-1,-1,-1,2,4,6,8]
-export function decode(ctx,name,source=bank){
-  const packed=atob(source[name])
+let recordings
+export function loadSounds(){return load(bank.file,true).then(bytes=>{recordings=bytes})}
+export function decode(ctx,name){
+  const [start,size]=bank.index[name],packed=recordings.subarray(start,start+size)
   const buf=ctx.createBuffer(1,packed.length*2,32000),y=buf.getChannelData(0)
   let predictor=0,index=0
   for(let i=0;i<y.length;i++){
-    const code=(packed.charCodeAt(i>>1)>>(i%2?0:4))&15
+    const code=(packed[i>>1]>>(i%2?0:4))&15
     const step=steps[index]
     let inc=step>>3
     if(code&4)inc+=step
@@ -26,12 +29,18 @@ export function decode(ctx,name,source=bank){
 
 export function sampler(ctx,scene,voices,scheduled,smooth,gain,pan,ui,clips=new Map()){
   function clip(name){
-    if(!clips.has(name))clips.set(name,bank[name]?decode(ctx,name):renderMotor(ctx,name))
+    if(!clips.has(name)){
+      // Still downloading: this one sound is skipped, the next one plays.
+      if(bank.index[name]&&!recordings)return null
+      clips.set(name,bank.index[name]?decode(ctx,name):renderMotor(ctx,name))
+    }
     return clips.get(name)
   }
   function play(t,name,level,rate=1,x=0,limit=Infinity,offset=0,out=scene){
     if(level<.0002)return
-    const src=ctx.createBufferSource(),buf=clip(name)
+    const buf=clip(name)
+    if(!buf)return
+    const src=ctx.createBufferSource()
     src.buffer=buf
     src.playbackRate.value=rate
     const span=Math.min(limit,(buf.duration-offset)/rate)
@@ -57,8 +66,10 @@ export function sampler(ctx,scene,voices,scheduled,smooth,gain,pan,ui,clips=new 
       return
     }
     if(!v.src){
+      const buf=clip(name)
+      if(!buf)return
       const src=ctx.createBufferSource(),g=gain(0),p=pan(x)
-      src.buffer=clip(name)
+      src.buffer=buf
       src.loop=true
       src.playbackRate.value=rate
       src.connect(g).connect(p).connect(out)

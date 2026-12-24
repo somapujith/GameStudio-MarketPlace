@@ -2,16 +2,15 @@ import * as T from 'three'
 import {optics} from './optic.js'
 import {seasonalLight} from './weather21.js'
 import {lightProbes} from './lighting.js'
+import {load,picture} from './stream.js'
+import {primer} from './prime.js'
 
 // Direct sun, sky tint and haze vary in play. Rebuild PMREM only when
 // the sky or the studio lamps change (test/bake-lighting.mjs). Both probes
 // decode in parallel with the original 4K sky. Keep their typed arrays alive
 // for WebGL context restoration.
-async function decodeProbe([width,height,hdr,encoded]){
-  const raw=atob(encoded),compressed=new Uint8Array(raw.length)
-  for(let i=0;i<raw.length;i++)compressed[i]=raw.charCodeAt(i)
-  const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))
-  const planes=new Uint8Array(await new Response(stream).arrayBuffer()),n=width*height
+async function decodeProbe([width,height,hdr,file]){
+  const planes=await load(file),n=width*height
   if(planes.length!==n*(hdr?6:3))throw Error('Invalid lighting probe length')
   const rgba=hdr?new Uint16Array(n*4):new Uint8Array(n*4)
   for(let c=0;c<3;c++){
@@ -33,6 +32,8 @@ async function decodeProbe([width,height,hdr,encoded]){
 const V=T.Vector3
 export async function makeView(canvas,video) {
   const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false})
+  // Reading the shader log waits for the driver. Release builds only look at it when something fails to draw.
+  renderer.debug.checkShaderErrors=DEBUG
   const fx=optics(renderer)
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.07,4200)
   renderer.toneMapping=T.ACESFilmicToneMapping
@@ -41,7 +42,7 @@ export async function makeView(canvas,video) {
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.autoUpdate=false
   const [sky,cityLight,bayLight]=await Promise.all([
-    new T.TextureLoader().loadAsync(document.getElementById('sky').textContent),
+    picture(document.getElementById('sky').textContent,380000).then(image=>{const t=new T.Texture(image);t.needsUpdate=true;return t}),
     ...(typeof DecompressionStream==='function'?lightProbes.map(decodeProbe):[])
   ])
   sky.wrapS=T.RepeatWrapping
@@ -301,74 +302,19 @@ export async function makeView(canvas,video) {
     scene.userData.frameInfo=fx.render(scene,camera,speed,turn,dusk.value,time)
     weather.hide()
   }
-  // Compile the actual linear-light programs while the hangar is visible.
-  // Never reparent the pilot or render the city over the menu during preflight.
-  let preparing
-  function warm(lead,active,deck,preload){
-    if(preparing)return preparing
-    const next=()=>new Promise(done=>requestAnimationFrame(done))
-    const queue=async()=>{
-      await next();await next()
-      if(!active()||!renderer.extensions.has('KHR_parallel_shader_compile'))return
-      const extra=[...(scene.userData.flightPrograms||[]),...(preload?.()||[])]
-      const prev=renderer.getRenderTarget(),jobs=[]
-      try{
-        renderer.setRenderTarget(reflected)
-        jobs.push(renderer.compileAsync(scene,camera))
-        for(const root of extra)jobs.push(renderer.compileAsync(root,camera,scene))
-        if(lead&&lead.parent!==scene)jobs.push(renderer.compileAsync(lead,camera,scene))
-      }finally{
-        renderer.setRenderTarget(prev)
-      }
-      await Promise.all(jobs)
-      if(!active())return
-      fx.warmClouds(scene,camera)
-      // KHR finishes program compilation, but VAOs and instance buffers
-      // are still lazy. Exercise the launch views offscreen, one per RAF.
-      const probe=new T.PerspectiveCamera(83,1.78,.07,4200)
-      for(const [x,y,z,fall] of [[deck.x,deck.top+2,deck.spawnZ+3,0],[deck.x,deck.top+3,deck.exit,-12],[0,9,306,-4]]){
-        await next()
-        if(!active())break
-        probe.position.set(x,y,z);probe.lookAt(x,y+fall,z-80)
-        const dest=renderer.getRenderTarget(),prior=reflected.viewport.clone(),skyPos=skybox.position.clone()
-        try{
-          if(z===deck.spawnZ+3&&sun.castShadow){
-            sun.target.position.copy(probe.position)
-            sun.position.copy(probe.position).addScaledVector(lightDir,335)
-            renderer.shadowMap.needsUpdate=true
-          }
-          skybox.position.copy(probe.position);water.visible=false
-          reflected.viewport.set(0,0,96,54);renderer.setRenderTarget(reflected)
-          renderer.render(scene,probe)
-        }finally{
-          reflected.viewport.copy(prior);water.visible=true;skybox.position.copy(skyPos)
-          renderer.setRenderTarget(dest)
-        }
-      }
-    }
-    preparing=queue()
-    return preparing
+  // All programs of a scene at once on the driver's own threads. The render target only selects the linear-light variants.
+  function compile(root,target=root){
+    const prior=renderer.getRenderTarget()
+    try{renderer.setRenderTarget(reflected);return renderer.compileAsync(root,camera,target)}
+    finally{renderer.setRenderTarget(prior)}
   }
-  // The driver defers buffer allocation and shader binding until a real
-  // draw. Warm only the pier in a small corner of the offscreen target.
-  function primePark(pier){
-    const target=renderer.getRenderTarget(),previous=reflected.viewport.clone()
-    const first=new T.PerspectiveCamera(82,1.77,.1,480)
-    first.position.set(-166,31,-997);first.lookAt(-192,11,-1123);first.updateMatrixWorld()
-    const hidden=scene.children.filter(m=>m.visible&&!m.isLight&&m!==pier.root)
-    try{
-      for(const m of hidden)m.visible=false
-      reflected.viewport.set(0,0,96,54)
-      renderer.setRenderTarget(reflected)
-      // Allocate the depth texture before any shadow sampler is bound.
-      renderer.shadowMap.needsUpdate=true
-      pier.update(0,first.position,0);pier.drawGuests(first.position,first)
-      renderer.render(scene,first)
-    }finally{
-      for(const m of hidden)m.visible=true
-      reflected.viewport.copy(previous)
-      renderer.setRenderTarget(target)
-    }
+  // The first shadow of the city needs a drawn depth map: PCF samplers must never see an empty fallback texture.
+  const prime=primer(renderer,scene,camera,reflected,compile,()=>{lastShadow=-Infinity;dirty=true})
+  const drawn=new WeakSet()
+  /** Gets the world (and the given detached roots) onto the GPU while a menu covers it. rush() finishes it without pauses. */
+  async function warm(roots=[]){
+    await prime.run([...(scene.userData.flightPrograms||[]),...roots],drawn)
+    fx.warmClouds(scene,camera)
   }
-  return {scene,camera,renderer,render,configure,sunset,warm,primePark,weather,get dusk(){return dusk.value===1},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(s!==ratio){ratio=s;resize()}}}
+  return {scene,camera,renderer,render,configure,sunset,warm,rush:prime.rush,compile,weather,get dusk(){return dusk.value===1},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(s!==ratio){ratio=s;resize()}}}
 }
