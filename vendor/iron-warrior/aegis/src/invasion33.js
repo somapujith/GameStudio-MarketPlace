@@ -179,11 +179,11 @@ export function invasion33(scene,hooks={}){
      // Aiming uses animated triangles. Keep body movement and area sweeps cheap.
      if(!body&&u.matrix34&&r<.2){
        const h=pick34(u,o,d,len)
-       if(h){hit=h;continue}
+       if(h){hit=h;hit.foe=u;continue}
        if(r===0)continue
      }
      const h=u.hull?hullHit(u,o,d,len,r):cylinder(o,d,len,u,r)
-     if(h)hit={...h,unit:u}
+     if(h)hit={...h,unit:u,foe:u}
    }
    return hit
  }

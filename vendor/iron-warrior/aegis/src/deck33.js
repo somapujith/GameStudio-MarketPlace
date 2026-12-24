@@ -325,7 +325,7 @@ export function deck33(scene,carrier,hooks={}) {
     if(!active||carrier.falling||carrier.wrecked)return null
     trace.origin.copy(carrier.local(origin))
     trace.direction.copy(carrier.local(delta.copy(origin).add(dir))).sub(trace.origin).normalize()
-    let found=false
+    let found=null
     for(const a of foes) {
       if(!a.hp)continue
       sphere.radius=.427*a.height+radius
@@ -336,15 +336,15 @@ export function deck33(scene,carrier,hooks={}) {
         const d=trace.origin.distanceTo(hit)
         if(d>limit)continue
         limit=d
-        found=true
         best.copy(hit)
         center.copy(sphere.center)
+        found=a
       }
     }
     if(!found)return null
     const point=carrier.world(best)
     const normal=carrier.world(center).sub(point).normalize().negate()
-    return {point,normal,distance:limit,deckEnemy:true}
+    return {point,normal,distance:limit,foe:found}
   }
   function damage(point,radius=0,dir) {
     if(!active||carrier.falling||carrier.wrecked)return 0

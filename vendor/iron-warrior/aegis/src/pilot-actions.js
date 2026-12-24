@@ -19,7 +19,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
  const recoil=new V()
  const assist=(from,dir,len,cone)=>incidents.active?incidents.target(pos,dir,len,cone):externalTarget?.(from,dir,len,cone)??null
  const incidents=makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alarm,defeated})
- const effects=specials({scene,hero,sound,fx,trace:aimTrace,hit,assist,patrol:()=>incidents.active})
+ const effects=specials({scene,hero,sound,fx,trace:aimTrace,hit,assist,combat:()=>incidents.active||!!externalFight?.()})
  function aimTrace(o,d,len,r=0,terrain=true){
     const wall=trace(o,d,len,r,terrain)
     const enemy=incidents.active?incidents.ray(o,d,wall?.distance??len,r):null
@@ -36,7 +36,8 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
    const safe=aimTrace(cameraOrigin,delta.normalize(),len+.3,.06)
    return safe?.enemy?safe:h
  }
- function hit({point,dir,normal,radius,damage,type,enemy}){
+ function hit(contact){
+   const {point,dir,normal,radius,damage,type,enemy,foe}=contact,struck=enemy??foe
    const n=normal??up
    const scale=type==='sweep'?.34:type==='flame'?.43:type==='salvo'?1.01:type==='chest'?1.55:.96
    if(incidents.active){
@@ -44,10 +45,10 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
      else if(type!=='sweep')incidents.area(point,radius*1.17,damage*kit.damage,dir,type)
    }
    const sustained=type==='sweep'||type==='flame'||type==='chest'
-   if(!enemy&&breakAt(point,radius*kit.damage,dir,sustained))debris.hit(point,n,scale)
-   fx.hit(point,n,enemy?Math.min(scale,.41):scale,sustained)
-   if(type!=='flame'&&(type!=='sweep'||enemy))sound.impact(false,type)
-   kick(sustained?.009:.071*scale,sustained?.008:.06*scale,enemy&&!sustained?.035:0)
+   if(!enemy&&breakAt(point,radius*kit.damage,dir,sustained,'',contact)&&!foe)debris.hit(point,n,scale)
+   fx.hit(point,n,struck?Math.min(scale,.41):scale,sustained)
+   if(type!=='flame'&&(type!=='sweep'||struck))sound.impact(false,type)
+   kick(sustained?.009:.071*scale,sustained?.008:.06*scale,struck&&!sustained?.035:0)
  }
  function change(a){
    action=a;phase=elapsed=0;attackDelivered=false;commands++
@@ -142,7 +143,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
  }
  function input(k,yaw,grounded=false){
     if(hp<=0)return
-    if(k==='Tab'&&incidents.active){
+    if(k==='Tab'&&(incidents.active||externalFight?.())){
        focused=!focused;notify(focused?'Target focus   /   On':'Target focus   /   Off',.88);return
     }
     if(k==='KeyE'&&carrying){
@@ -288,7 +289,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
        }
      }
    }
-   else if(breakAt(h.point,[1.34,1.59,2.5,2.32][i]*kit.damage*Math.sqrt(glove),d))debris.hit(h.point,h.normal,.35)
+   else if(breakAt(h.point,[1.34,1.59,2.5,2.32][i]*kit.damage*Math.sqrt(glove),d,false,'',h)&&!h.foe)debris.hit(h.point,h.normal,.35)
    fx.hit(h.point,h.normal,.32*glove);fx.flash(h.point,kit.color,1.62*glove,.12)
    if(glove>1)fx.wave(h.point,2.16)
    else if(i>=2)fx.wave(h.point,1.84)

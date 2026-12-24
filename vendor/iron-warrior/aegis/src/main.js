@@ -1223,7 +1223,7 @@ async function launch(){
    if(shotDelay>0)return
    hand++
    winding=queuedShot=false
-   if(!rmb)run.shot(!!(hit?.enemy||hit?.unit||hit?.deckEnemy))
+   if(!rmb)run.shot(!!(hit?.enemy||hit?.unit||hit?.foe))
    const twin=kit.twin&&!laser&&hand%3===0
    if(twin)fx.shot(hero.palms[hand%2].getWorldPosition(new V()),target,false)
    if(rotary){
@@ -1235,9 +1235,15 @@ async function launch(){
      fx.hit(target,hit.normal,.24);fx.flash(target,kit.color,1.05,.072);sound.combat('hit')
      shake=Math.max(shake,laser?.009:.044)
    }else if(hit){
-     if(breakAt(target,(rotary?2.45:twin?6.7:laser?5.15:3.88)*kit.damage,d,laser,'',hit))debris.hit(target,hit.normal,laser?.88:1.1)
-     fx.hit(target,hit.normal,laser?.8:1,laser)
-     sound.impact()
+     const broke=breakAt(target,(rotary?2.45:twin?6.7:laser?5.15:3.88)*kit.damage,d,laser,'',hit)
+     if(hit.foe){
+       // A soldier or a flyer answers like a street enemy, not like a wall.
+       fx.hit(target,hit.normal,.3,laser);fx.flash(target,kit.color,1.05,.072);sound.combat('hit')
+     }else{
+       if(broke)debris.hit(target,hit.normal,laser?.88:1.1)
+       fx.hit(target,hit.normal,laser?.8:1,laser)
+       sound.impact()
+     }
      shake=Math.max(shake,laser?.009:.037)
    }
    shotDelay=rotary?.073:laser?.092:.151
