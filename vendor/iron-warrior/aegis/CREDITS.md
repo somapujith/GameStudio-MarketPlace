@@ -19,7 +19,7 @@ https://x.com/mnilax
 | Renderer and 3D utilities | [Three.js](https://github.com/mrdoob/three.js) · MIT |
 | Controls and tabs | [SL UI Library](https://github.com/SLtowl/sl-ui-library) by SLtowl · [MIT](src/sl/LICENSE) · [source revisions](src/sl/receipt.json) |
 | Home tower | [Avengers Tower 001](https://sketchfab.com/3d-models/avengers-tower-001-7b0df24b9fb84637b5e090883720c3bc) by [Leo.Leung](https://sketchfab.com/Leo.Leung) · CC BY 4.0 · hidden faces removed, glass and metal materials, lobby and lights added |
-| Pilot without the suit | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatar · MIT · [license](../../../public/iron-warrior/PILOT-LICENSE.txt) |
+| Pilot without the suit | [Tony Stark](https://sketchfab.com/3d-models/tony-stark-86c267264a2e4903b8c2bcc1b972cb74) by [Nathang30](https://sketchfab.com/Nathang30) · CC BY-NC-SA 4.0 (non-commercial, share alike) · skeleton added, hair and colours retouched, hidden parts removed · [notice](../../../public/iron-warrior/PILOT-LICENSE.txt) |
 | Type | [Oxanium](https://fontsource.org/fonts/oxanium) and [Barlow Condensed](https://fontsource.org/fonts/barlow-condensed) · SIL Open Font License |
 | Sky and street | Resized maps from Poly Haven, [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) and [Asphalt 02](https://polyhaven.com/a/asphalt_02) · CC0 |
 | Sound | [Recording authors, source pages and edits](src/audio24/CREDITS.md) · CC0 source recordings |

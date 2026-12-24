@@ -47,6 +47,8 @@ The `mark-4-studio` suit goes through `scripts/iron-warrior/resmooth.mjs` after 
 
 The suit bay follows the supplied hall-of-armor reference. The city is the AEGIS environment, not a measured reconstruction of movie Manhattan. The home tower is the supplied "Avengers Tower 001" model by Leo.Leung (CC BY 4.0), converted by `scripts/iron-warrior/tower.py` into `vendor/iron-warrior/aegis/models/tower.bin`; it is solid and takes scorch marks but does not collapse. Community GLBs are fitted to the retained articulated rig using region-based skin weights; the authored flight-pose model keeps its original pose. Fine finger animation and film-accurate suit assembly are not provided by these assets. Suit statistics are game balance values.
 
+The man inside the suit (`public/iron-warrior/pilot.glb`) is the supplied "Tony Stark" model by Nathang30, **CC BY-NC-SA 4.0: non-commercial use only**. The download is one still figure; `node scripts/iron-warrior/person.mjs tony_stark.glb` (needs Blender) gives it a skeleton, combs the back of the hair and shrinks it. `iron-hero.js` fits it like a suit and `strip36.js` shows it plate by plate.
+
 ## Verification
 
 Run `npx vitest run src/games/iron-warrior src/games/registry.test.js src/pages/GameDetail.tutorial.test.js src/platform/paths.test.js src/platform/game/OrientationGate.render.test.js src/platform/game/orientation.test.js src/platform/game/platformGame.test.js worker/security.test.js`. Integration checks build the ignored runtime before inspecting the generated page, so they also work in a clean checkout.

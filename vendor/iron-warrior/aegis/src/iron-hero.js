@@ -94,11 +94,9 @@ export async function createHero(scene){
     meet(){
       return person??=loader.loadAsync('./pilot.glb').then(async gltf=>{
         const fit=await fitArmor(gltf,{id:'pilot',title:'Pilot',height:1.86},neutral);
-        for(const part of fit.parts){const hair=part.material.alphaTest>0;
-          part.material=hair?new T.MeshLambertMaterial({map:part.material.map,alphaTest:part.material.alphaTest,side:T.DoubleSide}):part.material.clone();
-          if(!hair)part.material.envMapIntensity=.6;
-          // The hair cards are white where they are cut away. Darken the rim so that none of it shows.
-          if(hair)part.material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=min(diffuseColor.rgb,vec3(.05))*smoothstep(.45,.95,diffuseColor.a);');};}
+        for(const part of fit.parts){const m=part.material=part.material.clone();m.envMapIntensity=.6;
+          // Strands of hair, brows and beard stand out a little from the skin.
+          if(m.name.startsWith('material_0')){m.bumpMap=m.map;m.bumpScale=2.4;}}
         await upload(fit.parts.map(p=>p.material));
         await preparePlates(fit);
         return person.fit=fit;
