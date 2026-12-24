@@ -405,7 +405,7 @@ function anchorsOf(parts,joints,neutral){
   };
   for(let s=0;s<2;s++){
     const wrist=WRIST+s*SIDE,boot=BOOT+s*SIDE,palm=new V(0,-.058,-.048),sole=new V(0,-.14,0);
-    let c=0,x=0,z=Infinity,low=Infinity,sx=0,sz=0,sc=0;
+    let c=0,x=0,z=Infinity,low=Infinity,sx=0,sz=0,sc=0,clear=-.05;
     each(wrist,q=>{
       q.sub(joints[wrist]).applyQuaternion(back[wrist]);
       if(q.y<-.03&&q.y>-.1){c++;x+=q.x;z=Math.min(z,q.z);}
@@ -413,7 +413,10 @@ function anchorsOf(parts,joints,neutral){
     if(c)palm.set(x/c,-.065,z-.006);
     each(boot,q=>{q.sub(joints[boot]).applyQuaternion(back[boot]);low=Math.min(low,q.y);sx+=q.x;sz+=q.z;sc++;});
     if(sc)sole.set(sx/sc,low-.004,sz/sc);
-    spots.push({palm,sole});
+    // How far the straight leg may close before the calves or boots meet, as an angle at the hip.
+    const hip=joints[boot-2];
+    for(const k of [boot,boot-1])each(k,q=>{const deep=hip.y-q.y;if(deep>.5*(hip.y-joints[boot].y))clear=Math.max(clear,((joints[k].x-q.x)*(s?1:-1)+.004-Math.abs(hip.x))/deep);});
+    spots.push({palm,sole,clear:Math.min(.09,clear)});
   }
   const chest=new V(0,joints[SPINE].y+(joints[ARM].y-joints[SPINE].y)*.82,-.2),tops=[new V(),new V()];
   let front=Infinity;const roof=[-Infinity,-Infinity];
@@ -455,6 +458,7 @@ export function wearArmor(fit,pilot,frame,neutral){
   // Moves a pilot anchor so that it sits at a point in root space.
   function anchor(node,parentAt,parentTurn,target){node.position.copy(target).sub(parentAt).applyQuaternion(inverse.copy(parentTurn).invert());}
   function update(){
+    for(let s=0;s<2;s++)frame.limbs[s].clear=fit.anchors.spots[s].clear;
     frame.read();
     for(let i=0;i<CORE;i++){
       D[i].multiplyQuaternions(frame.rotation[i],undo[i]);
