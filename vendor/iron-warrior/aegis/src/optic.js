@@ -32,8 +32,8 @@ const shadeShader=`varying vec2 v;uniform sampler2D depth;uniform vec2 lens;unif
    float index=float((cell.x*5+cell.y*11+cell.x*cell.y*2)&15);
    float angle=index*.392699,sum=0.,limit=range*range;
    float bias=.012*range+z*z*1.4e-6;
-   for(int i=0;i<8;i++){
-     float k=(float(i)+.35+.04*index)/8.;
+   for(int i=0;i<6;i++){
+     float k=(float(i)+.35+.04*index)/6.;
      vec2 q=uv+vec2(sin(angle)/aspect,cos(angle))*reach*(k*k*.75+.25*k);
      angle+=2.39996;
      vec3 s=at(q,zAt(q))-p;
@@ -41,7 +41,7 @@ const shadeShader=`varying vec2 v;uniform sampler2D depth;uniform vec2 lens;unif
      float f=max(0.,1.-vv/limit);
      sum+=f*f*max(0.,vn-bias)/(sqrt(vv)+.02*range);
    }
-   float ao=clamp(1.-sum*.43,0.,1.);
+   float ao=clamp(1.-sum*.57,0.,1.);
    gl_FragColor=vec4(mix(ao*ao*(1.5-.5*ao),1.,smoothstep(300.,420.,z)),z,0.,1.);
  }`
 const resolveShader=`varying vec2 v;uniform sampler2D src;
@@ -118,7 +118,7 @@ export function optics(renderer){
    c=clamp((log2(max(c,1e-8))+12.47393)/16.5,0.,1.);
    vec3 c2=c*c,c4=c2*c2;
    c=15.5*c4*c2-40.14*c4*c+31.96*c4-6.868*c2*c+.4298*c2+.1191*c-.00232;
-   c=pow(max(c,0.),vec3(1.5));
+   c=max(c,0.);c*=sqrt(c);
    c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.22);
    c=mat3(1.1271,-.1413,-.1413, -.1106,1.1578,-.1106, -.0165,-.0165,1.2519)*c;
    return pow(max(c,0.),vec3(2.2));

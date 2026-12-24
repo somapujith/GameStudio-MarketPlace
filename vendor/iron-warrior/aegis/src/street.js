@@ -2,7 +2,7 @@ import * as T from 'three'
 import {burnUniforms,linkBurns} from './scorch.js'
 export async function makeRain(scene,city){
  const maps=await Promise.all(JSON.parse(document.getElementById('street').textContent).map(src=>new T.TextureLoader().loadAsync(src)))
- for(let i=0;i<3;i++){let t=maps[i];t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8}
+ for(let i=0;i<3;i++){let t=maps[i];t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4}
  const target=new T.WebGLRenderTarget(896,512,{type:T.HalfFloatType})
  const tilt=new T.Matrix4(),vertical=new T.Vector3(),forward=new T.Vector3(),mirror=new T.PerspectiveCamera()
  const climate=scene.userData.climate

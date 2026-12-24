@@ -331,7 +331,7 @@ function atlas() {
   tex.colorSpace=THREE.SRGBColorSpace;
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
   tex.magFilter=THREE.LinearFilter; tex.minFilter=THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps=true;tex.anisotropy=8;tex.needsUpdate=true;
+  tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true;
   return tex;
 }
 

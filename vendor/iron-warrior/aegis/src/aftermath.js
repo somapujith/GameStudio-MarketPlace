@@ -56,7 +56,7 @@ function haze(scene,land){
    float fine=texture2D(field,p*2.+n*.18+vec2(0.,-.13*time)).r;
    float d=length(uv)*2.+.47*(n-.5)+.22*(fine-.5);
    float density=(1.-smoothstep(.31,1.,d))*(.32+.54*n+.25*fine);
-   vec3 tint=mix(vec3(.31,.287,.262),vec3(.034,.031,.03),max(0.,par.z));
+   vec3 tint=mix(vec3(.43,.405,.37),vec3(.034,.031,.03),max(0.,par.z));
    vec3 rgb=tint*max(.35,(.67+.88*n+.4*uv.y+.2*fine));
    if(fire>.5){
      float fy=uv.y+.23;
@@ -177,10 +177,10 @@ function haze(scene,land){
 export function aftermath(scene,land,blocks,audio,city){
  const N=3300
  // The empty pool participates in the hangar preflight shader compilation.
- let mesh=null,index=0,t=0,last=-1,waterAt=-1,landAt=-1,live=[],flames=[]
+ let mesh=null,index=0,t=0,last=-1,bankAt=-1,waterAt=-1,landAt=-1,live=[],flames=[]
  const temp=new T.Object3D(),colors=[0x756760,0x645451,0x968879,0xafa591,0x443d3c,0x484441,0x946454,0x6a6b69,0xbfae98].map(c=>new T.Color(c))
  const cloud=haze(scene,land)
- const lights=Array.from({length:2},()=>{const l=new T.PointLight(0xff7629,0,10,1.65);scene.add(l);return l})
+ const lights=Array.from({length:1},()=>{const l=new T.PointLight(0xff7629,0,13,1.5);scene.add(l);return l})
  function allocate(){
   const geo=new T.DodecahedronGeometry(1,0),v=geo.attributes.position
   for(let i=0;i<v.count;i++){
@@ -348,6 +348,17 @@ export function aftermath(scene,land,blocks,audio,city){
       cloud.add(point,v,(1.2+rand()*1.6)*size,.85+rand()*.7,rand()*.25,.35)
     }
    }
+   // The bank that a falling floor pushes ahead of it. It climbs, slows
+   // and hangs over the street for a few seconds after the last contact.
+   if(!opening&&t-bankAt>.35){
+     bankAt=t
+     const floor=Math.max(p.y,land.ground(p.x,p.z)),reach=clamp(w*.5,5,24)
+     for(let i=0;i<16;i++){
+       const a=2.39996*i+spin()*.2,far=.35+.65*Math.sqrt(rand())
+       const x=Math.sin(a),z=Math.cos(a),v=(15+rand()*17)*Math.min(1.5,size*.55)
+       cloud.add(new V(p.x+x*reach*far,floor+1.5+rand()*3,p.z+z*reach*far),new V(x*v,1.2+rand()*3.4,z*v),(8+rand()*7)*Math.min(1.3,size*.45),3.4+rand()*2.8,rand()*.14,.62)
+     }
+   }
    audio.collapse(size)
  }
  function update(dt,camera){
@@ -409,7 +420,7 @@ export function aftermath(scene,land,blocks,audio,city){
   cloud.update(dt,t,camera,flames)
  }
  function reset(){
-   index=mesh.count=recent.length=0;waterAt=landAt=last=-1;vents=6;shears=7
+   index=mesh.count=recent.length=0;waterAt=landAt=last=bankAt=-1;vents=6;shears=7
    live.length=flames.length=0;cloud.clear();lights.forEach(l=>l.intensity=0)
  }
  return {hit,breach,update,reset}
