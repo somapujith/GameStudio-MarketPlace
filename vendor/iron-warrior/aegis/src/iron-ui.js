@@ -64,7 +64,7 @@ export function syncArmory(index){
   if(!pending)target=index;
   if(!suit||!rows.length||shown===index)return;
   const before=armorCatalog[shown];shown=index;
-  by('iw-suit-title').textContent=suit.title;by('iw-suit-role').textContent=suit.role;by('iw-suit-description').textContent=suit.description;
+  by('iw-suit-title').textContent=suit.title.replace(' · ',' ');by('iw-suit-role').textContent=suit.role;by('iw-suit-description').textContent=suit.description;
   document.documentElement.style.setProperty('--iw-accent',suit.color);
   showSpecs(suit,before);
   [...by('iw-suit-strip').children].forEach((button,i)=>{button.setAttribute('aria-selected',String(i===index));button.tabIndex=i===index?0:-1;});
@@ -135,7 +135,7 @@ function measure(){
   if(mode()!=='home')return;
   const wide=body.classList.contains('overview'),box=id=>document.querySelector(id).getBoundingClientRect();
   const left=box('.iw-details'),right=box('.iw-deployment'),roster=box('.iw-roster'),head=box('#menu header');
-  stage.insets({left:wide?0:left.right+14,right:wide?innerWidth:right.left-14,top:head.bottom*.72,bottom:roster.top-8});
+  stage.insets({left:wide?0:left.right+14,right:wide?innerWidth:right.left-14,top:head.bottom*.72,bottom:roster.top-(innerHeight>520?34:4)});
   railTo(shown,false);
 }
 

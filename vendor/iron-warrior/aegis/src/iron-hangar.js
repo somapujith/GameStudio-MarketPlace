@@ -20,17 +20,24 @@ const mass=index=>clamp(armorCatalog[index].damage,.9,1.8);
 // Filled by hangar(). The armory interface drives the bay through it.
 export const stage={};
 
-function turntable(accent){
+function turntable(accent,shared){
   const size=1024,c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');
-  g.fillStyle='#4b545b';g.fillRect(0,0,size,size);g.translate(size/2,size/2);
+  g.fillStyle='#4c5052';g.fillRect(0,0,size,size);g.translate(size/2,size/2);
   // Lathe marks, then a degree scale: the disc turns with the suit, so the scale reads its real heading.
-  for(let r=4;r<512;r+=2.2){const v=66+(Math.sin(r*12.9898)*43758.5%1)*15;g.strokeStyle=`rgb(${v},${v+8},${v+14})`;g.lineWidth=1.3;g.beginPath();g.arc(0,0,r,0,PI*2);g.stroke();}
+  for(let r=4;r<512;r+=2.2){const v=66+(Math.sin(r*12.9898)*43758.5%1)*15;g.strokeStyle=`rgb(${v},${v+3},${v+5})`;g.lineWidth=1.3;g.beginPath();g.arc(0,0,r,0,PI*2);g.stroke();}
   g.fillStyle='#1c2226';for(const r of [178,424]){g.beginPath();g.arc(0,0,r+3,0,PI*2);g.arc(0,0,r-2,0,PI*2,true);g.fill();}
   for(let i=0;i<6;i++){g.save();g.rotate(i*PI/3);g.fillRect(-1.5,-424,3,246);for(const r of [205,400]){g.beginPath();g.arc(0,-r,7,0,7);g.fill();}g.restore();}
   for(let i=0;i<72;i++){g.save();g.rotate(i*PI/36);g.fillStyle=i%6?'#8f9aa2':'#d8dfe3';g.fillRect(-1,-502,i%6?2:3,i%6?14:26);
     if(i%6===0){g.font='600 21px Type,Arial,sans-serif';g.textAlign='center';g.fillStyle='#b9c4cb';g.fillText(String(i*5).padStart(3,'0'),0,-450);}g.restore();}
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
-  const group=new T.Group(),disc=new T.Mesh(new T.CircleGeometry(1.24,72),new T.MeshStandardMaterial({map,metalness:.62,roughness:.46}));
+  const group=new T.Group(),disc=new T.Mesh(new T.CircleGeometry(1.24,72),new T.MeshStandardMaterial({map,metalness:.4,roughness:.5}));
+  // Oiled steel: the disc shows the mirrored suit, softened along its lathe marks.
+  disc.material.onBeforeCompile=shader=>{Object.assign(shader.uniforms,{mirror:shared.mirror,mirrorMatrix:shared.mirrorMatrix,mirrorOn:shared.mirrorOn});
+    shader.vertexShader=shader.vertexShader.replace('void main() {','uniform mat4 mirrorMatrix;varying vec4 vMirror;void main() {vMirror=mirrorMatrix*(modelMatrix*vec4(position,1.));');
+    shader.fragmentShader=shader.fragmentShader.replace('void main() {','uniform sampler2D mirror;uniform float mirrorOn;varying vec4 vMirror;void main() {')
+      .replace('#include <opaque_fragment>',`if(mirrorOn>.5){vec2 at=vMirror.xy/vMirror.w;vec3 m=vec3(0.);for(int i=-2;i<=2;i++){float k=float(i);m+=min(texture2D(mirror,at+vec2(k*.0006,k*.0042)).rgb,vec3(4.))*(.28-.04*k*k);}
+      outgoingLight+=m*(.1+.5*pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.));}
+      #include <opaque_fragment>`);};
   disc.rotation.x=-PI/2;disc.position.y=TOP;disc.receiveShadow=true;
   const steel=new T.MeshStandardMaterial({color:0x39424a,metalness:.8,roughness:.36});
   const profile=[[1.24,TOP],[1.262,TOP-.004],[1.262,-.012],[1.3,-.012],[1.3,.004],[1.5,.004],[1.56,-.028],[1.56,-.06]].map(p=>new T.Vector2(...p));
@@ -99,10 +106,10 @@ export function hangar(world,hero){
   const mirrorPass=floor.onBeforeRender,target=floor.getRenderTarget();
   shared.mirror.value=target.texture;shared.mirrorMatrix.value=floor.material.uniforms.textureMatrix.value;floor.material.dispose();floor.material=slab;
   // Reflector reads its plane from the object's +Z axis; the slab is modelled flat, so give it the plane instead of rotating the bake.
-  const plane=new T.Object3D();plane.rotation.x=-PI/2;plane.position.y=-.04;plane.updateMatrixWorld(true);
+  const plane=new T.Object3D();plane.rotation.x=-PI/2;plane.position.y=TOP;plane.updateMatrixWorld(true);
   floor.position.set(0,0,0);add(floor);
 
-  const deck=turntable(accent);add(deck.group);
+  const deck=turntable(accent,shared);add(deck.group);
   const platform=deck.group;
   const cradle=buildCradle(),unit=new T.InstancedBufferAttribute(new Float32Array(SHOWN.length*2),2).setUsage(T.DynamicDrawUsage);
   cradle.setAttribute('unit',unit);
@@ -111,18 +118,18 @@ export function hangar(world,hero){
   const arc=glowSheet({power:{value:0}},'float d=length(vUv-.5)*2.;gl_FragColor=vec4(vec3(.62,.8,1.)*power*(pow(max(0.,1.-d),3.)*2.+smoothstep(.12,.0,d)*9.),1.);',new T.PlaneGeometry(.9,.9),'uniform float power;');
   arc.position.copy(WELD).add(new V(-.1,-.14,.1));add(arc);
 
-  // Mark numbers on the plinths: one atlas, one draw.
+  // Mark numbers on the plinths, on the end nearer the aisle: one atlas, one draw.
   const atlas=document.createElement('canvas');atlas.width=256;atlas.height=64*SHOWN.length;const ink=atlas.getContext('2d');
   ink.fillStyle='#fff';ink.textBaseline='middle';
   const plateMap=new T.CanvasTexture(atlas);plateMap.anisotropy=8;
-  const paintPlates=()=>{ink.clearRect(0,0,atlas.width,atlas.height);ink.font='800 52px Display,Impact,sans-serif';SHOWN.forEach((n,i)=>ink.fillText(armorCatalog[n].mark,4,64*i+35));plateMap.needsUpdate=true;};
+  const paintPlates=()=>{ink.clearRect(0,0,atlas.width,atlas.height);ink.font='800 52px Display,Impact,sans-serif';SHOWN.forEach((n,i)=>{ink.textAlign=i%2?'left':'right';ink.fillText(armorCatalog[n].mark,i%2?4:252,64*i+35);});plateMap.needsUpdate=true;};
   paintPlates();document.fonts?.ready.then(paintPlates);
   const plates=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({map:plateMap,transparent:true,depthWrite:false,color:0xd5dee3,fog:false,side:T.DoubleSide}));
   {const n=SHOWN.length,uv=[],index=[];for(let i=0;i<n;i++){const a=1-(i+1)/n,b=1-i/n;uv.push(0,a,1,a,1,b,0,b);index.push(...[0,1,2,0,2,3].map(k=>k+i*4));}
     plates.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(n*12),3));plates.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));plates.geometry.setIndex(index);plates.frustumCulled=false;add(plates);}
 
   // Key light with a real shadow, cool rim from the hall, warm edge from the column lamps.
-  const key=new T.SpotLight(0xffecd6,118,14,.5,.55,2);key.position.set(-1.9,4.3,3.5);key.target.position.set(0,1.05,0);
+  const key=new T.SpotLight(0xffecd6,104,14,.5,.55,2);key.position.set(-1.9,4.3,3.5);key.target.position.set(0,1.05,0);
   key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.near=1.5;key.shadow.camera.far=9;key.shadow.bias=-.0006;key.shadow.normalBias=.02;key.shadow.radius=3;
   const rim=new T.DirectionalLight(0xa9d8ff,3.1);rim.position.set(3.2,3.6,-4);
   const edge=new T.DirectionalLight(0xffb673,1.5);edge.position.set(-4.5,2,-2.4);
@@ -137,7 +144,7 @@ export function hangar(world,hero){
   const shaft=glowSheet({power:{value:1}},`float edge=pow(abs(dot(normalize(vN),normalize(vV))),2.2);gl_FragColor=vec4(vec3(1.,.9,.76)*edge*vUv.y*vUv.y*.055*power,1.);`,new T.CylinderGeometry(.34,1.5,4.9,40,1,true),'uniform float power;');
   shaft.position.set(-.55,2.4,.75);shaft.rotation.set(.22,0,-.2);
   const dust=motes(110),burst=puff();add(shaft,dust,burst);
-  const extras=[shaft,dust,burst,plates,catcher,...boots];
+  const extras=[deck.group,shaft,dust,burst,plates,catcher,...boots];
 
   // ---- Displayed suits -------------------------------------------------------------------------------------------
   const bays=SHOWN.map((index,i)=>({index,side:i%2?1:-1,row:i>>1,group:new T.Group(),fit:1,x:0,z:DEPTH[i>>1],model:null,lit:0,want:1,hover:0,half:.5,blocked:false}));
@@ -221,7 +228,7 @@ export function hangar(world,hero){
       b.present=room[b.row];if(!b.present)cradles.setMatrixAt(i,matrix.makeScale(0,0,0));
       rayBoxes[i].scale.setScalar(b.fit);rayBoxes[i].position.y=(INNER.floor+INNER.h/2)*b.fit;
       const corners=[[-.63,-.03],[.01,-.03],[.01,.13],[-.63,.13]];
-      corners.forEach(([x,y],k)=>{at.set(x,y+.02,.692).multiplyScalar(b.present?b.fit:0).applyAxisAngle(up,b.angle).add(b.group.position);plates.geometry.attributes.position.setXYZ(i*4+k,at.x,at.y,at.z);});
+      corners.forEach(([x,y],k)=>{at.set(x+(b.side<0?.62:0),y+.02,.692).multiplyScalar(b.present?b.fit:0).applyAxisAngle(up,b.angle).add(b.group.position);plates.geometry.attributes.position.setXYZ(i*4+k,at.x,at.y,at.z);});
     });
     plates.geometry.attributes.position.needsUpdate=true;cradles.instanceMatrix.needsUpdate=true;
     if(bays.some(b=>b.present&&!b.model&&!b.failed))stock();
@@ -287,7 +294,7 @@ export function hangar(world,hero){
     shared.react.value.x=damp(shared.react.value.x,(waiting?.5:1)*idle*.55*reveal+flash*.7,12,dt);shared.react.value.y=flash*1.5;
     deck.glow.color.copy(accent).multiplyScalar(.35+1.5*shared.react.value.x+flash);
     const lamp=smoothstep(reveal,.55,.95);
-    key.intensity=118*lamp*(waiting?.55:1)*(1+flash*.25);rim.intensity=3.1*lamp;edge.intensity=1.5*lamp;fill.intensity=.75*(.2+.8*reveal);scene.environmentIntensity=.55*(.12+.88*reveal);
+    key.intensity=104*lamp*(waiting?.55:1)*(1+flash*.25);rim.intensity=3.1*lamp;edge.intensity=1.5*lamp;fill.intensity=.75*(.2+.8*reveal);scene.environmentIntensity=.55*(.12+.88*reveal);
     shaft.material.uniforms.power.value=lamp;dust.material.uniforms.on.value=lamp;dust.material.uniforms.time.value=t;
     dust.material.uniforms.size.value=burst.material.uniforms.size.value=innerHeight*Math.min(devicePixelRatio,2)/Math.tan(FOV*PI/360)/2;
     // The arc strikes in short runs with pauses between seams.
