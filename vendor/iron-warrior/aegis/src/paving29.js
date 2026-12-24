@@ -5,7 +5,8 @@ import data from '../models/generated/paving29-data.js'
 // Refresh the near ring on movement or excavation. Never bridge a hole.
 export function paving(scene){
   const layers={},m=new T.Matrix4(),color=new T.Color()
-  const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.64})
+  // Joints and gratings lie millimetres over the road. From the air the depth buffer needs the offset to keep them on top.
+  const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.64,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-6})
   for(const [name,[v,indices,paint]] of Object.entries(data)){
     if(name==="block")continue
     const pos=[],rgb=[]
@@ -29,7 +30,7 @@ export function paving(scene){
     for(const a of Object.values(layers))a.count=0
     function add(name,U,W,vertical,s,len){
       const X=vertical?W:U,Z=vertical?U:W
-      if((X-x)**2+(Z-z)**2+y*y>87**2||Math.abs(X)>831||Math.abs(Z)<93||Z>819||Z< -1235||
+      if((X-x)**2+(Z-z)**2+y*y>(name==="joint"?40:87)**2||Math.abs(X)>831||Math.abs(Z)<93||Z>819||Z< -1235||
         Z< -1037&&X> -407&&X< -9)return
       for(let d=-len;d<=len;d+=.45)if(ground(X+(vertical?0:d),Z+(vertical?d:0))<-.012)return
       m.makeRotationY((vertical?Math.PI/2:0)+(s<0?Math.PI:0)).setPosition(X,name==="tactile"?.013:0,Z)

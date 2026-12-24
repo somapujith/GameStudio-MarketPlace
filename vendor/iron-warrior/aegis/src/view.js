@@ -275,6 +275,15 @@ export async function makeView(canvas,video) {
     const flooded=scene.userData.flood?.open>0
     return flooded||strips.some((s,i)=>(!i||Math.abs(camera.position.x)>420)&&frustum.intersectsBox(s))
   }
+  // The shadow map follows the pilot in whole texels. Anything else redraws every shadow edge a little elsewhere, and they crawl.
+  const across=new V(),along=new V(),held=new V()
+  function steady(where){
+    const cam=sun.shadow.camera,step=(cam.right-cam.left)/(sun.shadow.mapSize.x||1024)
+    across.set(0,1,0).cross(lightDir).normalize();along.crossVectors(lightDir,across)
+    held.copy(where)
+    for(const axis of [across,along]){const d=axis.dot(where);held.addScaledVector(axis,Math.round(d/step)*step-d)}
+    return held
+  }
   function render(time,where,speed=0,turn=0,velocity){
     const updateShelter=dirty
     select(camera,renderer.domElement.height,detail)
@@ -293,7 +302,7 @@ export async function makeView(canvas,video) {
     // sees an uninitialized fallback texture on the first frame.
     if((dirty&&(time-lastShadow>=shadowInterval||time<=lastShadow))||last.distanceToSquared(where)>18*18){
       lastShadow=time
-      last.copy(where);sun.target.position.copy(where);sun.position.copy(where).addScaledVector(lightDir,335)
+      last.copy(where);sun.target.position.copy(steady(where));sun.position.copy(sun.target.position).addScaledVector(lightDir,335)
       renderer.shadowMap.needsUpdate=true;dirty=false
     }
     refStrength.value=!reflections||scene.userData.inTunnel?0:1-T.MathUtils.smoothstep(Math.abs(where.z),110,225)
