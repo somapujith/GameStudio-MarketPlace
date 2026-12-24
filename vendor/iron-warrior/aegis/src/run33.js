@@ -6,7 +6,7 @@ const storageKey='iron-warrior:best.v1'
 const amount=n=>Number.isFinite(n)&&n>0?n:0
 
 // Gate run, seconds.
-export const courseTimes=[['gold',32],['silver',46],['bronze',70]]
+export const courseTimes=[['gold',45],['silver',62],['bronze',90]]
 export function courseMedal(seconds){
   for(const [medal,limit] of courseTimes)if(seconds>0&&seconds<=limit)return medal
   return ''

@@ -207,10 +207,12 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
       if(target&&phase<.48){
         const d=target.clone().sub(eye())
         if(!air)d.y=0
-        const reach=Math.min(15,Math.max(0,d.length()-1.28)*10)
+        // Close the whole gap before the fist lands, however far it is.
+        const reach=Math.min(28,Math.max(0,d.length()-1.28)*12)
         dest.addScaledVector(d.normalize(),reach)
         vel.lerp(dest,Math.min(1,dt*21))
-      }else if(!target)dest.addScaledVector(heading,2.4*Math.sin(Math.PI*phase))
+      }else if(target)vel.lerp(dest,Math.min(1,dt*21))   // plant: the lunge must not carry the pilot through
+      else dest.addScaledVector(heading,2.4*Math.sin(Math.PI*phase))
    }else if(action==='airdrop'&&air){
       dest.multiplyScalar(.21)
       // Let the jets lift the load, then push the pilot off the release path.
