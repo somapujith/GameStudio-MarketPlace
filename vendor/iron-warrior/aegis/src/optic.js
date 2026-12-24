@@ -130,9 +130,9 @@ export function optics(renderer){
    float z=zAt(at);
    // A rolling-shutter smear at the frame edge, only at full boost.
    vec2 q=v-.5;
-   float rush=weather>=0.?speedLines*smoothstep(.22,.62,length(q)):0.;
+   float rush=weather>=0.?speedLines*smoothstep(.27,.66,length(q)):0.;
    if(rush>.04){
-     vec2 pull=-q*rush*.028;
+     vec2 pull=-q*rush*.009;
      c=(c*1.4+texture2D(src,v+pull).rgb*1.2+texture2D(src,v+pull*2.).rgb+texture2D(src,v+pull*3.).rgb*.7)/4.3;
    }
    if(contactOn&&z<420.){

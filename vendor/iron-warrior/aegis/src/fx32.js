@@ -72,10 +72,14 @@ const tubeFragment=`
     }
     float arc=.94+warp*.33*(packet-.5)+.39*pinch;
     core*=.9+.74*pinch;
-    vec3 color=mix(vec3(1.),ink,.20)*core*1.73+
-               ink*(.82*body+.32*haze+stream)*arc;
-    color+=mix(ink,vec3(1.),.56)*body*(.57*exp(-d*2.7)+.39*exp(-(flow.x-d)*1.8));
-    color+=mix(ink,vec3(1.),.24)*haze*(.32*surge+.08*packet*warp);
+    // Core, sheath and scattered halo have separate colours: white where the
+    // gas saturates, the pure hue beside it and a deeper one in the halo.
+    // Bright packets run down the sheath so the energy visibly flows.
+    float run=warp*pow(.5+.5*cos(d*1.9*drive.x-31.*t),7.);
+    vec3 color=mix(vec3(1.),ink,.10)*core*(3.6+1.5*run)+
+               ink*(1.05*body+stream*1.5)*arc*(1.+.9*run)+ink*ink*haze*.62;
+    color+=mix(ink,vec3(1.),.5)*body*(1.3*exp(-d*3.1)+1.1*exp(-(flow.x-d)*2.4));
+    color+=mix(ink,vec3(1.),.2)*haze*(.30*surge+.08*packet*warp);
     float edge=1.-smoothstep(.77,1.,abs(section.y));
     gl_FragColor=vec4(color,flow.z*energy*edge*smoothstep(.04,.31,1./gl_FragCoord.w));
   }`

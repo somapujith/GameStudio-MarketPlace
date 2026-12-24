@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {burnUniforms,linkBurns} from './scorch.js'
 export async function makeRain(scene,city){
  const maps=await Promise.all(JSON.parse(document.getElementById('street').textContent).map(src=>new T.TextureLoader().loadAsync(src)))
  for(let i=0;i<3;i++){let t=maps[i];t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8}
@@ -13,10 +14,10 @@ export async function makeRain(scene,city){
    mat.customProgramCacheKey=()=>mat===city.pavement?'main-wet':'scorched-road'
    mat.onBeforeCompile=(shader,renderer)=>{
      prev.call(mat,shader,renderer)
-     Object.assign(shader.uniforms,textures)
+     Object.assign(shader.uniforms,textures);linkBurns(shader)
      shader.vertexShader='varying vec3 streetCoord;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
        streetCoord=(modelMatrix*vec4(position,1.)).xyz;`)
-     shader.fragmentShader='varying vec3 streetCoord; uniform sampler2D asphalt,roadBump,roadRough,reflectedRoad;uniform mat4 mirrorMatrix;uniform float wet,wetness,rain,clock;uniform vec3 sunDir;\n'+shader.fragmentShader
+     shader.fragmentShader='varying vec3 streetCoord; uniform sampler2D asphalt,roadBump,roadRough,reflectedRoad;uniform mat4 mirrorMatrix;uniform float wet,wetness,rain,clock;uniform vec3 sunDir;\n'+burnUniforms+shader.fragmentShader
      .replace('#include <map_fragment>',`#include <map_fragment>
       vec2 roadUv=streetCoord.xz/4.5;
       float grain=texture2D(asphalt,roadUv).g;
@@ -49,6 +50,8 @@ export async function makeRain(scene,city){
       diffuseColor.rgb*=1.+detail*(pavementMask*(.095-.53*(1.-smoothstep(.008,.04,groove))+.18*(1.-smoothstep(.01,.062,abs(groove-.05))))-
          tires*(.10*abrasion+.15*(1.-binder))-.41*paint*erosion);
       diffuseColor.rgb+=detail*isRoad*vec3(.023,.021,.017)*smoothstep(.55,.78,grain);
+      vec4 burned=scorched(streetCoord);
+      diffuseColor.rgb*=burned.a;
       vec3 diffuseStreet=diffuseColor.rgb;
       diffuseColor.rgb*=max(.5,grain*1.7+.52)*(stain2*.52+.78);
       // Oil and tyre rubber gather in the lane centres, patched bitumen is
@@ -76,7 +79,7 @@ export async function makeRain(scene,city){
       factor*=clamp(1.05-roughRock*.24,.6,1.);
       outgoingLight=mix(outgoingLight,glance*vec3(.92,.93,.97),factor);
       vec3 reflectedDir=reflect(-axis,normalize(vec3(slopes.x*.48,1.,slopes.y*.48)));
-      outgoingLight+=diffuseStreet*pow(max(0.,dot(sunDir,reflectedDir)),42.)*(.24+.38*wetness)*(1.-rain);
+      outgoingLight+=diffuseStreet*pow(max(0.,dot(sunDir,reflectedDir)),42.)*(.24+.38*wetness)*(1.-rain)+burned.rgb;
       #include <opaque_fragment>`)
    }
  }

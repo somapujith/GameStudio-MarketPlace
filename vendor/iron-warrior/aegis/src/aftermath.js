@@ -1,6 +1,7 @@
 import {instance} from './instances31.js'
 import * as T from 'three'
 import {rubbleScale} from './ruins.js'
+import {quake} from './effects.js'
 const V=T.Vector3,rand=Math.random,spin=()=>rand()*2-1,PI=Math.PI
 const clamp=T.MathUtils.clamp
 function noiseMap(){
@@ -21,6 +22,7 @@ function noiseMap(){
  map.wrapS=map.wrapT=T.RepeatWrapping;map.minFilter=map.magFilter=T.LinearFilter;map.needsUpdate=true
  return map
 }
+const climateOf=scene=>{const c=scene.userData.climate;return c?{sunDir:c.sunDir,dusk:c.dusk,storm:c.storm}:{}}
 function haze(scene,land){
  const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1))
  const N=350,a=new T.InstancedBufferAttribute(new Float32Array(N*4),4),b=new T.InstancedBufferAttribute(new Float32Array(N*4),4)
@@ -28,22 +30,24 @@ function haze(scene,land){
  // Jets and dust fronts still use the same draw as smoke and fire.
  const axis=new T.InstancedBufferAttribute(new Float32Array(N*2),2)
  geo.setAttribute('cloud',a);geo.setAttribute('params',b);geo.setAttribute('dustAxis',axis);geo.instanceCount=0
- const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{field:{value:noiseMap()},time:{value:0}},
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{field:{value:noiseMap()},time:{value:0},sunDir:{value:new V(0,1,0)},dusk:{value:0},storm:{value:0},...climateOf(scene)},
  vertexShader:`attribute vec4 cloud,params;attribute vec2 dustAxis;
- varying vec2 uv0;varying vec4 par;varying float dist,visibility;
+ varying vec2 uv0,face;varying vec3 key;varying vec4 par;varying float dist,visibility;
+ uniform vec3 sunDir;
  void main(){
+   key=normalize((viewMatrix*vec4(sunDir,0.)).xyz);
    vec4 center=modelViewMatrix*vec4(cloud.xyz,1.);
    float c=cos(params.x),s=sin(params.x);uv0=position.xy;par=params;dist=-center.z;
    // Limit screen coverage as we pass through a puff. A larger puff
    // needs to thin out further from the eye than a small one does.
    visibility=smoothstep(.57,1.92,dist/max(1.,cloud.w));
-   vec2 offset=mat2(c,s,-s,c)*position.xy;
+   vec2 offset=mat2(c,s,-s,c)*position.xy;face=offset;
    vec2 stretch=(modelViewMatrix*vec4(dustAxis.x,0.,dustAxis.y,0.)).xy;
    center.xy+=(offset+stretch*dot(offset,stretch))*cloud.w;
    gl_Position=projectionMatrix*center;
  }`,
- fragmentShader:`varying vec2 uv0;varying vec4 par;varying float dist,visibility;
- uniform sampler2D field;uniform float time;
+ fragmentShader:`varying vec2 uv0,face;varying vec3 key;varying vec4 par;varying float dist,visibility;
+ uniform sampler2D field;uniform float time,dusk,storm;
  void main(){
    vec2 uv=uv0;float fire=step(1.5,par.z);
    vec2 p=uv*vec2(1.18,1.)+vec2(par.w,par.w*.75)-vec2(.044,mix(.07,.88,fire))*time;
@@ -83,6 +87,19 @@ function haze(scene,land){
      rgb=mix(vec3(.57,.54,.5),vec3(.46,.425,.39),step(par.z,-1.5))*(.53+.67*n+.45*fine);
      density*=smoothstep(.01,.19,.5-max(abs(uv.x),abs(uv.y)));
      fade*=smoothstep(1.7,7.,dist);
+   }
+   if(fire<.5){
+     // Light each puff as a lumpy ball: a warm sunlit side, a sky-blue side
+     // and bright thin edges when the sun is behind it. Soot over a fire
+     // also catches the glow of the flames underneath.
+     vec2 lump=face*2.3+(vec2(n,fine)-.5)*1.7;
+     vec3 bump=normalize(vec3(lump,.55+max(0.,1.-dot(lump,lump))));
+     float sunny=clamp(.42+.62*dot(bump,key),0.,1.);
+     float through=pow(max(0.,-key.z),3.)*(1.-smoothstep(.1,.6,density));
+     vec3 sunlight=mix(vec3(1.62,1.5,1.32),vec3(1.70,.92,.55),dusk)*(1.-.86*storm);
+     vec3 skylight=mix(vec3(.50,.58,.68),vec3(.30,.32,.42),dusk)*(1.-.15*storm);
+     rgb*=sunlight*(sunny*sunny*1.25+through)+skylight*(.75+.35*bump.y);
+     rgb+=vec3(1.5,.40,.06)*smoothstep(.6,.95,par.z)*smoothstep(.20,.46,par.y)*smoothstep(.18,-.42,face.y)*(.3+.7*fine);
    }
    gl_FragColor=vec4(rgb,density*par.y*fade);
  }`})
@@ -162,7 +179,7 @@ export function aftermath(scene,land,blocks,audio,city){
  let mesh=null,index=0,t=0,last=-1,waterAt=-1,landAt=-1,live=[],flames=[]
  const temp=new T.Object3D(),colors=[0x756760,0x645451,0x968879,0xafa591,0x443d3c,0x484441,0x946454,0x6a6b69,0xbfae98].map(c=>new T.Color(c))
  const cloud=haze(scene,land)
- const lights=Array.from({length:3},()=>{const l=new T.PointLight(0xff7629,0,10,1.65);scene.add(l);return l})
+ const lights=Array.from({length:2},()=>{const l=new T.PointLight(0xff7629,0,10,1.65);scene.add(l);return l})
  function allocate(){
   const geo=new T.DodecahedronGeometry(1,0),v=geo.attributes.position
   for(let i=0;i<v.count;i++){
@@ -224,6 +241,7 @@ export function aftermath(scene,land,blocks,audio,city){
  function hit(p,n,intensity=1,force=false){
    if(t-last<.068&&!force)return
    last=t
+   quake(p,.55*intensity)
    const size=clamp(intensity,.62,2.4)
    scatter(p,n,size,Math.ceil(43*size),false)
    const low=p.y<1
@@ -312,6 +330,7 @@ export function aftermath(scene,land,blocks,audio,city){
    const size=clamp(w/12,1.3,3.8)
    const opening=phase==='release'
    if(p.y<24)city.gust(p,Math.min(58,w*.81))
+   quake(p,opening?size*.7:size*1.25)
    scatter(p,new V(0,.5,0),size*.67,Math.ceil(size*(opening?36:20)),true)
    const n=opening?9:10
    const street=!opening&&p.y<land.ground(p.x,p.z)+1.6

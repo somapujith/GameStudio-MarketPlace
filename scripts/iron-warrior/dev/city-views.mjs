@@ -30,7 +30,8 @@ const stills={
 const {server,url}=await serve();
 const c=await launch({port:9000+Math.floor(Math.random()*900),w,h:h+90,gl:GPU_FLAGS});
 const p=e=>c.ev(`(async()=>{const P=window.pilot;return (${e})})()`);
-const step=s=>c.ev(`(()=>{const n=Math.round(${s}*60);for(let i=0;i<n;i++)window.pilot.step(1/60);return n})()`);
+// Only every sixth simulated frame is drawn (and always the last one): the game state is identical and a run takes a fraction of the time.
+const step=s=>c.ev(`(()=>{const P=window.pilot,n=Math.round(${s}*60),draw=P.view.render;try{for(let i=0;i<n;i++){P.view.render=(n-1-i)%6?t=>P.view.weather.update(t):draw;P.step(1/60)}}finally{P.view.render=draw}return n})()`);
 const shot=n=>c.shot(path.join(out,n+'.jpg'),{quality:88});
 const want=n=>!only.length||only.includes(n);
 const hud=on=>c.ev(`(()=>{let s=document.getElementById('cv-hide');if(!s){s=document.createElement('style');s.id='cv-hide';document.head.append(s)}s.textContent=${on}?'':'body>*:not(canvas):not(#game):not(main){visibility:hidden!important}canvas{visibility:visible!important}'})()`);

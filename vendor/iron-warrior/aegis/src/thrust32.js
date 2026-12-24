@@ -1,5 +1,8 @@
 import * as T from 'three'
 import baked from '../models/generated/thrust32-data.js'
+// Every nozzle reports its state here once a frame, so the light on the suit,
+// the ground wash and the heat haze follow the gas that is actually drawn.
+export const jets=[]
 let shared
 function nozzleGeometry(){
  if(shared)return shared
@@ -15,6 +18,99 @@ function nozzleGeometry(){
  g.boundingSphere=new T.Sphere(new T.Vector3(),1.45)
  shared=g
  return g
+}
+// The box only bounds the camera rays. A white-hot supersonic core with
+// standing shock cells sits inside a coloured mixing layer, which is torn
+// into tongues by the turbulence field as it slows down.
+export function plume32(uniforms,label){
+ const core=new T.ShaderMaterial({
+  name:label,transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms,
+  vertexShader:`
+    varying vec3 entry,eye;
+    varying float range;
+    void main(){
+      entry=position;
+      mat3 basis=mat3(modelViewMatrix);
+      // Keep the near-facing tail inside the camera frustum during close
+      // fly-bys. Only foreshorten a column that would hit the lens.
+      float headroom=max(.05,-modelViewMatrix[3].z-.35);
+      basis[1]*=min(1.,headroom/max(.001,-basis[1].z));
+      vec3 scale2=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+      eye=(-modelViewMatrix[3].xyz*basis)/scale2;
+      vec4 mv=vec4(basis*position+modelViewMatrix[3].xyz,1.);
+      range=-mv.z;
+      gl_Position=projectionMatrix*mv;
+    }`,
+  fragmentShader:`
+    precision highp sampler3D;
+    varying vec3 entry,eye;
+    varying float range;
+    uniform sampler3D noiseField;
+    uniform float t,intensity,pulse,boost,flash,onset;
+    uniform int taps;uniform vec2 shear;
+    uniform vec3 tint;
+    void main(){
+      vec3 dir=normalize(entry-eye);
+      vec3 farPlane=mix(vec3(-1.9,-1.,-1.9),vec3(1.9,0.,1.9),step(vec3(0.),dir));
+      vec3 spans=abs(farPlane-entry)/max(abs(dir),vec3(.00001));
+      float inside=min(min(spans.x,spans.y),spans.z);
+      vec3 delta=dir*(inside/float(taps));
+      vec3 p=entry+.5*delta;
+      vec3 energy=vec3(0.);
+      float cells=pulse*.17+1.6*boost;
+      for(int i=0;i<taps;i++){
+        float f=clamp(-p.y,0.,1.);
+        vec2 stream=p.xz-shear*f*f;
+        vec3 q=vec3(stream*2.3,f*(6.+boost*9.)-t*(10.+boost*6.));
+        vec4 n=texture(noiseField,q/32.)-.5;
+        vec4 d=taps<=4?vec4(0.):texture(noiseField,(q*2.6+vec3(2.,8.,.7*t))/32.)-.5;
+        float mixing=smoothstep(.06,.85,f);
+        float r=length(stream+(.04+.82*mixing)*(n.rg+.5*d.rg));
+        // Shock cells: the core necks at each node, where the gas recompresses
+        // into a bright disc. The train shortens as the jet loses pressure.
+        float s=abs(sin(3.14159*(f*cells*(1.+.35*f)+.02*sin(t*61.))));
+        float neck=(.60-.40*f)*(.52-.12*boost+(.48+.12*boost)*s);
+        float front=onset*exp(-160.*pow(f-.9+.88*onset,2.));
+        float hot=exp(-2.4*r*r/max(.004,neck*neck))*(1.-smoothstep(.38,.92,f+.35*n.a));
+        float disc=exp(-r*r*(17.+30.*f))*pow(1.-s,5.)*(1.-smoothstep(.55,.95,f));
+        // Entrained gas. Noise eats the envelope from outside in.
+        float skin=.70+.34*mixing;
+        float body=exp(-1.9*r*r/(skin*skin));
+        float torn=smoothstep(-.02,.62,.92-f*1.02+(1.0+.5*mixing)*(n.b+.6*d.b));
+        float sheet=exp(-26.*pow(r-neck*1.32-.07,2.))*(1.-f)*(.35+.4*boost);
+        energy.x+=hot*(1.+front*2.)+disc*(.25+1.9*boost);
+        energy.y+=(body*(.60+.25*boost+front)+sheet)*torn*(1.-smoothstep(.72,1.,f));
+        energy.z+=body*torn*mixing;
+        p+=delta;
+      }
+      energy*=inside*(1.+.8*dir.y*dir.y)/float(taps);
+      vec3 cool=tint*mix(vec3(1.),tint,.30);
+      vec3 gas=mix(tint,vec3(.76,.98,1.),flash*.73+onset*.19);
+      vec3 radiance=mix(vec3(1.),gas,.13)*(1.-exp(-energy.x*2.5))*(1.7+.9*boost)
+        +mix(gas,cool,clamp(energy.z/max(.001,energy.y),0.,1.))*(1.-exp(-energy.y*1.15))*1.3;
+      gl_FragColor=vec4(radiance,intensity*smoothstep(.03,.34,range));
+    }`
+ })
+ // Light scattered in the lens around the port itself. No horizontal flare.
+ const flare=new T.ShaderMaterial({
+  name:'Nozzle bloom',transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms,
+  vertexShader:`varying vec2 xy;
+    void main(){
+      xy=uv*2.-1.;
+      vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);
+      p.xy+=position.xy*length(modelMatrix[0].xyz);
+      gl_Position=projectionMatrix*p;
+    }`,
+  fragmentShader:`varying vec2 xy;
+    uniform vec3 tint;
+    uniform float intensity,boost;
+    void main(){
+      float r2=dot(xy,xy);
+      vec3 halo=.7*mix(vec3(1.),tint,.2)*exp(-r2*130.)+tint*(.34*exp(-r2*22.)+(.05+.05*boost)*exp(-r2*5.));
+      gl_FragColor=vec4(halo*(1.-smoothstep(.7,1.,r2)),intensity);
+    }`
+ })
+ return {core,flare}
 }
 // One upload for all mounts. Interpolate the Blender actuator in its own
 // clock so a change of costume or thrust cannot skip the opening motion.
@@ -61,7 +157,10 @@ export function nozzle32(group,u,hand){
  mount.add(mesh)
  mesh.visible=false
  let age=0,last=-1,live=false
+ const report={group,hand,aux,thrust:0,boost:0,length:0,tint:u.tint.value}
+ jets.push(report)
  return function actuate(t,thrust,boost,width,length){
+   report.thrust=width?thrust:0;report.boost=boost;report.length=length
    if(!width){live=false;mesh.visible=false;age=0;return}
    const dt=live?Math.min(1/15,Math.max(0,t-last)):0
    last=t;live=true;age=Math.min(.4,age+dt)

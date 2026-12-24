@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {burnUniforms,linkBurns} from './scorch.js'
 import {model19,enabled19} from './assets19.js'
 
 // A cardinal view of the opposite facade in each street, on a 4 m raster.
@@ -90,13 +91,14 @@ export function skylineMap(towers){
 
 export function linkArchitecture(shader,scene,field){
   const climate=scene.userData.climate||{}
+  linkBurns(shader)
   shader.uniforms.streetSkyline={value:field.texture}
   shader.uniforms.sunHeading=climate.sunDir||{value:new T.Vector3(-.43,.45,-.78)}
   shader.uniforms.buildingDusk=climate.dusk||{value:0}
   shader.uniforms.buildingStorm=climate.storm||{value:0}
   shader.uniforms.buildingWet=climate.wetness||{value:0}
 }
-export const cityUniforms=`
+export const cityUniforms=burnUniforms+`
 uniform sampler2D streetSkyline;
 uniform float buildingDusk,buildingStorm,buildingWet;
 uniform vec3 sunHeading;

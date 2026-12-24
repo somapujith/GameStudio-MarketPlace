@@ -1,5 +1,7 @@
 import {pressureField} from './attack34.js'
 import {beamFactory,showParticle} from './fx32.js'
+import {jets} from './thrust32.js'
+import {burn,coolDown,clearBurns} from './scorch.js'
 import * as T from 'three'
 const V=T.Vector3, rand=Math.random
 function disc() {
@@ -28,6 +30,52 @@ function dustMask(){
  }
  return new T.CanvasTexture(canvas)
 }
+// Ground shock for anything that breaks, falls or lands. The flight code turns
+// this event into camera motion. Contacts within a tenth of a second belong to
+// one shock: only a clearly stronger one is reported on top of it.
+let shockAt=-1e4,shockPower=0
+export function quake(p,strength=1){
+ const at=performance.now()
+ if(!(strength>.01)||at-shockAt<100&&strength<shockPower*1.25)return
+ shockAt=at;shockPower=strength
+ dispatchEvent(new CustomEvent('iron-warrior:quake',{detail:{x:p.x,y:p.y,z:p.z,strength}}))
+}
+// A bow of condensed air around the pilot as the boost nears the speed of
+// sound. Two nested shells in one draw, only visible at speed.
+function shockCone(scene){
+ const rows=14,sides=40,position=[],index=[]
+ for(let shell=0;shell<2;shell++)for(let j=0;j<=rows;j++)for(let i=0;i<=sides;i++){
+   const n=position.length/3
+   position.push(i/sides,j/rows,shell)
+   if(j<rows&&i<sides)index.push(n,n+1,n+sides+1,n+1,n+sides+2,n+sides+1)
+ }
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));geometry.setIndex(index)
+ const uniforms={power:{value:0},clock:{value:0},light:{value:new T.Color(1,1,1)}}
+ const mesh=new T.Mesh(geometry,new T.ShaderMaterial({name:'Compression cone',uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
+   vertexShader:`varying vec3 q;varying float facing,range;uniform float clock,power;
+     void main(){
+       float a=position.x*6.2831853,s=position.y,shell=position.z;
+       float r=(.05+1.12*pow(s,.86))*(1.-.3*shell)*(.8+.2*power);
+       r*=1.+.035*sin(a*5.+clock*31.)*s;
+       vec3 p=vec3(cos(a)*r,sin(a)*r,-1.5+s*(2.5+.9*shell));
+       vec3 n=normalize(vec3(cos(a),sin(a),-.75));
+       vec4 v=modelViewMatrix*vec4(p,1.);
+       facing=abs(dot(normalize(mat3(modelViewMatrix)*n),normalize(-v.xyz)));
+       q=position;range=-v.z;gl_Position=projectionMatrix*v;
+     }`,
+   fragmentShader:`varying vec3 q;varying float facing,range;uniform float power,clock;uniform vec3 light;
+     void main(){
+       float a=q.x*6.2831853,s=clamp(q.y,0.,1.);
+       float streak=.55+.25*sin(a*9.+q.y*6.-clock*43.)+.2*sin(a*23.-q.y*17.-clock*71.);
+       float edge=pow(clamp(1.-facing,0.,1.),2.4);
+       float body=smoothstep(.0,.3,s)*(1.-s)*(1.-s)*1.4;
+       gl_FragColor=vec4(light,power*body*(.03+.5*edge)*streak*smoothstep(.6,2.2,range));
+     }`}))
+ mesh.material.forceSinglePass=true;mesh.name='Compression cone';mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=2
+ scene.add(mesh)
+ return {mesh,uniforms}
+}
 export function effects(scene,hero){
  const halo=disc(),fog=dustMask(),add=T.AdditiveBlending
  const ball=new T.SphereGeometry(1,32,18)
@@ -41,7 +89,7 @@ export function effects(scene,hero){
  const beams=hero.palms.map((_,i)=>radiance.make('Palm beam '+i))
  function laserTo(end){
   lasing=!!end
-  if(lasing)laserEnd.copy(end)
+  if(lasing){laserEnd.copy(end);fired(hero.palms[0].getWorldPosition(palm),signature??0xff401e,.42+.08*Math.sin(time*61))}
   else beamTime=0
   for(let i=0;i<beams.length;i++){
     const beam=beams[i]
@@ -153,10 +201,79 @@ export function effects(scene,hero){
  })
  let ringIndex=0
  const impactLight=new T.PointLight(0xff9a42,0,26);scene.add(impactLight)
+ // The jets light the legs, the ground and any wall next to the pilot. A shot
+ // borrows the same lamp for the instant of the muzzle flash.
+ const driveLight=new T.PointLight(0xffffff,0,9,1.7);scene.add(driveLight)
+ const cone=shockCone(scene),spot=new V(),axis=new V(),course=new V(),before=new V(),flow=new V(),forward=new V(0,0,-1)
+ const heat=scene.userData.heat={from:[new V(),new V()],to:[new V(),new V()],power:0}
+ const muzzle=new V(),muzzleColor=new T.Color()
+ let muzzlePower=0,washTimer=0,pace=0
+ function drive(dt){
+   let n=0,total=0,gain=0
+   spot.set(0,0,0);axis.set(0,0,0)
+   for(const jet of jets){
+     if(jet.hand||jet.aux||jet.thrust<.02||n>1)continue
+     jet.group.getWorldPosition(heat.from[n])
+     flow.set(0,-1,0).transformDirection(jet.group.matrixWorld)
+     heat.to[n].copy(heat.from[n]).addScaledVector(flow,Math.max(.5,jet.length*1.5))
+     spot.add(heat.from[n]);axis.add(flow)
+     driveLight.color.copy(jet.tint);total+=jet.thrust;gain=jet.boost;n++
+   }
+   heat.power=n===2&&detail>.4?Math.min(1,total*.5)*(.65+.35*gain):0
+   if(n){
+     spot.multiplyScalar(1/n);axis.normalize()
+     driveLight.position.copy(spot).addScaledVector(axis,.42)
+     // Even strongly coloured gas throws an almost white light up close.
+     driveLight.color.lerp(white,.24)
+     driveLight.intensity=total/n*(5+9*gain)*(1+.07*Math.sin(time*47)+.05*Math.sin(time*83))
+   }else driveLight.intensity=0
+   if(muzzlePower>.03){
+     if(muzzlePower*24>driveLight.intensity){
+       driveLight.position.copy(muzzle);driveLight.color.copy(muzzleColor);driveLight.intensity=muzzlePower*24
+     }
+     muzzlePower*=Math.exp(-dt*19)
+   }
+   // Exhaust hitting a street lifts dust in a widening skirt.
+   washTimer-=dt
+   if(n&&detail>0&&washTimer<=0&&spot.y<8){
+     const ground=scene.userData.ground,floor=ground?.(spot.x,spot.z)??0,gap=spot.y-floor
+     if(gap>-.2&&gap<6.5&&floor>-4.8){
+       const near=(1-gap/6.5)*Math.min(1,total/n*1.6)
+       washTimer=.05+.05*(1-near)
+       for(let i=0;i<2;i++){
+         const s=particles[dust++%32],a=rand()*6.2832,v=(3.4+rand()*3.6)*(.45+near)
+         s.mesh.position.set(spot.x+Math.cos(a)*(.3+gap*.12),floor+.14,spot.z+Math.sin(a)*(.3+gap*.12))
+         s.vel.set(Math.cos(a)*v,.15+rand()*.5,Math.sin(a)*v)
+         s.max=s.life=.5+rand()*.5;s.size=(.9+rand()*1.1)*(.5+near)
+         smokeTint(s,.62+rand()*.12);s.density=.30*near
+       }
+     }
+   }
+   // Boost speed, smoothed. A teleport must not flash the cone.
+   course.subVectors(hero.root.position,before);before.copy(hero.root.position)
+   const speed=dt>0?course.length()/dt:0
+   pace+=((speed<240?speed:0)-pace)*(1-Math.exp(-dt*7))
+   const power=detail>.4&&gain>.5?T.MathUtils.smoothstep(pace,84,116):0
+   cone.mesh.visible=power>.02
+   if(cone.mesh.visible){
+     course.normalize()
+     cone.mesh.quaternion.setFromUnitVectors(forward,course)
+     cone.mesh.position.copy(hero.root.position).addScaledVector(course,.55);cone.mesh.position.y+=.95
+     cone.uniforms.power.value=power*(.8+.2*Math.sin(time*23));cone.uniforms.clock.value=time
+     const late=scene.userData.climate?.dusk.value||0
+     cone.uniforms.light.value.setRGB(.95-.1*late,.97-.26*late,1-.36*late)
+   }
+ }
+ // Dust and smoke carry the colour of the daylight around them.
+ function smokeTint(s,level,warm=0){
+   const late=scene.userData.climate?.dusk.value||0,storm=scene.userData.climate?.storm.value||0,l=level*(1-.42*late)*(1-.35*storm)
+   s.mesh.material.color.setRGB(l*(1+warm+.10*late),l*(.965+warm*.3-.04*late),l*(.91+.05*storm))
+ }
+ function fired(p,color,power){muzzle.copy(p);muzzleColor.set(color);muzzlePower=Math.max(muzzlePower,power)}
  let fl=0,li=0,dust=0,spark=0
- function flash(p,color,size,max){
+ function flash(p,color,size,max,gain=1){
    const f=flashes[fl++%flashes.length]
-   f.life=f.max=max;f.size=size;f.mesh.material.color.set(color);f.mesh.position.copy(p)
+   f.life=f.max=max;f.size=size;f.mesh.material.color.set(color).multiplyScalar(gain);f.mesh.position.copy(p)
  }
  function shot(a,b,laser){
   let s=lines[li++%lines.length]
@@ -166,6 +283,7 @@ export function effects(scene,hero){
   u.drive.value.set(2.2/wind,.7+.3*rate,.16)
   s.width=(laser?.234:.313)*diameter
   flash(a,signature??(laser?0xff6222:0x44e7ff),laser?.5:.8,.075)
+  fired(a,signature??(laser?0xff6222:0x44e7ff),1)
  }
  function shatter(p,d) {
    // Impact ribbons are outside the body silhouette. The flash expires
@@ -183,7 +301,7 @@ export function effects(scene,hero){
      s.mesh.position.copy(p).addScaledVector(radial,1.1+rand())
      s.vel.copy(radial).multiplyScalar(8+rand()*17).addScaledVector(d,17+rand()*19)
      s.life=s.max=.108+rand()*.23
-     s.size=.054+rand()*.19
+     s.size=.054+rand()*.19;s.hot=false
      s.mesh.material.color.set(i%4?0xbbebff:0xffb354)
      if(i%5===0)flash(s.mesh.position,0xbce7ff,1.36,.027)
    }
@@ -196,7 +314,7 @@ export function effects(scene,hero){
      a.vel.copy(v).multiplyScalar(-.5-rand()*3)
      a.vel.x+=spread*v.z;a.vel.z-=spread*v.x;a.vel.y=.51+rand()*2.2
      a.life=a.max=.059+rand()*.125
-     a.size=.032+rand()*.087
+     a.size=.032+rand()*.087;a.hot=true
      a.mesh.material.color.set(i%2?0xffab4b:0xffe6a3)
    }
  }
@@ -208,6 +326,7 @@ export function effects(scene,hero){
      flash(c,color,2.1,.145);flash(c,0xf1ffff,1.31,.087)
      impactLight.position.copy(c);impactLight.color.set(color);impactLight.intensity=28
    }
+   if(landing)quake(p,.35*strength)
    for(let i=0;i<22;i++){
      const smoke=i%3===0,a=2.39996*i+.07*rand(),x=Math.cos(a),z=Math.sin(a)
      const s=particles[smoke?(dust++%32):32+(spark++%88)]
@@ -215,24 +334,31 @@ export function effects(scene,hero){
      const v=(smoke?4.6:10.1)*(.57+rand())*strength
      s.vel.set(x*v,smoke?.4+rand()*.63:rand()*1.9+(landing?.7:2),z*v)
      s.max=s.life=smoke?.44+rand()*.41:.117+.13*rand()
-     s.size=smoke?strength*(1.3+rand()*1.78):.045+rand()*.074
-     s.mesh.material.color.set(smoke?0x998e85:landing?0xffbe71:i%2?color:0xffffff)
+     s.size=smoke?strength*(1.3+rand()*1.78):.045+rand()*.074;s.density=.42;s.hot=!smoke&&landing
+     if(smoke)smokeTint(s,.58);else s.mesh.material.color.set(landing?0xffbe71:i%2?color:0xffffff)
    }
  }
  function hit(p,n,scale=1,continuous=false) {
    impactLight.color.set(0xff9a42)
   const flare=p.clone().addScaledVector(n,1.3)
   const spread=continuous?.6:1
-  flash(flare,0xff7926,11*scale*spread,continuous?.125:.32);flash(flare,0xffedb5,4.7*scale*spread,continuous?.09:.19)
+  // A small white-hot kernel and a wide, quickly fading fireball around it.
+  flash(flare,0xff6a1c,8.6*scale*spread,continuous?.125:.30,1.15);flash(flare,0xffd9a0,2.9*scale*spread,continuous?.09:.15,5)
+  burn(p,(continuous?1.05:1.75)*Math.min(1.8,scale))
+  if(!continuous)quake(p,.5*scale)
   impactLight.position.copy(p).addScaledVector(n,2.7);impactLight.intensity=(continuous?144:380)*scale*scale
-  for(let j=0;j<(continuous?8:12+scale*4);j++){
+  for(let j=0;j<(continuous?10:18+scale*6);j++){
    const smoke=j<(continuous?1:3)
    const s=particles[smoke?(dust++%32):32+(spark++%88)]
    s.mesh.position.copy(p).addScaledVector(n,.4)
    s.vel.set(rand()-.5,rand()-.42,rand()-.5).addScaledVector(n,.42).multiplyScalar((smoke?6:24)*(rand()+.45)*scale)
-   s.life=s.max=smoke?.85+rand()*.72:.15+rand()*.43
-   s.size=(smoke?5+rand()*5:.14+rand()*.48)*scale
-   s.mesh.material.color.set(smoke?(rand()<.5?0x857872:0x696362):(rand()<.42?0xff7f21:0xffdba6))
+   // Most sparks burn out in the air. A few heavy drops of melt fall, bounce
+   // on the street and cool through orange to red.
+   const drop=!smoke&&j%4===0
+   s.life=s.max=smoke?.85+rand()*.72:drop?.7+rand()*.8:.15+rand()*.43
+   s.size=(smoke?5+rand()*5:drop?.10+rand()*.14:.07+rand()*.26)*scale
+   s.hot=!smoke;s.density=.39
+   if(smoke)smokeTint(s,.34+rand()*.16,.05);else s.mesh.material.color.setRGB(1,.86,.62)
   }
  }
  function wave(p,r){
@@ -243,7 +369,8 @@ export function effects(scene,hero){
    u.axis.value.set(.31,1,.18).normalize();u.age.value=0
  }
  function clear(){
-  laserTo(null);pressure.clear()
+  laserTo(null);pressure.clear();clearBurns()
+  driveLight.intensity=muzzlePower=heat.power=pace=0;cone.mesh.visible=false
   for(const s of particles){s.life=0;if(s.smoke)s.mesh.visible=false}
   for(const s of flashes)s.life=0
   for(const s of lines){s.life=0;s.mesh.visible=false}
@@ -255,7 +382,7 @@ export function effects(scene,hero){
  const trailSide=new V(),tip=new V(),pair=new V(),cameraBack=new V()
  function update(dt,camera,thrust){
    impactLight.intensity*=Math.exp(-16*dt)
-   time+=dt
+   time+=dt;coolDown(time);drive(dt)
    if(lasing)beamTime+=dt
    for(let i=0;i<2;i++){
      const hand=hero.palms[i],phase=hand.userData.induction||0
@@ -301,10 +428,21 @@ export function effects(scene,hero){
     if(s.smoke){
       s.mesh.scale.setScalar(size)
       const depth=-tip.subVectors(s.mesh.position,camera.position).dot(cameraBack)
-      s.mesh.material.opacity=.39*f*T.MathUtils.smoothstep(depth/Math.max(1,size),.57,1.92)
+      s.mesh.material.opacity=(s.density??.39)*f*T.MathUtils.smoothstep(depth/Math.max(1,size),.57,1.92)
       s.mesh.material.rotation=s.max*13+f*.42
       if(s.mesh.material.opacity<.003)s.mesh.visible=false
-    }else emit(s.mesh,size,f,s.vel)
+    }else{
+      if(s.hot){
+        // Cooling steel: brightness and blue go first, red last.
+        const c=s.mesh.material.color
+        c.setRGB(.25+2.6*f,2.1*f*f,1.15*f*f*f)
+        if(s.max>.6){
+          const floor=scene.userData.ground?.(s.mesh.position.x,s.mesh.position.z)??0
+          if(s.mesh.position.y<floor+.05&&s.vel.y<0){s.mesh.position.y=floor+.05;s.vel.y*=-.38;s.vel.x*=.62;s.vel.z*=.62}
+        }
+      }
+      emit(s.mesh,size,f,s.vel)
+    }
     s.vel.y+=(s.smoke?4:-23)*dt;s.vel.multiplyScalar(Math.exp(-dt*(s.smoke?1.5:.45)));s.life-=dt
    }
    glows.visible=geo.instanceCount>0
@@ -348,5 +486,5 @@ export function effects(scene,hero){
  function quality(level){
    detail=level==='low'?0:level==='medium'?.49:level==='high'?.77:1
  }
- return {pressure:pressure.strip,wash,shot,laserTo,hit,scuff,shatter,wave,update,clear,flash,tint,quality,get detail(){return detail}}
+ return {quake,pressure:pressure.strip,wash,shot,laserTo,hit,scuff,shatter,wave,update,clear,flash,tint,quality,get detail(){return detail}}
 }

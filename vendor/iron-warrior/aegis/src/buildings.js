@@ -384,6 +384,8 @@ function architectureMaterial(scene,field) {
         }
         ${cityBays}
         diffuseColor.rgb *= wall.rgb;
+        vec4 burned=scorched(faceWorld);
+        diffuseColor.rgb*=burned.a;
         if(layer.z<10. && layer.z!=-2.){
           // Rain washes soot down the wall. The streaks are long and faint high
           // up and close to a solid splash band where the street begins.
@@ -396,7 +398,9 @@ function architectureMaterial(scene,field) {
         vec3 skinTint=layer.z==-2.?vColor.rgb:mix(vec3(dot(vColor.rgb,vec3(.2126,.7152,.0722))),vColor.rgb,layer.z<0.?.62:.55);
         diffuseColor.rgb*=skinTint;`)
       .replace('#include <opaque_fragment>',`
+        roomLight*=burned.a;
         ${facadeLight(sky)}
+        outgoingLight+=burned.rgb;
         if (wall.a<0.995 && roomGlass) {
           vec3 viewRay=normalize(faceWorld-cameraPosition);
           vec3 reflected=reflect(viewRay,normalize(faceDir));
