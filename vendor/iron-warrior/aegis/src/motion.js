@@ -341,9 +341,9 @@ function arms(leg,i,act,loc,pose){
   e+=w*air[airSlot+3]
   const single=clip.name==='pulse'||clip.name==='orb'
   const emitter=clip.ranged&&(!single||i===hand)
-  const alternate=act.a==='pulse'?fire*(i===hand?.402:fade(act.p,.43,.815)):0
-  const charge=max(burn,fracture,aim,act.beam,
-    act.a==='idle'?fire:0,i===hand||clip.name==='twin'?pulse:0,alternate)
+  const alternate=act.a==='pulse'&&!pose.special?fire*(i===hand?.402:fade(act.p,.43,.815)):0
+  const charge=clip.name==='rotary'?0:max(burn,fracture,aim,act.beam,
+    act.a==='idle'&&!pose.special?fire:0,i===hand||clip.name==='twin'?pulse:0,alternate)
   const shooting=leg.shot=pose.snap?charge:decay(leg.shot||0,charge,charge>leg.shot?58:21,pose.dt)
   if(clip.weight){
     const row=clip.pose
@@ -612,7 +612,7 @@ export function makeMotion(rig){
     const clip=clips.update(dt,state,suit,act,snap,freePose*(1-stop)*(1-arrest)*(1-launch),prone,
       menu||statue||fit>.001||plant>.9)
     const transitioning=clip.name==='beam'||clip.name==='pulse'||clip.name==='twin'||
-      clip.name==='orb'||clip.name==='flame'||clip.name==='block'
+      clip.name==='orb'||clip.name==='rotary'||clip.name==='flame'||clip.name==='block'
     releaseTime=transitioning&&clip.weight>.001?.18:Math.max(0,releaseTime-dt)
     if(snap||plant||fit||rotor||tuck||springAir||act.carry)releaseTime=0
     const pump=cos(TAU*(phase+.11))*walk
@@ -801,7 +801,7 @@ export function makeMotion(rig){
     }
     const cutWeight=fade(walk,.1,.7)
     const loc={bound,extend,unroll,stopRun,cutX:cutX*cutWeight,cutZ:cutZ*cutWeight,dt,dx,dz,moved,plantCut,set,windup,run:walk,cycle,span,pace,sprint,swingAngle:heading,reverse,valid,planted:grounded,ground,gait,front,side,ahead}
-    const p={dt,snap,show,clip,flex:fade(sin(t*.43+2.2),.82,.99),glideWing:state.glideWing||0,opening:state.ignition||0,float,prep,slip,carve,spread,catchAir,lower,walk,grounded,windup,ready,breach,flare,stopRun,airReturn,airDrive,fit,hover,prone,boost,tuck,bank,stop,strafe,launch,turn,drift,dive,
+    const p={dt,snap,show,clip,special:!!state.rotary,flex:fade(sin(t*.43+2.2),.82,.99),glideWing:state.glideWing||0,opening:state.ignition||0,float,prep,slip,carve,spread,catchAir,lower,walk,grounded,windup,ready,breach,flare,stopRun,airReturn,airDrive,fit,hover,prone,boost,tuck,bank,stop,strafe,launch,turn,drift,dive,
       fall,time:t,tilt:lean+hunch,heading:heading+shoulders+yawSlip,aim,fire,pitch}
     for(let i=0;i<limbs.length;i++){
       const leg=limbs[i]

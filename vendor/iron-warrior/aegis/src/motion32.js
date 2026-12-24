@@ -169,11 +169,13 @@ export function makeMotionLayers(){
       if(tetherAge){name='tether';p=tetherAge/.41}
       else if(shieldAge<.54){name='shield';p=shieldAge/.54}
     }else if(name==='pulse'){
-      if(state.twinPulse)name='twin'
+      if(state.rotary)name='orb'
+      else if(state.twinPulse)name='twin'
       // The wind-up can span two or more ticks depending on refresh rate.
       // Land on extension while the launch is actually pending.
       if(state.winding&&state.shotDelay!==undefined)p=Math.min(.21,Math.max(p,(.051-state.shotDelay)*.21/.051))
-    }else if(name==='carry')p=(t*.63)%1
+    }else if(name==='beam'&&state.rotary)name='rotary'
+    else if(name==='carry')p=(t*.63)%1
 
     const gate=!disabled&&gates[name]
     if(gate){

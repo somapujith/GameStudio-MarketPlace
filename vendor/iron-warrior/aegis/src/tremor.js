@@ -28,7 +28,7 @@ export function makeTremor(){
  }
  // amount uses the scale of the gameplay code: .04 a pulse landing, .1 a hard contact, .3 a slam.
  function hit(amount,dir=back){strike(min(1,amount*2.7),dir,false)}
- function quake({x,y,z,strength=0,long=strength>=.6},camera){
+ function quake({x,y,z,strength=0,long=strength>=.7},camera){
    away.set(camera.position.x-x,camera.position.y-y,camera.position.z-z)
    const d=away.length(),reach=long?150:80,gain=min(1,strength)/(1+(d/reach)**2)
    if(gain<.012)return
@@ -48,10 +48,10 @@ export function makeTremor(){
      speed.addScaledVector(shift,-980*h).multiplyScalar(exp(-h*17));shift.addScaledVector(speed,h)
      spin.addScaledVector(turn,-820*h).multiplyScalar(exp(-h*15));turn.addScaledVector(spin,h)
    }
-   ring*=exp(-dt*6.5);rumble*=exp(-dt*(rumble>.5?.75:1.3));clock+=dt
+   ring*=exp(-dt*6.5);rumble*=exp(-dt*(rumble>.4?.42:.95));clock+=dt
    const quick=ring*ring,slow=rumble*sqrt(rumble),a=clock*11,b=clock*4.6,scale=calm.matches?.12:1
-   offset.set(noise(a)*.055*quick+noise(b+40)*.075*slow,noise(a+70)*.06*quick+noise(b*1.3+90)*.1*slow,noise(a+130)*.04*quick).add(shift).clampLength(0,.3).multiplyScalar(scale)
-   angle.set(noise(a+210)*1.1*RAD*quick+noise(b*1.2+250)*.85*RAD*slow,noise(a+310)*.8*RAD*quick+noise(b+350)*.6*RAD*slow,noise(a*.8+410)*1.5*RAD*quick+noise(b*.8+450)*1.15*RAD*slow).add(turn).clampLength(0,3.2*RAD).multiplyScalar(scale)
+   offset.set(noise(a)*.055*quick+noise(b+40)*.11*slow,noise(a+70)*.06*quick+noise(b*1.3+90)*.15*slow,noise(a+130)*.04*quick).add(shift).clampLength(0,.22).multiplyScalar(scale)
+   angle.set(noise(a+210)*1.1*RAD*quick+noise(b*1.2+250)*1.7*RAD*slow,noise(a+310)*.8*RAD*quick+noise(b+350)*1.1*RAD*slow,noise(a*.8+410)*1.5*RAD*quick+noise(b*.8+450)*2*RAD*slow).add(turn).clampLength(0,3.2*RAD).multiplyScalar(scale)
  }
  return {reset,hit,quake,update,offset,angle}
 }

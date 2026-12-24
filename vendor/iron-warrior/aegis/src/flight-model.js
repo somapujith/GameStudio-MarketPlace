@@ -3,6 +3,17 @@ import {Vector3} from 'three'
 // once, through kit.agility. Gravity never switches off: the jets have to carry it, and what they cannot
 // carry shows up as sink. Input changes thrust in the same tick; only momentum has inertia.
 export const GRAVITY=22
+// Loaded mass in kilograms, suit and pilot. How a frame handles follows from it: thrust to weight,
+// spool-up, stride, stopping distance and how hard it hits the ground.
+const mass={
+ 'mark-7':205,'mark-1':340,'mark-3':215,'mark-4':200,'mark-5':130,'mark-18':275,'mark-24':360,'mark-42':165,
+ 'hulkbuster':900,'bleeding-edge':125,'mark-4-studio':200,'mark-7-light':160,'flight-test':170
+}
+// heavy frames shake the street and land in a wave. sport frames carry less and answer sooner.
+export function handling(id){
+ const kg=mass[id]??200,agility=Math.min(1.2,(200/kg)**.4)
+ return {mass:kg,agility,heavy:kg>=340,sport:kg<=170,walk:kg>=600?1.7:1.9,run:4.6+agility*1.2,sprint:7.4+agility*4.2}
+}
 const H=1/120,{exp,min,max,sqrt,sin,hypot,abs}=Math
 const clamp=(x,a,b)=>x<a?a:x>b?b:x
 export function makeFlight(){
@@ -23,7 +34,7 @@ export function makeFlight(){
    const k=1-exp(-dt*15),c=x=>clamp(x/dt,-160,160)
    load.x+=(c(v.x-before.x)-load.x)*k;load.y+=(c(v.y-before.y)-load.y)*k;load.z+=(c(v.z-before.z)-load.z)*k
  }
- function step(dt,p,v,dest,kit,burning){
+ function step(dt,p,v,dest,kit,burning,landing){
    const target=dest.length(),active=target>1.2,agility=kit.agility
    if(active)d.copy(dest).multiplyScalar(1/target)
    if(burning&&!lit)kick=1
@@ -50,6 +61,8 @@ export function makeFlight(){
        // Weight along the path: dives gather speed, climbs bleed it. The palms take part of a climb.
        a.addScaledVector(d,-GRAVITY*d.y*(d.y>0?.6:1))
        if(along<0)a.addScaledVector(d,24*agility)
+       // On the way down to a landing the jets turn over and push back.
+       if(landing)a.addScaledVector(d,-(power*engine+58*agility)*clamp((along-target)/5,0,1))
        // Bank and vector the jets to bend the path. Lift costs airspeed.
        side.copy(v).addScaledVector(d,-along)
        const slip=side.length()

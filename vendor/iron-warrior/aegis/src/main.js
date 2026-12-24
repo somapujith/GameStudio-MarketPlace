@@ -129,7 +129,7 @@ async function launch(){
   }})
  const stats=createStats({pos,vel,city,actions,blocks,enabled:!stepping,click:()=>sound.click()})
  const acro=flightMoves(sound),flight=makeFlight(),tremor=makeTremor()
- let sink=0,arrival=5,arrivedAt=0,boostLift=0,flightAngle=0,roofTone=0
+ let sink=0,shotsFelt=0,arrival=5,arrivedAt=0,boostLift=0,flightAngle=0,roofTone=0
  function overview(on){
    if(mode!=='home')return
    if(on)lockSuit()
@@ -702,6 +702,8 @@ async function launch(){
    const priorAir=flying||!landed,fall=vel.y,approachSpeed=Math.hypot(vel.x,vel.z)
    const priorLanded=landed,entry=motionEntry.copy(vel)
    flight.mark(vel)
+   // Every shot shoves a suit that has nothing to stand on. Station keeping brings it back.
+   if(hand!==shotsFelt){if(flying&&!diving&&!acro.name&&!aero.busy)vel.addScaledVector(heading,-(rmb?.12:.95)*kit.agility);shotsFelt=hand}
    let side=touch.side||pad.side||(+pressed('KeyD')-pressed('KeyA')),forward=touch.forward||pad.forward||(+pressed('KeyW')-pressed('KeyS'))
    acro.update(dt,flying&&!diving)
    if(acro.name&&actions.busy)acro.cancel()
@@ -782,7 +784,8 @@ async function launch(){
    const speed=flying?(burning?kit.boost:kit.cruise):(fast?kit.sprint:climb<0?kit.walk:kit.run)*(forward<0?.72:1)
    dest.multiplyScalar(speed)
    // Coming down on the jets, the pilot flares and lets the thrust take the weight before the boots touch.
-   if(flying&&climb<0&&!forward&&!side&&!burning){
+   const settling=flying&&climb<0&&!forward&&!side&&!burning
+   if(settling){
      const below=trace(eye(),down,46,0,true)
      if(below)dest.clampLength(0,2.8+Math.sqrt(22*kit.agility*Math.max(0,below.distance-1.05)))
    }
@@ -796,6 +799,8 @@ async function launch(){
        wingCarry=extra>3
      }
    }
+   // The solar sweep is thrown from a planted stance, so a runner brakes into it.
+   if(!flying&&actions.state.action==='sweep')dest.multiplyScalar(.18)
    actions.move(dest,dt)
    if(gear.latched&&(!flying||diving||acro.name||actions.holding||actions.busy&&!actions.rangedFire))gear.release()
    if(diving){vel.x=damp(vel.x,0,7,dt);vel.z=damp(vel.z,0,7,dt);vel.y=Math.max(-91,Math.min(vel.y,-24)-210*dt)}
@@ -805,7 +810,7 @@ async function launch(){
        vel.lerp(dest,1-Math.exp(-dt*1.84))
        gear.pull(dt)
      }else if(!acro.move(dt,vel,dest)&&!aero.move(dt,vel,dest,burning)){
-       flight.step(dt,pos,vel,dest,kit,burning)
+       flight.step(dt,pos,vel,dest,kit,burning,settling)
      }
    }
    else{
@@ -1028,7 +1033,7 @@ async function launch(){
    sink=damp(sink,+falling,falling?12:7,dt)
    const circuit=acro.name==='Vertical loop',screw=acro.name==='Corkscrew'
    aero.front.move(dt,pos,heading)
-   hero.update(dt,{time,heavy:kit.heavy,sport:kit.sport,load:flight.load,trim:flight.trim,sink,transport:port.carry,deckLoad,deckAge:launchAge,kneel,flare,skate:glidePose,skateSide:glideSide,skatePrep:glidePrep,ready,windup,runwayBound,launchChase,
+   hero.update(dt,{time,heavy:kit.heavy,sport:kit.sport,rotary:kit.rotary,load:flight.load,trim:flight.trim,sink,transport:port.carry,deckLoad,deckAge:launchAge,kneel,flare,skate:glidePose,skateSide:glideSide,skatePrep:glidePrep,ready,windup,runwayBound,launchChase,
      glideWing:clearRun?T.MathUtils.smoothstep(launchAge,.04,.22)*(1-T.MathUtils.smoothstep(gate,8,66))*
        (1-.764*T.MathUtils.smoothstep(launchAge,.27,.54)*(1-T.MathUtils.smoothstep(gate,-64,-16))):0,
      cover,ignition:opening,chargeLift:Math.max(deckLoad*.62,Math.min(1,preload/.15)),arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,speed:vel.length(),
