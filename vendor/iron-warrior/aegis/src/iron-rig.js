@@ -401,5 +401,5 @@ export function wearArmor(fit,pilot,frame,neutral,neutralFlex){
   // Thighs and shins can differ by different amounts (Hulkbuster 1.18 and 1.37), so the hip height counts as well.
   const leg=at=>at(THIGH).distanceTo(at(KNEE))+at(KNEE).distanceTo(at(BOOT)),limbs=leg(k=>rest[k])/leg(k=>neutral.position[k]);
   const ratio=(limbs+rest[THIGH].y/neutral.position[THIGH].y)/2;
-  return {group,update,legs:ratio,release(){group.removeFromParent();skeleton.dispose();}};
+  return {group,update,legs:ratio,skeleton,rest,release(){group.removeFromParent();skeleton.dispose();}};
 }

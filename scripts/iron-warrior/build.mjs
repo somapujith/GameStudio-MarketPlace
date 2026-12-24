@@ -56,7 +56,7 @@ await build({absWorkingDir:root,entryPoints:[path.join(vendor,'src/main.js')],bu
 await build({absWorkingDir:root,entryPoints:[path.join(vendor,'src/iron-boot.js')],bundle:true,format:'iife',platform:'browser',target:'es2022',outfile:path.join(out,'boot.js'),minify:true});
 const runtimeBytes=fs.statSync(path.join(out,'runtime.js')).size;
 const asset=file=>emit(path.parse(file).name,fs.readFileSync(path.join(vendor,'src/textures',file)),path.extname(file).slice(1))[0];
-let css=['style.css','sl/controls.css','cockpit.css','settings32.css','invasion33.css','touch33.css','iron-armory.css','iron-music.css'].map(p=>read('src/'+p)).join('\n');
+let css=['style.css','sl/controls.css','cockpit.css','settings32.css','invasion33.css','touch33.css','iron-armory.css','iron-music.css','dock36.css'].map(p=>read('src/'+p)).join('\n');
 for(const [token,name,weight] of [['UI_FONT','oxanium',600],['DISPLAY_FONT','barlow-condensed',800],['COND_MEDIUM','barlow-condensed',500],['COND_SEMIBOLD','barlow-condensed',600]]){
   css=css.replace(token,'data:font/woff2;base64,'+fs.readFileSync(path.join(root,'node_modules/@fontsource',name,'files',`${name}-latin-${weight}-normal.woff2`)).toString('base64'));
 }

@@ -235,6 +235,23 @@ for z0,z1 in ((8.6,12),(40,43.4)):
 for z in (14,17,20,32,35,38):
     box(32.9,Y,z-.09,33.08,Y+.85,z+.09,GRAPHITE);box(32.88,Y+.68,z-.1,33.1,Y+.76,z+.1,glow=WARM)
 
+# --- the way in from the pad: a closed floor under the plates and a lit vestibule at the end of the walkway
+print('CEILING',[(z,[round(tree.ray_cast(Vector((x,157,z)),UP,40)[0].y,2) if tree.ray_cast(Vector((x,157,z)),UP,40)[0] else None for x in (-6,-3,0,3,6)]) for z in (8,10,12,13,14,15,16,17,18,19)])
+box(-8.6,155.1,-6.6,8.6,155.6,18.4,GRAPHITE);box(-9.4,155.05,-24.4,9.4,155.45,-6.6,GRAPHITE)
+F0,F1,TOP=13.2,17.9,159.75
+box(-7,155.7,F0-.5,7,155.97,F1+.2,(0x4b4f52,.5),skip=('y-',))
+for s in (-1,1):
+    lo_,hi_=sorted((s*1.35,s*6.9))
+    box(lo_,155.97,F0,hi_,TOP-.35,F0+.12,kind=PENTHOUSE,pane=1.39,floor=3.4,skip=('x-','x+','y-','y+','z+'))
+    x=s*1.35;box(min(x,x-s*.14),155.97,F0-.06,max(x,x-s*.14),TOP-.35,F0+.3,STEEL)
+    x=s*6.9;box(min(x,x+s*.25),155.97,F0-.1,max(x,x+s*.25),TOP,F1,STEEL)
+    # side walls of the passage, bronze with a light line
+    x=s*1.35;box(min(x,x+s*.1),155.97,F0+.3,max(x,x+s*.1),TOP-.35,F1,BRONZE)
+    x=s*1.33;box(min(x,x+s*.03),157.1,F0+.3,max(x,x+s*.03),157.16,F1-.05,glow=WARM);box(min(x,x+s*.03),156.03,F0+.3,max(x,x+s*.03),156.07,F1-.05,glow=COOL)
+box(-7.15,TOP-.35,F0-.7,7.15,TOP,F1+.2,STEEL);box(-6.9,TOP-.42,F0-.62,6.9,TOP-.35,F0-.5,glow=WARM)
+box(-1.35,155.97,F1-.05,1.35,TOP-.35,F1+.1,(0x2a2f33,.45));box(-.9,156.1,F1-.09,-.05,158.6,F1-.04,STEEL);box(.05,156.1,F1-.09,.9,158.6,F1-.04,STEEL)
+box(-1.2,TOP-.40,F0+.6,1.2,TOP-.36,F0+.75,glow=WARM);box(-1.2,TOP-.40,F0+2.2,1.2,TOP-.36,F0+2.35,glow=WARM);box(-.95,158.7,F1-.09,.95,158.76,F1-.04,glow=COOL)
+
 # --- landing pad lights: a ring around the disc, a centre line towards the edge and markers on the rim (model metres)
 Z=132.16*S+.11;cz=-12.7*S
 for r,w,c in ((7.35,.10,COOL),(11.6,.07,(0x9fd2ff,.5))):

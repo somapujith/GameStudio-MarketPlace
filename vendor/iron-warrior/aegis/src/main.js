@@ -15,6 +15,7 @@ import {createHero} from './iron-hero.js'
 import {mountArmory,syncArmory,savedSuit} from './iron-ui.js'
 import {runway as deck,isDeck} from './runway.js'
 import {prepareTower} from './tower36.js'
+import {createDock} from './dock36.js'
 import {createBuildings} from './buildings.js'
 import {harbor} from './harbor.js'
 import {createCity} from './city.js'
@@ -319,6 +320,7 @@ async function launch(){
    return n+extra
  }
  function clearMotion(){
+   dock.reset()
    acro.reset();flight.reset();tremor.reset();boostLift=flightAngle=0
    wingCarry=false;launchAssist=false;tracking=opening=0
    preload=brace=braceTimer=0;lastGust=-20;sprint=stutter=orbit=orbitHold=ramTargetCD=0;winding=queuedShot=false
@@ -448,6 +450,7 @@ async function launch(){
    zoom=zoomTarget=0;displayYaw=2.76
    sound.update(false,0,0,false)
  }
+ const dock=createDock(scene,{hero,fx,sound,kit:()=>kit,notify,done:menu})
  const manual=makeManual({mode:()=>mode,pause,play,click:()=>sound.click(),alive:()=>!actions.dead})
  const gallery=mountView(by('gallery').parentNode,{onChange:({view})=>{overview(view==='list');sound.click()}})
  const fullscreen=mountExpand(by('full').parentNode,{onChange:async({expanded})=>{
@@ -627,6 +630,12 @@ async function launch(){
      else if(k==='Escape'||k==='KeyP')pause()
      return
    }
+   if(dock.active){
+     if(k==='Space'){e.preventDefault();dock.stay()}
+     else if(k==='Enter'){e.preventDefault();dock.skip()}
+     else if(k==='Escape'||k==='KeyP')pause()
+     return
+   }
    if(k==='Digit7'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){visitMeridian();return}
    if(k==='KeyG'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){visitPier();return}
    if(k==='KeyY'&&freeRoam()&&pier.cycle(pos)){rideInfo();sound.click();return}
@@ -696,7 +705,7 @@ async function launch(){
  addEventListener('keyup',e=>{if(pad.down(e.code)||touch?.down(e.code))return;keys.delete(e.code);if(e.code==='Digit6')gear.release()})
  addEventListener('mousemove',e=>{const {mouse,invertY}=model.controls;lookMove(e.movementX*mouse,e.movementY*(invertY?-mouse:mouse))})
  function lookMove(mx,my){
-   if(mode!=='play'||actions.dead)return
+   if(mode!=='play'||actions.dead||dock.active)return
    if(pier.riding){pier.look(clamp(mx,-160,160),clamp(my,-160,160));return}
    const k=rmb?.00132:.00206
    const dx=clamp(mx,-160,160)
@@ -704,7 +713,7 @@ async function launch(){
    pitch=clamp(pitch-my*k,-1.43,1.43)
  }
  function shootButton(button,down){
-   if(down&&(mode!=='play'||actions.dead||pier.riding))return
+   if(down&&(mode!=='play'||actions.dead||pier.riding||dock.active))return
    if(button===0){lmb=down;if(down&&actions.canFire)queuedShot=true}
    if(button===2)rmb=down
  }
@@ -1016,6 +1025,16 @@ async function launch(){
      if(n){ramTargetCD=.23;fx.wave(eye(),3.2);sound.combat('hit');shake=.13}
    }
  }
+ // The dock leads the pilot home. Everything the player had going settles meanwhile.
+ function homeward(dt){
+   const s=dock.move(dt,pos,vel)
+   yaw=s.yaw;flying=s.flying;landed=s.landed;landing=s.landing
+   diving=false;sprint=damp(sprint,0,10,dt);boost=damp(boost,0,7,dt);aim=damp(aim,0,13,dt);fire=damp(fire,0,9,dt)
+   turn=damp(turn,0,7,dt);bank=damp(bank,0,7,dt);pitch=damp(pitch,0,5,dt);strafe=damp(strafe,0,9,dt);kneel=damp(kneel,0,12,dt)
+   braking=damp(braking,0,9,dt);flare=damp(flare,0,9,dt);glidePose=damp(glidePose,0,9,dt)
+   heading.copy(direction(yaw,0));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
+   lastSpeed=vel.length();flight.watch(dt,vel);power=Math.min(1,power+.245*dt)
+ }
  function pose(dt){
    hero.root.position.copy(pos);hero.root.rotation.set(0,yaw,0)
    if(mode==='home'){
@@ -1099,6 +1118,7 @@ async function launch(){
  }
  function moveIsRanged(action){return ['pulse','beam','chest','salvo','flame','sweep','fracture','lift','carry','throw','airdrop'].includes(action)}
  function cameraFrame(dt){
+   if(dock.active){dock.shoot(camera,dt,pos);return}
    if(mode==='home'){
      zoom=damp(zoom,zoomTarget,8,dt)
      bay.update(camera,time,zoom,dt)
@@ -1461,7 +1481,8 @@ async function launch(){
            pier.separate(pos,vel)
          }
          carrier.update(step,pos,!flying&&landed)
-         motion(step)
+         if(dock.active)homeward(step)
+         else motion(step)
          if(nearRides&&pier.separate(pos,vel))pos.y=Math.max(pos.y,land.ground(pos.x,pos.z)+.021)
          left-=step
        }
@@ -1480,7 +1501,12 @@ async function launch(){
      port.update(dt,pos,vel,flying,!flying&&landed)
      port.separate(pos,vel)
      scene.userData.classicFlight=mode==='play'&&!invasion.active&&!course.active&&!actions.incidents.active
-     pose(dt);cameraFrame(dt)
+     if(mode==='play'&&!dock.active&&dock.watch({pos,vel,flying,landed,yaw,climb:+pressed('Space'),
+       free:!actions.dead&&!pier.riding&&!course.active&&!invasion.active&&!actions.incidents.active&&!actions.busy&&!diving&&!gear.latched&&!carrier.falling}))clearKeys()
+     pose(dt)
+     if(mode==='play')dock.draw(dt)
+     if(mode==='home'){if(!stepping)requestAnimationFrame(frame);return}
+     cameraFrame(dt)
      if(mode==='play'){
        actions.render(dt,yaw);if(!actions.dead)activateRift(dt);shoot();gear.draw();if(!actions.dead)course.update(dt,eye(),camera,sound.click);hud(dt);rideInfo()
      }else{
@@ -1503,7 +1529,7 @@ async function launch(){
    if(!stepping)requestAnimationFrame(frame)
  }
  addEventListener('resize',()=>{if(mode==='pause')view.render(time,pos)})
- if(DEBUG)window.pilot={preflight,quality,touch,carrier,deckFight,invasion,visitMeridian,sound,options,pad,fx,projectiles,works30,pier,stats,acro,bay,port,actions,setSuit,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,play,pause,pose,motion,cameraFrame,shoot,step(sec){frame(prev+sec*1000)},
+ if(DEBUG)window.pilot={dock,preflight,quality,touch,carrier,deckFight,invasion,visitMeridian,sound,options,pad,fx,projectiles,works30,pier,stats,acro,bay,port,actions,setSuit,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,play,pause,pose,motion,cameraFrame,shoot,step(sec){frame(prev+sec*1000)},
   look(a,b){yaw=a;pitch=b}, setFly(v){flying=v},state:()=>({mode,suit,dusk:view.dusk,wingCarry,launchAssist,kneel,flare,brace,glideAge,glidePose,glidePrep,glideSide,combat:actions.stats(),equipment:gear.stats(),hitCount,drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,maneuver:acro.name||aero.label,position:pos.toArray(),speed:vel.length(),flying,landed,power,boost,shockCD,time,yaw,pitch,scale:quality.scale,level:quality.level,render:{...scene.userData.frameInfo},mem:{...view.renderer.info.memory}})}
  if(!stepping)requestAnimationFrame(frame)
 }

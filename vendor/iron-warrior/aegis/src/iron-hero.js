@@ -4,6 +4,7 @@ import {createHero as createPilot} from './hero.js';
 import {armorCatalog} from './iron-suits.js';
 import {fitArmor,pilotFrame,wearArmor} from './iron-rig.js';
 import {upload} from './upload.js';
+import {wardrobe} from './strip36.js';
 
 const loader=new GLTFLoader();
 // Embedded GLB images already have img-src blob permission. Use image
@@ -82,7 +83,36 @@ export async function createHero(scene){
     for(const limb of pilot.limbs)for(const jet of [limb.palm,limb.sole])jet.scale.setScalar(fit.size);
     return worn;
   };
-  let current=wear(first),selected=0,version=0,ready=true;
+  let current=wear(first),worn=first,selected=0,version=0,ready=true;
+  // The man inside. Loaded when the player comes near the landing pad, worn only while the arms work.
+  let person,man,suitPlates,manPlates;
+  const dress={
+    prepare(){
+      return person??=loader.loadAsync('./pilot.glb').then(async gltf=>{
+        const fit=await fitArmor(gltf,{id:'pilot',title:'Pilot',height:1.86},neutral);
+        for(const part of fit.parts){part.material=part.material.clone();part.material.envMapIntensity=.6;}
+        await upload(fit.parts.map(p=>p.material));
+        return person.fit=fit;
+      }).catch(error=>{person=null;console.warn('Iron Warrior pilot:',error.message);});
+    },
+    get ready(){return !!person?.fit;},
+    get plates(){return suitPlates;},get man(){return manPlates;},
+    begin(){
+      man=wearArmor(person.fit,pilot,frame,neutral,neutralFlex);pilot.root.add(man.group);
+      for(const o of man.group.children)if(o.isMesh)o.visible=false;
+      for(const o of current.group.children)if(o.isMesh)o.visible=false;
+      suitPlates=wardrobe(worn,current);manPlates=wardrobe(person.fit,man);
+      current.group.add(suitPlates.group);man.group.add(manPlates.group);
+      man.update();current.update();
+    },
+    barefoot:false,
+    end(){
+      if(!man)return;
+      suitPlates.release();manPlates.release();man.release();man=suitPlates=manPlates=null;dress.barefoot=false;
+      for(const o of current.group.children)if(o.isMesh)o.visible=true;
+      current.update();
+    },
+  };
   async function select(index){
     const token=++version;
     selected=index;ready=false;
@@ -94,7 +124,7 @@ export async function createHero(scene){
       if(token!==version)return;
       setBase(index);
       const next=wear(fit);
-      current.release();current=next;current.update();
+      dress.end();current.release();current=next;worn=fit;current.update();
       conceal();
       ready=true;
       status('All systems operational');
@@ -109,7 +139,8 @@ export async function createHero(scene){
   }
   status('All systems operational');
   return {...pilot,setSuit(index){if(index!==selected||!ready)select(index);else setBase(index);},
-    update(dt,state){state.legs=current.legs;updateBase(dt,state);current.update();},
+    update(dt,state){state.legs=man&&dress.barefoot?man.legs:current.legs;updateBase(dt,state);man?.update();current.update();},
+    dress,
     get stridePhase(){return pilot.stridePhase;},get ready(){return ready;},get selected(){return selected;},retry(){return select(selected);},
     makeStatue:makeArmorStatue,
   };
