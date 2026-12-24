@@ -8,9 +8,9 @@ const lerp=(a,b,t)=>a+(b-a)*t
 export function patrolRamp(wave){
   const t=clamp((wave-1)/10)
   return {
-    health:lerp(1,1.45,t),damage:lerp(.85,1.3,t),
+    health:lerp(1,1.45,t),damage:lerp(.65,1.3,t),
     // How many opponents may attack at once, and how long each one waits.
-    attackers:wave<2?1:wave<7?2:3,pace:lerp(1.3,.78,t),
+    attackers:wave<2?1:wave<7?2:3,pace:lerp(1.7,.78,t),
     reinforcements:wave<4?0:wave<8?1:2
   }
 }

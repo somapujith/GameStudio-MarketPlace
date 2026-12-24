@@ -144,6 +144,7 @@ async function launch(){
     by('retry').firstElementChild.textContent=invasion.active?'Retry invasion':actions.incidents.active?'Retry patrol':'Retry encounter'
     document.body.classList.add('knocked');gear.clear();clearKeys()
     flying=false;landed=true;diving=false;vel.setScalar(0)
+    acro.reset();aero.reset();rupture=null
     if(document.pointerLockElement===canvas)document.exitPointerLock()
   }})
  const stats=createStats({pos,vel,city,actions,blocks,enabled:!stepping,click:()=>sound.click()})
@@ -720,6 +721,9 @@ async function launch(){
  }
  function motion(dt){
    if(actions.dead){
+     // The body has stopped answering: let boost, zoom and lean run out.
+     boost=damp(boost,0,5,dt);aim=damp(aim,0,13,dt);fire=damp(fire,0,9,dt)
+     turn=damp(turn,0,7,dt);bank=damp(bank,0,7,dt)
      const y=land.ground(pos.x,pos.z)+.021
      if(pos.y>y+.01){
        vel.y=Math.max(-48,vel.y-31*dt)
