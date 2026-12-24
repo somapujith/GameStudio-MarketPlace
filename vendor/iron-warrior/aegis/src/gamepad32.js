@@ -282,7 +282,7 @@ function navigate(nodes,current,d,settings){
    if(along<=3)continue
    const drift=Math.abs(box[cross]-from[cross]+(box[span]-from[span])*.5)
    const gap=Math.max(0,drift-(box[span]+from[span])*.5)
-   const weight=along+drift*.36+gap*2
+   const weight=along+drift*(vertical?.36:2.5)+gap*2
    if(weight<score){score=weight;best=el}
  }
  // Ensure even controls without a clear geometric neighbour are reachable.

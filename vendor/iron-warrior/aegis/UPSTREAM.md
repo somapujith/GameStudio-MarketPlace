@@ -4,6 +4,6 @@ Based on [AEGIS by Mnilax](https://github.com/Mnilax/aegis), revision `25d61f116
 
 The `src/` modules and runtime `models/glb/` exports are vendored so the game can be built without a network request. Original Blender authoring files, deployment tooling, and generated standalone pages are not required by the Jalebi runtime.
 
-Local modifications: supplied GLB armor loader and animation adapter; workshop armory with illuminated bays and robotic equipment; suit selection, mode selection, loading/error feedback and credits; external script/CSS build for Jalebi's CSP; same-origin lifecycle messages; integration into Jalebi's solo game catalogue. Original flight, city, combat, destruction and controller systems are retained.
+Local modifications: supplied GLB armor loader and animation adapter; workshop armory with illuminated bays and robotic equipment; suit selection, mode selection, loading/error feedback and credits; external script/CSS build for Jalebi's CSP; same-origin lifecycle messages; new helmet display (`hud.js`, `hud-link.js`), pause and armor-offline screens (`menus.js`), and restyled settings, manual, statistics and touch controls; integration into Jalebi's solo game catalogue. Original flight, city, combat, destruction and controller systems are retained.
 
 Keep `LICENSE`, `CREDITS.md`, the generated notices, and the visible in-game credit links with distributions.

@@ -42,10 +42,13 @@ body.touch33[data-mode=play]:not(.knocked) #touch33{display:block;position:fixed
 /* Helmet display between the thumbs */
 .touch33 #hud{--reach:min(24vw,340px);--side:var(--tl)}
 .touch33 #hud :is(.equip,#hints),.touch33 #ride kbd{display:none!important}
+.touch33 #hud #bottom{left:50%}
 .touch33 #hud .gauge.left .read{right:auto;left:calc(36*var(--u))}
 .touch33 #hud .gauge.left .read{text-align:left}
 .touch33 #hud .gauge.right .read{left:auto;right:calc(36*var(--u));text-align:right}
-.touch33 #hud .gauge text{font-size:16px}
+.touch33 #hud :is(.gauge,#compass) text{font-size:16px}
+.touch33 #hud #compass .cardinal{font-size:19px}
+@media(max-width:760px){.touch33 #hud{--reach:20vw}.touch33 #hud :is(.gauge,#compass) text{font-size:18px}}
 .touch33 #attitude i{width:calc(50*var(--u))}
 .touch33 #attitude i:first-child{right:calc(66*var(--u))}
 .touch33 #attitude i:nth-child(2){left:calc(66*var(--u))}
@@ -60,7 +63,9 @@ body.touch33[data-mode=play]:not(.knocked) #touch33{display:block;position:fixed
 .touch33 #rideChoice:not([hidden]){min-height:42px}
 /* Held upright there is no room between the hands: the arcs rise above them. */
 @media(max-aspect-ratio:1/1){
- .touch33 #hud{--reach:40vw}
+ .touch33 :is(#hud,#ride,#iv33,#incidentDisplay){--u:.75px}
+ .touch33 #hud{--reach:36vw}
+ .touch33 #hud #mission strong{font-size:18px}
  .touch33 .gauge{top:38%}
  .touch33 #hud #mission{max-width:56vw}
  .touch33 #hud #compass{top:calc(var(--tt) + 84px)}

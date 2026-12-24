@@ -43,6 +43,9 @@
 .gauge.low .fill{stroke:var(--danger)}
 .gauge.low .left-text{color:var(--danger)}
 
+/* A scale number is drawn in HUD pixels: enlarge it where those are small. */
+@media(max-width:1180px),(max-height:680px){#hud :is(.gauge,#compass) text{font-size:15px}}
+
 /* Compass */
 #compass{position:absolute;left:50%;top:max(calc(20*var(--u)),env(safe-area-inset-top));width:0;height:calc(48*var(--u));will-change:transform}
 #compass .window{position:absolute;left:calc(-184*var(--u));width:calc(368*var(--u));height:calc(36*var(--u));overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#0000,#000 18% 82%,#0000);mask-image:linear-gradient(90deg,#0000,#000 18% 82%,#0000)}
@@ -81,7 +84,7 @@
 
 /* Mission, messages, tips */
 #mission{position:absolute;left:var(--side);top:max(calc(26*var(--u)),env(safe-area-inset-top));max-width:calc(290*var(--u))}
-#mission:before{content:'';position:absolute;z-index:-1;inset:calc(-46*var(--u)) calc(-70*var(--u)) calc(-34*var(--u)) calc(-60*var(--u));background:radial-gradient(closest-side,#070c1099,#070c1052 55%,#070c1000)}
+#mission:before{content:'';position:absolute;z-index:-1;inset:calc(-46*var(--u)) calc(-70*var(--u)) calc(-34*var(--u)) calc(-60*var(--u));background:radial-gradient(closest-side,#070c1085,#070c1047 55%,#070c1000)}
 #mission h2{font:500 max(12px,calc(15*var(--u)))/1.1 var(--cond);color:#dbe4e8}
 #mission strong{display:block;font-size:calc(27*var(--u));line-height:1.12;margin:calc(1*var(--u)) 0}
 #mission p{font-weight:500;font-size:max(12px,calc(16*var(--u)))}
@@ -114,7 +117,8 @@
 #marker span{position:absolute;left:calc(13*var(--u));top:-.6em;white-space:nowrap;font-size:max(12px,calc(15*var(--u)))}
 
 /* Abilities */
-#bottom{position:absolute;left:50%;bottom:calc(24*var(--u));transform:translateX(-50%);display:grid;justify-items:center}
+/* Centred, but never inside the 320 px corner kept for the music disc. */
+#bottom{position:absolute;left:min(50%,calc(100% - 332px - 281*var(--u)));bottom:calc(24*var(--u));transform:translateX(-50%);display:grid;justify-items:center}
 .equip{display:flex;position:relative;padding:0 calc(7*var(--u))}
 .equip:before{content:'';position:absolute;inset:0;background:#070c10b8;clip-path:polygon(calc(7*var(--u)) 0,calc(100% - 7*var(--u)) 0,100% 100%,0 100%)}
 .equip>div{position:relative;width:calc(52*var(--u));height:calc(56*var(--u));display:grid;grid-template-rows:1fr auto;justify-items:center;align-items:center;padding:calc(7*var(--u)) 0 calc(6*var(--u));text-shadow:none}

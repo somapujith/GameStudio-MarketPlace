@@ -45,7 +45,7 @@ header button,.foot button{pointer-events:auto}
 #menu .tools #full .button-surface{position:static;background:none;box-shadow:none;border:0;transform:none;overflow:visible}
 #menu .tools #full .button-surface:before{display:none}
 #menu .tools #full .button-label{display:none}
-#menu .tools #full .button-icon{width:18px;height:18px}
+#menu .tools #full .button-icon,#menu .tools #full svg{width:24px;height:24px}
 #inspect{position:absolute;touch-action:none}
 
 #meter19:not([hidden]){position:fixed;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:90;pointer-events:none;white-space:nowrap;display:flex;align-items:baseline;gap:10px;padding:5px 9px;color:var(--dim);background:#0a1014d9;border-radius:2px;font:500 13px/1.2 var(--cond);font-feature-settings:'tnum'}
