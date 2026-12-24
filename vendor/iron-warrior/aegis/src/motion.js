@@ -767,7 +767,7 @@ export function makeMotion(rig){
     // Head leads the turn. The ribcage rides over the loaded hip and
     // eases back as the boot jets take over from the palms.
     hip.rotation.y+=.057*leanInto+.041*loaded
-    const hunch=-.052*loaded+.083*flareBack-.116*raise+.096*carve-1.173*plant+(.27*flare+.046*hover+.066*prone+.1*sleek+.009*speedPulse*(1-walk))*(1-plant)+runLean-.605*softLand
+    const hunch=-.052*loaded+.083*flareBack-.116*raise+.096*carve-1.173*plant+(.27*flare+.046*hover+.066*prone+.1*sleek*(1-2*steep)+.009*speedPulse*(1-walk))*(1-plant)+runLean-.605*softLand
       -.117*airWind+.092*airDrive-.132*stop-.548*tuck-.076*brace
       +clip.tilt-.21*fall-.009*bound
     const shoulders=-.098*leanInto+.045*loaded-.072*float-.061*slip+.092*raise+.277*plant+.307*breach-(.196-.125*(state.windup||0))*pump*(1-.89*deploying)-.144*strafe*hover-.038*trim+
