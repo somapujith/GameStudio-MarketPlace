@@ -9,6 +9,14 @@ const vendor=path.join(root,'vendor/iron-warrior/aegis');
 const out=path.join(root,'public/iron-warrior');
 const read=p=>fs.readFileSync(path.join(vendor,p),'utf8');
 fs.mkdirSync(out,{recursive:true});
+const catalog=JSON.parse(fs.readFileSync(path.join(root,'src/games/iron-warrior/suit-catalog.json')));
+const suitBytes={};
+for(const suit of catalog){
+  const file=path.join(out,'suits',suit.id+'.glb');
+  if(!fs.existsSync(file))throw Error('Missing prepared suit '+suit.id+'. Run npm run assets:iron-warrior.');
+  if(!fs.existsSync(path.join(out,'thumbnails',suit.id+'.webp')))throw Error('Missing portrait '+suit.id+'. Run node scripts/iron-warrior/dev/thumbs.mjs.');
+  suitBytes[suit.id]=fs.statSync(file).size;
+}
 const definitions={};
 for(const key of ['titan','astoria','street','tower','wardrobe','district20','architecture21','vehicles21','people21','rig23']){
   const bytes=fs.readFileSync(path.join(vendor,'models/glb',key+'.glb'));
@@ -16,7 +24,9 @@ for(const key of ['titan','astoria','street','tower','wardrobe','district20','ar
 }
 const motors=await build({absWorkingDir:root,entryPoints:[path.join(vendor,'src/audio24/warm32.js')],bundle:true,format:'iife',platform:'browser',target:'es2022',write:false,minify:true});
 await build({absWorkingDir:root,entryPoints:[path.join(vendor,'src/main.js')],bundle:true,format:'iife',platform:'browser',target:'es2022',legalComments:'inline',outfile:path.join(out,'runtime.js'),minify:true,alias:{three:'three-aegis'},
-  define:{__ASSETS19__:JSON.stringify(definitions),MOTOR_WORKER:JSON.stringify(motors.outputFiles[0].text),DEBUG:String(process.argv.includes('--debug'))}});
+  define:{__ASSETS19__:JSON.stringify(definitions),__SUIT_BYTES__:JSON.stringify(suitBytes),MOTOR_WORKER:JSON.stringify(motors.outputFiles[0].text),DEBUG:String(process.argv.includes('--debug'))}});
+await build({absWorkingDir:root,entryPoints:[path.join(vendor,'src/iron-boot.js')],bundle:true,format:'iife',platform:'browser',target:'es2022',outfile:path.join(out,'boot.js'),minify:true});
+const runtimeBytes=fs.statSync(path.join(out,'runtime.js')).size;
 const asset=name=>'data:image/jpeg;base64,'+fs.readFileSync(path.join(vendor,'src/textures',name+'.jpg')).toString('base64');
 let css=['style.css','sl/controls.css','cockpit.css','settings32.css','invasion33.css','update33.css','touch33.css','iron-armory.css'].map(p=>read('src/'+p)).join('\n');
 for(const [token,name,weight] of [['UI_FONT','oxanium',600],['DISPLAY_FONT','barlow-condensed',800]]){
@@ -27,31 +37,22 @@ let html=read('src/index.html').replace('<title>AEGIS</title>','<title>Iron Warr
 html=html.replace('aria-label="AEGIS"','aria-label="Iron Warrior"').replace('aria-label="Aegis field"','aria-label="Reactor shield"');
 html=html.replace('<style>/*STYLE*/</style>','<link rel="stylesheet" href="./runtime.css"><link rel="icon" href="/favicon.svg">');
 html=html.replace('<!--WORDMARK-->','IRON WARRIOR');
-html=html.replace('<span>AEGIS</span>','<div class="iw-brand-copy"><span>IRON WARRIOR</span><small>JALEBI GAMES / ARMOR SYSTEMS</small></div>');
-html=html.replace('<div class="tools">','<div class="tools iw-top-tools"><button id="iw-return" type="button" aria-label="Return to Jalebi Games">← Jalebi Games</button>');
+html=html.replace('<span>AEGIS</span>','<div class="iw-brand-copy"><span>IRON WARRIOR</span><small>Jalebi Games</small></div>');
+html=html.replace('<div class="tools">','<div class="tools iw-top-tools"><button id="iw-controls" type="button" title="Flight manual [H]"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7l1 1.5L13 5h7v13h-7l-1 1.5-1-1.5H4zM12 6.5v12"/></svg><span>Flight manual</span></button><button id="iw-credits" type="button" title="Credits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v6M12 7.2v.1"/><circle cx="12" cy="12" r="8.5"/></svg><span>Credits</span></button><button id="iw-return" type="button" aria-label="Back to Jalebi Games" title="Back to Jalebi Games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5m6-6-6 6 6 6"/></svg><span>Jalebi Games</span></button>');
 html=html.replace('</main>',read('src/iron-armory.html')+'\n</main>');
-html=html.replace('<div id="error" hidden></div>',`<div id="error" hidden></div><div id="iw-boot" role="status"><i></i><strong>IRON WARRIOR</strong><span>POWERING UP THE ARMORY</span></div>
+html=html.replace('<div id="error" hidden></div>',`<div id="error" hidden></div><div id="iw-boot" data-runtime="./runtime.js" data-bytes="${runtimeBytes}"><i class="iw-door"></i><i class="iw-door"></i><div class="iw-boot-panel"><strong>Iron Warrior</strong><div id="iw-boot-scale" role="progressbar" aria-label="Loading Iron Warrior" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><p><span id="iw-boot-label">Opening the armory</span><output id="iw-boot-value">0%</output></p><button id="iw-boot-exit" type="button">Back to Jalebi Games</button></div></div><script src="./boot.js"></script>
 <dialog id="iw-credits-dialog" aria-labelledby="iw-credits-title"><button type="button" id="iw-credits-close">Close</button><h2 id="iw-credits-title">Iron Warrior credits</h2>
 <p>Integrated into Jalebi Games with a new workshop armory, supplied armor models, animated suit adapters, and a revised selection interface.</p>
 <p><a href="https://github.com/Mnilax/aegis" target="_blank" rel="noopener noreferrer">AEGIS</a> by <a href="https://x.com/mnilax" target="_blank" rel="noopener noreferrer">Mnilax</a>. City, flight, combat, audio and original engine systems. <a href="./AEGIS-LICENSE.txt" target="_blank" rel="noopener">AEGIS Attribution License 1.0</a>.</p>
 <p class="iw-credits-note">Game-specific suit statistics and workshop layout are adaptations for Iron Warrior. The supplied community models retain their original author credits and licenses. No endorsement is implied.</p><div id="iw-model-credits"></div>
 <p>Three.js · MIT. Oxanium and Barlow Condensed · SIL Open Font License. Sky and asphalt maps · Poly Haven CC0. Audio and original component notices: <a href="./THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">full credits</a>.</p></dialog>`);
 html=html.replace('SKY_TEXTURE',asset('clouds')).replace('ASPHALT_TEXTURES',JSON.stringify(['Diffuse','nor_gl','Rough'].map(n=>asset('asphalt-'+n))));
-html=html.replace(/<script>\s*\{[\s\S]*?<\/script>\s*<script>[\s\S]*?<\/script>/,'<script src="./runtime.js" defer></script>');
+html=html.replace(/<script>\s*\{[\s\S]*?<\/script>\s*<script>[\s\S]*?<\/script>/,'');
 if(/\/\*STYLE\*\/|\/\/!GAME|__ASSETS19__|<script>/.test(html))throw Error('Unresolved or inline executable script in game HTML');
 fs.writeFileSync(path.join(out,'index.html'),html);
 fs.copyFileSync(path.join(vendor,'LICENSE'),path.join(out,'AEGIS-LICENSE.txt'));
 const notices=[read('CREDITS.md'),read('src/sl/LICENSE'),read('src/audio24/CREDITS.md'),fs.readFileSync(path.join(root,'node_modules/three/LICENSE'),'utf8')];
 for(const name of ['oxanium','barlow-condensed'])notices.push(fs.readFileSync(path.join(root,'node_modules/@fontsource',name,'LICENSE'),'utf8'));
 fs.writeFileSync(path.join(out,'THIRD-PARTY-NOTICES.txt'),notices.join('\n\n'));
-const catalog=JSON.parse(fs.readFileSync(path.join(root,'src/games/iron-warrior/suit-catalog.json')));
-const thumbs=path.join(out,'thumbnails');fs.mkdirSync(thumbs,{recursive:true});
-for(const suit of catalog){
-  const preview=path.join(root,'assets-source/iron-man/references/previews',suit.sourceId+'.jpg');
-  const dest=path.join(thumbs,suit.id+'.jpg');
-  if(fs.existsSync(preview))fs.copyFileSync(preview,dest);
-  else if(!fs.existsSync(dest))throw Error('Missing supplied model preview: '+suit.id);
-  if(!fs.existsSync(path.join(out,'suits',suit.id+'.glb')))throw Error('Missing prepared suit '+suit.id+'. Run npm run assets:iron-warrior.');
-}
-const sizes=['runtime.js','runtime.css','index.html'].map(p=>[p,Math.round(fs.statSync(path.join(out,p)).size/1024)]);
+const sizes=['boot.js','runtime.js','runtime.css','index.html'].map(p=>[p,Math.round(fs.statSync(path.join(out,p)).size/1024)]);
 console.log('Iron Warrior built:',sizes.map(([n,s])=>n+' '+s+' KiB').join(', '));
