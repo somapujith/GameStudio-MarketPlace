@@ -4,13 +4,16 @@
 //   p('expr')  evaluates with P = window.pilot (pos, vel, keys, hero, view, state(), setFly, look(yaw,pitch), play(route,renew,patrol,practice,invade), reset ...)
 //   step(sec)  advances the game deterministically at 60 Hz (the page is opened with #capture, so nothing moves on its own)
 //   suit(i)    selects suit i in the armory and waits for it; shot('name') saves outDir/name.jpg
+// Pass --dir=folder to drive another built copy of public/.
 // Pass --live to run in real time (no #capture) for frame-time or real-input checks.
-import path from 'node:path';import {pathToFileURL} from 'node:url';
+import path from 'node:path';import {createServer} from 'node:net';import {pathToFileURL} from 'node:url';
 import {serve} from './server.mjs';import {launch,GPU_FLAGS} from '../../perf/cdp.mjs';
 const args=process.argv.slice(2),flags=args.filter(a=>a.startsWith('--')),[steps,out,size='1280x720']=args.filter(a=>!a.startsWith('--'));
 const [w,h]=size.split('x').map(Number),phone=flags.includes('--phone'),live=flags.includes('--live');
-const {server,url}=await serve();
-const c=await launch({port:9000+Math.floor(Math.random()*400),w,h:h+90,gl:GPU_FLAGS});
+const copy=flags.find(f=>f.startsWith('--dir='))?.slice(6);
+const {server,url}=await serve({},copy&&path.resolve(copy));
+const port=await new Promise(done=>{const s=createServer().listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>done(n));});});
+const c=await launch({port,w,h:h+90,gl:GPU_FLAGS});
 const p=e=>c.ev(`(async()=>{const P=window.pilot;return (${e})})()`);
 const api={c,p,url,
   shot:n=>c.shot(path.join(path.resolve(out),n+'.jpg'),{quality:84}),

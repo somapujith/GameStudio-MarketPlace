@@ -5,13 +5,14 @@ import {deck33} from './deck33.js'
 import {invasion33} from './invasion33.js'
 import {gamepad32} from './gamepad32.js'
 import {makeOptions,readOptions} from './settings32.js'
+import {governor,levels,levelFor,levelFrom} from './governor.js'
 import {arcs} from './arc31.js'
 import {works} from './hydro30.js'
 import {mountExpand,mountView} from './sl/controls.js'
 import {makeManual} from './manual.js'
 import * as T from 'three'
 import {createHero} from './iron-hero.js'
-import {bootStage,mountArmory,syncArmory,savedSuit} from './iron-ui.js'
+import {mountArmory,syncArmory,savedSuit} from './iron-ui.js'
 import {runway as deck,runwayIntact} from './runway.js'
 import {createBuildings} from './buildings.js'
 import {harbor} from './harbor.js'
@@ -35,6 +36,9 @@ import {makeFlight,footing,GRAVITY} from './flight-model.js'
 import {makeTremor} from './tremor.js'
 import {assemblyDuration,latches} from './assembly.js'
 import {prepare19} from './assets19.js'
+import {plan,step} from './stream.js'
+import {loadFleet,fleetReady} from './fleet33-loader.js'
+import {loadSounds} from './audio24/sampler.js'
 import {hangar} from './iron-hangar.js'
 import {createCrowd} from './pedestrians.js'
 const V=T.Vector3,clamp=T.MathUtils.clamp,by=id=>document.getElementById(id)
@@ -49,29 +53,32 @@ import {mountMenus} from './menus.js'
 import {reportShot,reportHit,reportScuff} from './hud-link.js'
 async function launch(){
  const model=readOptions()
- await bootStage('light')
+ plan(6)
+ await step('light')
  const [view]=await Promise.all([makeView(canvas,model.video),prepare19()])
  const {scene,camera}=view
  const helmet=makeHud({camera});helmet.ceiling(CEILING+5)
- await bootStage('city')
- const city=createCity(scene),blocks=createBuildings(scene,city.lots)
- await bootStage('armor')
+ // The armory comes first: the driver compiles its shaders on other threads while the city is built here.
  const hero=await createHero(scene)
- await bootStage('ground')
+ await step('armor')
+ const bay=hangar(scene,hero,suits),armory=Promise.all([view.compile(bay.scene),view.compile(hero.root,bay.scene)])
+ await step('city')
+ const city=createCity(scene)
+ await step('ground')
+ const blocks=createBuildings(scene,city.lots)
  view.weather.city(city,blocks)
  const port=harbor(scene)
  const works30=works(scene)
  const land=terrain(scene,city)
  scene.userData.ground=land.ground
  scene.userData.walks=city.walks
+ await step('life')
  // Build the ride meshes while road textures decode. Crossing the northern
  // district boundary during boost should only switch visibility.
  const rain=makeRain(scene,city)
  const pier=makePier(scene)
- view.primePark(pier)
  scene.userData.rain=await rain
  pier.paint(city)
-  await bootStage('life')
  const fx=effects(scene,hero),sound=audio(),course=makeCourse(scene,{split:seconds=>run.split(seconds),best:()=>run.best('course')?.seconds,
     finish:seconds=>{finishAge=0;const [time,detail]=describeRun(endRun('won',seconds));sound.trick('clear');notify('Gate run complete / '+time+(detail?', '+detail.toLowerCase():'')+' / R to fly it again',8)}})
  sound.prepare()
@@ -80,8 +87,6 @@ async function launch(){
  by('menu').addEventListener('pointerdown',()=>sound.init(),{once:true,passive:true})
  const debris=aftermath(scene,land,blocks,sound,city)
  const crowd=createCrowd(scene,city),aero=maneuvers(scene,sound)
- await bootStage('bay')
- const bay=hangar(scene,hero,suits)
  function alarm(p,r){pier.alarm(p,r);return crowd.alarm(p,r)}
  scene.userData.alarm=alarm
  let lighting=null
@@ -113,12 +118,11 @@ async function launch(){
  let mode='home',time=0,suit=0,yaw=0,pitch=-.066,turn=0,bank=0,flying=true,landed=false
  let lmb=false,rmb=false,boost=0,aim=0,fire=0,shotDelay=0,hand=0,shockCD=0,power=1,lockedOut=false
  let shake=0,stepLeg=-1,glare=0,hints=0,kit=suits[0],ramDelay=0,hitCount=0
- let since=0,frameCount=0,scale=1,lastfps=60
  let wingCarry=false
  let deckLoad=0,launchAssist=false,tracking=0,opening=0,launchChase=0,launchAge=5
  const jumpTip='Take off with Space, then tap U'
  const padJump='Take off with A, then LB + LT',psJump='Take off with ✕, then L1 + L2'
- let touch,carrier,deckFight,invasion,encounterVisible=false
+ let touch,carrier,deckFight,invasion,encounterVisible=false,fightTier='high'
  const hintFor=(keys,ps,xbox)=>touch?.enabled?'Tap Lift, then Moves': document.body.dataset.input==='gamepad'?document.body.dataset.pad==='ps'?ps:xbox:keys
  let koDeck=false,finishAge=9,practiceStart=false,padOpen=true,nextPadCheck=0
  let brace=0,braceTimer=0,preload=0,lastGust=-20
@@ -292,7 +296,7 @@ async function launch(){
  deckFight=deck33(scene,carrier,{notify,dead:()=>actions.dead,open:freeRoam,defeated,
    hurt:(n,from,d)=>actions.hurt(n,d??pos.clone().sub(from).normalize()),
    sound:name=>sound.combat(name),spark:(p,c)=>fx.flash(p,c,1,.1)})
- invasion=invasion33(scene,{camera,notify,ground:land.ground,quality:()=>model.video.preset,
+ invasion=invasion33(scene,{camera,notify,ground:land.ground,quality:()=>fightTier,
    phone:()=>touch?.enabled??false,
    block:(o,d,l,r)=>blocks.ray(o,d,l,r),
    support:(o,d,l)=>blocks.ray(o,d,l,0)??city.ray(o,d,l,0,true),
@@ -416,14 +420,14 @@ async function launch(){
    else if(patrol&&!actions.incidents.active){course.clear();actions.clear();reset(false);streetStart();pitch=-.075;actions.start(yaw);beginRun('patrol')}
    else if(mode==='home'&&!renew)startFreeFlight()
    if(mode==='home')setLighting(lighting)
-   mode='play';document.body.dataset.mode=mode;stats.anchor()
+   mode='play';document.body.dataset.mode=mode;stats.anchor();quality.begin()
    if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
    if(!actions.dead)requestLock()
  }
  function pause(){
    if(mode!=='play')return
    if(pier.riding)leaveRide()
-   mode='pause';document.body.dataset.mode=mode;clearKeys();stats.flush()
+   mode='pause';document.body.dataset.mode=mode;clearKeys();stats.flush();remember()
    if(document.pointerLockElement===canvas)document.exitPointerLock()
    by('meridian').disabled=carrier.falling||carrier.wrecked||actions.dead
    by('meridian').querySelector('small').textContent=carrier.falling||carrier.wrecked?'Skyport down':'Visit the skyport'
@@ -489,7 +493,12 @@ async function launch(){
    if(!freeRoam()){course.clear();actions.clear();reset(false)}
    play();visitMeridian()
  }
- by('invasion').onclick=()=>play(false,true,false,false,true)
+ async function fleetIn(){
+   if(fleetReady())return true
+   try{notify('Downloading the invasion fleet',4);await loadFleet();return true}
+   catch{notify('The invasion could not be downloaded   /   Check your connection',3);return false}
+ }
+ by('invasion').onclick=async()=>{if(fleetReady()||await fleetIn())play(false,true,false,false,true)}
  function visitPier(){
    if(!freeRoam())return notify('Northstar Pier   /   Switch to Free flight',2.1)
    if(actions.busy||rupture)return notify('Finish your move first',1.2)
@@ -1324,17 +1333,29 @@ async function launch(){
  const meter=by('meter19')
  let msTotal=0,frames=0
  meter.hidden=new URLSearchParams(location.search).get('fps')!=='1'&&!model.video.meter
- let recovery=0,lastVideo=''
+ let lastVideo='',tier='ultra'
+ // The size of an invasion depends on the quality. Settle it when the mission starts, not in the middle of the fight.
+ const levelKey='iron-warrior.level',memory=(()=>{try{return JSON.parse(localStorage.getItem(levelKey))}catch{}})()
+ const known=memory?.gpu===view.gpu&&levels[memory.level]?memory.level:null
+ const quality=governor({start:known??levelFor(view.gpu),apply(index,scale,chosen){
+   const v=model.video,level=levels[index]
+   if(!level&&!chosen){view.scale(scale);return}
+   if(level)for(const k of ['resolution','shadows','aa','reflections','clouds','occlusion','bloom'])v[k]=level[k]
+   tier=level?.tier??v.preset
+   view.configure(level??v)
+   if(mode!=='play'||!invasion.active)fightTier=tier==='low'&&level?'medium':tier
+   scene.userData.crowdDetail=level?.crowd??({low:.35,medium:.6}[tier]??1)
+   fx.quality(tier);hero.quality?.(tier);bay.stage.configure(v)
+ }})
+ function remember(){if(quality.auto)try{localStorage.setItem(levelKey,JSON.stringify({gpu:view.gpu,level:quality.level}))}catch{}}
  function graphics(v){
-   const key=JSON.stringify({...v,meter:false})
+   const key=JSON.stringify(v.preset==='auto'?[v.adaptive,v.limit]:{...v,meter:false})
    if(lastVideo===key)return
    lastVideo=key
-   scale=1;since=frameCount=recovery=0
-   view.configure(v)
-   fx.quality(v.preset);hero.quality?.(v.preset)
+   quality.choose(v)
    if(mode==='pause')view.render(time,pos,0,0,vel)
  }
- const options=makeOptions({model,sound,graphics,muted:syncMute,
+ const options=makeOptions({model,sound,graphics,muted:syncMute,tier:()=>tier,
    meter:on=>{meter.hidden=!on;msTotal=frames=0},
    before:()=>{if(mode==='play')pause();clearKeys()}})
  mountMenus({mode:()=>mode,knockout,stats,settings:options,report:()=>invasion.active?invasion.stats():actions.incidents.active?actions.incidents.stats():null})
@@ -1345,8 +1366,9 @@ async function launch(){
    riding:()=>!!pier.riding,dead:()=>actions.dead,options:()=>model.controls})
  graphics(model.video)
  mountArmory({select:setSuit,retry:()=>hero.retry(),pause,mode:()=>mode,clearKeys,sound,
-   launch:mission=>{
+   launch:async mission=>{
      if(!hero.ready)return notify('Wait for armor systems to finish loading',2)
+     if(mode==='home'&&!await cityReady(mission==='invasion'))return
      if(mission==='patrol')play(false,false,true)
      else if(mission==='invasion')play(false,true,false,false,true)
      else if(mission==='course')play(true)
@@ -1354,12 +1376,38 @@ async function launch(){
    }})
  mountMusic({sound,mode:()=>mode})
  setSuit(savedSuit(),true);menu()
+ if(!touch.enabled)invasion.build()
+ await step('bay');await armory
  pose(.8);cameraFrame(.01);view.showcase(bay.scene)
+ // The armory is up. Finish the city behind it: first everything a flight needs, then the invasion fleet.
+ let core,host
  function preflight(){
-   return view.warm?.(hero.root,()=>mode==='home',deck,
-     ()=>touch.enabled?[]:[deckFight.preflight(),...invasion.prepare()])
+   const near=new V(-166,31,-997)
+   pier.update(0,near,0);pier.drawGuests(near,camera)
+   core??=view.warm([hero.root,...(touch.enabled?[]:[deckFight.preflight()])])
+   if(known===null)core.then(()=>view.measure()).then(ms=>{if(quality.auto&&mode==='home')quality.level=levelFrom(levelFor(view.gpu),ms)}).catch(()=>{})
+   host??=core.then(()=>loadFleet()).then(async()=>{const roots=touch.enabled?[]:invasion.prepare();if(roots.length)await view.warm(roots)})
+   loadSounds().catch(e=>console.warn('Iron Warrior sounds:',e.message))
+   core.catch(e=>console.warn('Iron Warrior warm-up:',e.message));host.catch(e=>console.warn('Iron Warrior fleet:',e.message))
+   return host
  }
- if(!stepping)preflight()
+ let waiting=false
+ /** Holds a launch until its world has been drawn once, so the flight starts smoothly instead of with a second-long stop. */
+ async function cityReady(fleet){
+   if(waiting)return false
+   const settled=async job=>{let open=true;job.catch(()=>{}).then(()=>{open=false});await null;await null;return !open}
+   const job=fleet?host:core
+   if(!job||await settled(job)&&(!fleet||fleetReady()))return true
+   const label=by('iw-launch-label'),was=label?.textContent
+   waiting=true;view.rush();if(label)label.textContent='Preparing the city'
+   try{
+     await job.catch(()=>{})
+     if(fleet&&!await fleetIn())return false
+   }finally{waiting=false;if(label)label.textContent=was}
+   return mode==='home'
+ }
+ if(stepping)await Promise.all([loadFleet(),loadSounds()])
+ else preflight()
  by('start').disabled=false;by('start').firstElementChild.textContent='Free flight'
  document.body.dataset.mode=mode
  function drawMeter(dt){
@@ -1371,23 +1419,32 @@ async function launch(){
    meter.innerHTML='<strong>'+Math.round(1000/ms)+' FPS</strong><span>'+ms.toFixed(1)+' ms</span><span>'+canvas.width+' × '+canvas.height+'</span>'
    frames=msTotal=0
  }
- let prev=performance.now()
+ let prev=performance.now(),touched=0,lost=false
+ for(const type of ['pointermove','pointerdown','keydown','wheel','touchstart'])addEventListener(type,()=>{touched=performance.now()},{passive:true})
+ // Menus never need the full rate: 60 while the player turns the armor or changes something, 30 while it only stands there.
+ const uncapped=DEBUG&&location.hash==='#uncapped'
+ const rate=stamp=>uncapped?0:mode==='play'?model.video.limit:mode==='pause'?30:Math.min(model.video.limit||60,stamp-touched<4000||!hero.ready?60:30)
+ canvas.addEventListener('webglcontextlost',()=>{
+   if(lost)return
+   lost=true;pause()
+   const box=by('error');box.textContent='The graphics driver was reset. Restoring the city.';box.hidden=false
+ })
+ canvas.addEventListener('webglcontextrestored',()=>{
+   view.restore();lost=false
+   view.warm([hero.root]).catch(e=>console.warn('Iron Warrior restore:',e.message)).then(()=>{by('error').hidden=true;if(mode==='pause')view.render(time,pos,0,0,vel)})
+ })
+ // Give the memory back at once when the player leaves. A page kept for the back button keeps its context.
+ addEventListener('pagehide',e=>{
+   remember()
+   if(e.persisted||stepping)return
+   lost=true;view.renderer.dispose();view.renderer.forceContextLoss()
+ })
  function frame(stamp){
+   if(!stepping&&(lost||!quality.due(stamp,rate(stamp)))){requestAnimationFrame(frame);return}
    const raw=Math.max(.0001,(stamp-prev)*.001);prev=stamp
    pad.poll(raw)
    drawMeter(raw)
-   if(!stepping&&mode==='play'&&model.video.adaptive&&!document.hidden){
-     since+=Math.min(.1,raw);frameCount++
-     if(since>=1.6){
-       lastfps=frameCount/since
-       recovery=lastfps>=58?recovery+1:0
-       const floor=Math.min(1,50/model.video.resolution)
-       if(lastfps<49&&scale>floor)scale=Math.max(floor,scale-(lastfps<31?.2:.1))
-       else if(recovery>=3&&scale<1){scale=Math.min(1,scale+.05);recovery=0}
-       view.scale(scale)
-       frameCount=since=0
-     }
-   }
+   if(!stepping&&mode==='play')quality.tick(raw)
    // Motion is substepped at 60 Hz. Keep the time of slow frames, but
    // never integrate an entire background-tab suspension on return.
    const dt=Math.min(.2,raw)*(stutter>0?.11:1)
@@ -1465,8 +1522,8 @@ async function launch(){
    if(!stepping)requestAnimationFrame(frame)
  }
  addEventListener('resize',()=>{if(mode==='pause')view.render(time,pos)})
- if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,visitMeridian,sound,options,pad,fx,projectiles,works30,pier,stats,acro,bay,port,actions,setSuit,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,play,pause,pose,motion,cameraFrame,shoot,step(sec){frame(prev+sec*1000)},
-  look(a,b){yaw=a;pitch=b}, setFly(v){flying=v},state:()=>({mode,suit,dusk:view.dusk,wingCarry,launchAssist,kneel,flare,brace,glideAge,glidePose,glidePrep,glideSide,combat:actions.stats(),equipment:gear.stats(),hitCount,drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,maneuver:acro.name||aero.label,position:pos.toArray(),speed:vel.length(),flying,landed,power,boost,shockCD,time,yaw,pitch,scale,lastfps,render:{...scene.userData.frameInfo},mem:{...view.renderer.info.memory}})}
+ if(DEBUG)window.pilot={preflight,quality,touch,carrier,deckFight,invasion,visitMeridian,sound,options,pad,fx,projectiles,works30,pier,stats,acro,bay,port,actions,setSuit,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,play,pause,pose,motion,cameraFrame,shoot,step(sec){frame(prev+sec*1000)},
+  look(a,b){yaw=a;pitch=b}, setFly(v){flying=v},state:()=>({mode,suit,dusk:view.dusk,wingCarry,launchAssist,kneel,flare,brace,glideAge,glidePose,glidePrep,glideSide,combat:actions.stats(),equipment:gear.stats(),hitCount,drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,maneuver:acro.name||aero.label,position:pos.toArray(),speed:vel.length(),flying,landed,power,boost,shockCD,time,yaw,pitch,scale:quality.scale,level:quality.level,render:{...scene.userData.frameInfo},mem:{...view.renderer.info.memory}})}
  if(!stepping)requestAnimationFrame(frame)
 }
 addEventListener('error',event=>{

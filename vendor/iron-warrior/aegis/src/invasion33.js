@@ -134,9 +134,10 @@ export function invasion33(scene,hooks={}){
    lastShield=-2
  }
  reset()
+ function build(){art??=breachArt(scene,portal,hooks)}
  function prepare(){
    if(phone||hooks.quality?.()==='low')return []
-   art??=breachArt(scene,portal,hooks)
+   build()
    fleet??=fleet33(scene)
    wrecks??=wreck34(scene,hooks)
    fleet.prime()
@@ -833,7 +834,7 @@ export function invasion33(scene,hooks={}){
    if(phase==='idle'||phase==='won'||closing>=1.94)return false
    return deflect(p,v,portal,min(1,.75+age*.39)*(1-(closing/1.94)**3))
  }
- return {start,prepare,reset,update,report(lines){hud?.report(lines)},ray,target,damage,stats,reject,
+ return {start,build,prepare,reset,update,report(lines){hud?.report(lines)},ray,target,damage,stats,reject,
    get active(){return phase!=='idle'},get closing(){return phase==='closing'},
    get won(){return phase==='won'},get towers(){return towers},get units(){return units},
    dispose(){reset();wrecks?.dispose();wrecks=null;fleet?.dispose();art?.dispose();hud?.dispose();fleet=art=hud=null}}

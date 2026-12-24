@@ -1,6 +1,8 @@
 import {describe,it,expect,beforeAll} from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import manifest from './manifest.js';
 import catalog from './suit-catalog.json';
@@ -53,5 +55,21 @@ describe('Iron Warrior integration',()=>{
     expect(html).toContain('https://github.com/Mnilax/aegis');
     expect(html).toContain('https://x.com/mnilax');
     expect(html).toContain('id="iw-credits-dialog"');
+  });
+  it('ships its data as separate cacheable files instead of text inside the engine',()=>{
+    const base=path.join(root,'public/iron-warrior'),html=fs.readFileSync(path.join(base,'index.html'),'utf8'),engine=fs.readFileSync(path.join(base,'runtime.js'),'utf8');
+    const files=fs.readdirSync(path.join(base,'data'));
+    expect(files.length).toBeGreaterThan(15);
+    for(const file of files){
+      // The hash in the name is what allows an endless cache life.
+      const [,hash]=/\.([0-9a-f]{10})\.(?:bin|jpg|webp)$/.exec(file)||[];
+      const bytes=fs.readFileSync(path.join(base,'data',file));
+      expect(crypto.createHash('sha256').update(bytes).digest('hex').slice(0,10),file).toBe(hash);
+      expect(engine.includes('./data/'+file)||html.includes('./data/'+file),file).toBe(true);
+      if(file.endsWith('.bin'))expect(zlib.gunzipSync(bytes).length,file).toBeGreaterThan(1000);
+    }
+    expect(engine.split(/[^A-Za-z0-9+/]+/).some(s=>s.length>200000)).toBe(false);
+    expect(engine.length).toBeLessThan(4*1024*1024);
+    expect(html.length).toBeLessThan(200*1024);
   });
 });

@@ -102,6 +102,11 @@ export function separate(q,list,player,base=0){
   return sx!==q.x||sz!==q.z
 }
 
+function clear(park,lane,list,x,z,ux,uz,nearest,d,ground){
+  if(lane+d>(park?1.36:2.86)||lane+d<(park?-1.36:-.74)||abs(d)>3.2)return false
+  for(let j=0;j<=max(.6,nearest+.8);j+=.45)if(!open(list,x+ux*j,z+uz*j,ground))return false
+  return true
+}
 // Routes retain ownership of longitudinal progress. Choose a free shoulder
 // before reaching a hazard. Yield or turn around if both sides are blocked.
 export function steer(b,p,dt,player,ground,map){
@@ -126,20 +131,13 @@ export function steer(b,p,dt,player,ground,map){
   }
   let blocked=false
   if(nearest!==Infinity){
-    const maxLane=b.park?1.36:2.86
-    const clear=d=>{
-      if(p.lane+d>maxLane||p.lane+d<(b.park?-1.36:-.74)||abs(d)>3.2)return false
-      const tx=x+nx*d,tz=z+nz*d
-      for(let j=0;j<=max(.6,nearest+.8);j+=.45)if(!open(list,tx+ux*j,tz+uz*j,ground))return false
-      return true
-    }
     const first=p.shift? p.shift<0 : -left<right
     // A second object can close the gap beside a car. Widen the arc
     // on the same side before attempting to cross to the other shoulder.
     for(const dir of first?[-1,1]:[1,-1]){
       const edge=dir<0?left:right
       for(let d=edge;abs(d)<=3.21;d+=dir*.25){
-        if(clear(d)){target=d;break}
+        if(clear(b.park,p.lane,list,x+nx*d,z+nz*d,ux,uz,nearest,d,ground)){target=d;break}
       }
       if(target)break
     }

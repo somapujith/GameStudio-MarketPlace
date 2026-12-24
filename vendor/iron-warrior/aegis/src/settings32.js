@@ -1,6 +1,6 @@
 import {padGuide32} from './gamepad32.js'
 const key='iron-warrior.settings.32'
-const levels=['low','medium','high','ultra']
+const levels=['auto','low','medium','high','ultra']
 const presetValues={
  low:   [60,0,0,0,0,false,false],
  medium:[75,1,0,1,1,false,true],
@@ -8,11 +8,12 @@ const presetValues={
  ultra: [100,3,4,2,2,true,true]
 }
 const fields=['resolution','shadows','aa','reflections','clouds','occlusion','bloom']
+// Automatic quality writes the values it uses into the same fields. Until it has looked at the machine they are Ultra.
 function defaults(preset){
- return {preset,...Object.fromEntries(fields.map((n,i)=>[n,presetValues[preset][i]]))}
+ return {preset,...Object.fromEntries(fields.map((n,i)=>[n,(presetValues[preset]??presetValues.ultra)[i]]))}
 }
 const fresh=()=>({
- video:{...defaults('ultra'),adaptive:true,meter:false},
+ video:{...defaults('auto'),limit:60,adaptive:true,meter:false},
  audio:{master:1,ambience:1,flight:1,effects:1,ui:1,muted:false},
  controls:{mouse:1,sensitivity:1,deadzone:.16,invertY:false,enabled:true}
 })
@@ -20,6 +21,7 @@ const by=id=>document.getElementById(id)
 const audioRows=[['master','Master volume','All in-game audio'],['ambience','Ambience','Wind, water and rides'],['flight','Flight','Turbines, boost and tricks'],['effects','Effects','Attacks, debris and impacts'],['ui','Interface','Menus and suit assembly']]
 const cap=s=>s[0].toUpperCase()+s.slice(1)
 const selectOptions={
+ limit:[[30,'30 FPS'],[60,'60 FPS'],[120,'120 FPS'],[0,'Display rate']],
  resolution:[[100,'100%'],[90,'90%'],[75,'75%'],[60,'60%'],[50,'50%']],
  shadows:[[3,'Ultra'],[2,'High'],[1,'Low'],[0,'Off']],
  aa:[[4,'4× MSAA'],[2,'2× MSAA'],[0,'Off']],
@@ -28,10 +30,12 @@ const selectOptions={
 }
 export function readOptions(){
  const s=fresh()
- if(globalThis.matchMedia?.('(pointer:coarse)').matches)Object.assign(s.video,defaults('medium'))
  try{
   const d=JSON.parse(localStorage.getItem(key))
   if(!d)return s
+  // Before automatic quality existed every save carried the device's default preset. Only a different one was a choice.
+  const old=defaults(globalThis.matchMedia?.('(pointer:coarse)').matches?'medium':'ultra')
+  if(d.video&&!Object.hasOwn(d.video,'limit')&&Object.keys(old).every(k=>d.video[k]===old[k])){d.video.preset='auto'}
   for(const group in s)for(const id in s[group]){
     const v=d[group]?.[id]
     if(typeof v!==typeof s[group][id])continue
@@ -50,7 +54,7 @@ const check=(id,title,sub='')=>'<label class="s-row"><span>'+title+(sub?'<small>
 const range=(id,title,sub,min=0,max=100,step=1)=>'<label class="s-row s-track"><span>'+title+'<small>'+sub+'</small></span><input type="range" min="'+min+'" max="'+max+'" step="'+step+'" id="opt-'+id+'"><output for="opt-'+id+'"></output></label>'
 const select=(id,title)=>'<label class="s-row"><span>'+title+'</span><select id="opt-'+id+'">'+selectOptions[id].map(([n,txt])=>'<option value="'+n+'">'+txt+'</option>').join('')+'</select></label>'
 const tabs={video:'Graphics',audio:'Audio',controls:'Controls'}
-export function makeOptions({model,sound,graphics,muted,meter,before}){
+export function makeOptions({model,sound,graphics,muted,meter,before,tier}){
  const dlg=by('settings32')
  let tab='video',pad='',family='xbox',origin
  const video=()=>model.video
@@ -70,9 +74,10 @@ export function makeOptions({model,sound,graphics,muted,meter,before}){
      ${select('resolution','Render scale')}${select('shadows','Shadows')}
      ${select('aa','Anti-aliasing')}${select('reflections','Reflections')}
      ${select('clouds','Cloud detail')}${check('occlusion','Contact shadows')}
-     ${check('bloom','Bloom')}${check('meter','FPS counter')}
+     ${check('bloom','Bloom')}${select('limit','Frame rate limit')}
+     ${check('meter','FPS counter')}
     </div>
-    ${check('adaptive','Adaptive resolution','Lower render scale during sustained frame drops.')}
+    ${check('adaptive','Adaptive quality','Auto lowers detail during sustained frame drops. A chosen preset only lowers its render scale.')}
   </section>
   <section id="s-audio" role="tabpanel" aria-labelledby="s-tab-audio" hidden>
     ${audioRows.map(a=>range(...a)).join('')}
@@ -118,7 +123,7 @@ export function makeOptions({model,sound,graphics,muted,meter,before}){
   }
   dlg.querySelectorAll('[data-preset]').forEach(b=>{
    const d=defaults(b.dataset.preset)
-   b.setAttribute('aria-pressed',String(Object.keys(d).every(k=>video()[k]===d[k])))
+   b.setAttribute('aria-pressed',String(b.dataset.preset==='auto'?video().preset==='auto':video().preset!=='auto'&&Object.keys(d).every(k=>k==='preset'||video()[k]===d[k])))
   })
  }
  function setTab(t){
@@ -167,6 +172,8 @@ export function makeOptions({model,sound,graphics,muted,meter,before}){
    const el=e.target,id=el.id.slice(4)
    if(!Object.hasOwn(model[tab],id))return
    const val=el.type==='checkbox'?el.checked:el.type==='range'?+el.value/100:+el.value
+   // Changing one value of the automatic setting keeps the others as they are now.
+   if(tab==='video'&&fields.includes(id)&&video().preset==='auto')video().preset=tier()
    model[tab][id]=val
    if(tab==='audio')applyAudio()
    if(tab==='video')applyVideo()

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {inView,selection,reach} from './cells.js'
 import {model19,enabled19} from './assets19.js'
 
 // A cardinal view of the opposite facade in each street, on a 4 m raster.
@@ -489,18 +490,20 @@ export function neighborhood(scene,towers){
   for(const {mesh} of objects.values())scene.add(mesh)
   const eye=new T.Vector3(1e7,0,0),m=new T.Matrix4(),fallback=new T.Vector3(0,2,320)
   const sorter=(a,b)=>a.range-b.range
+  let seen=-1
   function sync(force=false){
     const camera=scene.userData.crowdCamera?.position||fallback
-    if(!force&&eye.distanceToSquared(camera)<144)return
-    eye.copy(camera)
+    if(!force&&seen===selection()&&eye.distanceToSquared(camera)<144)return
+    eye.copy(camera);seen=selection()
     for(const rec of objects.values())rec.items.length=0
     for(const {t,list} of descriptors){
       if(Math.abs(t.x-eye.x)>245||Math.abs(t.z-eye.z)>245)continue
       for(const row of list){
         const {x,y,z,key,part,entry}=row
+        if(!inView(x,z,4))continue
         if(part?.gone||key>=0&&t.grid&&!t.grid[key])continue
         const dist=(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2
-        if(dist>entry.range2)continue
+        if(dist>entry.range2*reach.scale**2)continue
         row.range=dist
         entry.items.push(row)
       }

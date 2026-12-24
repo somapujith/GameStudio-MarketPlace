@@ -1,6 +1,6 @@
 // Runs before the game. Downloads runtime.js itself so the bar counts real bytes, then follows the engine through its build stages.
 // Each stage owns a share of the scale; the scale's marks sit where the stages change over.
-const STAGES=[['download','Downloading game files',52],['light','Loading sky and light',7],['city','Building the city',14],['armor','Fitting the first suit',8],['ground','Laying streets and harbor',9],['life','Filling the city',5],['bay','Opening the suit bay',5]];
+const STAGES=[['download','Downloading game files',25],['light','Loading sky and light',33],['armor','Fitting the first suit',8],['city','Building the city',12],['ground','Laying streets and harbor',9],['life','Filling the city',5],['bay','Opening the suit bay',8]];
 const by=id=>document.getElementById(id),root=by('iw-boot'),scale=by('iw-boot-scale'),bar=scale.firstElementChild;
 const total=STAGES.reduce((n,s)=>n+s[2],0),start=new Map();
 STAGES.reduce((n,s)=>{start.set(s[0],n/total);if(n){const mark=document.createElement('b');mark.style.left=n/total*100+'%';scale.append(mark);}return n+s[2];},0);

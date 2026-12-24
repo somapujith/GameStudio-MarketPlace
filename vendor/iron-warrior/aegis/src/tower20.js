@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {reach} from './cells.js'
 import {enabled19,model19} from './assets19.js'
 import {runway} from './runway.js'
 
@@ -118,11 +119,33 @@ export function towerFace(batch,t,face,bays,span,section,block,bounds){
 // always uses the live, per-cell index range, never the pristine silhouette.
 export function towerLOD(mesh,t){
   mesh.name='AEGIS Tower A'
+  const show=withoutTrim(mesh,t.end,t.top+12.5)
+  let low=false
+  mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+    const p=camera.position,d=(p.x-t.x)**2+(p.y-t.top*.68)**2+(p.z-t.z+36)**2
+    low=!t.grid&&d>((low?297:325)*reach.scale)**2
+    show(low)
+  }
+  mesh.onBeforeShadow=mesh.onBeforeRender
+}
+/** The same for a whole street block. One damaged house brings every part of its block back. */
+export function blockLOD(mesh,group){
+  const show=withoutTrim(mesh,mesh.geometry.index.count,Infinity)
+  let low=false
+  mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+    const p=camera.position,far=((low?262:285)*reach.scale)**2
+    low=true
+    for(const t of group)if(t.grid||(p.x-t.x)**2+(p.z-t.z)**2<far||t.shapes.some(s=>s.gone)){low=false;break}
+    show(low)
+  }
+  mesh.onBeforeShadow=mesh.onBeforeRender
+}
+function withoutTrim(mesh,end,crown){
   const g=mesh.geometry,ix=g.index,uv=g.attributes.skinUVW.array,p=g.attributes.position.array
   const keep=[]
-  for(let i=0;i<t.end;i+=3){
+  for(let i=0;i<end;i+=3){
     const a=ix.array[i]*3,b=ix.array[i+1]*3,c=ix.array[i+2]*3
-    if(p[a+1]<t.top+12.5&&uv[a+2]!==-2){
+    if(p[a+1]<crown&&uv[a+2]!==-2){
       const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2]
       const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2]
       // Squared length of cross product. Retain panels of at least .6 m².
@@ -131,17 +154,11 @@ export function towerLOD(mesh,t){
     keep.push(ix.array[i],ix.array[i+1],ix.array[i+2])
   }
   const coarse=keep.length
-  const both=new ix.array.constructor(t.end+coarse)
+  const both=new ix.array.constructor(end+coarse)
   both.set(ix.array)
-  both.set(keep,t.end)
+  both.set(keep,end)
   ix.array=both
   ix.count=both.length
-  g.setDrawRange(0,t.end)
-  let low=false
-  mesh.onBeforeRender=(_renderer,_scene,camera)=>{
-    const p=camera.position,d=(p.x-t.x)**2+(p.y-t.top*.68)**2+(p.z-t.z+36)**2
-    low=!t.grid&&d>(low?297:325)**2
-    g.setDrawRange(low?t.end:0,low?coarse:t.end)
-  }
-  mesh.onBeforeShadow=mesh.onBeforeRender
+  g.setDrawRange(0,end)
+  return low=>g.setDrawRange(low?end:0,low?coarse:end)
 }

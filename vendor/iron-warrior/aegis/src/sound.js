@@ -140,6 +140,7 @@ export function audio(){
     const Audio=window.AudioContext||window.webkitAudioContext
     if(!Audio)return
     try{ctx=new Audio({latencyHint:'interactive'})}catch{return}
+    document.addEventListener('visibilitychange',()=>(document.hidden?ctx.suspend():ctx.resume())?.catch?.(()=>{}))
     // Mix game buses before the dry/wet split. Muting a category will
     // also silence its reflection send. UI bypasses the gameplay pause gate.
     world=gain(0);scene=gain(.81)

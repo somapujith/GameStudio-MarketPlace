@@ -7,7 +7,7 @@ import {equipment21,neighborhood,skylineMap,linkArchitecture,cityUniforms,cityBa
 import {astoriaLot,astoriaFace,astoriaLOD,stamp19} from './astoria19.js';
 import {createSalvage} from './collapse.js';
 import {castConcrete,slab,curtainWall,remnants,rubbleScale} from './ruins.js';
-import {installTower,drawTower,towerFace,towerLOD} from './tower20.js';
+import {installTower,drawTower,towerFace,towerLOD,blockLOD} from './tower20.js';
 import {isDeck,installDeck,drawDeck,attachTrusses,runway,severedBays} from './runway.js';
 import * as THREE from 'three';
 import {cutVolume,hitBay,finishFields,prepareShell,buildShell,refineShell,queryShell,rupturePlan,floorBreaks,tornPlant} from './fracture.js';
@@ -1618,7 +1618,8 @@ export function createBuildings(scene,lots) {
     mesh.geometry.index.setUsage(THREE.DynamicDrawUsage);
     for(const t of group)t.chunk=mesh;
     if(isDeck(group[0]))towerLOD(mesh,group[0]);
-    if(group[0].astoria)astoriaLOD(mesh,group[0]);
+    else if(group[0].astoria)astoriaLOD(mesh,group[0]);
+    else blockLOD(mesh,group);
     scene.add(mesh);chunks.push(mesh);
   }
   // A 32 m arc used to test every city block once per interpolated ray.

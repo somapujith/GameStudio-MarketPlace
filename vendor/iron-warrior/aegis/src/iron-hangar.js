@@ -1,5 +1,6 @@
 // The suit bay: one suit on the turntable, light suits standing in cradles along both sides, a closed hangar door on the camera line.
 import * as T from 'three';
+import {upload} from './upload.js';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 import {hangarLights} from './hangar.js';
 import {loadArmor,makeArmorStatue} from './iron-hero.js';
@@ -192,8 +193,12 @@ export function hangar(world,hero){
   }
   measure(0);
 
-  function configure(){
-    const video=readOptions().video;
+  // The game hands over its live settings, which automatic quality changes as it goes.
+  let video=readOptions().video;
+  // After a flight the displayed suits come back one by one, not all in the first frame.
+  async function wake(){for(const b of bays)if(b.asleep){await upload(b.materials);b.asleep=false;b.lit=0;}}
+  function configure(next){
+    video=next||video;
     quality={mirror:video.reflections,shadow:video.shadows>0,dust:video.preset!=='low'};
     shared.mirrorOn.value=quality.mirror?1:0;dust.visible=quality.dust;
   }
@@ -308,7 +313,7 @@ export function hangar(world,hero){
       const off=b.blocked||zoom>.25&&!expanded,taken=b.index===chosen;
       b.want=off?.05:taken?.25:1+.35*b.hover;b.lit=damp(b.lit,b.want,b.want>b.lit?5:9,dt);
       if(b.model){
-        const k=b.lit<.07?0:Math.min(1.35,b.lit)*reveal;b.model.visible=k>0&&!taken;
+        const k=b.lit<.07?0:Math.min(1.35,b.lit)*reveal;b.model.visible=k>0&&!taken&&!b.asleep;
         for(const m of b.materials){m.color.copy(m.userData.full.color).multiplyScalar(Math.min(1.2,k));m.envMapIntensity=.62*k;m.emissiveIntensity=m.userData.full.emissive*k;}
       }
       unit.setXY(i,b.lit,b.hover);
@@ -334,9 +339,10 @@ export function hangar(world,hero){
   // Lets go of video memory while the city is on screen. three.js uploads again on the next visit.
   function sleep(){
     target.dispose();
+    for(const b of bays)if(b.model&&b.index!==chosen)b.asleep=true;
     for(const b of bays)b.model?.traverse(o=>{if(o.isMesh&&b.index!==chosen){o.geometry.dispose();for(const v of Object.values(o.material))if(v?.isTexture)v.dispose();}});
   }
-  Object.defineProperties(stage,Object.getOwnPropertyDescriptors({lean:0,distance,bays,contact,select,depart,configure,sleep,pick:(x,y)=>pick(x,y,world.userData.crowdCamera),
+  Object.defineProperties(stage,Object.getOwnPropertyDescriptors({lean:0,distance,bays,contact,select,depart,configure,sleep,wake,pick:(x,y)=>pick(x,y,world.userData.crowdCamera),
     get waiting(){return waiting;},get zoom(){return zoomTo;},
     hover(index){for(const b of bays)b.hover=b.index===index?1:0;},
     grab(on){held=on;if(on)spin=0;},drag(angle,velocity){yaw+=angle;spin=velocity;},zoomBy(n){zoomTo=clamp(zoomTo+n,0,1);},zoomTo(n){zoomTo=clamp(n,0,1);},

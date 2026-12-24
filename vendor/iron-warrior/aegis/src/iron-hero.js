@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createHero as createPilot} from './hero.js';
 import {armorCatalog} from './iron-suits.js';
 import {fitArmor,pilotFrame,wearArmor} from './iron-rig.js';
+import {upload} from './upload.js';
 
 const loader=new GLTFLoader();
 // Embedded GLB images already have img-src blob permission. Use image
@@ -38,9 +39,10 @@ function finish(original,suit){
 export function loadArmor(index){
   if(cache.has(index))return cache.get(index);
   const suit=armorCatalog[index];
-  const pending=loader.loadAsync('./suits/'+suit.id+'.glb',e=>dispatchEvent(new CustomEvent('iron-warrior:suit-progress',{detail:{index,loaded:e.loaded}}))).then(gltf=>{
-    const fit=fitArmor(gltf,suit,neutral);
+  const pending=loader.loadAsync('./suits/'+suit.id+'.glb',e=>dispatchEvent(new CustomEvent('iron-warrior:suit-progress',{detail:{index,loaded:e.loaded}}))).then(async gltf=>{
+    const fit=await fitArmor(gltf,suit,neutral);
     for(const part of fit.parts)part.material=finish(part.material,suit);
+    await upload(fit.parts.map(p=>p.material));
     return fit;
   }).catch(error=>{cache.delete(index);throw error;});
   cache.set(index,pending);

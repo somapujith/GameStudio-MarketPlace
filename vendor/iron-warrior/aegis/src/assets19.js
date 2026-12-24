@@ -1,5 +1,6 @@
 // Synchronous subset of GLB 2.0 for our own uncompressed, rigid Blender meshes.
 // Geometry is shared: clone before editing positions or disposing.
+import {load} from './stream.js'
 import { BufferGeometry, BufferAttribute, Matrix4, Vector3, Quaternion, Color } from 'three'
 const embedded = typeof __ASSETS19__ === 'undefined' ? null : __ASSETS19__
 const fs = !embedded && globalThis.process?.getBuiltinModule?.('node:fs')
@@ -13,25 +14,20 @@ export function enabled19(key) {
     && !(key === 'street' && params.get('astoria') === '0')
     && !!(embedded ? embedded[key] : fs?.existsSync(path(key)))
 }
-function decode64(s){
-  return Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s),c=>c.charCodeAt(0))
-}
-// Decompress offline HTML assets once, in parallel with renderer setup.
+// Fetch and decompress every model once, in parallel with renderer setup.
 // The rig and city can then synchronously reuse cached geometry every frame.
 export async function prepare19(){
   if(!embedded)return
   await Promise.all(Object.keys(embedded).map(async key=>{
-    if(!enabled19(key)||!embedded[key].startsWith('gz:')||loaded.has(key))return
-    const input=new Blob([decode64(embedded[key].slice(3))]).stream()
-    const bytes=await new Response(input.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-    loaded.set(key,parse19(new Uint8Array(bytes)))
+    if(!enabled19(key)||loaded.has(key))return
+    loaded.set(key,parse19(await load(embedded[key])))
   }))
 }
 export function model19(key) {
   if (!enabled19(key)) return []
   if (!loaded.has(key)) {
-    const bytes = embedded ? decode64(embedded[key]) : fs.readFileSync(path(key))
-    loaded.set(key, parse19(bytes))
+    if (embedded) throw Error('Model '+key+' was used before prepare19()')
+    loaded.set(key, parse19(fs.readFileSync(path(key))))
   }
   return loaded.get(key)
 }

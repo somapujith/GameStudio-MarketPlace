@@ -26,7 +26,7 @@ try{
   await run('gate run: finish',"P.pause();document.getElementById('course').click();return B.course(120)",r=>r.finished&&r.end?.outcome==='won'&&r.end.seconds>10);
   await run('patrol: clear a call',"P.menu();document.getElementById('patrol').click();return B.patrol(75,1)",r=>r.kills>=3);
   await run('patrol: knocked out, retry',"P.actions.hurt(1);for(let i=0;i<90&&!P.actions.dead;i++){P.actions.hurt(30,null);B.step(.3)}const dead=P.actions.dead,end=B.end;B.step(.5);document.getElementById('retry').click();B.step(.3);return {dead,end,again:P.actions.incidents.active&&!P.actions.dead}",r=>r.dead&&r.again&&r.end?.outcome==='lost');
-  await run('invasion: fight',"P.pause();document.getElementById('invasion').click();return B.invasion(45)",r=>r.kills>0||r.links<6);
+  await run('invasion: fight',"P.pause();document.getElementById('invasion').click();return B.invasion(45)",r=>r.units>0&&(r.kills>0||r.links<6));
   await run('invasion: win',"return B.win()",r=>r.phase==='won'&&r.end?.outcome==='won');
   await run('skyport: fight, back to the city',"P.pause();document.getElementById('meridian').click();return B.skyport(30)",r=>r.visited&&r.enemies<5);
   await run('menu, other suit, deploy',"P.pause();P.menu();B.step(.2);const clean=!P.invasion.active&&!P.actions.incidents.active&&!P.course.active&&document.body.className.replace('iw-suit-loading','').trim()==='';return {clean}",r=>r.clean);
