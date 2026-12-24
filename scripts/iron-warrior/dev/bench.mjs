@@ -9,7 +9,7 @@
 // --passes  split every frame by render target (viewport size): draws, triangles and GPU ms of shadows, mirrors, main view and post effects
 // --ab f.json  what costs what: [{"name","on","off"}] (js, P = window.pilot) are switched on and off by turns in one page, in the first of --scenes
 // Every round is a fresh Chrome profile holding the machine-wide bench lock. Medians over the rounds are printed; each round is one JSON line in --out.
-import fs from 'node:fs';import path from 'node:path';
+import fs from 'node:fs';import path from 'node:path';import net from 'node:net';
 import {serve,root} from './server.mjs';import {launch,GPU_FLAGS} from '../../perf/cdp.mjs';import {withBenchLock} from '../../perf/lock.mjs';
 const args=Object.fromEntries(process.argv.slice(2).reduce((all,a,i,v)=>{if(a.startsWith('--'))all.push([a.slice(2),v[i+1]&&!v[i+1].startsWith('--')?v[i+1]:true]);return all;},[]));
 const [w,h]=String(args.size||'1920x1080').split('x').map(Number),dpr=+(args.dpr||1),rounds=+(args.rounds||3),seconds=+(args.seconds||5);
@@ -74,9 +74,11 @@ const drive={
  patrol:`(P.play(false,true,true),window.__loop=setInterval(()=>{const c=document.getElementById('game');c.dispatchEvent(new MouseEvent('mousedown',{button:0}));},400))`,
  invasion:`(P.play(false,true,false,false,true),window.__loop=setInterval(()=>{const c=document.getElementById('game');c.dispatchEvent(new MouseEvent('mousedown',{button:0}));},400))`};
 const flags=args.paced?GPU_FLAGS.filter(f=>!/vsync|frame-rate/.test(f)):GPU_FLAGS;
+// Asks the system for a port nobody uses: other benchmarks and browsers may be running.
+const freePort=()=>new Promise((done,fail)=>{const probe=net.createServer();probe.once('error',fail).listen(0,'127.0.0.1',()=>{const {port}=probe.address();probe.close(()=>done(port));});});
 async function round(n){
  const {server,url,sent}=await serve({},dir);
- const c=await launch({port:9400+Math.floor(Math.random()*500),w,h:h+90,gl:[...flags,'--enable-precise-memory-info','--js-flags=--expose-gc']});
+ const c=await launch({port:await freePort(),w,h:h+90,gl:[...flags,'--enable-precise-memory-info','--js-flags=--expose-gc']});
  const p=e=>c.ev(`(async()=>{const P=window.pilot;const r=(${e});return typeof r==='object'?0:r;})()`);
  const result={label,preset,round:n,scenes:{}};
  try{
