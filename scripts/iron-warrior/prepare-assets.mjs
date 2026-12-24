@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { resmooth } from './resmooth.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const catalog=JSON.parse(fs.readFileSync(path.join(root,'src/games/iron-warrior/suit-catalog.json')));
 const output=path.join(root,'public/iron-warrior/suits');
@@ -18,6 +19,7 @@ for(const suit of catalog){
   const args=['--yes','--package','@gltf-transform/cli','gltf-transform','optimize',input,target,'--compress','quantize',...(suit.simplify?['--simplify','true','--simplify-ratio','0','--simplify-error',String(suit.simplify)]:['--simplify','false']),'--flatten','false','--join','false','--palette','false','--texture-compress','webp','--texture-size','2048'];
   const result=spawnSync(process.platform==='win32'?'npx.cmd':'npx',args,{stdio:'inherit',shell:process.platform==='win32'});
   if(result.status!==0)throw Error('Asset preparation failed: '+suit.id);
+  if(suit.id==='mark-4-studio')resmooth(target);
   if(fs.statSync(target).size>=25*1024*1024)throw Error('Asset exceeds static hosting limit: '+suit.id);
 }
 // The home tower is prepared by tower.py, so its credit is kept here.
