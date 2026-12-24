@@ -17,7 +17,7 @@ The prepared GLBs, thumbnails and per-model credits under `public/iron-warrior/`
 
 `node scripts/iron-warrior/dev/road-flicker.mjs [outDir] [--level=2]` measures how much the street and the building edges crawl while the camera moves (debug build). Road paint, kerbs and paving joints are computed in `aegis/src/street.js`, not painted into a texture.
 
-`node scripts/iron-warrior/build.mjs --debug` enables the upstream local debugging interface. Standard builds disable it. On a debug build, `node scripts/iron-warrior/dev/smoke.mjs` plays all four modes with bots in about a minute and fails on a console error, a NaN position or a mode that does not end. The Vitest suite makes a standard build, so build again with `--debug` after running it.
+`node scripts/iron-warrior/build.mjs --debug` enables the upstream local debugging interface. Standard builds disable it. On a debug build, `node scripts/iron-warrior/dev/smoke.mjs` plays all four modes with bots in about a minute and fails on a console error, a NaN position or a mode that does not end. `node scripts/iron-warrior/dev/play.mjs scripts/iron-warrior/dev/flight-poses.mjs outDir 960x540` (`SUITS=3,10`, `STATES=cruise,halt`) flies the real game and draws every flight state from the player's view, behind, the side and the front. The Vitest suite makes a standard build, so build again with `--debug` after running it.
 
 `node scripts/iron-warrior/dev/hidden-start.mjs [case ...]` (debug build) opens the game through its React wrapper in a background tab, in a frame without a size, squeezed in the armory, in flight and while paused, and with a boot that hangs. It fails on a false error, a GL error or a wrong picture size.
 
